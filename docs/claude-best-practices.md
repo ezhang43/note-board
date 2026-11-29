@@ -39,6 +39,25 @@ changes, apply the change that day.
 | 8 | Configure permissions | https://code.claude.com/docs/en/permissions.md | 3f504ff0e98e |
 | 9 | Manage costs effectively | https://code.claude.com/docs/en/costs.md | 859c2c4bd046 |
 | 10 | Common workflows | https://code.claude.com/docs/en/common-workflows.md | 16a0b3b401c3 |
+| 11 | Orchestrate teams of Claude Code sessions (agent teams), added 2026-11-29 | https://code.claude.com/docs/en/agent-teams.md | 742a5e15697d |
+| 12 | Keep Claude working toward a goal (`/goal`), added 2026-11-29 | https://code.claude.com/docs/en/goal.md | a967e8db7460 |
+| 13 | Use Claude Code in the cloud (Claude Code on the web), added 2026-11-29 | https://code.claude.com/docs/en/claude-code-on-the-web.md | 8222fb9d031f |
+| 14 | How Claude Code uses prompt caching, added 2026-11-29 | https://code.claude.com/docs/en/prompt-caching.md | 3fa54a7efe54 |
+| 15 | Explore the context window, added 2026-11-29 | https://code.claude.com/docs/en/context-window.md | c61686187b58 |
+
+Pages 11 to 15 were added on 2026-11-29 (owner approved); all five loaded, none 404. Last checked
+2026-11-29 for these five only: the "Last checked" date above and the fingerprints of pages 1 to 10 are
+unchanged.
+
+**Agent teams: not adopted (2026-11-29).** The feature is experimental and off by default. It needs the
+environment variable `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, which is a settings change, and the crew
+(a coordinator plus background workers, each in its own worktree) already covers the same need. Revisit
+only if the page stops calling it experimental.
+
+**Weekly `/usage` check (2026-11-29).** The owner runs `/usage` once a week on the Windows computer to see
+which skills, subagents, plugins and MCP servers use the most. It counts only that computer's sessions, not
+cloud sessions or other devices (the costs page says the figures come from local session history on this
+machine).
 
 Index of all pages (to spot new ones): https://code.claude.com/docs/llms.txt. Pages 6 and 8 are large
 reference pages; this first pass read their headings and the sections that give advice (hook security,

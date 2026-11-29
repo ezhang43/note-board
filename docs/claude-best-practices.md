@@ -3,7 +3,8 @@
 Owner request, 2026-10-29: follow Anthropic's Claude Code best-practices pages, and when a page
 changes, apply the change that day.
 
-- **Last checked: 2026-11-15** (every URL below was fetched that day, with Claude Code 2.1.325 installed).
+- **Last checked: 2026-11-29** (every URL below was fetched that day; the changelog was skimmed to 2.1.332).
+  The 2026-11-15 check was the last one with the installed Claude Code at 2.1.325.
 - Paraphrased, not quoted. Section names are the page's own headings, so the daily check can find them.
 - Anthropic's older engineering post, `https://www.anthropic.com/engineering/claude-code-best-practices`
   ("Claude Code: Best practices for agentic coding"), now answers with a permanent redirect (HTTP 308) to
@@ -29,25 +30,37 @@ changes, apply the change that day.
 
 | # | Page | URL | Fingerprint |
 | - | - | - | - |
-| 1 | Best practices for Claude Code | https://code.claude.com/docs/en/best-practices.md | ee235042febd |
-| 2 | How Claude remembers your project (CLAUDE.md, rules, memory) | https://code.claude.com/docs/en/memory.md | 524cff77043d |
-| 3 | Extend Claude with skills | https://code.claude.com/docs/en/skills.md | 654fd3e23932 |
-| 4 | Create custom subagents | https://code.claude.com/docs/en/sub-agents.md | 00bda45456b2 |
-| 5 | Automate actions with hooks (guide) | https://code.claude.com/docs/en/hooks-guide.md | 635c222faf54 |
-| 6 | Hooks reference | https://code.claude.com/docs/en/hooks.md | cf74269ef6d1 |
-| 7 | Settings files and precedence | https://code.claude.com/docs/en/settings.md | bc72fdd5dc45 |
-| 8 | Configure permissions | https://code.claude.com/docs/en/permissions.md | 3f504ff0e98e |
-| 9 | Manage costs effectively | https://code.claude.com/docs/en/costs.md | 859c2c4bd046 |
-| 10 | Common workflows | https://code.claude.com/docs/en/common-workflows.md | 16a0b3b401c3 |
+| 1 | Best practices for Claude Code | https://code.claude.com/docs/en/best-practices.md | 75d3f1ba9787 |
+| 2 | How Claude remembers your project (CLAUDE.md, rules, memory) | https://code.claude.com/docs/en/memory.md | 7e52db857de4 |
+| 3 | Extend Claude with skills | https://code.claude.com/docs/en/skills.md | 1397959cc863 |
+| 4 | Create custom subagents | https://code.claude.com/docs/en/sub-agents.md | ea4073e89b1c |
+| 5 | Automate actions with hooks (guide) | https://code.claude.com/docs/en/hooks-guide.md | 603ffb7d10e9 |
+| 6 | Hooks reference | https://code.claude.com/docs/en/hooks.md | 2d47606a5192 |
+| 7 | Settings files and precedence | https://code.claude.com/docs/en/settings.md | 7587a3251756 |
+| 8 | Configure permissions | https://code.claude.com/docs/en/permissions.md | 78c17f32b6e4 |
+| 9 | Manage costs effectively | https://code.claude.com/docs/en/costs.md | a77557a9985a |
+| 10 | Common workflows | https://code.claude.com/docs/en/common-workflows.md | 9d4463036241 |
 | 11 | Orchestrate teams of Claude Code sessions (agent teams), added 2026-11-29 | https://code.claude.com/docs/en/agent-teams.md | 742a5e15697d |
 | 12 | Keep Claude working toward a goal (`/goal`), added 2026-11-29 | https://code.claude.com/docs/en/goal.md | a967e8db7460 |
 | 13 | Use Claude Code in the cloud (Claude Code on the web), added 2026-11-29 | https://code.claude.com/docs/en/claude-code-on-the-web.md | 8222fb9d031f |
 | 14 | How Claude Code uses prompt caching, added 2026-11-29 | https://code.claude.com/docs/en/prompt-caching.md | 3fa54a7efe54 |
 | 15 | Explore the context window, added 2026-11-29 | https://code.claude.com/docs/en/context-window.md | c61686187b58 |
+| 16 | Run agents in parallel, added 2026-11-29 | https://code.claude.com/docs/en/agents.md | de72ed10bf45 |
+| 17 | Run parallel sessions with worktrees, added 2026-11-29 | https://code.claude.com/docs/en/worktrees.md | 8b40418c6127 |
 
-Pages 11 to 15 were added on 2026-11-29 (owner approved); all five loaded, none 404. Last checked
-2026-11-29 for these five only: the "Last checked" date above and the fingerprints of pages 1 to 10 are
-unchanged.
+Pages 11 to 15 were added on 2026-11-29 (owner approved); pages 16 and 17 were added later that day (owner
+approved). All loaded, none 404.
+
+**Weekly check, 2026-11-29 (later run).** The fingerprints of pages 1 to 10 were refreshed: all ten had
+changed since 2026-11-15, but the diffs were wording, example and feature-doc edits. Every heading list
+and every recommendation in the summaries below still holds. Small facts worth knowing, none needing a
+change here: the costs page now says agent teams use about 7x the tokens "when teammates run in plan
+mode"; the hooks reference says that for `Stop`, `SubagentStop`, `TaskCompleted` and `TeammateIdle` hooks,
+a stderr containing "No such file" turns exit 2 into a non-blocking error (our hooks are `PreToolUse` and
+`PostToolUse`, so this does not reach them); the permissions page now says rules from every settings level
+are combined by default. Changelog 2.1.326 to 2.1.332: `/code-review` now reports only bugs and CLAUDE.md
+violations (`/simplify` covers cleanups), a new `PreSkillShellCommand` hook event, and `onFailure: "block"`
+also works for `mcp_tool` hooks; nothing for us to change.
 
 **Agent teams: not adopted (2026-11-29).** The feature is experimental and off by default. It needs the
 environment variable `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, which is a settings change, and the crew
@@ -341,6 +354,49 @@ exploration to a subagent.
 
 **What we do:** Followed: worktree per job (crew skill), tests-first bug fixes (rule 3), PRs through
 `finish-step`. Plan mode and resume are per-session habits, not repo files.
+
+## 16. Run agents in parallel
+
+**Headings:** Choose an approach; Check on running work; Learn more.
+
+**Summary:** Claude Code has five ways to do several tasks at once: subagents (side tasks that return a
+summary), agent view (`claude agents`, background sessions, research preview), agent teams (a lead
+coordinating teammates; experimental, off by default), projects (threads at claude.ai/code, public beta) and
+dynamic workflows (a script that runs many subagents and cross-checks them). Three tools support them:
+worktrees (a separate checkout per session), cross-session messaging, and `/batch` (one large change split
+into 5 to 30 worktree-isolated subagents). Choose by who coordinates, whether workers must talk, and
+whether they touch the same files (then use worktrees; agent teams do not isolate teammates in worktrees).
+Running several sessions at once multiplies token usage. `/tasks` and `/workflows` show running work.
+
+**What we do:** the crew is our own coordinator plus background workers, each in its own worktree (rule 9,
+`crew` skill), which is the "you dispatch independent tasks and step in when one needs you" shape. Agent
+teams are not adopted (see the note near the top). Agent view, projects and dynamic workflows are options the
+page lists, not advice, and none is used; nothing on the page says we must.
+
+## 17. Run parallel sessions with worktrees
+
+**Headings:** Start Claude in a worktree (Set up the worktree environment; Ask Claude to create a worktree);
+Clean up worktrees; Resume a worktree session; How Claude Code enforces isolation; Isolate subagents with
+worktrees; Customize worktree creation (base branch, branch from a pull request, copy gitignored files,
+reuse a name, replace creation with a hook); What worktrees share with the main checkout; Manage worktrees
+manually; Non-git version control; Troubleshooting.
+
+**Summary:** `claude --worktree <name>` makes `.claude/worktrees/<name>/` on a new branch; add
+`.claude/worktrees/` to `.gitignore`. A worktree is a fresh checkout, so install dependencies in it; a
+`.worktreeinclude` file (gitignore syntax) copies gitignored files such as `.env` in. An unnamed session in a
+clean worktree is removed on exit; one with work asks first. A session isolated in a worktree has edits,
+working directory, `git -C` redirects and git command shapes aimed at the main checkout refused. A custom
+subagent can set `isolation: worktree`. Worktrees share the `.git` directory, project-scope plugins and
+saved "don't ask again" permission rules. After `EnterWorktree`, `${CLAUDE_PROJECT_DIR}` still points at the
+project root, so hook commands run the main checkout's script; the hook's `cwd` field is the worktree.
+
+**What we do:** followed. One worktree per job, each on its own test ports; `.claude/worktrees/` is already
+in `.gitignore`; the worker rules say "never touch the project folder, only your worktree", which matches the
+isolation checks. No `.worktreeinclude` is needed (nothing gitignored is required to build), and workers run
+`npm ci` first (`CLAUDE.md` Commands). The crew removes a worker's worktree once its pull request is merged.
+Our hooks use `"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs"`, which per the page runs the project root's
+copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so an edit to
+the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
 
 ---
 

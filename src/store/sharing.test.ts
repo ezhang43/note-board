@@ -1313,4 +1313,92 @@ describe('a share never takes one of the person’s own boards (whole-app review
     expect(readWorkspace(server.shares.get(shareId)!.data)!.ws.boards[trip].name).toBe('Trip 1b');
     sharing.stop();
   });
+
+  /** Alice's page whose uploads and delete can be held and then failed (no connection), one at a time. */
+  async function heldBackend() {
+    const storage = memoryStorage();
+    const store = createStore(storage, (fn) => fn());
+    const real = server.backendFor(person('alice'));
+    const states: string[] = [];
+    const held = { upload: false, del: false };
+    let failUpload: (() => void) | null = null;
+    let failDelete: (() => void) | null = null;
+    const offline = { code: 'unavailable' };
+    const wrapped = {
+      ...real,
+      updateShare: (id: string, combine: (latest: string) => string | null, client: string) =>
+        held.upload
+          ? new Promise<{ data: string; rev: number }>((_, reject) => {
+              held.upload = false;
+              failUpload = () => reject(offline);
+            })
+          : real.updateShare(id, combine, client),
+      deleteShare: (id: string) =>
+        held.del
+          ? new Promise<void>((_, reject) => {
+              failDelete = () => reject(new Error('offline'));
+            })
+          : real.deleteShare(id),
+    };
+    const sharing = startSharing(store, wrapped, { client: 'alice-held', storage, onSaveState: (st) => states.push(st) });
+    await settle();
+    const trip = store.newBoard();
+    store.renameBoard('Trip');
+    const shareId = await sharing.share(trip);
+    await settle();
+    return { store, sharing, states, held, trip, shareId, failUpload: () => failUpload!(), failDelete: () => failDelete!() };
+  }
+  const onlineName = (shareId: string, boardId: string) => readWorkspace(server.shares.get(shareId)!.data)!.ws.boards[boardId].name;
+
+  it('an upload that fails for no connection while a delete is on its way is tried again once the delete fails (no false Saved)', async () => {
+    const h = await heldBackend();
+    h.held.upload = true;
+    h.store.renameBoard('Trip 2');
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS + 10);
+    h.held.del = true;
+    const deleting = h.sharing.deleteShare(h.shareId);
+    h.failUpload();
+    await vi.advanceTimersByTimeAsync(0);
+    // Still owed while the delete is on its way: not "saved".
+    expect(h.states.at(-1)).toBe('saving');
+    h.failDelete();
+    await expect(deleting).rejects.toThrow('offline');
+    // The change hasn't reached the server: never "saved" until it has.
+    expect(h.states.at(-1)).not.toBe('saved');
+    await settle();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(onlineName(h.shareId, h.trip)).toBe('Trip 2');
+    expect(h.states.at(-1)).toBe('saved');
+    h.sharing.stop();
+  });
+
+  it('a change made while a delete is on its way is sent once the delete fails (no false Saved)', async () => {
+    const h = await heldBackend();
+    h.held.del = true;
+    const deleting = h.sharing.deleteShare(h.shareId);
+    h.store.renameBoard('Trip 3');
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS + 10);
+    expect(h.states.at(-1)).toBe('saving');
+    h.failDelete();
+    await expect(deleting).rejects.toThrow('offline');
+    expect(h.states.at(-1)).not.toBe('saved');
+    await settle();
+    expect(onlineName(h.shareId, h.trip)).toBe('Trip 3');
+    expect(h.states.at(-1)).toBe('saved');
+    h.sharing.stop();
+  });
+
+  it('a change still waiting to be sent when Delete is clicked is sent once the delete fails', async () => {
+    const h = await heldBackend();
+    h.store.renameBoard('Trip 4');
+    h.held.del = true;
+    const deleting = h.sharing.deleteShare(h.shareId);
+    h.failDelete();
+    await expect(deleting).rejects.toThrow('offline');
+    expect(h.states.at(-1)).not.toBe('saved');
+    await settle();
+    expect(onlineName(h.shareId, h.trip)).toBe('Trip 4');
+    expect(h.states.at(-1)).toBe('saved');
+    h.sharing.stop();
+  });
 });

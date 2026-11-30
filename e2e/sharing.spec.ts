@@ -166,6 +166,38 @@ test('deleting a shared board (by the person who shared it) deletes it for every
   await expect(boardName(bob)).not.toHaveValue('Trip');
 });
 
+test('a change not yet sent when deleting a shared board fails is still sent afterwards (weekly review item 8)', async ({ browser }) => {
+  const t = tag();
+  const alice = await person(browser, `Alice${t}`);
+  const link = await aliceSharesTrip(alice);
+  const bob = await bobJoins(browser, link, `Bob${t}`);
+  await alice.keyboard.press('Escape');
+  // No connection for Alice's shared board (its reads, writes and delete): her rename waits to be
+  // tried again, and the delete fails. Her own boards still save.
+  const shareId = new URL(link, 'http://x').searchParams.get('join')!.split('.')[0];
+  let tried!: () => void;
+  const renameTried = new Promise<void>((done) => (tried = done));
+  const blocked = (route: import('@playwright/test').Route) => {
+    const call = JSON.parse(route.request().postData() ?? '{}') as { method?: string; args?: unknown[] };
+    if (['read', 'write', 'deleteShare'].includes(call.method ?? '') && call.args?.[0] === shareId) {
+      if (call.method === 'read') tried();
+      return route.abort();
+    }
+    return route.continue();
+  };
+  await alice.route('**/__collab/call', blocked);
+  await boardName(alice).fill('Trip 2');
+  await renameTried;
+  await alice.getByRole('button', { name: 'Boards', exact: true }).click();
+  await alice.getByRole('menu', { name: 'Boards' }).getByRole('button', { name: 'Delete board Trip 2' }).click();
+  await alice.getByRole('alertdialog', { name: 'Delete “Trip 2” for everyone?' }).getByRole('button', { name: 'Delete board' }).click();
+  await expect(alice.getByText('“Trip 2” couldn’t be deleted. Check your connection and try again.')).toBeVisible();
+  // The connection is back: the rename still arrives (it was never "saved" without being sent).
+  await alice.unroute('**/__collab/call', blocked);
+  await expect(boardName(bob)).toHaveValue('Trip 2', { timeout: 10000 });
+  await expect(boardName(alice)).toHaveValue('Trip 2');
+});
+
 test('on the home board, Share offers one button that makes a board, opens it and offers to share it', async ({ browser }) => {
   const alice = await person(browser, `Alice${tag()}`);
   await boardName(alice).fill('My home');

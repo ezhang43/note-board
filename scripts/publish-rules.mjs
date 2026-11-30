@@ -11,6 +11,8 @@ const RISKY = [
   /^src\/store\/gestureBusy\.ts$/,
   /^src\/store\/versions\.ts$/,
   /^src\/store\/actions\/boards\.ts$/,
+  // Split out of boards.ts: hidden-board deletes, undo/redo and creation (Journal, Habits, Main checklist), and undo across boards.
+  /^src\/store\/actions\/(journal|habits|checklistPanel|completedPanel)\.ts$/,
   /^src\/model\/persist\.ts$/,
   /^src\/model\/history\.ts$/,
   /^src\/model\/versions\.ts$/,

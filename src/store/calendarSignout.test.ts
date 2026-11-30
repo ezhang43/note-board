@@ -43,6 +43,12 @@ function google(events: CalEvent[]) {
     others: [] as CalEvent[],
     /** Fetches of the week wait until `letList`. */
     holdList: false,
+    /** Disconnect's request waits until `letGo`. */
+    holdDisconnect: false,
+    disconnects: [] as (() => void)[],
+    letGo() {
+      g.disconnects.splice(0).forEach((r) => r());
+    },
     lists: [] as (() => void)[],
     letList() {
       g.lists.splice(0).forEach((r) => r());
@@ -100,6 +106,7 @@ function google(events: CalEvent[]) {
     },
     async disconnect() {
       calls.push(`disconnect ${g.who}`);
+      if (g.holdDisconnect) await new Promise<void>((r) => g.disconnects.push(r));
     },
   };
   return { api, calls, g };
@@ -322,6 +329,18 @@ describe('another person in the same tab (code review 2026-11-29)', () => {
     expect(cal.get().events).toEqual([]);
   });
 
+  it('forgetting with the next person already signed in counts them as seen: a recheck fetches nothing more', async () => {
+    const { api, calls, g } = google([ev('mine')]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    g.who = 'bob';
+    g.others = [ev('bobs')];
+    calls.length = 0;
+    cal.forgetPerson();
+    await cal.recheck();
+    expect(calls).toEqual([]);
+  });
+
   it('recheck with the same person changes nothing and fetches nothing', async () => {
     const { api, calls } = google([ev('mine')]);
     const cal = createCalendar(api, today);
@@ -355,6 +374,24 @@ describe('Disconnect calendar waits for every change on its way (code review 202
     expect(calls).toContain('disconnect ann');
     expect(calls.slice(calls.indexOf('disconnect ann') + 1).filter((c) => /^(list|wide|search) /.test(c))).toEqual([]);
     expect(cal.get()).toMatchObject({ note: DISCONNECTED, needsAccess: true, events: null });
+  });
+
+  it('the earlier person’s Disconnect still at the helper when the next signs in leaves the next person’s calendar as it is', async () => {
+    const { api, calls, g } = google([ev('mine')]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    g.holdDisconnect = true;
+    const going = cal.disconnect();
+    await vi.waitFor(() => expect(calls).toContain('disconnect ann'));
+    cal.forgetPerson();
+    g.who = 'bob';
+    g.others = [ev('bobs')];
+    await cal.open();
+    g.letGo();
+    await going;
+    await cal.settled();
+    expect(cal.get()).toMatchObject({ note: null, needsAccess: false });
+    expect(cal.get().events?.map((e) => e.id)).toEqual(['bobs']);
   });
 
   it('the person going while it waits disconnects no one: never the next person’s calendar', async () => {

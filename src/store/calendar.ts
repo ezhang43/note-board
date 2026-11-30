@@ -827,7 +827,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       // The person went meanwhile (signed out, or another signed in): their calendar is forgotten already, and Disconnect
       // now would be the next person's, on every device of theirs (code review 2026-11-30).
       if (who !== era || g.person?.() !== person) return;
+      // simple: a change made while this request to the helper is out isn't waited for (it takes a second or so, and its
+      // answer after here fetches nothing); wait for it too if that is ever seen.
       await g.disconnect!();
+      // The person went while the helper answered: what shows now is the next person's, left as it is (code review 2026-11-30).
+      if (who !== era || g.person?.() !== person) return;
       // As opening the panel afresh does: nothing of the connection's is kept or shown.
       resetSession({ loading: false, note: DISCONNECTED, needsAccess: true }, true);
       era++;
@@ -838,6 +842,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
      */
     forgetPerson() {
       resetSession({ loading: false, note: null, needsAccess: false }, true);
+      // Whoever is signed in now is the one this store holds (nothing yet), so changedPerson doesn't drop it again.
+      cacheFor = api?.person?.();
       era++;
     },
     /** The panel is shown: if another person is signed in since, what it shows is dropped and their week fetched. */

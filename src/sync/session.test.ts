@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The published site's sign-in screen loads only Firebase's sign-in code (job 169); the database code
 // (./database) comes down once someone is signed in. These check what happens while it is on its way.
@@ -83,6 +83,10 @@ async function arrive() {
   await vi.dynamicImportSettled();
   await new Promise((done) => setTimeout(done, 0));
 }
+
+// Listeners a test adds to personChange are removed after it, so none carries over into the next.
+const stops: (() => void)[] = [];
+afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
 beforeEach(() => {
   m.fail = false;
@@ -181,7 +185,7 @@ describe('the calendar belongs to the person signed in (code review, 2026-11-29)
       m.appStore.sidePanel = 'calendar';
       // The calendar store listens (it isn't imported by session.ts, so the sign-in screen doesn't carry it).
       let told = 0;
-      (await import('./personChange')).onPersonChange(() => void told++);
+      stops.push((await import('./personChange')).onPersonChange(() => void told++));
       m.onUser!(signsOut ? null : { uid: 'bob' });
       expect(m.appStore.sidePanel).toBeNull();
       expect(told).toBe(1);

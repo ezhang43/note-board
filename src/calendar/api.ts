@@ -249,6 +249,8 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
       source.disconnect &&
       (async () => {
         // Fetches stop at once; if Disconnect fails the access stays, so they may page on again.
+        // simple: a fetch that starts while this is out, when it then fails, still stops after its first page (the next step
+        // or search fetches again); count only finished Disconnects too if that is ever seen.
         cut++;
         try {
           await source.disconnect!();

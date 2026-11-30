@@ -12,6 +12,9 @@ GOOGLE_CLIENT_ID = "1016497512471-db35rklceu3shb8kouku7bs6hcuj888t.apps.googleus
 FIREBASE_PROJECT_ID = "note-board-a672a"
 # Only the published site (code review 2026-11-20). To try a local build against it, add its address here
 # for that deploy only, e.g. "https://ezhang43.github.io http://localhost:4173", and deploy again after.
+# simple: a browser sends only the origin, so this accepts any page on ezhang43.github.io, not just the Note Board
+# app's path. Acceptable only while nothing else hosted on that origin runs untrusted code; if that changes, give
+# the app its own origin (owner decision "14a", 2026-11-30).
 ALLOWED_ORIGINS = "https://ezhang43.github.io"
 CODE_REDIRECT_URI = "postmessage"
 

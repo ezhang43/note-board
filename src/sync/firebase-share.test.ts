@@ -164,6 +164,7 @@ vi.mock('firebase/firestore', () => {
     },
     getDoc: vi.fn(),
     getDocs: async (ref: string) => ({ docs: fs.kids(ref).map((k) => ({ id: k.split('/').pop(), ref: k })) }),
+    getDocsFromServer: async (ref: string) => ({ docs: fs.kids(ref).map((k) => ({ id: k.split('/').pop(), ref: k })) }),
     orderBy: vi.fn(),
     query: vi.fn(),
     setDoc: vi.fn(),

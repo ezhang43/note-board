@@ -358,16 +358,14 @@ describe('deleting a shared board (G16)', () => {
     fs.docs.set('shared/s1/joins/u2', { key: 'k' });
     fs.docs.set('shared/s1/comments/c1', { text: 'hi' });
     await collabRemote(user).deleteShare('s1');
-    // Comments and joins records first (in batches of at most 400), then the rest in one go.
-    expect(fs.state.commits).toHaveLength(2);
+    // All in one batch (job share-delete-comments): a failure deletes nothing, never just the comments.
+    expect(fs.state.commits).toHaveLength(1);
     expect(fs.state.commits[0].ops.map((o) => `${o.op} ${o.path}`).sort()).toEqual([
+      'delete shared/s1',
       'delete shared/s1/comments/c1',
       'delete shared/s1/joins/u1',
       'delete shared/s1/joins/u2',
       'delete shared/s1/joins/u3',
-    ]);
-    expect(fs.state.commits[1].ops.map((o) => `${o.op} ${o.path}`).sort()).toEqual([
-      'delete shared/s1',
       'delete shared/s1/members/u1',
       'delete shared/s1/members/u2',
       'delete shared/s1/members/u3',

@@ -93,7 +93,10 @@ export function MonthGrid({
   // Escape dismisses the hover preview without closing the Calendar panel.
   useEscapeLayer(hovered !== null, (e) => {
     // Typing in a text field or the calendar search: that Escape is theirs (the search closes, a field leaves).
-    if (isTextField(e.target) || (e.target instanceof Element && e.target.closest('.cal-search'))) return false;
+    if (isTextField(e.target) || (e.target instanceof Element && e.target.closest('.cal-search'))) {
+      clearHover();
+      return false;
+    }
     clearHover();
     return true;
   });

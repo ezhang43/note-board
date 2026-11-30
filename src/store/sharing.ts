@@ -75,7 +75,8 @@ const RETRY_MS = 5000;
  * Upload lifecycle of a share:
  * - `idle`: no request in flight (`failed` stays true after a refused save until a later save succeeds).
  * - `uploading`: a save is in flight (`again` queues one follow-up save; `failed` keeps any prior refused banner until this save settles).
- * - `deleting`: the owner is deleting the share; nothing more is scheduled or sent (`inFlight` tracks an upload started before deleteShare so a failed delete restores `uploading`).
+ * - `deleting`: the owner is deleting the share; nothing more is scheduled or sent (`inFlight` tracks an upload started before deleteShare so a failed delete restores `uploading`;
+ *   `again` remembers a save is owed, from a change made or waiting, or an upload that failed, so a failed delete sends it then).
  */
 type UploadState =
   | { kind: 'idle'; failed: boolean }
@@ -313,7 +314,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
     opts.onSaveState?.(
       all.some((s) => s.upload.kind !== 'deleting' && s.upload.failed)
         ? 'failed'
-        : all.some((s) => s.timer || s.upload.kind === 'uploading')
+        : all.some((s) => s.timer || s.upload.kind === 'uploading' || (s.upload.kind === 'deleting' && s.upload.again))
           ? 'saving'
           : 'saved',
     );
@@ -326,7 +327,12 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
   }
 
   function schedule(s: Share) {
-    if (s.upload.kind === 'deleting' || stopped) return;
+    if (stopped) return;
+    // Owed until the delete answers: sent then if it fails (weekly review 2026-11-29, item 8).
+    if (s.upload.kind === 'deleting') {
+      s.upload.again = true;
+      return report();
+    }
     if (s.timer) clearTimeout(s.timer);
     s.timer = setTimeout(() => upload(s), SYNC_DELAY);
     report();
@@ -367,7 +373,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       .then(
         (after) => {
           const again = s.upload.kind === 'uploading' && s.upload.again;
-          s.upload = s.upload.kind === 'deleting' ? { kind: 'deleting', inFlight: false, again: false, failed: false } : { kind: 'idle', failed: false };
+          s.upload = s.upload.kind === 'deleting' ? { kind: 'deleting', inFlight: false, again: s.upload.again, failed: false } : { kind: 'idle', failed: false };
           const got = readShare(after.data);
           if (got && after.rev > s.baseRev && shares.has(s.id)) {
             const boards = safeBoards(s, got.boards, root);
@@ -393,7 +399,8 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
           // connection: it tries again quietly.
           // (Firestore's failed-precondition and resource-exhausted can pass: saves clashing, a rate limit.)
           const failed = e?.code === 'permission-denied' || e?.code === 'invalid-argument';
-          s.upload = deleting ? { kind: 'deleting', inFlight: false, again: false, failed } : { kind: 'idle', failed };
+          // While deleting, a retry (no connection) or a change made meanwhile is owed if the delete fails.
+          s.upload = s.upload.kind === 'deleting' ? { kind: 'deleting', inFlight: false, again: s.upload.again || !failed, failed } : { kind: 'idle', failed };
           // A change made while this one was on its way is a new version: it is tried once.
           if (!deleting && failed && again && !s.timer && shares.has(s.id)) schedule(s);
           if (!deleting && !failed && !s.timer && shares.has(s.id)) s.timer = setTimeout(() => upload(s), RETRY_MS);
@@ -811,7 +818,8 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       s.upload = {
         kind: 'deleting',
         inFlight: s.upload.kind === 'uploading' || (s.upload.kind === 'deleting' && s.upload.inFlight),
-        again: s.upload.kind !== 'idle' && s.upload.again,
+        // A change still waiting for its timer is owed too.
+        again: (s.upload.kind !== 'idle' && s.upload.again) || !!s.timer,
         failed: s.upload.failed,
       };
       if (s.timer) clearTimeout(s.timer);
@@ -820,9 +828,13 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
         await backend.deleteShare(id);
       } catch (e) {
         if (s.upload.kind === 'deleting') {
+          const owed = s.upload.again;
           s.upload = s.upload.inFlight
-            ? { kind: 'uploading', again: s.upload.again, failed: s.upload.failed }
+            ? { kind: 'uploading', again: owed, failed: s.upload.failed }
             : { kind: 'idle', failed: s.upload.failed };
+          // Not sent while the delete was on its way: sent now, so it never shows as Saved unsent.
+          // (One still on its way sends it when it lands, as `again`.)
+          if (owed && s.upload.kind === 'idle' && shares.has(s.id)) schedule(s);
         }
         report();
         throw e;

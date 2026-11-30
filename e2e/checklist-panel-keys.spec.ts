@@ -163,3 +163,60 @@ test("dragging in the panel over blank panel space never drops into the board un
     "third",
   ]);
 });
+
+// Weekly code review, 2026-11-29 (focus after steps, and Escape on the Main checklist board).
+
+test("with the Main checklist board open, Backspace on an empty item in the panel keeps the cursor in the panel", async ({
+  page,
+}) => {
+  await openWith(page, ["zebra first", "yak second"]);
+  await openMainBoard(page);
+  const onBoard = page.locator(".canvas [data-card-id]").first();
+  await items(panel(page)).last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(items(panel(page))).toHaveCount(3);
+  await page.keyboard.press("Backspace");
+  await expect(items(panel(page))).toHaveCount(2);
+  await expect(items(panel(page)).nth(1)).toBeFocused();
+  await page.keyboard.type("!");
+  expect(await texts(panel(page))).toEqual(["zebra first", "yak second!"]);
+  expect(await texts(onBoard)).toEqual(["zebra first", "yak second!"]);
+});
+
+test("with the Main checklist board open, Ctrl+Z on a new item in the panel keeps the cursor in the panel", async ({
+  page,
+}) => {
+  await openWith(page, ["zebra first", "yak second"]);
+  await openMainBoard(page);
+  await items(panel(page)).last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(items(panel(page))).toHaveCount(3);
+  await page.keyboard.press("Control+z");
+  await expect(items(panel(page))).toHaveCount(2);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => !!document.activeElement?.closest(".checklist-panel"),
+      ),
+    )
+    .toBe(true);
+});
+
+test("on the Main checklist board, Escape drops the items selected in its list before it closes the panel", async ({
+  page,
+}) => {
+  await openWith(page, ["zebra first", "yak second", "third"]);
+  await openMainBoard(page);
+  const onBoard = page.locator(".canvas [data-card-id]").first();
+  await items(onBoard).first().click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+a");
+  await expect(onBoard.locator(".todo-item.picked")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(onBoard.locator(".todo-item.picked")).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+});

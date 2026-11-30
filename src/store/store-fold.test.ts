@@ -135,17 +135,10 @@ describe('folding a checklist item', () => {
     s.tabSelectedItems(false);
     expect(s.getState().ui.itemSel?.ids).toEqual([aId, a1Id, bId]);
 
-    // Shift+Tab (outdent) on [a, a1, b] -> `a` returns to depth 0 and folds again, dropping hidden `a1`.
+    // Shift+Tab (outdent) on [a, a1, b] -> `a` returns to depth 0 and its old fold is dropped (weekly review 2026-11-29), so `a1` stays shown.
     s.tabSelectedItems(true);
-    expect(s.getState().ui.itemSel?.ids).toEqual([aId, bId]);
-
-    // Indent again, then select [a, a1] with anchor on `a1`, then Shift+Tab -> hidden `a1` is dropped and anchor moves to `a`.
-    s.tabSelectedItems(false);
-    s.selectItemRange(cardId, a1Id, aId);
-    expect(s.getState().ui.itemSel?.anchor).toBe(a1Id);
-    s.tabSelectedItems(true);
-    expect(s.getState().ui.itemSel?.ids).toEqual([aId]);
-    expect(s.getState().ui.itemSel?.anchor).toBe(aId);
+    expect(s.getState().ui.itemSel?.ids).toEqual([aId, a1Id, bId]);
+    expect(list().items[0].folded).toBeUndefined();
   });
 
   it('dropItems updates kept multi-selection using post-move depth when a 1-sub-item folded parent crosses depth 0 <-> depth 1', () => {
@@ -167,10 +160,10 @@ describe('folding a checklist item', () => {
     s.dropItems();
     expect(s.getState().ui.itemSel?.ids).toEqual([aId, a1Id, bId]);
 
-    // Now drag `a` (depth 1, open with saved folded: true) + `a1` + `b` back to depth 0 (after `c`) -> `a` folds, hiding `a1`.
+    // Now drag `a` (depth 1, open with saved folded: true) + `a1` + `b` back to depth 0 (after `c`) -> its old fold is dropped (weekly review 2026-11-29), so `a1` stays shown.
     s.startItemDrag(cardId, aId, { x: 0, y: 0 });
     s.moveItemDrag({ x: 0, y: 80 }, { cardId, drop: { mode: 'after', targetId: cId }, markId: cId, markMode: 'after' });
     s.dropItems();
-    expect(s.getState().ui.itemSel?.ids).toEqual([aId, bId]);
+    expect(s.getState().ui.itemSel?.ids).toEqual([aId, a1Id, bId]);
   });
 });

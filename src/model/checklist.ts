@@ -126,6 +126,15 @@ function unfold(item: TodoItem) {
   delete item.folded;
 }
 
+/**
+ * An item that reaches the top level from a nested spot with fewer than 2 sub-items loses its saved fold: a nested item
+ * with one sub-item shows open and keeps a fold as saved (see `isFolded`), but a top-level one can fold with 1, so the
+ * old fold would suddenly hide its only sub-item (weekly review 2026-11-29). In place.
+ */
+function dropUnfoldableFold(item: TodoItem) {
+  if (item.children.length < 2) delete item.folded;
+}
+
 /** The same items with a fold dropped from every item left with no sub-items; the same array when there is none. */
 function dropFoldsIn(items: TodoItem[]): TodoItem[] {
   let changed = false;
@@ -285,6 +294,7 @@ function outdentIn(items: TodoItem[], id: string): boolean {
   const parentLoc = findItem(items, loc.parent.id)!;
   loc.list.splice(loc.index, 1);
   parentLoc.list.splice(parentLoc.index + 1, 0, loc.item);
+  if (!parentLoc.parent) dropUnfoldableFold(loc.item); // reached the top level
   // Leaving its parent counts as deleting it there (owner request 2026-11-22): a parent whose sub-items are now all ticked ticks again.
   if (!loc.item.done) tickCompleteParents(items, [loc.parent.id]);
   return true;
@@ -332,6 +342,7 @@ export function mergeNextItem(items: TodoItem[], id: string): { items: TodoItem[
   if (cur.estimate === undefined && below.item.estimate !== undefined) cur.estimate = below.item.estimate;
   // Ticked only if both were (job 200: they can now be side by side), and never open under a ticked item (job 183).
   if (!below.item.done) untick(cur);
+  if (!below.parent) below.item.children.forEach(dropUnfoldableFold); // promoted to the top level
   below.list.splice(below.index, 1, ...below.item.children);
   for (const it of [cur, ...below.item.children]) reopenAbove(next, it);
   return { items: next, caret };
@@ -370,6 +381,7 @@ function removeItemInPlace(items: TodoItem[], id: string, keepChildren = true): 
   const loc = findItem(items, id);
   if (!loc) return null;
   const promote = keepChildren && isBlank(loc.item) && anyText(loc.item.children);
+  if (promote && !loc.parent) loc.item.children.forEach(dropUnfoldableFold); // promoted to the top level
   loc.list.splice(loc.index, 1, ...(promote ? loc.item.children : []));
   return loc.item.done ? null : (loc.parent?.id ?? null);
 }
@@ -742,11 +754,17 @@ export type ItemDestination = { cardId: string; drop: ItemDrop } | { newList: { 
 export function moveItems(board: Board, fromCardId: string, rootIds: string[], to: ItemDestination): Board {
   const src = board.cards[fromCardId];
   if (!src || src.kind !== 'todo') return board;
+  const nested = new Set(rootIds.filter((id) => (findItem(src.items, id)?.depth ?? 0) >= 1));
   const { rest, moving } = extractItems(src.items, rootIds);
   if (!moving.length) return board;
+  // Items that were nested and land at the top level lose a fold their one sub-item can no longer carry (see `dropUnfoldableFold`).
+  const settle = (list: TodoItem[]): TodoItem[] => {
+    list.forEach((it) => nested.has(it.id) && dropUnfoldableFold(it));
+    return list;
+  };
   if ('cardId' in to && to.cardId === fromCardId) {
     const items = insertItems(rest, to.drop, moving);
-    return items ? editItems(board, fromCardId, () => items) : board;
+    return items ? editItems(board, fromCardId, () => settle(items)) : board;
   }
   const leftBehind = (b: Board) => (rest.length ? editItems(b, fromCardId, () => rest) : deleteCard(b, fromCardId));
 
@@ -757,7 +775,7 @@ export function moveItems(board: Board, fromCardId: string, rootIds: string[], t
     // A list in a column has no width of its own (the column sets it), so then, and into a column, the default.
     // simple: the default stands in for a column's width; upgrade if the owner wants that carried over too.
     const w = columnId || !board.order.includes(fromCardId) ? null : src.w;
-    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: '', items: moving, completedOpen: true };
+    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: '', items: settle(moving), completedOpen: true };
     // Into a column: at its end (addCard opens a collapsed column, as dropping a card into one does).
     const place = columnId ? { type: 'column' as const, columnId, index: Infinity } : { type: 'loose' as const, x, y };
     return addCard(leftBehind(board), card, place);
@@ -767,7 +785,7 @@ export function moveItems(board: Board, fromCardId: string, rootIds: string[], t
   if (!dst || dst.kind !== 'todo') return board;
   const items = insertItems(dst.items, to.drop, moving);
   if (!items) return board;
-  return leftBehind(editItems(board, to.cardId, () => items));
+  return leftBehind(editItems(board, to.cardId, () => settle(items)));
 }
 
 /**

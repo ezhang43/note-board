@@ -289,3 +289,23 @@ test.describe('on a phone', () => {
     await expect.poll(() => names(page)).toEqual(['General notes', 'Top']);
   });
 });
+
+// Weekly code review, 2026-11-29: a note moved by React while the cursor is in it (undo of a move, or an order synced from another device).
+for (const typingIn of [0, 1, 2]) {
+  test(`undoing a move keeps the cursor in the note being typed in (note ${typingIn}), so the next typing is not lost`, async ({ page }) => {
+    await threeNotes(page);
+    await drag(page, 0, 2);
+    expect(await names(page)).toEqual(['B', 'A', 'C']);
+    const target = note(page, typingIn);
+    await target.locator('.rich').click();
+    await page.keyboard.press('End');
+    const name = (await names(page))[typingIn];
+    await page.keyboard.press('Control+z'); // the move goes back: the notes change place under the cursor
+    expect(await names(page)).toEqual(['C', 'B', 'A']);
+    const now = sections(page).filter({ has: page.locator('.jn-name', { hasText: new RegExp(`^${name}$`) }) });
+    await expect(now.locator('.rich')).toBeFocused();
+    await page.keyboard.type('Z');
+    await expect(now.locator('.rich')).toHaveText(/Z$/);
+    expect(await names(page)).toEqual(['C', 'B', 'A']); // the typing did not undo the board's last step instead
+  });
+}

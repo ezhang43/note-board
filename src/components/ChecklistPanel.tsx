@@ -36,7 +36,8 @@ export function ChecklistPanel() {
       if (isTextField(e.target)) return false;
       // Items selected in it: this Escape drops the selection (as on the board); the next one closes the panel.
       const sel = appStore.getState().ui.itemSel;
-      if (sel && storeOfCard(sel.cardId) !== appStore) return false;
+      // On the Main checklist board its list is the board's own, so its selection is in the board's store: it counts too.
+      if (sel && (storeOfCard(sel.cardId) !== appStore || sel.cardId === card?.id)) return false;
       // With a panel open on the right, Escape outside the Checklist closes that one instead (owner request, 2026-11-12).
       const inChecklist = e.target instanceof Element && e.target.closest('.checklist-panel') !== null;
       const { sidePanel, historyOpen } = appStore.getState().ui;

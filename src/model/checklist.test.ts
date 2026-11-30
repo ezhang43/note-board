@@ -858,3 +858,68 @@ describe('the day an item was ticked (job saved-estimate-doneon)', () => {
     expect('estimate' in split[1]).toBe(false);
   });
 });
+
+describe('a nested fold saved on a one-sub-item parent moved to the top level (weekly review 2026-11-29)', () => {
+  // top-level parents with 1 sub-item can fold, nested ones need 2, so the saved fold would suddenly hide the sub-item.
+  const nestedFolded = (): TodoItem[] => [item('a', [{ ...item('p', [item('p1')]), folded: true }, item('q')])];
+
+  it('Shift+Tab drops the fold when the item reaches the top level with one sub-item', () => {
+    const out = C.outdentItem(nestedFolded(), 'p')!;
+    expect(out[1].id).toBe('p');
+    expect(C.isFolded(out[1], 0)).toBe(false);
+    expect('folded' in out[1]).toBe(false);
+    expect(C.shownIds(out)).toContain('p1');
+  });
+
+  it('Shift+Tab with several selected does the same', () => {
+    const out = C.outdentItems(nestedFolded(), ['p'])!;
+    expect('folded' in out.find((i) => i.id === 'p')!).toBe(false);
+  });
+
+  it('keeps the fold when it has 2 or more sub-items, and when it stays nested', () => {
+    const two: TodoItem[] = [item('a', [{ ...item('p', [item('p1'), item('p2')]), folded: true }])];
+    expect(C.outdentItem(two, 'p')![1].folded).toBe(true);
+    const deeper: TodoItem[] = [item('a', [item('m', [{ ...item('p', [item('p1')]), folded: true }])])];
+    expect(C.outdentItem(deeper, 'p')![0].children[1].folded).toBe(true);
+  });
+
+  it('a top-level one-sub-item fold that was always top level is kept when it moves', () => {
+    const top: TodoItem[] = [{ ...item('p', [item('p1')]), folded: true }, item('b')];
+    const b = B.addCard(B.createBoard(), { ...(createCard('todo', 'L1') as TodoCard), items: top }, { type: 'loose', x: 0, y: 0 });
+    const out = C.moveItems(b, 'L1', ['p'], { cardId: 'L1', drop: { mode: 'after', targetId: 'b' } });
+    expect((out.cards.L1 as TodoCard).items[1].folded).toBe(true);
+  });
+
+  it('dragging it out to the top level, or to a new list, drops the fold', () => {
+    let b = B.addCard(B.createBoard(), { ...(createCard('todo', 'L1') as TodoCard), items: nestedFolded() }, { type: 'loose', x: 0, y: 0 });
+    const out = C.moveItems(b, 'L1', ['p'], { cardId: 'L1', drop: { mode: 'after', targetId: 'a' } });
+    expect('folded' in (out.cards.L1 as TodoCard).items[1]).toBe(false);
+    b = C.moveItems(b, 'L1', ['p'], { newList: { id: 'N', x: 800, y: 40 } });
+    expect('folded' in (b.cards.N as TodoCard).items[0]).toBe(false);
+  });
+});
+
+describe('children promoted to the top level lose a fold their one sub-item cannot carry (weekly review 2026-11-29)', () => {
+  const stale = (id: string, kid: string): TodoItem => ({ ...item(id, [item(kid)]), folded: true });
+
+  it('deleting a blank top-level item whose sub-items move up', () => {
+    const blank: TodoItem = { ...item('x', [stale('p', 'p1')]), text: '' };
+    // p has text, so it is promoted with x gone; an open item is needed so the delete is allowed
+    const out = C.removeEmptyItem([item('a'), blank], 'x')!;
+    const p = out.items.find((i) => i.id === 'p')!;
+    expect(p.folded).toBeUndefined();
+    expect(C.shownIds(out.items)).toContain('p1');
+  });
+
+  it('Delete at the end of an item pulling up a top-level item whose sub-items move up', () => {
+    const out = C.mergeNextItem([item('a'), item('b', [stale('p', 'p1')])], 'a')!;
+    const p = out.items.find((i) => i.id === 'p')!;
+    expect(p.folded).toBeUndefined();
+    expect(C.shownIds(out.items)).toContain('p1');
+  });
+
+  it('a sub-item list that stays nested keeps its saved fold', () => {
+    const out = C.mergeNextItem([item('a', [item('b', [stale('p', 'p1')])])], 'a')!;
+    expect(out.items[0].children[0].folded).toBe(true);
+  });
+});

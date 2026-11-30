@@ -4,6 +4,7 @@ import { cellLines, cellTime, dayLabel, eventsOnDay, monthCellLimit, monthGrid, 
 import { hoverPreviewPosition, whenLabel } from '../../model/eventCard';
 import { calendar, useCalendar } from '../../store/calendar';
 import { useEscapeLayer } from '../escapeLayer';
+import { isTextField } from '../textField';
 import { answerLook, answerSaid, type OnDrag } from './shared';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -90,7 +91,12 @@ export function MonthGrid({
   }, [hovered, clearHover]);
 
   // Escape dismisses the hover preview without closing the Calendar panel.
-  useEscapeLayer(hovered !== null, () => {
+  useEscapeLayer(hovered !== null, (e) => {
+    // Typing in a text field or the calendar search: that Escape is theirs (the search closes, a field leaves).
+    if (isTextField(e.target) || (e.target instanceof Element && e.target.closest('.cal-search'))) {
+      clearHover();
+      return false;
+    }
     clearHover();
     return true;
   });

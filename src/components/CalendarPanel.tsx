@@ -80,6 +80,8 @@ export function CalendarPanel() {
     setOverlay((o) => (o?.kind === 'card' ? null : o));
   }, [s.jump]);
 
+  // A form or card closes only itself: its answer from Google can come after another overlay has taken its place.
+  const closeIt = () => setOverlay((o) => (o === overlay ? null : o));
   const edit = (event: CalEvent, opener: HTMLElement) => {
     setOverlay({ kind: 'form', event, draft: draftFor(event), opener });
   };
@@ -96,6 +98,8 @@ export function CalendarPanel() {
   const drag: OnDrag = (down, event) => {
     // Not while its last change is still on its way to Google (a press still opens its card).
     if (s.sending.includes(event.id)) return;
+    // Nor while the open form or card waits for Google (an All events change): it stays to show the answer.
+    if (document.querySelector('.side-panel .cal-card[data-busy]')) return;
     const opener = down.currentTarget;
     beginEventDrag(down, (from, to) => {
       const draft = dragDraft(event, from, to);
@@ -202,13 +206,13 @@ export function CalendarPanel() {
           event={openEvent}
           sending={s.sending.includes(openEvent.id)}
           opener={overlay.opener}
-          onClose={() => setOverlay(null)}
+          onClose={closeIt}
           onEdit={() => edit(openEvent, overlay.opener)}
         />
       )}
-      {overlay?.kind === 'form' && <EventForm event={overlay.event} start={overlay.draft} opener={overlay.opener} onClose={() => setOverlay(null)} />}
+      {overlay?.kind === 'form' && <EventForm event={overlay.event} start={overlay.draft} opener={overlay.opener} onClose={closeIt} />}
       {overlay?.kind === 'move' && (
-        <MoveAsk key={overlay.event.id} event={overlay.event} from={overlay.from} to={overlay.to} opener={overlay.opener} onClose={() => setOverlay(null)} />
+        <MoveAsk key={overlay.event.id} event={overlay.event} from={overlay.from} to={overlay.to} opener={overlay.opener} onClose={closeIt} />
       )}
     </div>
   );

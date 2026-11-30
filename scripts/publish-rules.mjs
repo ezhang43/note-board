@@ -11,6 +11,8 @@ const RISKY = [
   /^src\/store\/gestureBusy\.ts$/,
   /^src\/store\/versions\.ts$/,
   /^src\/store\/actions\/boards\.ts$/,
+  // Hidden-board panels: deleting habits, Journal notes and weights, undo/redo on those boards, creating them, and undo across boards.
+  /^src\/store\/actions\/(journal|habits|checklistPanel|completedPanel|weight)\.ts$/,
   /^src\/model\/persist\.ts$/,
   /^src\/model\/history\.ts$/,
   /^src\/model\/versions\.ts$/,

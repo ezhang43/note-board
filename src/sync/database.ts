@@ -26,6 +26,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type DocumentReference,
   type DocumentSnapshot,
   type QuerySnapshot,
   type Transaction,
@@ -291,6 +292,23 @@ export function collabRemote(user: User): CollabBackend {
     if (Object.keys(next).length) tx.set(linksRef(id), next, { merge: true });
     if (now.old && 'edit' in next) tx.update(shareRef(id), { link: null });
   }
+  /** Turns all three links off, in one transaction (old copies stop working for good). */
+  function linksOff(id: string) {
+    return runTransaction(db, async (tx) => {
+      const now = await readLinks(tx, id);
+      // Before roles are in use no comment or view field is added (that would shut out the app from before roles).
+      tx.set(linksRef(id), now.links.roles ? { edit: null, comment: null, view: null } : { edit: null }, { merge: true });
+      if (now.old) tx.update(shareRef(id), { link: null });
+    });
+  }
+  /** Deletes `refs`, a batch at a time (a batch takes at most 500 writes). */
+  async function deleteInBatches(refs: DocumentReference[]) {
+    for (let i = 0; i < refs.length; i += 400) {
+      const some = writeBatch(db);
+      refs.slice(i, i + 400).forEach((ref) => some.delete(ref));
+      await some.commit();
+    }
+  }
   return {
     me,
     watchMyShares(onChange, onError) {
@@ -472,14 +490,7 @@ export function collabRemote(user: User): CollabBackend {
         if (now.old && next.edit) tx.update(shareRef(id), { link: null });
       });
     },
-    linksOff(id) {
-      return runTransaction(db, async (tx) => {
-        const now = await readLinks(tx, id);
-        // Before roles are in use no comment or view field is added (that would shut out the app from before roles).
-        tx.set(linksRef(id), now.links.roles ? { edit: null, comment: null, view: null } : { edit: null }, { merge: true });
-        if (now.old) tx.update(shareRef(id), { link: null });
-      });
-    },
+    linksOff,
     setRole(id, uid, role, keys) {
       return runTransaction(db, async (tx) => {
         const now = await readLinks(tx, id);
@@ -497,20 +508,39 @@ export function collabRemote(user: User): CollabBackend {
     },
     async deleteShare(id) {
       // Its member, joins and links records go with it (security review fix), so if its id were ever
-      // used again they wouldn't let anyone into the new one; so do its comments. Comments and joins
-      // records first, a batch at a time (a batch takes at most 500 writes); then the rest in one go.
-      const [members, comments] = await Promise.all([getDocs(collection(db, 'shared', id, 'members')), getDocs(collection(db, 'shared', id, 'comments'))]);
-      const first = [...comments.docs.map((c) => c.ref), ...members.docs.map((m) => joinRef(id, m.id))];
-      for (let i = 0; i < first.length; i += 400) {
-        const some = writeBatch(db);
-        first.slice(i, i + 400).forEach((ref) => some.delete(ref));
-        await some.commit();
+      // used again they wouldn't let anyone into the new one; so do its comments. The rules let the
+      // owner delete comments, joins and others' member records only while the share is there (or
+      // goes in the same write), so the share can't go first. So that a delete failing part-way
+      // (offline, refused, the tab closed) never leaves a share still open to the people on it with
+      // its comments gone (job share-delete-comments, owner OK 2026-11-30):
+      // - All of it in one batch when it fits (at most 500 writes): all or nothing.
+      // - Otherwise (hundreds of comments or people) it is closed first: every link off, then everyone
+      //   else taken off it, and only then do its comments go, the rest last. Failing part-way leaves
+      //   it seen by its owner alone, and Stop sharing again finishes it.
+      // simple: in that big case the others see "no longer shared with you" rather than "was deleted
+      // by the person who shared it". Upgrade (a "closing" mark on the share, a rules change) if
+      // shares that big become common.
+      // The lists are read from the server (code review): without a connection it fails at once
+      // ("couldn't be deleted"), rather than deleting from an out-of-date offline copy that would
+      // leave comments behind that nobody can delete once the share is gone.
+      // simple: someone joining or commenting in the moment between the read and the delete is left
+      // behind (unreadable once the share is gone); the big case reads again once closed.
+      const read = (kind: 'members' | 'comments') => getDocsFromServer(collection(db, 'shared', id, kind)).then((s) => s.docs);
+      const othersOf = (members: { id: string; ref: DocumentReference }[]) => members.filter((m) => m.id !== me.uid).flatMap((m) => [m.ref, joinRef(id, m.id)]);
+      const rest = [memberRef(id, me.uid), joinRef(id, me.uid), linksRef(id), shareRef(id)];
+      const [members, comments] = await Promise.all([read('members'), read('comments')]);
+      const all = [...comments.map((c) => c.ref), ...othersOf(members), ...rest];
+      if (all.length <= 500) {
+        const batch = writeBatch(db);
+        all.forEach((ref) => batch.delete(ref));
+        await batch.commit();
+      } else {
+        // Each list read again once nobody new can join, then once nobody else can comment (code review).
+        await linksOff(id);
+        await deleteInBatches(othersOf(await read('members')));
+        await deleteInBatches((await read('comments')).map((c) => c.ref));
+        await deleteInBatches(rest);
       }
-      const batch = writeBatch(db);
-      for (const m of members.docs) batch.delete(m.ref);
-      batch.delete(linksRef(id));
-      batch.delete(shareRef(id));
-      await batch.commit();
       await deleteDoc(mineRef(id)).catch(() => {});
     },
     watchComments(id, onChange, onError) {

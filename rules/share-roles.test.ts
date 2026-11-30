@@ -368,21 +368,48 @@ describe('removing someone changes every link that is on', () => {
 });
 
 describe('deleting a shared board takes its links, joins and comments', () => {
-  it('as deleteShare does now: comments and joins records first, then the rest in one batch', async () => {
+  const comment = (author: string) => ({ card: 'c_1', text: 'hi', author, name: 'C', photo: null, at: 1, resolved: false });
+
+  it('as deleteShare does now: all of it (comments, joins, people, links, the share) in one batch', async () => {
     await seedShare({ bob: 'edit', carol: 'comment' });
-    await seed({ 'shared/s1/joins/bob': { key: EDIT }, 'shared/s1/comments/c1': { card: 'c_1', text: 'hi', author: 'carol', name: 'C', photo: null, at: 1, resolved: false } });
+    const more: Record<string, object> = { 'shared/s1/joins/bob': { key: EDIT } };
+    for (let i = 0; i < 40; i++) more[`shared/s1/comments/c${i}`] = comment(i % 2 ? 'carol' : 'bob');
+    await seed(more);
     const db = as('alice');
     const members = await getDocs(collection(db, 'shared/s1/members'));
     const comments = await getDocs(collection(db, 'shared/s1/comments'));
-    const first = writeBatch(db);
-    comments.docs.forEach((c) => first.delete(c.ref));
-    members.docs.forEach((m) => first.delete(doc(db, `shared/s1/joins/${m.id}`)));
-    await assertSucceeds(first.commit());
     const b = writeBatch(db);
-    members.docs.forEach((m) => b.delete(m.ref));
+    comments.docs.forEach((c) => b.delete(c.ref));
+    members.docs.forEach((m) => (b.delete(doc(db, `shared/s1/joins/${m.id}`)), b.delete(m.ref)));
     b.delete(doc(db, LINKS));
     b.delete(doc(db, 'shared/s1'));
     await assertSucceeds(b.commit());
+  });
+
+  it('as deleteShare does for a share too big for one batch: links off, the others off, then comments, then the rest', async () => {
+    await seedShare({ bob: 'edit', carol: 'comment' }, { edit: EDIT, comment: COMMENT, view: null });
+    await seed({ 'shared/s1/joins/bob': { key: EDIT }, 'shared/s1/comments/c1': comment('carol') });
+    const db = as('alice');
+    await assertSucceeds(
+      runTransaction(db, async (tx) => {
+        await tx.get(doc(db, 'shared/s1'));
+        await tx.get(doc(db, LINKS));
+        tx.set(doc(db, LINKS), { edit: null, comment: null, view: null }, { merge: true });
+      }),
+    );
+    const others = writeBatch(db);
+    for (const uid of ['bob', 'carol']) others.delete(doc(db, `shared/s1/members/${uid}`)), others.delete(doc(db, `shared/s1/joins/${uid}`));
+    await assertSucceeds(others.commit());
+    await assertFails(getDocs(collection(as('carol'), 'shared/s1/comments')));
+    await assertSucceeds(deleteDoc(doc(db, 'shared/s1/comments/c1')));
+    const rest = writeBatch(db);
+    for (const p of ['shared/s1/members/alice', 'shared/s1/joins/alice', LINKS, 'shared/s1']) rest.delete(doc(db, p));
+    await assertSucceeds(rest.commit());
+  });
+
+  it('with a link still on, the others can’t be taken off without it changing (so the links go off first)', async () => {
+    await seedShare({ bob: 'edit' });
+    await assertFails(deleteDoc(doc(as('alice'), 'shared/s1/members/bob')));
   });
 
   it('nobody else can delete its links', async () => {

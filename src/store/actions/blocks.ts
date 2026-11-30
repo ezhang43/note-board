@@ -216,6 +216,10 @@ export function blockActions(ctx: StoreContext) {
     /** Opens or closes the side panel (owner request: focus timer); it takes the place of Version history. A Completed panel opened again starts its unticks afresh. */
     toggleSidePanel: (panel: SidePanelKind) =>
       updateUi(ctx.state.ui.sidePanel === panel ? { sidePanel: null, completedSteps: null } : { sidePanel: panel, historyOpen: false, preview: null, completedSteps: null }),
+    /** Closes `panel` if it is the side panel open (the calendar on a sign-out); any other stays. */
+    closeSidePanel: (panel: SidePanelKind) => {
+      if (ctx.state.ui.sidePanel === panel) updateUi({ sidePanel: null, completedSteps: null });
+    },
     /** The Completed panel's × and Escape. */
     closeCompleted: () => {
       if (ctx.state.ui.sidePanel === 'completed') updateUi({ sidePanel: null, completedSteps: null });

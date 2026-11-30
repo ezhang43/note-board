@@ -64,6 +64,8 @@ export function CalendarPanel() {
   const reveal = useRef(false);
   const today = dayKey(new Date());
   const unit = s.view === 'week' ? 'week' : 'month';
+  // Shown, however it was opened: if another person signed in since it last fetched, the earlier one's calendar goes (code review 2026-11-29).
+  useEffect(() => void calendar.recheck(), []);
   // The list it was opened from changed (another week or month, by keyboard too): the overlay goes with it.
   useLayoutEffect(() => {
     if (overlay && !overlay.opener.isConnected) setOverlay(null);

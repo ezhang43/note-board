@@ -30,6 +30,8 @@ export class CalendarApiError extends Error {
 
 export const SERIES_FAILED = 'Only this event changed: the rest of the series didn’t reach Google Calendar. Try again later.';
 export const UNDO_PART = 'Only the series was put back: this event’s own change didn’t reach Google Calendar.';
+/** A call refused because the person signed in changed, or the calendar was disconnected, since it began (never shown, never retried). */
+export const GONE = 'Stopped: the person signed in changed, or the calendar was disconnected';
 
 /**
  * Whether a Ctrl+Z or Ctrl+Y that failed is kept to try again (owner decision 2026-11-17, "Keep step, retry"): yes when
@@ -38,7 +40,7 @@ export const UNDO_PART = 'Only the series was put back: this event’s own chang
  * only half put back (UNDO_PART, SERIES_FAILED), as Google is left mixed.
  */
 export function canRetry(err: unknown): boolean {
-  if (err instanceof Error && (err.message === UNDO_PART || err.message === SERIES_FAILED)) return false;
+  if (err instanceof Error && (err.message === UNDO_PART || err.message === SERIES_FAILED || err.message === GONE)) return false;
   if (!(err instanceof CalendarApiError)) return true;
   // Google sends some rate limits as a 403 with one of these reasons, to be handled like a 429 (the Calendar API's
   // error guide; owner decision 2026-11-17). Its other 403s ("forbiddenForNonOrganizer", "quotaExceeded"...) are refusals.
@@ -195,8 +197,9 @@ const midnight = (key: DayKey) => {
 /** The person's primary calendar through the Calendar API. */
 export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url, init) => fetch(url, init)): CalendarApi {
   const events = `${source.base}/calendars/primary/events`;
-  async function call(url: string, init: RequestInit = {}) {
+  async function call(url: string, init: RequestInit = {}, gotAccess?: () => void) {
     const token = await source.token();
+    gotAccess?.();
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (init.body) headers['Content-Type'] = 'application/json';
     const res = await fetchFn(url, { ...init, headers });
@@ -208,17 +211,31 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
   const ok = async (res: Response) => {
     if (!res.ok) throw new CalendarApiError(res.status, res.status === 403 ? await errorReason(res) : undefined);
   };
-  const fetchPage = async (q: URLSearchParams) => {
-    const res = await call(`${events}?${q}`);
-    await ok(res);
-    return (await res.json()) as { items?: unknown; nextPageToken?: unknown };
+  // Goes up on Disconnect calendar: a fetch of several pages started before then asks for no more of them.
+  let cut = 0;
+  /**
+   * One listing's pages (code review 2026-11-29): a page after the first is asked for only while the same person is signed in
+   * and the calendar wasn't disconnected meanwhile, since asking for it would need access, which may open Google's window unasked.
+   */
+  const pager = () => {
+    // Not known yet (Google's sign-in code still loading): it is once the first page's access has come, read then.
+    let who = source.person?.();
+    const at = cut;
+    let first = true;
+    return async (q: URLSearchParams) => {
+      if (!first && ((who !== undefined && source.person?.() !== who) || cut !== at)) throw new Error(GONE);
+      first = false;
+      const res = await call(`${events}?${q}`, {}, () => (who ??= source.person?.()));
+      await ok(res);
+      return (await res.json()) as { items?: unknown; nextPageToken?: unknown };
+    };
   };
   const one = (id: string, notify?: boolean) => `${events}/${encodeURIComponent(id)}${updates(notify)}`;
   const updates = (notify?: boolean) => (notify === undefined ? '' : `?sendUpdates=${notify ? 'all' : 'none'}`);
   // Up to `pages` pages of events overlapping the days from `from` to `to`, oldest start first (so a cut-short answer is whole up to its last event).
   async function listRange(from: DayKey, to: DayKey, pages: number) {
     const { items, hasMore } = await paginateEvents({
-      fetchPage,
+      fetchPage: pager(),
       params: { timeMin: midnight(from), timeMax: midnight(to), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' },
       maxPages: pages,
       mapItem: parseEvent,
@@ -228,7 +245,20 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
   }
   return {
     person: () => source.person?.(),
-    disconnect: source.disconnect && (() => source.disconnect!()),
+    disconnect:
+      source.disconnect &&
+      (async () => {
+        // Fetches stop at once; if Disconnect fails the access stays, so they may page on again.
+        // simple: a fetch that starts while this is out, when it then fails, still stops after its first page (the next step
+        // or search fetches again); count only finished Disconnects too if that is ever seen.
+        cut++;
+        try {
+          await source.disconnect!();
+        } catch (err) {
+          cut--;
+          throw err;
+        }
+      }),
     async list(from, to) {
       // Repeating events come as single events (each with its series' id), in time order.
       // simple: one page of up to 250 events, plenty for a week or month; the wide call below follows more pages.
@@ -241,7 +271,7 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
       // Google can only sort oldest first, so the past is read a year at a time, each year whole, to keep the newest matches.
       const read = (from: DayKey, to: DayKey, max: number) =>
         paginateEvents({
-          fetchPage,
+          fetchPage: pager(),
           params: { q: text, timeMin: midnight(from), timeMax: midnight(to), singleEvents: 'true', orderBy: 'startTime', maxResults: String(max) },
           maxPages: max < 250 ? 1 : SEARCH_PAGES,
           mapItem: parseEvent,
@@ -258,7 +288,7 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
       const year = (n: number) => dayKey(new Date(y + n, m - 1, d));
       const read = (from: DayKey, to: DayKey) =>
         paginateEvents({
-          fetchPage,
+          fetchPage: pager(),
           params: { timeMin: midnight(from), timeMax: midnight(to), singleEvents: 'true', orderBy: 'startTime', maxResults: '2500' },
           maxPages: PARTIAL_PAGES,
           mapItem: (raw): SearchItem | null => {

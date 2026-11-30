@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The published site's sign-in screen loads only Firebase's sign-in code (job 169); the database code
 // (./database) comes down once someone is signed in. These check what happens while it is on its way.
@@ -24,9 +24,12 @@ const m = vi.hoisted(() => ({
   accountRemote: vi.fn(),
   remover: null as (() => Promise<void>) | null,
   /** The Brain dump's text (view state, not saved) and whether its dialog is open. */
-  appStore: { brainDump: { text: '', open: false } } as { brainDump: { text: string; open: boolean }; forgetBrainDump?: () => void },
+  appStore: { brainDump: { text: '', open: false }, sidePanel: null as string | null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; forgetBrainDump?: () => void; closeSidePanel?: (panel: string) => void },
 }));
 m.appStore.forgetBrainDump = () => void (m.appStore.brainDump = { text: '', open: false });
+m.appStore.closeSidePanel = (panel) => {
+  if (m.appStore.sidePanel === panel) m.appStore.sidePanel = null;
+};
 
 vi.mock('./firebase', () => ({
   watchUser: (fn: typeof m.onUser) => {
@@ -80,6 +83,10 @@ async function arrive() {
   await vi.dynamicImportSettled();
   await new Promise((done) => setTimeout(done, 0));
 }
+
+// Listeners a test adds to personChange are removed after it, so none carries over into the next.
+const stops: (() => void)[] = [];
+afterEach(() => stops.splice(0).forEach((stop) => stop()));
 
 beforeEach(() => {
   m.fail = false;
@@ -167,6 +174,32 @@ describe('the Brain dump’s text belongs to the person who typed it (code revie
       expect(m.appStore.brainDump).toEqual({ text: '', open: false });
     });
   }
+});
+
+describe('the calendar belongs to the person signed in (code review, 2026-11-29)', () => {
+  for (const signsOut of [true, false]) {
+    it(`its panel closes and everything of the person's is forgotten ${signsOut ? 'on sign-out' : 'when another person signs in'}`, async () => {
+      await openPage();
+      m.onUser!({ uid: 'ann' });
+      await arrive();
+      m.appStore.sidePanel = 'calendar';
+      // The calendar store listens (it isn't imported by session.ts, so the sign-in screen doesn't carry it).
+      let told = 0;
+      stops.push((await import('./personChange')).onPersonChange(() => void told++));
+      m.onUser!(signsOut ? null : { uid: 'bob' });
+      expect(m.appStore.sidePanel).toBeNull();
+      expect(told).toBe(1);
+    });
+  }
+
+  it('another side panel open (the Journal) stays open', async () => {
+    await openPage();
+    m.onUser!({ uid: 'ann' });
+    await arrive();
+    m.appStore.sidePanel = 'journal';
+    m.onUser!(null);
+    expect(m.appStore.sidePanel).toBe('journal');
+  });
 });
 
 /** The save-state reporters handed to the most recent shared-board and own-board syncs. */

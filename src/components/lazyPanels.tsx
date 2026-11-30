@@ -19,6 +19,12 @@ const load = () =>
   }));
 export const prefetchVisualizer = () => void load().catch(() => {});
 
+/** Says the Visualizer didn't load, unless another notice is already showing (one to read and dismiss is never covered). */
+export function showLoadFailedNotice() {
+  if (collab.notice()) return;
+  collab.setNotice('Couldn’t open the Visualizer. Check your connection and reload the page.');
+}
+
 export function Visualizer() {
   useEffect(closeWhenGone, []);
   const open = useVisualizerOpen();
@@ -30,7 +36,7 @@ export function Visualizer() {
       (m) => live && setOverlay(() => m.VisualizerOverlay),
       () => {
         closeVisualizer();
-        collab.setNotice('Couldn’t open the Visualizer. Check your connection and reload the page.');
+        showLoadFailedNotice();
       },
     );
     return () => {

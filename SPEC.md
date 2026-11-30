@@ -415,7 +415,7 @@ Every block action works on one block or on a whole selection, and every change 
 | Ctrl + Z | Undo, up to 100 steps, from anywhere including inside text fields; a burst of typing counts as one step |
 | Ctrl + Y | Redo (Ctrl + Shift + Z does nothing) |
 | Ctrl + Z / Ctrl + Y with the Google Calendar panel open | Undo / redo this session's event changes too, whichever of those and the board's changes is newer (Ctrl + Shift + Z also redoes an event change); see "Google Calendar", Ctrl+Z and Ctrl+Y on events |
-| Escape | Clear the selection and close menus. While typing in a card or container, Escape leaves the text field and keeps the block selected, so the arrow keys then move it |
+| Escape | Clear the selection and close menus. While typing in a card or container, Escape leaves the text field and keeps the block selected, so the arrow keys then move it. Each press closes only the top-most thing open (the phone's Add and ⋯ sheets included): with a panel open and blocks selected, the first press closes the panel and a second clears the selection (owner OK 2026-11-30, via "fix all" on the weekly review) |
 
 - Undo and Redo buttons in the toolbar fade when there is nothing to undo or redo.
 - Keyboard shortcuts for blocks do not fire while typing in a text field, except undo, redo and zoom.

@@ -247,3 +247,16 @@ for (const theme of ['light', 'dark'] as const) {
     expect(clipped).toEqual([]);
   });
 }
+
+test('Escape closes the Add sheet and the ⋯ menu on a phone', async ({ page }) => {
+  await page.goto('/');
+  await fontsLoaded(page);
+  await page.locator('.phone-bar-wrap').getByRole('button', { name: 'Add', exact: true }).tap();
+  await expect(page.getByRole('menu', { name: 'Add' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Add' })).toHaveCount(0);
+  await more(page).tap();
+  await expect(menu(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+});

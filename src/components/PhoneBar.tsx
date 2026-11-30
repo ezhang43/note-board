@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useOutsidePointerDown } from './escapeLayer';
+import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { ShareButton } from './SharePanel';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { CoffeeIcon, InfoIcon, MoreIcon, PlusIcon, RedoIcon, SearchIcon, SignOutIcon, UndoIcon } from './icons';
@@ -40,6 +40,10 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
 
   useOutsidePointerDown(open !== null, root, () => setOpen(null), (t) => Boolean(t?.closest('dialog.ask')));
+  useEscapeLayer(open !== null, () => {
+    setOpen(null);
+    return true;
+  });
 
   const toggle = (menu: 'add' | 'more') => setOpen((o) => (o === menu ? null : menu));
   const add = (kind: 'note' | 'todo' | 'column' | 'board') => {

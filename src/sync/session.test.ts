@@ -25,8 +25,6 @@ const m = vi.hoisted(() => ({
   remover: null as (() => Promise<void>) | null,
   /** The Brain dump's text (view state, not saved) and whether its dialog is open. */
   appStore: { brainDump: { text: '', open: false }, sidePanel: null as string | null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; forgetBrainDump?: () => void; closeSidePanel?: (panel: string) => void },
-  /** How often the calendar store was told the person changed (it then forgets everything of the person before). */
-  calendarForgot: 0,
 }));
 m.appStore.forgetBrainDump = () => void (m.appStore.brainDump = { text: '', open: false });
 m.appStore.closeSidePanel = (panel) => {
@@ -55,7 +53,6 @@ vi.mock('./account', () => ({ account: { setRemover: (fn: unknown) => void (m.re
 vi.mock('./collabSession', () => ({ collab: { set: vi.fn(), setNotice: vi.fn() }, joinFromAddress: vi.fn() }));
 vi.mock('./feedback', () => ({ feedback: { reset: vi.fn(), setSender: vi.fn() } }));
 vi.mock('./pageHide', () => ({ flushWhenHidden: vi.fn() }));
-vi.mock('../store/calendar', () => ({ calendar: { forgetPerson: () => void m.calendarForgot++ } }));
 
 vi.stubGlobal('localStorage', {
   getItem: (k: string) => (k === 'owner' ? m.held : (m.storage.get(k) ?? null)),
@@ -182,10 +179,12 @@ describe('the calendar belongs to the person signed in (code review, 2026-11-29)
       m.onUser!({ uid: 'ann' });
       await arrive();
       m.appStore.sidePanel = 'calendar';
-      const before = m.calendarForgot;
+      // The calendar store listens (it isn't imported by session.ts, so the sign-in screen doesn't carry it).
+      let told = 0;
+      (await import('./personChange')).onPersonChange(() => void told++);
       m.onUser!(signsOut ? null : { uid: 'bob' });
       expect(m.appStore.sidePanel).toBeNull();
-      expect(m.calendarForgot).toBe(before + 1);
+      expect(told).toBe(1);
     });
   }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CalEvent, Draft } from '../model/calendar';
-import { calendarApi, createCalendar as createWithAhead, DISCONNECTED, type CalendarApi } from './calendar';
+import { calendar, calendarApi, canRetry, createCalendar as createWithAhead, DISCONNECTED, type CalendarApi } from './calendar';
+import { GONE } from '../calendar/api';
+import { personChanged } from '../sync/personChange';
 
 // Signing out, or another person signing in, in the same tab (code review 2026-11-29, owner "go" 2026-11-30): nothing of
 // the earlier person's calendar is shown to the next, and their Ctrl+Z / Ctrl+Y steps are never sent with the next
@@ -39,6 +41,12 @@ function google(events: CalEvent[]) {
     gone: false,
     /** Anyone else's calendar. */
     others: [] as CalEvent[],
+    /** Fetches of the week wait until `letList`. */
+    holdList: false,
+    lists: [] as (() => void)[],
+    letList() {
+      g.lists.splice(0).forEach((r) => r());
+    },
     waiting: [] as (() => void)[],
     release() {
       g.waiting.splice(0).forEach((r) => r());
@@ -55,7 +63,9 @@ function google(events: CalEvent[]) {
     person: () => g.who,
     async list(from, to) {
       calls.push(`list ${g.who} ${from} ${to}`);
-      return g.who === 'ann' ? events : g.others;
+      const who = g.who;
+      if (g.holdList) await new Promise<void>((r) => g.lists.push(r));
+      return who === 'ann' ? events : g.others;
     },
     async listWide(from, to) {
       calls.push(`wide ${g.who} ${from} ${to}`);
@@ -67,6 +77,7 @@ function google(events: CalEvent[]) {
     },
     async get(id) {
       calls.push(`get ${g.who} ${id}`);
+      await wait();
       return ev(id, { start: '2026-09-01T09:00', end: '2026-09-01T09:15', editable: false, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     },
     async create(body) {
@@ -94,7 +105,7 @@ function google(events: CalEvent[]) {
   return { api, calls, g };
 }
 
-const changes = (calls: string[]) => calls.filter((c) => /^(create|update|remove|restore) /.test(c));
+const changes = (calls: string[]) => calls.filter((c) => /^(create|update|remove|restore|get) /.test(c));
 const fetches = (calls: string[]) => calls.filter((c) => /^(list|wide|search) /.test(c));
 
 describe('another person in the same tab (code review 2026-11-29)', () => {
@@ -240,6 +251,65 @@ describe('another person in the same tab (code review 2026-11-29)', () => {
     expect(changes(calls)).toEqual(['update bob bobs bobs']);
   });
 
+  it('the app saying the person changed (a sign-out or another sign-in) makes the calendar forget everything', () => {
+    const spy = vi.spyOn(calendar, 'forgetPerson');
+    personChanged();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it('“All events” part-way when the person goes sends none of its later calls to Google', async () => {
+    const { api, calls, g } = google([ev('s1', { series: 'S', start: '2026-10-06T09:00', end: '2026-10-06T09:15' })]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    g.hold = true;
+    const saving = cal.save(cal.get().events![0], { ...rename('Stand-up'), startTime: '09:00', endTime: '09:15' }, { all: true });
+    await vi.waitFor(() => expect(g.waiting.length).toBe(1));
+    expect(changes(calls)).toEqual(['get ann S']);
+    cal.forgetPerson();
+    g.who = 'bob';
+    g.hold = false;
+    calls.length = 0;
+    g.release();
+    await saving;
+    await cal.settled();
+    expect(changes(calls)).toEqual([]);
+  });
+
+  it('a step of the earlier person’s, once they went, sends nothing even when run directly (every call is checked)', async () => {
+    const { api, calls, g } = google([ev('mine')]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    await cal.save(cal.get().events![0], rename('Renamed'));
+    await cal.settled();
+    const undo = cal.get().done!.undo!;
+    g.who = 'bob';
+    calls.length = 0;
+    await undo();
+    await cal.settled();
+    expect(changes(calls)).toEqual([]);
+  });
+
+  it('a late answer of the earlier person’s doesn’t blank the next person’s week', async () => {
+    const { api, g } = google([ev('mine')]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    g.hold = true;
+    await cal.save(cal.get().events![0], rename('Renamed'));
+    cal.forgetPerson();
+    g.who = 'bob';
+    g.others = [ev('bobs')];
+    g.holdList = true;
+    const opening = cal.open();
+    await vi.waitFor(() => expect(g.lists.length).toBe(1));
+    g.release();
+    await flush();
+    g.letList();
+    await opening;
+    await cal.settled();
+    expect(cal.get().events?.map((e) => e.id)).toEqual(['bobs']);
+  });
+
   it('the panel showing again (recheck) after the person changed fetches the new person’s week, dropping the earlier one’s', async () => {
     const { api, g } = google([ev('mine')]);
     const cal = createCalendar(api, today);
@@ -285,6 +355,24 @@ describe('Disconnect calendar waits for every change on its way (code review 202
     expect(calls).toContain('disconnect ann');
     expect(calls.slice(calls.indexOf('disconnect ann') + 1).filter((c) => /^(list|wide|search) /.test(c))).toEqual([]);
     expect(cal.get()).toMatchObject({ note: DISCONNECTED, needsAccess: true, events: null });
+  });
+
+  it('the person going while it waits disconnects no one: never the next person’s calendar', async () => {
+    const { api, calls, g } = google([ev('mine')]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    await cal.save(cal.get().events![0], rename('Renamed'));
+    await cal.settled();
+    g.hold = true;
+    const undoing = cal.undoLast();
+    await vi.waitFor(() => expect(g.waiting.length).toBe(1));
+    const going = cal.disconnect();
+    cal.forgetPerson();
+    g.who = 'bob';
+    g.release();
+    await going;
+    await undoing;
+    expect(calls.filter((c) => c.startsWith('disconnect'))).toEqual([]);
   });
 
   it('waits for “All events in the series” still on its way, and nothing is fetched after it', async () => {
@@ -358,6 +446,47 @@ describe('a fetch of several pages stops when the person goes or the calendar is
       expect(g.tokens).toBe(1);
     });
   }
+
+  it('a Disconnect that failed doesn’t stop a fetch: it pages on', async () => {
+    const { api, g } = paged();
+    const failing = calendarApi(
+      { base: '', token: async () => 't', forget() {}, person: () => g.who, disconnect: async () => Promise.reject(new Error('helper down')) },
+      (async () => {
+        g.fetched++;
+        if (g.fetched === 1) await new Promise<void>((r) => (g.go = r));
+        return new Response(JSON.stringify({ items: [], nextPageToken: `p${g.fetched}` }), { status: 200 });
+      }) as unknown as typeof fetch,
+    );
+    void api;
+    const wide = failing.listWide('2026-09-01', '2026-12-01');
+    await vi.waitFor(() => expect(g.fetched).toBe(1));
+    await expect(failing.disconnect!()).rejects.toThrow();
+    g.go();
+    await wide;
+    expect(g.fetched).toBeGreaterThan(1);
+  });
+
+  it('a person not known when it starts but signed in once its access came, then signing out, stops it', async () => {
+    const g = { who: undefined as string | null | undefined, fetched: 0, go: () => {} };
+    const api = calendarApi(
+      { base: '', token: async () => ((g.who ??= 'ann'), 't'), forget() {}, person: () => g.who ?? undefined },
+      (async () => {
+        g.fetched++;
+        if (g.fetched === 1) await new Promise<void>((r) => (g.go = r));
+        return new Response(JSON.stringify({ items: [], nextPageToken: `p${g.fetched}` }), { status: 200 });
+      }) as unknown as typeof fetch,
+    );
+    const wide = api.listWide('2026-09-01', '2026-12-01');
+    await vi.waitFor(() => expect(g.fetched).toBe(1));
+    g.who = null;
+    g.go();
+    await expect(wide).rejects.toThrow(GONE);
+    expect(g.fetched).toBe(1);
+  });
+
+  it('a refusal because the person went is never offered again (no Try again, nothing held back)', () => {
+    expect(canRetry(new Error(GONE))).toBe(false);
+  });
 
   it('with the same person and no Disconnect it pages on as before', async () => {
     const { api, g } = paged();

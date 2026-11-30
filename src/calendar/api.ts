@@ -30,6 +30,8 @@ export class CalendarApiError extends Error {
 
 export const SERIES_FAILED = 'Only this event changed: the rest of the series didn’t reach Google Calendar. Try again later.';
 export const UNDO_PART = 'Only the series was put back: this event’s own change didn’t reach Google Calendar.';
+/** A call refused because the person signed in changed, or the calendar was disconnected, since it began (never shown, never retried). */
+export const GONE = 'Stopped: the person signed in changed, or the calendar was disconnected';
 
 /**
  * Whether a Ctrl+Z or Ctrl+Y that failed is kept to try again (owner decision 2026-11-17, "Keep step, retry"): yes when
@@ -38,7 +40,7 @@ export const UNDO_PART = 'Only the series was put back: this event’s own chang
  * only half put back (UNDO_PART, SERIES_FAILED), as Google is left mixed.
  */
 export function canRetry(err: unknown): boolean {
-  if (err instanceof Error && (err.message === UNDO_PART || err.message === SERIES_FAILED)) return false;
+  if (err instanceof Error && (err.message === UNDO_PART || err.message === SERIES_FAILED || err.message === GONE)) return false;
   if (!(err instanceof CalendarApiError)) return true;
   // Google sends some rate limits as a 403 with one of these reasons, to be handled like a 429 (the Calendar API's
   // error guide; owner decision 2026-11-17). Its other 403s ("forbiddenForNonOrganizer", "quotaExceeded"...) are refusals.
@@ -195,8 +197,9 @@ const midnight = (key: DayKey) => {
 /** The person's primary calendar through the Calendar API. */
 export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url, init) => fetch(url, init)): CalendarApi {
   const events = `${source.base}/calendars/primary/events`;
-  async function call(url: string, init: RequestInit = {}) {
+  async function call(url: string, init: RequestInit = {}, gotAccess?: () => void) {
     const token = await source.token();
+    gotAccess?.();
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (init.body) headers['Content-Type'] = 'application/json';
     const res = await fetchFn(url, { ...init, headers });
@@ -215,15 +218,14 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
    * and the calendar wasn't disconnected meanwhile, since asking for it would need access, which may open Google's window unasked.
    */
   const pager = () => {
-    // Not known yet (Google's sign-in code still loading): it is once the first page's access has come.
+    // Not known yet (Google's sign-in code still loading): it is once the first page's access has come, read then.
     let who = source.person?.();
     const at = cut;
     let first = true;
     return async (q: URLSearchParams) => {
-      if (!first && ((who !== undefined && source.person?.() !== who) || cut !== at)) throw new Error('Stopped: the person or the connection changed');
+      if (!first && ((who !== undefined && source.person?.() !== who) || cut !== at)) throw new Error(GONE);
       first = false;
-      const res = await call(`${events}?${q}`);
-      who ??= source.person?.();
+      const res = await call(`${events}?${q}`, {}, () => (who ??= source.person?.()));
       await ok(res);
       return (await res.json()) as { items?: unknown; nextPageToken?: unknown };
     };
@@ -245,9 +247,15 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
     person: () => source.person?.(),
     disconnect:
       source.disconnect &&
-      (() => {
+      (async () => {
+        // Fetches stop at once; if Disconnect fails the access stays, so they may page on again.
         cut++;
-        return source.disconnect!();
+        try {
+          await source.disconnect!();
+        } catch (err) {
+          cut--;
+          throw err;
+        }
       }),
     async list(from, to) {
       // Repeating events come as single events (each with its series' id), in time order.

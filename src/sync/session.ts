@@ -1,5 +1,4 @@
 import { appStore } from '../store/appStore';
-import { calendar } from '../store/calendar';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
 import { startSync, type SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
@@ -9,6 +8,7 @@ import { collab, joinFromAddress } from './collabSession';
 import { feedback } from './feedback';
 import { confirmSignIn, currentUser, signInWithGoogle, signOutUser, watchUser, type User } from './firebase';
 import { flushWhenHidden } from './pageHide';
+import { personChanged } from './personChange';
 
 /** Firebase's database code, downloaded once someone is signed in, so the sign-in screen doesn't carry it (job 169). */
 const database = () => import('./database');
@@ -88,9 +88,10 @@ watchUser((user) => {
   // The Brain dump's text is this person's (code review, 2026-11-15): never shown to whoever is next.
   appStore.forgetBrainDump();
   // So is the calendar, which is their Google Calendar (code review, 2026-11-29): its panel closes, and its events, search,
-  // message and Ctrl+Z steps are forgotten, so none is shown to whoever is next or sent to Google with their access.
+  // message and Ctrl+Z steps are forgotten (the calendar store listens), so none is shown to whoever is next or sent to Google
+  // with their access. Told, not called: importing the calendar store here would put it in the sign-in screen's download.
   appStore.closeSidePanel('calendar');
-  calendar.forgetPerson();
+  personChanged();
   if (!user) {
     if (!deleting) update('signed-out');
     return;

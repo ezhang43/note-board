@@ -1,4 +1,5 @@
 import { appStore } from '../store/appStore';
+import { calendar } from '../store/calendar';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
 import { startSync, type SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
@@ -86,6 +87,10 @@ watchUser((user) => {
   feedback.reset();
   // The Brain dump's text is this person's (code review, 2026-11-15): never shown to whoever is next.
   appStore.forgetBrainDump();
+  // So is the calendar, which is their Google Calendar (code review, 2026-11-29): its panel closes, and its events, search,
+  // message and Ctrl+Z steps are forgotten, so none is shown to whoever is next or sent to Google with their access.
+  appStore.closeSidePanel('calendar');
+  calendar.forgetPerson();
   if (!user) {
     if (!deleting) update('signed-out');
     return;

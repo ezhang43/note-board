@@ -171,10 +171,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   // answers, instead of working out which ranges it touches. Once Google has answered, the window around the range shown is
   // fetched again quietly (calendar-save-speed, 2026-11-20), so stepping right after a save shows the weeks at once.
   const changing = <T,>(call: Promise<T>): Promise<T> => {
+    const who = era;
     forget();
     return call.finally(() => {
       forget();
-      fetchAhead(state.view, state.day);
+      if (who === era) fetchAhead(state.view, state.day);
     });
   };
   const api: CalendarApi | null = realApi && {
@@ -201,6 +202,9 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   const flights = new Map<string, Promise<void>>();
   // Opening the panel again starts afresh (whoever is signed in now): earlier changes no longer touch the list.
   let session = 0;
+  // Goes up when the person goes (a sign-out, another person) or the calendar is disconnected (code review 2026-11-29): an
+  // answer that set out before is then never shown or told, and nothing is fetched because of it, so no fetch asks for access unasked.
+  let era = 0;
   let standIns = 0;
   const patch = (change: Patch) => set({ events: state.events && change(state.events) });
   const busy = (id: string) => state.sending.includes(id);
@@ -232,6 +236,27 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   // A press that didn't get through stops the presses queued behind it, so an older step never reaches Google first.
   let halts = 0;
   const onto = (list: Entry[], e: Entry) => [...list, e].slice(-UNDO_LIMIT);
+  /** `call` is waited for by Disconnect (and the tests), like the changes in `flights`. */
+  function track<T>(call: Promise<T>): Promise<T> {
+    const key = `call ${++standIns}`;
+    flights.set(
+      key,
+      call.then(
+        () => void flights.delete(key),
+        () => void flights.delete(key),
+      ),
+    );
+    return call;
+  }
+  /** Resolves once every change, undo and redo on its way to Google has its answer (and the fetch it makes): for Disconnect. */
+  async function allSent() {
+    for (;;) {
+      const q = queue;
+      await q.catch(() => {});
+      if (flights.size) await Promise.all(flights.values());
+      if (!flights.size && q === queue) return;
+    }
+  }
   /** The newest step that isn't on its way already: the next one Ctrl+Z (or Ctrl+Y) steps. */
   const newest = (list: Entry[]) => {
     for (let i = list.length - 1; i >= 0; i--) if (!list[i].flying) return list[i];
@@ -291,6 +316,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (first && !cache.size && !state.events && !searchIndex) return false;
     // As opening the panel afresh does, except showing the new person's week: the caller loads it.
     resetSession();
+    era++;
     return true;
   };
 
@@ -319,7 +345,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
         drop(from);
         to.settle(step);
       } catch (err) {
-        if (canRetry(err)) halts++;
+        // One the person (or the panel) left behind halts nothing: the presses behind it are the next session's.
+        if (canRetry(err) && at === session) halts++;
         else drop(from);
         to.settle(null);
       } finally {
@@ -332,6 +359,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   }
   /** Runs an undo (Ctrl+Z / Undo button) or redo (Ctrl+Y) step at Google, moving it to the opposite stack on success. */
   function runHistoryEntry(dir: 'undo' | 'redo', e: Entry): Promise<void> {
+    // Another person since (Ctrl+Z, Ctrl+Y, the message's Undo or Try again): the steps were the one before's, and are gone.
+    if (changedPerson()) return load();
     const sourceList = dir === 'undo' ? undos : redos;
     if (!sourceList.includes(e) || e.flying) return Promise.resolve();
     const opposite = entry();
@@ -339,9 +368,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     else undos = onto(undos, opposite);
     const copy = HISTORY_COPY[dir];
     return inTurn(e, opposite, async (step) => {
+      const who = era;
       try {
         await step[dir]();
       } catch (err) {
+        if (who !== era) throw err;
         const part = err instanceof Error && err.message === copy.partErr;
         // Unless a newer change has its own message by now; a half-done undo/redo is said anyway, as Google is left mixed.
         // A kept step (the same canRetry as inTurn's) gets Try again: the same undo/redo again, as Ctrl+Z/Ctrl+Y again would.
@@ -350,6 +381,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
         if (part) await load();
         throw err;
       }
+      if (who !== era) return;
       announce(copy.done);
       await load();
     });
@@ -379,6 +411,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
    */
   function instant(id: string, series: string | null, change: Patch, back: Patch, answer: Promise<Taken>) {
     const at = session;
+    const who = era;
     // Its Ctrl+Z step is on the list from now (it waits for Google's answer), so Ctrl+Z never skips it.
     const step = remember();
     shownEarly.set(id, change);
@@ -393,6 +426,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     const flight = answer.then(
       async (taken) => {
         sent();
+        if (who !== era) return step.settle(null);
         const same = at === session;
         if (same) patch(taken.after);
         step.settle(same ? taken.step : null);
@@ -403,6 +437,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       () => {
         sent();
         step.settle(null);
+        if (who !== era) return;
         if (at === session) patch(back);
         tell(SAVE_FAILED, null);
       },
@@ -458,6 +493,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     // "All events in the series" waits for Google (the form shows its answer), as before.
     // Numbered now, so a board change made while Google answers counts as newer.
     const started = tick();
+    const who = era;
     let own: Partial<EventBody> | null;
     let series: CalEvent | null;
     let body: EventBody | null;
@@ -525,9 +561,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     } catch {
       if (!own) return SAVE_FAILED;
       // Only this event changed: show the calendar as it now is, and say so.
-      await load();
+      if (who === era) await load();
       return SERIES_FAILED;
     }
+    // The person went, or the calendar was disconnected, while Google answered: nothing to show, keep or fetch.
+    if (who !== era) return null;
     // Done once Google has it (calendar-save-speed): the form closes now, and the calendar is fetched again behind it, quietly.
     // Until then the series' events show as on their way and can't be changed again (Google may have given them new ids).
     const e = remember(started);
@@ -567,9 +605,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     const from = need.reduce((a, n) => (n.from < a ? n.from : a), need[0].from);
     const to = need.reduce((a, n) => (n.to > a ? n.to : a), need[0].to);
     const at = generation;
+    const who = era;
     for (const n of need) fetching.add(n.key);
     api.listWide(from, to).then(
       ({ events, covered }) => {
+        if (who !== era) return;
         // An answer for the person who has since gone is dropped by the clearing, and the panel shows the new person's week.
         if (changedPerson()) return void load();
         if (at !== generation) return;
@@ -691,8 +731,10 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   function getSearchIndex(day: DayKey): Promise<SearchItem[]> {
     if (!api?.listForSearch) return Promise.resolve([]);
     if (!searchIndex) {
+      const who = era;
       const req = api.listForSearch(day).then(
         (items) => {
+          if (who !== era) return [] as SearchItem[];
           if (changedPerson()) {
             void load();
             return [] as SearchItem[];
@@ -727,14 +769,17 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     const n = ++searched;
     const query = box.text.trim();
     const day = today();
+    const who = era;
     try {
       const [fromGoogle, index] = await Promise.all([api.search(query, day), getSearchIndex(day)]);
+      if (who !== era) return;
       if (changedPerson()) return void load();
       if (n !== searched) return;
       const partial = index.filter((item) => matchesSearch(item.fields, query)).map((item) => item.event);
       const results = partial.length ? mergeSearchResults(fromGoogle, partial, day, SEARCH_CAP) : fromGoogle;
       set({ search: { ...box, results, note: null, needsAccess: false } });
     } catch (e) {
+      if (who !== era) return;
       if (changedPerson()) return void load();
       if (n === searched) set({ search: { ...box, results: null, ...accessNote(e) } });
     }
@@ -751,11 +796,25 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
      */
     async disconnect() {
       if (!api?.disconnect) return;
-      // Changes still on their way to Google finish first: their answers fetch again, which after it would ask for access.
-      while (flights.size) await Promise.all(flights.values());
+      // Changes still on their way to Google finish first, Ctrl+Z and Ctrl+Y presses queued included: their answers fetch
+      // again, which after it would ask for access. Anything still answering after it (an "All events" save) fetches nothing (era).
+      await allSent();
       await api.disconnect();
       // As opening the panel afresh does: nothing of the connection's is kept or shown.
       resetSession({ loading: false, note: DISCONNECTED, needsAccess: true }, true);
+      era++;
+    },
+    /**
+     * The person signed out, or another signed in (code review 2026-11-29): everything of theirs goes (events, search, the
+     * message, every Ctrl+Z and Ctrl+Y step), and an answer still on its way is never shown, told or followed by a fetch.
+     */
+    forgetPerson() {
+      resetSession({ loading: false, note: null, needsAccess: false }, true);
+      era++;
+    },
+    /** The panel is shown: if another person is signed in since, what it shows is dropped and their week fetched. */
+    recheck(): Promise<void> {
+      return changedPerson() ? load() : Promise.resolve();
     },
     get: () => state,
     subscribe(listener: () => void) {
@@ -908,7 +967,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       const attendees = guestChanges(event, draft);
       const notify = emailGuests(event, draft) ? choice.notify === true : undefined;
       if (!all || !event?.series) return saveSingle(event, draft, body, attendees, notify);
-      return saveSeries(event, event.series, draft, attendees, notify);
+      return track(saveSeries(event, event.series, draft, attendees, notify));
     },
     /**
      * Dragging an event onto another day (owner request, 2026-11-11): `from` is the day it was picked
@@ -964,18 +1023,25 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       }
       // All of a series waits for Google (the card shows its answer), as before.
       const started = tick();
-      let deleted: boolean;
-      try {
-        deleted = await api.remove(series, notify);
-      } catch {
-        return SAVE_FAILED;
-      }
-      set({ events: state.events?.filter((e) => e.id !== id && e.series !== series) ?? null });
-      const step = remember(started);
-      step.settle(deleted ? { undo: () => api.restore(series), redo: () => api.remove(series, false), ids: [id], series } : null);
-      tell('Event deleted', step.step ? step : null);
-      if (!deleted) await load();
-      return null;
+      const who = era;
+      // Waited for by Disconnect, with the fetch after it.
+      return track(
+        (async () => {
+          let deleted: boolean;
+          try {
+            deleted = await api.remove(series, notify);
+          } catch {
+            return SAVE_FAILED;
+          }
+          if (who !== era) return null;
+          set({ events: state.events?.filter((e) => e.id !== id && e.series !== series) ?? null });
+          const step = remember(started);
+          step.settle(deleted ? { undo: () => api.restore(series), redo: () => api.remove(series, false), ids: [id], series } : null);
+          tell('Event deleted', step.step ? step : null);
+          if (!deleted) await load();
+          return null;
+        })(),
+      );
     },
     /** The message's Undo: the change is undone at Google, then the calendar is shown again (the same step as Ctrl+Z). */
     async undo() {
@@ -996,7 +1062,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       return e ? runHistoryEntry('redo', e) : Promise.resolve();
     },
     /** The newest undo and redo steps on the counter shared with the board (0: none), so the newer one is stepped. */
-    marks: (): CalendarMarks => ({ undo: newest(undos)?.at ?? 0, redo: newest(redos)?.at ?? 0 }),
+    marks(): CalendarMarks {
+      // Another person since: none of the steps are theirs, so Ctrl+Z and Ctrl+Y go to the board.
+      if (changedPerson()) void load();
+      return { undo: newest(undos)?.at ?? 0, redo: newest(redos)?.at ?? 0 };
+    },
     dismissDone() {
       set({ done: null });
     },

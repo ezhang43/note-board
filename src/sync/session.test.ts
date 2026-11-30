@@ -24,9 +24,14 @@ const m = vi.hoisted(() => ({
   accountRemote: vi.fn(),
   remover: null as (() => Promise<void>) | null,
   /** The Brain dump's text (view state, not saved) and whether its dialog is open. */
-  appStore: { brainDump: { text: '', open: false } } as { brainDump: { text: string; open: boolean }; forgetBrainDump?: () => void },
+  appStore: { brainDump: { text: '', open: false }, sidePanel: null as string | null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; forgetBrainDump?: () => void; closeSidePanel?: (panel: string) => void },
+  /** How often the calendar store was told the person changed (it then forgets everything of the person before). */
+  calendarForgot: 0,
 }));
 m.appStore.forgetBrainDump = () => void (m.appStore.brainDump = { text: '', open: false });
+m.appStore.closeSidePanel = (panel) => {
+  if (m.appStore.sidePanel === panel) m.appStore.sidePanel = null;
+};
 
 vi.mock('./firebase', () => ({
   watchUser: (fn: typeof m.onUser) => {
@@ -50,6 +55,7 @@ vi.mock('./account', () => ({ account: { setRemover: (fn: unknown) => void (m.re
 vi.mock('./collabSession', () => ({ collab: { set: vi.fn(), setNotice: vi.fn() }, joinFromAddress: vi.fn() }));
 vi.mock('./feedback', () => ({ feedback: { reset: vi.fn(), setSender: vi.fn() } }));
 vi.mock('./pageHide', () => ({ flushWhenHidden: vi.fn() }));
+vi.mock('../store/calendar', () => ({ calendar: { forgetPerson: () => void m.calendarForgot++ } }));
 
 vi.stubGlobal('localStorage', {
   getItem: (k: string) => (k === 'owner' ? m.held : (m.storage.get(k) ?? null)),
@@ -167,6 +173,30 @@ describe('the Brain dump’s text belongs to the person who typed it (code revie
       expect(m.appStore.brainDump).toEqual({ text: '', open: false });
     });
   }
+});
+
+describe('the calendar belongs to the person signed in (code review, 2026-11-29)', () => {
+  for (const signsOut of [true, false]) {
+    it(`its panel closes and everything of the person's is forgotten ${signsOut ? 'on sign-out' : 'when another person signs in'}`, async () => {
+      await openPage();
+      m.onUser!({ uid: 'ann' });
+      await arrive();
+      m.appStore.sidePanel = 'calendar';
+      const before = m.calendarForgot;
+      m.onUser!(signsOut ? null : { uid: 'bob' });
+      expect(m.appStore.sidePanel).toBeNull();
+      expect(m.calendarForgot).toBe(before + 1);
+    });
+  }
+
+  it('another side panel open (the Journal) stays open', async () => {
+    await openPage();
+    m.onUser!({ uid: 'ann' });
+    await arrive();
+    m.appStore.sidePanel = 'journal';
+    m.onUser!(null);
+    expect(m.appStore.sidePanel).toBe('journal');
+  });
 });
 
 /** The save-state reporters handed to the most recent shared-board and own-board syncs. */

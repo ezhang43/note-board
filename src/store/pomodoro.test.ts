@@ -26,6 +26,18 @@ describe('the side panel', () => {
     s.toggleSidePanel('pomodoro');
     expect(open()).toEqual({ sidePanel: null, historyOpen: false });
   });
+
+  it('closeSidePanel closes only the panel named (the calendar on a sign-out, code review 2026-11-29), and is not undoable', () => {
+    const s = createStore(null);
+    s.toggleSidePanel('calendar');
+    s.closeSidePanel('journal');
+    expect(s.getState().ui.sidePanel).toBe('calendar');
+    s.closeSidePanel('calendar');
+    expect(s.getState().ui.sidePanel).toBeNull();
+    s.closeSidePanel('calendar');
+    expect(s.getState().ui.sidePanel).toBeNull();
+    expect(s.undoMarks().undo).toBe(0);
+  });
 });
 
 describe('the focus timer on this device', () => {

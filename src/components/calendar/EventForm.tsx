@@ -165,6 +165,7 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
     <form
       ref={ref}
       className={`cal-card cal-form${more ? ' more' : ''}`}
+      data-busy={busy || undefined}
       aria-label={event ? 'Change event' : 'New event'}
       noValidate
       tabIndex={-1}

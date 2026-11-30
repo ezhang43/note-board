@@ -110,7 +110,7 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
   }, [busy]);
 
   return (
-    <div ref={ref} className="cal-card" role="dialog" aria-label={event.title} tabIndex={-1} style={place}>
+    <div ref={ref} className="cal-card" data-busy={busy || undefined} role="dialog" aria-label={event.title} tabIndex={-1} style={place}>
       <div className="cal-card-tools">
         {event.editable && (
           <>

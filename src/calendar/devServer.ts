@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { addDays, dayKey as dateKey } from '../model/calendar';
-import { expandRecurrence } from '../model/calendarRepeat';
+import { addDays, dayKey as dateKey } from '../model/calendar.ts';
+import { expandRecurrence } from '../model/calendarRepeat.ts';
 
 // A pretend Google Calendar inside `npm run dev` (never in the published site), so the calendar
 // panel can be tried and tested without Google: with ?demo-user=Alice the page calls

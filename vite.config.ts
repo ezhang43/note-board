@@ -1,10 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
-import { devCollabPlugin } from './src/sync/devServer';
-import { devCalendarPlugin } from './src/calendar/devServer';
-import { goatcounter } from './scripts/goatcounter';
-import { csp } from './scripts/csp';
+import { devCollabPlugin } from './src/sync/devServer.ts';
+import { devCalendarPlugin } from './src/calendar/devServer.ts';
+import { goatcounter } from './scripts/goatcounter.ts';
+import { csp } from './scripts/csp.ts';
 
 export default defineConfig(({ command, isPreview, mode }) => ({
   // GitHub Pages serves the site from /note-board/; dev and tests stay at /.

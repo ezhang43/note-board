@@ -1,4 +1,4 @@
-import { commentable, commentText, type Comment } from '../model/comments';
+import { commentable, commentText, type Comment } from '../model/comments.ts';
 
 // Where shared boards live online (Firestore on the published site; a pretend server in tests and
 // in `npm run dev` with ?demo-user=). Each person talks to it through a CollabBackend.

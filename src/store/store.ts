@@ -1,6 +1,7 @@
 import type { StorageLike } from '../model/persist';
 import { HOTKEYS_KEY, startingHotkeys } from '../model/hotkeys';
 import { COLOR_THEME_KEY, startingColorTheme } from '../model/theme';
+import { aiTidyActions } from './actions/aiTidy';
 import { blockActions } from './actions/blocks';
 import { boardActions } from './actions/boards';
 import { checklistActions } from './actions/checklist';
@@ -79,6 +80,7 @@ export function createStore(storage: StorageLike | null, schedule: Schedule = la
     ...gestureActions(ctx),
     ...templateActions(ctx),
     ...planActions(ctx),
+    ...aiTidyActions(ctx),
     ...checklistActions(ctx, itemClip),
     ...formatActions(ctx),
   };

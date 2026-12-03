@@ -10,7 +10,9 @@ import { mediaOf, type Media } from '../model/media';
 import { isBold } from '../model/palette';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
+import { ai } from '../store/ai';
 import { appStore, useAppState } from '../store/appStore';
+import { collab } from '../sync/collabSession';
 import { AutoSizeInput } from './AutoSizeInput';
 import { CommentChip } from './Comments';
 import { GrowTextarea } from './GrowTextarea';
@@ -57,6 +59,8 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   });
   // Search: the current match is out of sight inside this card, so the card is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);
+  // The store's one rule for Tidy with AI (the selector runs on every state change; non-notes stop at the kind check).
+  const canTidy = useAppState((s) => s.board.cards[id]?.kind === 'note' && appStore.canTidy(id));
   const ref = useRef<HTMLElement>(null);
   useMeasuredHeight(id, ref);
   useFarAway(ref, card, !inColumn);
@@ -114,6 +118,19 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
         <span className="card-meta">{card.collapsed ? (card.kind === 'board' ? <BoardCardName boardId={card.boardId} /> : collapsedPreview(card)) : ''}</span>
         <CommentChip id={id} />
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
+        {canTidy && (
+          <button
+            type="button"
+            className="icon-button note-tidy ci ci-tidy"
+            aria-label="Tidy with AI"
+            title="Tidy with AI"
+            onClick={() => {
+              const uid = collab.me()?.uid ?? null;
+              if (!ai.hasKey(uid)) appStore.openAiSettings();
+              else appStore.openTidyNote(id);
+            }}
+          />
+        )}
         <button
           type="button"
           className="icon-button ci ci-chevron" // icons drawn by CSS (styles.css: .ci)

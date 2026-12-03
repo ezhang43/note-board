@@ -33,6 +33,7 @@
   mask: var(--icon) center / 100% 100% no-repeat;
 }
 .ci-trash { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4M6.8 6.8v4.4M9.2 6.8v4.4'/%3E%3C/svg%3E"); }
+.ci-tidy { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 2L8.9 6.1L13 7.5L8.9 8.9L7.5 13L6.1 8.9L2 7.5L6.1 6.1Z'/%3E%3Cpath d='M12.5 2v2.4M11.3 3.2h2.4'/%3E%3C/svg%3E"); }
 .ci-grip { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='%23000'%3E%3Ccircle cx='3' cy='3' r='1.7'/%3E%3Ccircle cx='9' cy='3' r='1.7'/%3E%3Ccircle cx='3' cy='9' r='1.7'/%3E%3Ccircle cx='9' cy='9' r='1.7'/%3E%3Ccircle cx='3' cy='15' r='1.7'/%3E%3Ccircle cx='9' cy='15' r='1.7'/%3E%3C/svg%3E"); }
 .ci-up { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E"); }
 .ci-down { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M6 13l6 6 6-6'/%3E%3C/svg%3E"); }
@@ -49,7 +50,7 @@
   .ci::after { forced-color-adjust: none; background: ButtonText; }
 }
 /* A card's or column's delete button: the same faint trash can as a checklist item's, red on hover. */
-.block-trash { color: var(--ink-faint); }
+.block-trash, .note-tidy { color: var(--ink-faint); }
 /*
  * A card's and a container's header buttons show only while pointing at it, while it is selected, or
  * while it has keyboard focus (owner decision 2026-10-16). Touch screens have no pointing, so there
@@ -72,11 +73,11 @@
  * buttons by other rules and keep their icons.
  */
 @media (hover: hover) {
-  :is(.card-header, .column-actions) > .block-trash::after,
+  :is(.card-header, .column-actions) > :is(.block-trash, .note-tidy)::after,
   .card-header > .estimate-chip.add::after,
   :is(.item-grip, .item-trash, .item-arrow)::after,
   .todo-item > .estimate-chip.add::after { visibility: hidden; transition: visibility 120ms; }
-  :is(.card:hover, .card.selected, .card:focus-within) > .card-header > :is(.block-trash, .estimate-chip.add)::after,
+  :is(.card:hover, .card.selected, .card:focus-within) > .card-header > :is(.block-trash, .note-tidy, .estimate-chip.add)::after,
   :is(.column:hover, .column.selected, .column-header:focus-within) .column-actions > .block-trash::after,
   :is(.todo-item:hover .item-grip, .todo-item:hover .item-trash, .item-grip:focus-visible, .item-trash:focus-visible)::after,
   :is(.todo-item:hover .item-arrows, .item-arrows:focus-within) .item-arrow::after,

@@ -226,7 +226,7 @@ export function blockActions(ctx: StoreContext) {
     },
     /** Show an old version on the board, read-only (the real board is untouched); a drag, resize or box-select in progress ends. */
     previewVersion(meta: VersionMeta, board: Board) {
-      updateUi({ preview: { meta, board }, selection: [], itemSel: null, confirm: null, deleteCompleted: null, drag: null, resize: null, itemDrag: null, newDrag: null, marquee: null });
+      updateUi({ preview: { meta, board }, selection: [], itemSel: null, confirm: null, tidyNote: null, deleteCompleted: null, drag: null, resize: null, itemDrag: null, newDrag: null, marquee: null });
     },
     endPreview: () => updateUi({ preview: null }),
     /** Whether `text` is a BusyAnts backup (one board, or every board, that this version can read). */

@@ -1,15 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { HOTKEY_NAMES, hotkeyFromEvent, labelOf, type HotkeyAction } from '../model/hotkeys';
+import { useEffect, useRef } from 'react';
 import { appStore, useAppState } from '../store/appStore';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
 
-/**
- * A row's keys: fixed text, or a key the person can change (job 118: `{ action }`, shown as the key
- * this device has chosen, a button that records a new one).
- */
-type Row = [string, string] | { action: HotkeyAction; what: string };
+type Row = [string, string];
 
 /** Every keyboard shortcut, grouped. ⌘ works in place of Ctrl on a Mac. */
 const GROUPS: { title: string; keys: Row[] }[] = [
@@ -29,12 +24,12 @@ const GROUPS: { title: string; keys: Row[] }[] = [
   {
     title: 'Cards and containers',
     keys: [
-      { action: 'selectAll', what: 'Select every card and container (in a checklist: see below)' },
-      { action: 'copy', what: 'Copy the selection' },
-      { action: 'paste', what: 'Paste the selection' },
+      ['Ctrl+A', 'Select every card and container (in a checklist: see below)'],
+      ['Ctrl+C', 'Copy the selection'],
+      ['Ctrl+V', 'Paste the selection'],
       ['Ctrl+V with a web address copied', 'Add it as a link card (a picture or video address shows it); you can also drag an address in from another tab'],
-      { action: 'duplicate', what: 'Duplicate the selection' },
-      { action: 'delete', what: 'Delete the selection (Backspace too)' },
+      ['Ctrl+D', 'Duplicate the selection'],
+      ['Delete', 'Delete the selection (Backspace too)'],
       ['Arrows (Shift: 5 steps)', 'Move the selection'],
       ['Arrows with nothing selected', 'Pan the board (Shift: farther); not on a phone'],
       ['Alt+arrows', 'Jump to the nearest card or container that way'],
@@ -115,13 +110,11 @@ export function ShortcutsPanel() {
 }
 
 function Panel() {
-  const keys = useAppState((s) => s.view.hotkeys);
   const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   useCoverBoard(backdrop);
   useEffect(() => panel.current?.focus({ preventScroll: true }), []);
   // Escape or ? closes it (the board's keys are off while it covers the board, so it listens itself).
-  // While a key is being recorded, that handler (below) takes the keys first.
   useEscapeLayer(
     true,
     () => {
@@ -139,81 +132,27 @@ function Panel() {
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, []);
-  // Which key is waiting for a new one, and the short note under the heading (why a key was refused).
-  const [recording, setRecording] = useState<HotkeyAction | null>(null);
-  const [note, setNote] = useState('');
-  useEscapeLayer(
-    recording !== null,
-    () => {
-      setRecording(null);
-      setNote('');
-      return true;
-    },
-    'capture',
-  );
-  // While recording, the next key press goes here and nowhere else (so it can't also act on the board).
-  useEffect(() => {
-    if (!recording) return;
-    const onKey = (e: KeyboardEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      if (e.repeat) return;
-      const got = hotkeyFromEvent(e);
-      if (!got) return; // only Ctrl, Shift or ⌘ so far: keep waiting
-      setNote('error' in got ? got.error : appStore.setHotkey(recording, got) ?? '');
-      setRecording(null);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording]);
-  const record = (action: HotkeyAction) => {
-    const now = recording === action ? null : action;
-    setRecording(now);
-    setNote(now ? `Press the new key for ${HOTKEY_NAMES[action]}, or Escape to cancel.` : '');
-  };
-  const reset = () => {
-    appStore.resetHotkeys();
-    setRecording(null);
-    setNote('');
-  };
   return (
     <div ref={backdrop} className="shortcuts-backdrop" onPointerDown={(e) => e.target === e.currentTarget && appStore.closeShortcuts()}>
       <section ref={panel} className="shortcuts-panel" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabIndex={-1}>
         <header className="shortcuts-header">
           <h2>Keyboard shortcuts</h2>
-          <button type="button" className="tb-button quiet" onClick={reset}>
-            Reset to defaults
-          </button>
           <button type="button" className="icon-button" aria-label="Close" title="Close (Escape)" onClick={appStore.closeShortcuts}>
             <CloseIcon />
           </button>
         </header>
-        <p className="shortcuts-hint">Click a key to change it. Undo, redo, zoom, the arrows and the checklist keys stay as they are.</p>
-        <p className="shortcuts-note" role="status">
-          {note}
-        </p>
         {GROUPS.map((g) => (
           <div key={g.title} className="shortcuts-group">
             <h3>{g.title}</h3>
             <dl>
-              {g.keys.map((row) => {
-                const [fixed, what] = Array.isArray(row) ? row : [null, row.what];
-                const action = Array.isArray(row) ? null : row.action;
-                return (
-                  <div key={action ?? fixed} className="shortcut">
-                    <dt>
-                      {action ? (
-                        <button type="button" className="key-button" aria-label={`${HOTKEY_NAMES[action]}: ${labelOf(keys[action])}`} aria-pressed={recording === action} onClick={() => record(action)}>
-                          <kbd>{recording === action ? 'Press a key…' : labelOf(keys[action])}</kbd>
-                        </button>
-                      ) : (
-                        <kbd>{fixed}</kbd>
-                      )}
-                    </dt>
-                    <dd>{what}</dd>
-                  </div>
-                );
-              })}
+              {g.keys.map(([key, what]) => (
+                <div key={key} className="shortcut">
+                  <dt>
+                    <kbd>{key}</kbd>
+                  </dt>
+                  <dd>{what}</dd>
+                </div>
+              ))}
             </dl>
           </div>
         ))}

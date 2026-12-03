@@ -353,6 +353,9 @@ describe('Trash and the online size limit (job 376)', () => {
     vi.useFakeTimers();
     const store = createStore(memoryStorage());
     const remote = fakeRemote();
+    const write = remote.remote.write;
+    // Refused over the limit, as the server does.
+    remote.remote.write = async (next) => (next.data.length > 900_000 ? Promise.reject(new Error('too big')) : write(next));
     const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
     await vi.runAllTimersAsync();
     expect(sync.tooBig()).toBe(false);
@@ -360,7 +363,8 @@ describe('Trash and the online size limit (job 376)', () => {
     store.openBoard(big);
     store.renameBoard('x'.repeat(950_000));
     store.openBoard(store.getState().boards.home);
-    store.deleteBoard(big);
+    store.deleteBoard(big); // in Trash: still counts
+    await vi.runAllTimersAsync();
     expect(sync.tooBig()).toBe(true);
     sync.stop();
   });
@@ -379,5 +383,56 @@ describe('deleting while the safety version is saved (job 376)', () => {
     expect(store.workspace().boards[x]).toBeDefined();
     store.setShares([], true);
     expect(await deleteBoardSafely(store, null, x)).toBe(true);
+  });
+});
+
+describe('second Gemini review of #378 (job 376)', () => {
+  it('a board that became shared while its safety version was saved isn’t deleted only here (deleteBoardSafely reads fresh shares)', async () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    const inner = localVersionStore(memoryStorage());
+    const share = { id: 's1', root: x, boards: [x], owner: true, ownerUid: 'me', people: [], links: { edit: null, comment: null, view: null, roles: false }, role: 'edit' as const };
+    const versions = { ...inner, save: async (...args: Parameters<typeof inner.save>) => {
+      store.setShares([share], true); // shared from another device meanwhile
+      return inner.save(...args);
+    } };
+    expect(await deleteBoardSafely(store, versions, x)).toBe(false);
+    expect(store.workspace().boards[x]).toBeDefined();
+    expect(store.workspace().trash?.[x]).toBeUndefined();
+  });
+
+  it('deleting a board while an old version is previewed takes its card off the open board too', () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    store.previewVersion({ id: 'v1', savedAt: 1, boards: 1, cards: 0 } as never, store.getState().board);
+    store.deleteBoard(x);
+    expect(store.getState().ui.preview).toBeNull();
+    expect(Object.values(store.getState().board.cards).some((c) => c.kind === 'board' && c.boardId === x)).toBe(false);
+  });
+
+  it('the over-limit reason is the one the failed upload had, not the boards’ size now', async () => {
+    vi.useFakeTimers();
+    const store = createStore(memoryStorage());
+    let refuse = true;
+    const remote = fakeRemote();
+    const write = remote.remote.write;
+    remote.remote.write = async (next) => (refuse ? Promise.reject(new Error('offline')) : write(next));
+    const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
+    await vi.runAllTimersAsync();
+    store.renameBoard('small change');
+    await vi.runAllTimersAsync(); // refused for another reason (offline)
+    const big = store.addBoardCard();
+    store.openBoard(big);
+    store.renameBoard('x'.repeat(950_000));
+    store.openBoard(store.getState().boards.home);
+    expect(sync.tooBig()).toBe(false); // not yet tried at this size
+    await vi.runAllTimersAsync(); // refused again, now over the limit
+    expect(sync.tooBig()).toBe(true);
+    refuse = false;
+    store.deleteBoard(big);
+    store.deleteTrashedBoard(big);
+    await vi.runAllTimersAsync();
+    expect(sync.tooBig()).toBe(false);
+    sync.stop();
   });
 });

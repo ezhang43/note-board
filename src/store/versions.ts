@@ -336,15 +336,15 @@ export async function restoreFromBackup(store: Store, versions: VersionStore | n
  * False when it wasn't deleted (not allowed, also if that changed while the version was saved).
  */
 export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now): Promise<boolean> {
-  const { ui } = store.getState();
+  const ownedShare = () => store.getState().ui.shares.find((s) => s.root === id && s.owner);
   if (!store.canDeleteBoard(id)) return false;
+  const sharedBefore = !!ownedShare();
   // Saving the version may fail or wait (offline): the board is deleted anyway, as the person asked.
   if (versions) await saveSafetyVersion(store, versions, now);
-  const share = ui.shares.find((s) => s.root === id && s.owner);
+  // Read again after the wait: only what was asked (not if deleting stopped being allowed, or the board started or stopped being shared).
+  const share = ownedShare();
+  if (!store.canDeleteBoard(id) || !!share !== sharedBefore) return false;
   if (share && sharing) await sharing.deleteShare(share.id);
-  else {
-    if (!store.canDeleteBoard(id)) return false;
-    store.deleteBoard(id);
-  }
+  else store.deleteBoard(id);
   return true;
 }

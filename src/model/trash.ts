@@ -64,8 +64,8 @@ function parseTrashedCards(raw: unknown, targetBoardId: string): TrashedCard[] |
 }
 
 /**
- * Reads saved Trash data. Damaged or wrong-typed entries, expired entries (> 30 days old), entries
- * and entries for the home board are dropped without failing the load.
+ * Reads saved Trash data. Damaged or wrong-typed entries, expired entries (> 30 days old) and
+ * entries for the home board are dropped without failing the load.
  * A deletion time in the future counts as `now`.
  */
 export function parseTrash(raw: unknown, home: string, now = Date.now()): TrashMap | undefined {

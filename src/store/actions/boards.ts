@@ -47,6 +47,7 @@ export function boardActions(ctx: StoreContext) {
    * open, the board above it opens first. Boards inside it are kept and stand alone.
    */
   const removeBoard = (id: string, trash: (ws: Workspace, after: Workspace) => Record<string, TrashedBoard>) => {
+    ctx.updateUi({ preview: null }); // an old version being looked at is put away first, so the card removal isn't refused
     const ws = ctx.workspace();
     const after = withoutBoard(ws, id);
     const nextTrash = trash(ws, after);

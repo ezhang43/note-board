@@ -350,6 +350,9 @@ export function startSync(
     toldGone = false;
   };
 
+  /** The last refused upload was over the online limit (job 376: the note then points at Trash). */
+  let lastTooBig = false;
+
   function upload() {
     clearUploadTimer();
     // A newer version waits for a drag to end: this device's boards are older (the drag's own
@@ -364,13 +367,15 @@ export function startSync(
     }
     synced(key);
     sawOnline(own(ws), key);
-    remote.write({ data: ownData(ws), client: opts.client }).then(
+    const data = ownData(ws);
+    remote.write({ data, client: opts.client }).then(
       () => {
         // Saved, unless syncing stopped meanwhile (job 172) or a newer version was sent since. The
         // online copy is this page's again even while a new change waits (review 137-A M5: a change
         // typed and taken back left "failed" on for good); "Saved" waits for that change.
         if (phase === PHASE_STOPPED || lastSynced !== key) return;
         setFailed(false);
+        lastTooBig = false;
         noteHeld(null);
         opts.onSaveState?.(timer ? 'saving' : 'saved');
       },
@@ -378,6 +383,7 @@ export function startSync(
         // Not saved online: the next change tries again.
         if (phase === PHASE_STOPPED) return;
         if (lastSynced === key) lastSynced = null;
+        lastTooBig = overLimit(data);
         setFailed(true);
         opts.onSaveState?.('failed');
       },
@@ -561,6 +567,7 @@ export function startSync(
     if (unconfirmed && overLimit(doc.data)) {
       clearUploadTimer();
       synced(null);
+      lastTooBig = true;
       setFailed(true);
       opts.onSaveState?.('failed');
     } else if (unconfirmed) opts.onSaveState?.('saving');
@@ -624,8 +631,8 @@ export function startSync(
   }, opts.onError);
 
   return {
-    /** Whether the person's own boards (with Trash) are over the online limit, so saving them is refused. */
-    tooBig: () => overLimit(ownData(store.workspace())),
+    /** Whether the last refused upload of the person's own boards (with Trash) was over the online limit. */
+    tooBig: () => lastTooBig,
     /** Upload any waiting change now (used when the page is closed). */
     flush() {
       if (timer) upload();

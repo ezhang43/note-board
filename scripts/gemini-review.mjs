@@ -89,8 +89,8 @@ function main() {
     writeFileSync(diffPath, diff);
     const r = spawnSync(
       'agy',
-      ['-p', reviewPrompt(diffPath, newFiles), '--model', model, '--mode', 'plan', '--add-dir', dir, '--print-timeout', '300s'],
-      { cwd: root, encoding: 'utf8', timeout: 330_000, maxBuffer: 16 * 1024 * 1024 },
+      ['-p', reviewPrompt(diffPath, newFiles), '--model', model, '--mode', 'plan', '--add-dir', dir, '--print-timeout', '600s'],
+      { cwd: root, encoding: 'utf8', timeout: 630_000, maxBuffer: 16 * 1024 * 1024 },
     );
     process.stdout.write(r.stdout ?? '');
     if (r.status !== 0) {

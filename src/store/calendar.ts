@@ -863,10 +863,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     /** Try again (or Connect Google Calendar) after a note. */
     load,
     openSearch() {
+      if (changedPerson()) return void load();
       if (!state.search) {
         set({ search: { text: '', results: null, note: null, needsAccess: false } });
-        // Preload the partial-match index quietly as soon as the search box opens so results show instantly while typing.
-        void getSearchIndex(today());
+        // Preload the partial-match index quietly only when connected and showing events, so opening search while disconnected never asks Google for access.
+        if (state.events !== null && !state.needsAccess) void getSearchIndex(today());
       }
     },
     /** Closes the box; the week or month is as it was. */
@@ -875,6 +876,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       set({ search: null });
     },
     setSearchText(text: string) {
+      if (changedPerson()) return void load();
       stopSearch();
       const query = text.trim();
       const instant = matchCached(query, today());

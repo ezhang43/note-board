@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 /**
  * Priority tiers for Escape dismissal (highest runs first; LIFO within the same tier):
- * - `'capture'`: active pointer drag (`eventDrag`) or hotkey recording (`ShortcutsPanel`)
+ * - `'capture'`: active pointer drag (`eventDrag`)
  * - `'modal'`: full-board modal dialogs (`aria-modal="true"`, `ConfirmDialog`, `Tour`)
  * - `'overlay'`: popovers, menus, floating cards, search/format bars, confirm alerts (default)
  * - `'panel'`: persistent side panels (`SidePanel`, `HistoryPanel`, `ChecklistPanel`)

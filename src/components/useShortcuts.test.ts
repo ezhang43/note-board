@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_HOTKEYS } from '../model/hotkeys';
 import { appStore } from '../store/appStore';
 import { calendar } from '../store/calendar';
 import { handleChecklistKeys, resolveUndoAction } from './useShortcuts';
@@ -47,7 +46,6 @@ function mockAppState(overrides: {
   boardCardIds?: string[];
   checklistBoardId?: string;
   checklistCardIds?: string[];
-  hotkeys?: typeof DEFAULT_HOTKEYS;
 } = {}) {
   const real = appStore.getState();
   const cards: Record<string, unknown> = {};
@@ -70,10 +68,6 @@ function mockAppState(overrides: {
       selection: overrides.selection ?? [],
       confirm: overrides.confirm ?? null,
       deleteCompleted: overrides.deleteCompleted ?? null,
-    },
-    view: {
-      ...real.view,
-      hotkeys: overrides.hotkeys ?? DEFAULT_HOTKEYS,
     },
   } as unknown as ReturnType<typeof appStore.getState>;
 

@@ -120,9 +120,9 @@ export const SEARCH_CAP = 125;
 // simple: a year with more than SEARCH_PAGES pages of 250 matches loses its newest ones; upgrade if a search ever matches that often.
 const SEARCH_PAGES = 4;
 // Partial-match index (owner request, 2026-11-23; widened to 5 years + preloaded on openSearch for instant results):
-// reads SEARCH_YEARS forward and SEARCH_YEARS past years a year at a time without `q` (`maxResults=2500`, up to
-// PARTIAL_PAGES pages per window) and keeps it in memory for the session.
-// simple: a single window exceeding PARTIAL_PAGES * 2500 events loses its newest entries; upgrade if a calendar ever has >5,000 events in one year.
+// reads SEARCH_YEARS future years and SEARCH_YEARS past years a year at a time without `q` (`maxResults=2500`, up to
+// PARTIAL_PAGES pages per year) and keeps it in memory for the session.
+// simple: a single year exceeding PARTIAL_PAGES * 2500 events loses its newest entries; upgrade if a calendar ever has >5,000 events in one year.
 const PARTIAL_YEARS = SEARCH_YEARS;
 const PARTIAL_PAGES = 2;
 
@@ -296,10 +296,13 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
             return event ? { event, fields: searchFields(raw) } : null;
           },
         }).then((r) => r.items);
-      const pastYears = Array.from({ length: PARTIAL_YEARS }, (_, i) => i);
-      const [ahead, ...before] = await Promise.all([read(today, year(PARTIAL_YEARS)), ...pastYears.map((i) => read(year(-i - 1), year(-i)))]);
+      const years = Array.from({ length: PARTIAL_YEARS }, (_, i) => i);
+      const windows = await Promise.all([
+        ...years.map((i) => read(year(i), year(i + 1))),
+        ...years.map((i) => read(year(-i - 1), year(-i))),
+      ]);
       const byId = new Map<string, SearchItem>();
-      for (const item of [...ahead, ...before.flat()]) if (!byId.has(item.event.id)) byId.set(item.event.id, item);
+      for (const item of windows.flat()) if (!byId.has(item.event.id)) byId.set(item.event.id, item);
       return [...byId.values()];
     },
     async get(id) {

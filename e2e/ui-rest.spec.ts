@@ -39,11 +39,10 @@ test('the search box and other text fields draw no focus rectangle (rule 6)', as
   }
 });
 
-test('recording a hotkey is not interrupted by Ctrl+F opening the search behind the list', async ({ page }) => {
+test('Ctrl+F does not open the search behind the Keyboard shortcuts list', async ({ page }) => {
   await page.keyboard.press('?');
   const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
-  await list.locator('.key-button').first().click();
-  await expect(list.locator('.key-button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(list).toBeVisible();
   await page.keyboard.press('Control+f');
   await expect(page.getByRole('search')).toHaveCount(0);
 });

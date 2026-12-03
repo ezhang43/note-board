@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newDraft, type CalEvent } from '../model/calendar';
+import { newDraft, NoAccess, type CalEvent } from '../model/calendar';
 import { CalendarApiError, calendarApi, createCalendar as createWithAhead, NOT_CONNECTED, type CalendarApi, type SearchItem } from './calendar';
 
 const createCalendar: typeof createWithAhead = (api, today, storage) => createWithAhead(api, today, storage, false);
@@ -25,12 +25,16 @@ function fakeApi(index: SearchItem[]) {
   let qResults: CalEvent[] = [];
   let failQ = false;
   let failIndex = false;
+  let failList: unknown = null;
+  let indexGate: Promise<void> | null = null;
   let who: string | null = 'u1';
   const api: CalendarApi & {
     calls: string[];
     setQResults: (r: CalEvent[]) => void;
     setFailQ: (b: boolean) => void;
     setFailIndex: (b: boolean) => void;
+    setFailList: (e: unknown) => void;
+    holdIndex: () => () => void;
     setPerson: (p: string | null) => void;
     setIndex: (items: SearchItem[]) => void;
   } = {
@@ -38,11 +42,26 @@ function fakeApi(index: SearchItem[]) {
     setQResults: (r) => (qResults = r),
     setFailQ: (b) => (failQ = b),
     setFailIndex: (b) => (failIndex = b),
+    setFailList: (e) => (failList = e),
+    holdIndex: () => {
+      let release = () => {};
+      indexGate = new Promise<void>((done) => {
+        release = () => {
+          indexGate = null;
+          done();
+        };
+      });
+      return release;
+    },
     setPerson: (p) => (who = p),
     setIndex: (items) => (index = items),
     person: () => who,
+    async disconnect() {
+      calls.push('disconnect');
+    },
     async list(from, to) {
       calls.push(`list ${from} ${to}`);
+      if (failList) throw failList;
       return [];
     },
     async listWide(_from, to) {
@@ -55,6 +74,7 @@ function fakeApi(index: SearchItem[]) {
     },
     async listForSearch(day) {
       calls.push(`listForSearch ${day}`);
+      if (indexGate) await indexGate;
       if (failIndex) throw new CalendarApiError(500);
       return index;
     },
@@ -145,22 +165,124 @@ describe('partial-match calendar search (owner request, 2026-11-23)', () => {
     await cal.searchNow();
     expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(3);
 
-    // Switching to another person clears the cached index and reloads the panel for the new person.
+    // Switching to another person clears the cached index and reloads the panel for the new person synchronously on typing.
     const listsBefore = api.calls.filter((c) => c.startsWith('list ')).length;
     api.setPerson('u2');
     api.setIndex([{ event: ev('u2e', 'Dentist U2'), fields: ['Dentist U2'] }]);
     cal.setSearchText('dent');
-    await cal.searchNow();
-    // Account switch cleared search and triggered a reload for u2 without running u1's search.
+    // Immediately (before debounce or searchNow): no result from u1 is shown, search is closed, and a reload started.
     expect(cal.get().search).toBeNull();
     expect(api.calls.filter((c) => c.startsWith('list ')).length).toBe(listsBefore + 1);
     expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(3);
+    await cal.searchNow();
+    expect(cal.get().search).toBeNull();
     // A new search as u2 fetches fresh index for u2 as soon as the box opens.
     cal.openSearch();
     cal.setSearchText('dent');
     await cal.searchNow();
     expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(4);
     expect(cal.get().search?.results?.map((e) => e.id)).toEqual(['u2e']);
+  });
+
+  it('drops old person state and reloads synchronously on openSearch after a person switch', async () => {
+    const api = fakeApi([{ event: ev('d1', 'Dentist'), fields: ['Dentist'] }]);
+    const cal = createCalendar(api, today);
+    await cal.open();
+    const listsBefore = api.calls.filter((c) => c.startsWith('list ')).length;
+
+    api.setPerson('u2');
+    cal.openSearch();
+    expect(cal.get().search).toBeNull();
+    expect(api.calls.filter((c) => c.startsWith('list ')).length).toBe(listsBefore + 1);
+    expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(0);
+  });
+
+  it('does not preload the search index on openSearch when disconnected or needing access', async () => {
+    // Case 1: after Disconnect calendar
+    const api1 = fakeApi([{ event: ev('d1', 'Dentist'), fields: ['Dentist'] }]);
+    const cal1 = createCalendar(api1, today);
+    await cal1.open();
+    await cal1.disconnect();
+    expect(cal1.get().needsAccess).toBe(true);
+    expect(cal1.get().events).toBeNull();
+
+    cal1.openSearch();
+    expect(cal1.get().search).not.toBeNull();
+    expect(api1.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(0);
+
+    // Case 2: when load ended with needsAccess: true
+    const api2 = fakeApi([{ event: ev('d1', 'Dentist'), fields: ['Dentist'] }]);
+    api2.setFailList(new NoAccess('window'));
+    const cal2 = createCalendar(api2, today);
+    await cal2.open();
+    expect(cal2.get().needsAccess).toBe(true);
+    expect(cal2.get().events).toBeNull();
+
+    cal2.openSearch();
+    expect(cal2.get().search).not.toBeNull();
+    expect(api2.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(0);
+  });
+
+  it('shows partial matches once an in-flight listForSearch lands, without waiting for Google q', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = fakeApi([{ event: ev('d1', 'Dentist'), fields: ['Dentist'] }]);
+      const cal = createCalendar(api, today);
+      await cal.open();
+
+      const release = api.holdIndex();
+      cal.openSearch();
+      expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(1);
+
+      // Type while listForSearch is still held: results stay null until it lands.
+      cal.setSearchText('dent');
+      expect(cal.get().search?.results).toBeNull();
+      expect(api.calls.filter((c) => c.startsWith('search '))).toEqual([]);
+
+      // Releasing listForSearch populates results immediately without any Google q search call.
+      release();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(cal.get().search?.results?.map((e) => e.id)).toEqual(['d1']);
+      expect(api.calls.filter((c) => c.startsWith('search '))).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('discards results, does not cache, and reloads when the person switches while listForSearch is in flight', async () => {
+    vi.useFakeTimers();
+    try {
+      const api = fakeApi([{ event: ev('d1', 'Dentist U1'), fields: ['Dentist U1'] }]);
+      const cal = createCalendar(api, today);
+      await cal.open();
+
+      const release = api.holdIndex();
+      cal.openSearch();
+      cal.setSearchText('dent');
+      expect(cal.get().search?.results).toBeNull();
+
+      const listsBefore = api.calls.filter((c) => c.startsWith('list ')).length;
+      api.setPerson('u2');
+      release();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Nothing of u1's is shown and the panel reloaded for u2.
+      expect(cal.get().search).toBeNull();
+      expect(api.calls.filter((c) => c.startsWith('list ')).length).toBe(listsBefore + 1);
+
+      // cachedIndex was not kept: a following search fetches listForSearch again for u2.
+      api.setIndex([{ event: ev('u2e', 'Dentist U2'), fields: ['Dentist U2'] }]);
+      cal.openSearch();
+      cal.setSearchText('dent');
+      await cal.searchNow();
+      expect(api.calls.filter((c) => c.startsWith('listForSearch'))).toHaveLength(2);
+      expect(cal.get().search?.results?.map((e) => e.id)).toEqual(['u2e']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('preloads on openSearch and shows matching results synchronously while typing (0ms lag); 0 local hits wait for Google', async () => {
@@ -219,8 +341,15 @@ describe('partial-match calendar search (owner request, 2026-11-23)', () => {
     expect(cal.get().search).toMatchObject({ results: null, note: NOT_CONNECTED });
   });
 
-  it('calendarApi.listForSearch fetches future and per-year past windows without q, follows nextPageToken up to 2 pages, and guards untrusted fields', async () => {
+  it('calendarApi.listForSearch fetches per-year future and past windows without q, deduplicates across boundaries, follows nextPageToken up to 2 pages, and guards untrusted fields', async () => {
     const urls: URL[] = [];
+    const boundaryRaw = {
+      id: 'b1',
+      summary: 'Multi-day retreat',
+      start: { dateTime: '2027-11-14T10:00:00Z' },
+      end: { dateTime: '2027-11-16T10:00:00Z' },
+      organizer: { self: true },
+    };
     const fn = vi.fn(async (url: string) => {
       const u = new URL(url);
       urls.push(u);
@@ -248,6 +377,7 @@ describe('partial-match calendar search (owner request, 2026-11-23)', () => {
                   start: { dateTime: '2026-11-16T12:00:00Z' },
                   end: { dateTime: '2026-11-16T13:00:00Z' },
                 },
+                boundaryRaw,
               ],
               nextPageToken: 'p2',
             }),
@@ -271,25 +401,51 @@ describe('partial-match calendar search (owner request, 2026-11-23)', () => {
           { status: 200 },
         );
       }
+      if (from === new Date(2027, 10, 15).getTime()) {
+        // Boundary event returned again by the next year's window.
+        return new Response(JSON.stringify({ items: [boundaryRaw] }), { status: 200 });
+      }
+      if (from === new Date(2030, 10, 15).getTime()) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'e-far',
+                summary: 'Reunion 2031',
+                start: { dateTime: '2031-06-01T10:00:00Z' },
+                end: { dateTime: '2031-06-01T12:00:00Z' },
+                organizer: { self: true },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
       return new Response(JSON.stringify({ items: [] }), { status: 200 });
     });
     const api = calendarApi({ base: 'https://api.test/calendar/v3', token: async () => 'tok', forget: () => {} }, fn as unknown as typeof fetch);
     const items = await api.listForSearch!('2026-11-15');
-    // 2 pages for future (5y) + 1 page each for 5 past years = 7 requests (stops at PARTIAL_PAGES=2).
-    expect(urls.length).toBe(7);
+    // 2 pages for first future year + 1 page each for 4 more future years + 1 page each for 5 past years = 11 requests (stops at PARTIAL_PAGES=2).
+    expect(urls.length).toBe(11);
     expect(urls.some((u) => u.searchParams.get('pageToken') === 'p2')).toBe(true);
     expect(urls.some((u) => u.searchParams.get('pageToken') === 'p3-ignored')).toBe(false);
-    // Covers 5 years forward and 5 past years a year at a time.
-    expect(urls.some((u) => new Date(u.searchParams.get('timeMin')!).getTime() === new Date(2026, 10, 15).getTime() && new Date(u.searchParams.get('timeMax')!).getTime() === new Date(2031, 10, 15).getTime())).toBe(true);
-    expect(urls.some((u) => new Date(u.searchParams.get('timeMin')!).getTime() === new Date(2025, 10, 15).getTime() && new Date(u.searchParams.get('timeMax')!).getTime() === new Date(2026, 10, 15).getTime())).toBe(true);
-    expect(urls.some((u) => new Date(u.searchParams.get('timeMin')!).getTime() === new Date(2021, 10, 15).getTime() && new Date(u.searchParams.get('timeMax')!).getTime() === new Date(2022, 10, 15).getTime())).toBe(true);
+    // Covers 5 future years and 5 past years, each as a separate one-year window.
+    const hasWindow = (y1: number, y2: number) =>
+      urls.some(
+        (u) =>
+          new Date(u.searchParams.get('timeMin')!).getTime() === new Date(y1, 10, 15).getTime() &&
+          new Date(u.searchParams.get('timeMax')!).getTime() === new Date(y2, 10, 15).getTime(),
+      );
+    for (let y = 2026; y < 2031; y++) expect(hasWindow(y, y + 1)).toBe(true);
+    for (let y = 2021; y < 2026; y++) expect(hasWindow(y, y + 1)).toBe(true);
     for (const u of urls) {
       expect(u.searchParams.has('q')).toBe(false);
       expect(u.searchParams.get('singleEvents')).toBe('true');
       expect(u.searchParams.get('maxResults')).toBe('2500');
     }
-    expect(items.map((i) => i.event.id)).toEqual(['e1', 'e2']);
+    // Boundary event b1 appears only once; distant future event e-far is included.
+    expect(items.map((i) => i.event.id)).toEqual(['e1', 'b1', 'e2', 'e-far']);
     expect(items[0].fields).toEqual(['Dentist', 'Bring insurance card', 'Main St Clinic', 'dr@clinic.test', 'Dr Patel']);
-    expect(items[1].fields).toEqual(['Checkup']);
+    expect(items[2].fields).toEqual(['Checkup']);
   });
 });

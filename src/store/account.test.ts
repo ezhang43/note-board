@@ -147,6 +147,14 @@ describe('deleteAccountData', () => {
     await expect(deleteAccountData('me', backend)).rejects.toMatchObject({ partial: false });
   });
 
+  it('a big shared board that fails after some of it went (its people or comments) is part-way', async () => {
+    const { backend } = fakeAccount([{ id: 's1', owner: 'me' }]);
+    backend.deleteShare = async () => {
+      throw Object.assign(new Error('offline'), { code: 'unavailable', partial: true });
+    };
+    await expect(deleteAccountData('me', backend)).rejects.toMatchObject({ code: 'unavailable', partial: true });
+  });
+
   it('a failure deleting the sign-in itself is part-way, and trying again finishes it, the boards staying marked done', async () => {
     const { backend, fail, state, calls } = fakeAccount([]);
     fail.add('deleteUser');

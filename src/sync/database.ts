@@ -301,12 +301,28 @@ export function collabRemote(user: User): CollabBackend {
       if (now.old) tx.update(shareRef(id), { link: null });
     });
   }
-  /** Deletes `refs`, a batch at a time (a batch takes at most 500 writes). */
-  async function deleteInBatches(refs: DocumentReference[]) {
-    for (let i = 0; i < refs.length; i += 400) {
-      const some = writeBatch(db);
-      refs.slice(i, i + 400).forEach((ref) => some.delete(ref));
-      await some.commit();
+  /** `refs` in parts a batch can take (at most 500 writes). */
+  const chunks = (refs: DocumentReference[]) => Array.from({ length: Math.ceil(refs.length / 400) }, (_, i) => refs.slice(i * 400, i * 400 + 400));
+  /** Deletes `refs` in one batch: all or nothing. */
+  function deleteAll(refs: DocumentReference[]) {
+    const batch = writeBatch(db);
+    refs.forEach((ref) => batch.delete(ref));
+    return batch.commit();
+  }
+  /**
+   * Whether share `id`, which this person owns, is still there, asked of the server (for a delete
+   * it may have made already): only members may read a share, but its owner may delete a joins
+   * record nobody has (which changes nothing) while it is there, and not once it is gone (job
+   * share-delete-leftovers; checked in rules/share-roles.test.ts). A transaction, so offline it
+   * fails rather than wait.
+   */
+  async function stillThere(id: string) {
+    try {
+      await runTransaction(db, async (tx) => void tx.delete(joinRef(id, '-')));
+      return true;
+    } catch (e) {
+      if ((e as { code?: string }).code === 'permission-denied') return false;
+      throw e;
     }
   }
   return {
@@ -522,24 +538,51 @@ export function collabRemote(user: User): CollabBackend {
       // shares that big become common.
       // The lists are read from the server (code review): without a connection it fails at once
       // ("couldn't be deleted"), rather than deleting from an out-of-date offline copy that would
-      // leave comments behind that nobody can delete once the share is gone.
-      // simple: someone joining or commenting in the moment between the read and the delete is left
-      // behind (unreadable once the share is gone); the big case reads again once closed.
+      // leave comments behind that nobody can delete once the share is gone. simple: a connection
+      // lost after the read, before a write is sent, leaves that write waiting on this device until
+      // it is back (then it goes as a whole); the note waits too.
+      // simple: someone joining or commenting in the moment between the last read and the write
+      // that deletes the share is left behind (unreadable once the share is gone). The big case reads
+      // the people again once the links are off, and the comments again right before that last write,
+      // which takes the ones still there with it (a comment the owner posts from another device, say).
       const read = (kind: 'members' | 'comments') => getDocsFromServer(collection(db, 'shared', id, kind)).then((s) => s.docs);
+      const refs = (list: { ref: DocumentReference }[]) => list.map((d) => d.ref);
       const othersOf = (members: { id: string; ref: DocumentReference }[]) => members.filter((m) => m.id !== me.uid).flatMap((m) => [m.ref, joinRef(id, m.id)]);
       const rest = [memberRef(id, me.uid), joinRef(id, me.uid), linksRef(id), shareRef(id)];
-      const [members, comments] = await Promise.all([read('members'), read('comments')]);
-      const all = [...comments.map((c) => c.ref), ...othersOf(members), ...rest];
-      if (all.length <= 500) {
-        const batch = writeBatch(db);
-        all.forEach((ref) => batch.delete(ref));
-        await batch.commit();
-      } else {
-        // Each list read again once nobody new can join, then once nobody else can comment (code review).
-        await linksOff(id);
-        await deleteInBatches(othersOf(await read('members')));
-        await deleteInBatches((await read('comments')).map((c) => c.ref));
-        await deleteInBatches(rest);
+      // Once people or comments went, a failure says so (deleting an account tells the person).
+      let some = false;
+      const inParts = async (list: DocumentReference[]) => {
+        for (const part of chunks(list)) {
+          await deleteAll(part);
+          some = true;
+        }
+      };
+      try {
+        const [members, comments] = await Promise.all([read('members'), read('comments')]);
+        const all = [...refs(comments), ...othersOf(members), ...rest];
+        if (all.length <= 500) {
+          await deleteAll(all);
+        } else {
+          // Each list read again once nobody new can join, then once nobody else can comment (code review).
+          await linksOff(id);
+          await inParts(othersOf(await read('members')));
+          // The comments read again until what is left fits in one write with the rest.
+          let left = await read('comments');
+          while (left.length + rest.length > 500) {
+            await inParts(refs(left));
+            left = await read('comments');
+          }
+          await deleteAll([...refs(left), ...rest]);
+        }
+      } catch (e) {
+        // Refused, and the share is gone (asked of the server, stillThere): it was already deleted,
+        // by a delete whose answer never came or one sent from a tab closed before it was (job
+        // share-delete-leftovers). Only the owner's list entry is left.
+        // (Not known, offline say: counted as still there, and this failure stands.)
+        const gone = (e as { code?: string }).code === 'permission-denied' && !(await stillThere(id).catch(() => true));
+        if (!gone) throw some ? Object.assign(e as object, { partial: true }) : e;
+        await deleteDoc(mineRef(id));
+        return;
       }
       await deleteDoc(mineRef(id)).catch(() => {});
     },

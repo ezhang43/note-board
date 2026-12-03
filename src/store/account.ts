@@ -152,7 +152,9 @@ export async function deleteAccountData(uid: string, backend: AccountBackend): P
       await run();
       partial = true;
     } catch (e) {
-      throw Object.assign(new Error('Deleting the account stopped', { cause: e }), { code: (e as { code?: string })?.code, partial: partial || severalSaves });
+      // A step made of several saves may also say so itself (a big shared board, job share-delete-leftovers).
+      const itsOwn = (e as { partial?: boolean })?.partial === true;
+      throw Object.assign(new Error('Deleting the account stopped', { cause: e }), { code: (e as { code?: string })?.code, partial: partial || severalSaves || itsOwn });
     }
   };
   // The calendar connection first (code review 2026-11-20), while nothing is deleted: a helper that can't be

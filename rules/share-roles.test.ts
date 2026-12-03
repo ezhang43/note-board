@@ -407,6 +407,36 @@ describe('deleting a shared board takes its links, joins and comments', () => {
     await assertSucceeds(rest.commit());
   });
 
+  it('a big share’s last comments (one the owner just posted, say) go in the same write as the share', async () => {
+    await seedShare({}, { edit: null, comment: null, view: null });
+    await seed({ 'shared/s1/joins/alice': { key: EDIT }, 'shared/s1/comments/late': comment('alice') });
+    const db = as('alice');
+    const last = writeBatch(db);
+    for (const p of ['shared/s1/comments/late', 'shared/s1/members/alice', 'shared/s1/joins/alice', LINKS, 'shared/s1']) last.delete(doc(db, p));
+    await assertSucceeds(last.commit());
+  });
+
+  it('a retry after the share went (its answer lost): refused reading it, and the check deleteShare makes tells it is gone', async () => {
+    await seedShare({ bob: 'edit' });
+    const db = as('alice');
+    // While it is there, the owner may delete a joins record nobody has (nothing changes).
+    await assertSucceeds(deleteDoc(doc(db, 'shared/s1/joins/-')));
+    const b = writeBatch(db);
+    for (const p of ['shared/s1/members/bob', 'shared/s1/members/alice', LINKS, 'shared/s1']) b.delete(doc(db, p));
+    await assertSucceeds(b.commit());
+    await assertFails(getDocs(collection(db, 'shared/s1/members')));
+    // Once it is gone, that check is refused, and her own list entry can still go.
+    await assertFails(deleteDoc(doc(db, 'shared/s1/joins/-')));
+    await assertSucceeds(deleteDoc(doc(db, 'boards/alice/shared/s1')));
+  });
+
+  it('the owner off their own share while it is still there (never done by the app): the check says it is there', async () => {
+    await seed({ 'shared/s1': share, [LINKS]: { edit: EDIT }, 'shared/s1/members/bob': person() });
+    const db = as('alice');
+    await assertFails(getDocs(collection(db, 'shared/s1/members')));
+    await assertSucceeds(deleteDoc(doc(db, 'shared/s1/joins/-')));
+  });
+
   it('with a link still on, the others can’t be taken off without it changing (so the links go off first)', async () => {
     await seedShare({ bob: 'edit' });
     await assertFails(deleteDoc(doc(as('alice'), 'shared/s1/members/bob')));

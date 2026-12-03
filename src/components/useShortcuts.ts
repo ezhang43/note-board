@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ZOOM_STEP } from '../model/constants';
 import { shownName } from '../model/board';
-import { DEFAULT_HOTKEYS, matches, stopsWhenLost } from '../model/hotkeys';
+import { stopsWhenLost } from '../model/hotkeys';
 import { shortcutKey } from '../model/keys';
 import { sizeKeyDir } from '../model/textStyle';
 import { appStore, storeOfCard } from '../store/appStore';
@@ -92,7 +92,7 @@ export function useShortcuts() {
       // The keyboard fell out of a block without the person leaving it (something else took its text box away, job
       // sync-keeps-cursor): until a click or focus move, Delete, Backspace and the arrows typed on as if still in the
       // box only let the selection go (Ctrl+A then Delete too). Every other key works as usual (owner, PR #242).
-      if (cursorLost() && stopsWhenLost(e, state.view.hotkeys.delete)) {
+      if (cursorLost() && stopsWhenLost(e)) {
         e.preventDefault();
         return appStore.clearSelection();
       }
@@ -127,18 +127,15 @@ export function useShortcuts() {
         return;
       }
 
-      // The block shortcuts use the keys this device chose (hotkeys.ts); the defaults are the usual ones.
-      const hk = state.view.hotkeys;
-      if (matches(hk.selectAll, e)) return run(e, appStore.selectAll);
-      if (matches(hk.copy, e) && appStore.copySelection()) {
+      // Standard block shortcuts: Ctrl/⌘+A, Ctrl/⌘+C, Ctrl/⌘+D (exact, without Shift), Delete / Backspace.
+      // Ctrl+V is left to the browser's paste event (useDropPaste), which sees what is really on the clipboard.
+      if (mod && !e.shiftKey && key === 'a') return run(e, appStore.selectAll);
+      if (mod && !e.shiftKey && key === 'c' && appStore.copySelection()) {
         markBlocksCopied();
         return e.preventDefault();
       }
-      // Ctrl+V itself is left to the browser's paste event (useDropPaste), which sees what is really on the clipboard.
-      // simple: a paste key the person re-mapped can't see the clipboard, so it always pastes the copied blocks.
-      if (matches(hk.paste, e) && !matches(DEFAULT_HOTKEYS.paste, e) && appStore.paste()) return e.preventDefault();
-      if (matches(hk.duplicate, e)) return run(e, appStore.duplicate); // also stops the browser's bookmark shortcut
-      if (matches(hk.delete, e) || (!mod && key === 'backspace')) {
+      if (mod && !e.shiftKey && key === 'd') return run(e, appStore.duplicate); // also stops the browser's bookmark shortcut
+      if (!mod && (key === 'delete' || key === 'backspace')) {
         if (appStore.deleteSelection()) e.preventDefault();
       } else if (!mod && key === 'escape') appStore.clearSelection();
     };
@@ -399,13 +396,14 @@ export function handleChecklistKeys(
     if (scope === 'panel') return true;
   }
 
-  // Focus on a checklist item's tick box (or another of its buttons): Delete, Backspace (or the board's delete key)
+  // Focus on a checklist item's tick box (or another of its buttons): Delete or Backspace
   // removes that item like its trash can, never the whole card (owner report, job 218).
   const at = itemOf(e.target);
   if (
     at &&
     (scope === 'panel' || state.ui.selection.every((id) => id === at.cardId)) &&
-    ((!mod && (key === 'delete' || key === 'backspace')) || (scope === 'board' && matches(state.view.hotkeys.delete, e)))
+    !mod &&
+    (key === 'delete' || key === 'backspace')
   ) {
     removeItemByKey(e, () => storeOfCard(at.cardId).trashItem(at.cardId, at.itemId));
     return true;

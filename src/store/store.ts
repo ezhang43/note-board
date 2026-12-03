@@ -1,5 +1,5 @@
 import type { StorageLike } from '../model/persist';
-import { HOTKEYS_KEY, startingHotkeys } from '../model/hotkeys';
+import { HOTKEYS_KEY } from '../model/hotkeys';
 import { COLOR_THEME_KEY, startingColorTheme } from '../model/theme';
 import { blockActions } from './actions/blocks';
 import { boardActions } from './actions/boards';
@@ -30,14 +30,20 @@ function saved(storage: StorageLike | null, key: string): string | null {
   try {
     return storage?.getItem(key) ?? null;
   } catch {
-    return null; // Storage blocked: the defaults (Honey, the usual keys).
+    return null; // Storage blocked: the default (Honey).
   }
 }
 
-export function createStore(storage: StorageLike | null, schedule: Schedule = later) {
+export function createStore(storage: (StorageLike & { removeItem?(key: string): void }) | null, schedule: Schedule = later) {
   const { ctx, api } = createCore(storage, schedule);
   // The color theme is a per-device setting like light / dark, started from what this device saved.
-  ctx.updateView((v) => ({ ...v, colorTheme: startingColorTheme(saved(storage, COLOR_THEME_KEY)), hotkeys: startingHotkeys(saved(storage, HOTKEYS_KEY)) }));
+  ctx.updateView((v) => ({ ...v, colorTheme: startingColorTheme(saved(storage, COLOR_THEME_KEY)) }));
+  // Drop any leftover custom hotkeys saved before job 375 removed the feature.
+  try {
+    storage?.removeItem?.(HOTKEYS_KEY);
+  } catch {
+    // Storage blocked: ignore.
+  }
   const boards = boardActions(ctx);
   const journal = journalActions(ctx);
   const habits = habitActions(ctx);

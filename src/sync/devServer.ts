@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { memoryServer, type CollabServer, type Person } from '../store/collab';
+import { memoryServer, type CollabServer, type Person } from '../store/collab.ts';
 
 // A pretend sharing server inside `npm run dev` (never in the published site), so editing together
 // can be tried and tested without Firebase: open the app with ?demo-user=Alice in one window and

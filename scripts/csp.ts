@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Plugin } from 'vite';
 // The Firebase project's sign-in domain: sign-in's hidden frame comes from it.
-import { AUTH_DOMAIN } from '../src/sync/firebaseProject';
-import { helperUrl } from '../src/calendar/helperUrl';
+import { AUTH_DOMAIN } from '../src/sync/firebaseProject.ts';
+import { helperUrl } from '../src/calendar/helperUrl.ts';
 
 // Content Security Policy (job 11, high-risk): which sites the pages may load scripts, frames and
 // styles from and send requests to, so a script slipped into a page can't load more code from

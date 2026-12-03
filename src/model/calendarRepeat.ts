@@ -1,4 +1,4 @@
-import { addDays, addMonths, dayKey, MONTH_NAMES, sundayStart, type DayKey } from './calendar';
+import { addDays, addMonths, dayKey, MONTH_NAMES, sundayStart, type DayKey } from './calendar.ts';
 
 // Repeating calendar events (owner request, 2026-11-22): Google Calendar-style presets, Custom…
 // intervals/weekdays/ends, RFC 5545 RRULE serialization & parsing, and pure occurrence expansion

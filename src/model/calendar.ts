@@ -1,4 +1,4 @@
-import type { Repeat } from './calendarRepeat';
+import type { Repeat } from './calendarRepeat.ts';
 
 // Google Calendar side panel (owner request, 2026-10-06): the pure part. Days are 'YYYY-MM-DD' keys
 // in the person's own time zone, times 'HH:MM' on the 24-hour clock (shown as 10am, 10:30am). The calendar's weeks run Sunday to Saturday (owner

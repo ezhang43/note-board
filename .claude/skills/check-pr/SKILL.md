@@ -57,6 +57,8 @@ node scripts/claude-hooks.mjs level origin/build/v1
 
 Run the `code-review` skill on the pull request: `high` if that says high or the pull request has the `high-risk` label, else `medium`. Also run the `spec-check` skill (or the `spec-checker` agent) on the merged result.
 
+Then Gemini's cross-review (rule 10) at the same level, from the pull request's branch, with a timeout of at least 360000 ms: `node scripts/gemini-review.mjs <medium|high> origin/build/v1`. Check each finding against the code before reporting it.
+
 ## 5. Report to the owner
 
 Plain words, no code:
@@ -65,6 +67,7 @@ Plain words, no code:
 - **Clashes**: does it combine cleanly with the latest build/v1?
 - **Tests**: typecheck, unit and browser tests on the combined result: passed, or what failed.
 - **Review**: the level that ran and what it found, most serious first.
+- **Gemini's review**: what it found that held up when checked, and what didn't.
 - **Verdict**: safe to merge, safe after named fixes, or not safe, and why.
 
 Then ask the owner whether to merge. Merge only when they say so.

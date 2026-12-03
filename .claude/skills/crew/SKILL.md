@@ -185,10 +185,11 @@ You are told automatically when a background worker finishes; never poll it. The
 
 1. Read its report. Check the pull request (`gh pr view <n> --json state,labels,statusCheckRollup`, or the REST form in a cloud session) so the log says what GitHub says, not what the worker hoped.
 2. **Code review the worker couldn't run.** A background worker has no Agent tool, and `/code-review` runs as a background agent, so a worker may report REVIEW "needs coordinator review at <level>" with its pull request open and unmerged (rule 10: review before it goes live). Run `/code-review <level> <PR number>` yourself on the pull request, at that level (`high` for saving, sync, undo or deleting, `medium` for a normal feature, `low` for a tiny fix). Send each confirmed finding back to the worker (SendMessage to its name; if it has finished, start a fresh one from its branch) to fix tests first and push, then check "All tests" again. When the review is clean and "All tests" passes, a `low`-risk pull request is then merged (merge commit) by its worker if you can still message it, else by you: it was held back only for the review, and the owner needs no say (rule 9). A `high-risk` one goes on to `/check-pr` and the owner as usual.
-3. Update the log (stage, PR link, notes).
-4. Tell the owner, short: job, stage, PR link, and the CLICK steps for anything merged.
-5. For a high-risk pull request, run `/check-pr` on it now (section 5).
-6. Start the next `queued` job whose clash has landed.
+3. **Gemini review the worker couldn't run.** The Antigravity CLI is only on the owner's Windows computer, so a worker elsewhere reports `GEMINI: needs coordinator run` (rule 10). On that computer, check out the pull request's branch in a worktree and run `node scripts/gemini-review.mjs <level> origin/build/v1`, then handle confirmed findings and merging the same way as point 2.
+4. Update the log (stage, PR link, notes).
+5. Tell the owner, short: job, stage, PR link, and the CLICK steps for anything merged.
+6. For a high-risk pull request, run `/check-pr` on it now (section 5).
+7. Start the next `queued` job whose clash has landed.
 
 A `blocked` worker can be continued with its decision: SendMessage to its name with the owner's answer.
 

@@ -73,7 +73,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     const yes = await ask(
       everyone
         ? { title: `Delete “${name}” for everyone?`, body: 'It goes for everyone it’s shared with. Boards inside it are kept on your boards. Your copy waits in Trash for 30 days.', action: 'Delete board', cancel: 'Keep board', danger: true }
-        : { title: `Delete “${name}”?`, body: 'It waits in Trash for 30 days. Boards inside it are kept.', action: 'Delete board', cancel: 'Keep board', danger: true },
+        : { title: `Delete “${name}”?`, body: appStore.deleteGoesToTrash(id) ? 'It waits in Trash for 30 days. Boards inside it are kept.' : 'It goes for everyone it’s shared with, and not to your Trash (it’s in a board someone shared with you). Boards inside it are kept.', action: 'Delete board', cancel: 'Keep board', danger: true },
     );
     // Only what was asked: not if the board went, or started or stopped being shared, meanwhile.
     if (!yes || !appStore.workspace().boards[id] || forEveryone() !== everyone) return;

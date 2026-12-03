@@ -143,7 +143,9 @@ export function restoreFromTrash(ws: Workspace, id: string, opts: RestoreOptions
   const fallbacks: BoardCard[] = [];
   let placedDirect = 0;
 
-  for (const tc of entry.cards) {
+  // Column places in order, so two cards in one column go back in their order.
+  const ordered = [...entry.cards].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  for (const tc of ordered) {
     const target = boards[tc.boardId];
     // Already back (Ctrl+Z put the card back after the delete): not added twice.
     const there = target?.cards[tc.card.id];

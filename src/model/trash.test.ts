@@ -145,6 +145,25 @@ describe('board trash model', () => {
     expect(restored.boards.home.order).toContain(homeCards[0].id);
   });
 
+  it('two board cards in one column come back in their order (whatever order they were made in)', () => {
+    let work = named('Work');
+    work = addColumn(work, { ...createColumn('col1'), x: 60, y: 60 });
+    work = addCard(work, createCard('note', 'n1'), { type: 'column', columnId: 'col1', index: 0 });
+    work = addCard(work, createBoardCard('trips', 'bB'), { type: 'column', columnId: 'col1', index: 0 });
+    work = addCard(work, createBoardCard('trips', 'bA'), { type: 'column', columnId: 'col1', index: 0 });
+    expect(work.columns.col1.cardIds).toEqual(['bA', 'bB', 'n1']);
+    const ws: Workspace = { home: 'home', boards: { home: named('Home'), work, trips: named('Trips') } };
+    const back = restoreFromTrash(withoutBoard(ws, 'trips', DEC_4), 'trips');
+    expect(back.boards.work.columns.col1.cardIds).toEqual(['bA', 'bB', 'n1']);
+  });
+
+  it('a card whose board can’t be changed here (skipBoard) goes on home instead', () => {
+    const ws = workspaceWithSubBoards();
+    const back = restoreFromTrash(withoutBoard(ws, 'trips', DEC_4), 'trips', { skipBoard: (id) => id === 'work' });
+    expect(Object.values(back.boards.work.cards).some((c) => c.kind === 'board' && c.boardId === 'trips')).toBe(false);
+    expect(Object.values(back.boards.home.cards).filter((c) => c.kind === 'board' && c.boardId === 'trips')).toHaveLength(2);
+  });
+
   it('restoring an id not in Trash does nothing and does not crash', () => {
     const ws = workspaceWithSubBoards();
     expect(restoreFromTrash(ws, 'nonexistent')).toBe(ws);

@@ -5,6 +5,7 @@ import { BOARD_KEY } from '../model/persist';
 import { parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import { BOARD_SAVE_DELAY, createStore } from './store';
 import { SYNC_DELAY, startSync, type Remote, type RemoteDoc } from './sync';
+import { deleteBoardSafely, localVersionStore } from './versions';
 
 function memoryStorage() {
   const map = new Map<string, string>();
@@ -180,6 +181,65 @@ describe('board trash in store and sync', () => {
     store.restoreVersion(oldWs);
     // Neither a nor b was in oldWs, so both remain in Trash.
     expect(Object.keys(store.workspace().trash ?? {}).sort()).toEqual([a, b].sort());
+  });
+
+  it('a shared board deleted by its owner on another device keeps the Trash entry that device synced (cards and all)', () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    const before = store.workspace();
+    store.deleteBoard(x);
+    const synced = store.workspace().trash![x];
+    expect(synced.cards).toHaveLength(1);
+    // As sync shows it: the other device's copy (card gone, Trash has it) with the shared board still here.
+    store.replaceWorkspace({ ...store.workspace(), boards: { ...store.workspace().boards, [x]: before.boards[x] } });
+    store.shareDeleted(x);
+    expect(store.workspace().boards[x]).toBeUndefined();
+    expect(store.workspace().trash?.[x]).toEqual(synced);
+  });
+
+  it('a board inside someone else’s share is not said to go to Trash (deleteGoesToTrash)', () => {
+    const store = createStore(memoryStorage());
+    const root = store.addBoardCard();
+    store.openBoard(root);
+    const inner = store.addBoardCard();
+    store.openBoard(store.getState().boards.home);
+    expect(store.deleteGoesToTrash(inner)).toBe(true);
+    store.setShares([{ id: 's1', root, boards: [root, inner], owner: false, ownerUid: 'alice', people: [], links: { edit: null, comment: null, view: null, roles: false }, role: 'edit' }], true);
+    expect(store.deleteGoesToTrash(inner)).toBe(false);
+  });
+
+  it('restoring a version that holds a board in Trash takes it out of Trash', () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    const then = store.workspace();
+    store.deleteBoard(x);
+    store.restoreVersion(then);
+    expect(store.workspace().boards[x]).toBeDefined();
+    expect(store.workspace().trash?.[x]).toBeUndefined();
+  });
+
+  it('restoring a backup of every board that holds a board in Trash takes it out of Trash', () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    const backup = serializeWorkspace(store.workspace());
+    store.deleteBoard(x);
+    store.restoreBackup(backup);
+    expect(store.workspace().boards[x]).toBeDefined();
+    expect(store.workspace().trash?.[x]).toBeUndefined();
+  });
+
+  it('deleteBoardSafely saves no version for a board that can’t be deleted (Habits)', async () => {
+    const store = createStore(memoryStorage(), (fn) => fn());
+    store.setViewportSize({ width: 1000, height: 800 });
+    store.setShares([], true);
+    store.openHabits();
+    store.addHabit('Walk');
+    store.openHabits();
+    const habits = store.habitsBoard()!;
+    const versions = localVersionStore(memoryStorage());
+    await deleteBoardSafely(store, versions, habits);
+    expect(await versions.list()).toHaveLength(0);
+    expect(store.workspace().boards[habits]).toBeDefined();
   });
 
   it('restoreBackup keeps current Trash (both single-board and full backups)', () => {

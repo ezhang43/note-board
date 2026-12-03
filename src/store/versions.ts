@@ -1,7 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { KEEP_VERSIONS, LOCAL_KEEP_VERSIONS, RETRY_MS, VERSION_GAP_MS, contentHash, needsVersion, sameSaved, summarizeWorkspace, versionsToDrop, type VersionMeta } from '../model/versions';
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
-import { boardRights } from '../model/sharing';
 import { collab } from '../sync/collabSession';
 import type { Sharing } from './sharing';
 import { overLimit } from './sync';
@@ -331,13 +330,13 @@ export async function restoreFromBackup(store: Store, versions: VersionStore | n
 }
 
 /**
- * Delete a board (owner request: several boards), if this person may (boardRights). Every board as
+ * Delete a board (owner request: several boards), if this person may (canDeleteBoard). Every board as
  * it is now is saved as a version first (when version history is on), so the deleted board can be
  * brought back from there. A board this person shared is deleted for everyone, through `sharing`.
  */
 export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now) {
-  const { ui, boards } = store.getState();
-  if (!boardRights(ui.shares, id, boards.home).delete) return;
+  const { ui } = store.getState();
+  if (!store.canDeleteBoard(id)) return;
   // Saving the version may fail or wait (offline): the board is deleted anyway, as the person asked.
   if (versions) await saveSafetyVersion(store, versions, now);
   const share = ui.shares.find((s) => s.root === id && s.owner);

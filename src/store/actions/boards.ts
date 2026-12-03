@@ -5,7 +5,7 @@ import { hiddenChecklist } from '../../model/mainChecklist';
 import { hiddenHabits } from '../../model/habits';
 import { hiddenJournal } from '../../model/journal';
 import { spotForNewBlock } from '../../model/layout';
-import { deleteFromTrash, restoreFromTrash } from '../../model/trash';
+import { deleteFromTrash, restoreFromTrash, type TrashedBoard } from '../../model/trash';
 import type { Board } from '../../model/types';
 import { boardNeighbor, pathTo, withoutBoard, type Workspace } from '../../model/workspace';
 import { boardRights, restorable } from '../../model/sharing';
@@ -39,9 +39,38 @@ export function boardActions(ctx: StoreContext) {
     return ctx.state.ui.sharesKnown && !!ws.boards[id] && boardRights(ctx.state.ui.shares, id, ws.home).delete && !specialHiddenIds(ws).includes(id);
   };
 
+  /** Whether deleting board `id` puts it in this person's Trash: not one in a share someone else shared with them. */
+  const deleteGoesToTrash = (id: string): boolean => !restorable(ctx.state.ui.shares, [id]).kept.length;
+
+  /**
+   * Takes board `id` and every card that opens it away; `trash` says what Trash becomes. If it is
+   * open, the board above it opens first. Boards inside it are kept and stand alone.
+   */
+  const removeBoard = (id: string, trash: (ws: Workspace, after: Workspace) => Record<string, TrashedBoard>) => {
+    const ws = ctx.workspace();
+    const after = withoutBoard(ws, id);
+    const nextTrash = trash(ws, after);
+    if (ctx.state.boards.open === id) {
+      const path = pathTo(ws, id);
+      openBoard(path.length > 1 ? path[path.length - 2] : ws.home);
+    }
+    const open = ctx.state.boards.open;
+    // The cards on the open board go as an ordinary change (Ctrl+Z shows them as deleted boards).
+    if (after.boards[open] !== ctx.state.board) {
+      commit((b) => B.deleteBlocks(b, Object.values(b.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id)), { ui: { selection: [] } });
+    }
+    setOthers(() => {
+      const others = { ...after.boards };
+      delete others[open];
+      return others;
+    });
+    setTrash(() => nextTrash);
+  };
+
   return {
     hiddenBoards: hidden,
     canDeleteBoard,
+    deleteGoesToTrash,
     openBoard,
     /** A board's name ('' if unnamed or gone). */
     boardName(id: string): string {
@@ -91,27 +120,21 @@ export function boardActions(ctx: StoreContext) {
      * places. If it is open, the board above it opens first. Boards inside it are kept and stand alone.
      */
     deleteBoard(id: string) {
-      const ws = ctx.workspace();
       if (!canDeleteBoard(id)) return;
-      const after = withoutBoard(ws, id);
       // A board in a share someone else shared with this person (one inside it, with Can edit) is
       // deleted as before but isn't theirs to keep in Trash.
-      const trash = restorable(ctx.state.ui.shares, [id]).kept.length ? (ws.trash ?? {}) : (after.trash ?? {});
-      if (ctx.state.boards.open === id) {
-        const path = pathTo(ws, id);
-        openBoard(path.length > 1 ? path[path.length - 2] : ws.home);
-      }
-      const open = ctx.state.boards.open;
-      // The cards on the open board go as an ordinary change (Ctrl+Z shows them as deleted boards).
-      if (after.boards[open] !== ctx.state.board) {
-        commit((b) => B.deleteBlocks(b, Object.values(b.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id)), { ui: { selection: [] } });
-      }
-      setOthers(() => {
-        const others = { ...after.boards };
-        delete others[open];
-        return others;
-      });
-      setTrash(() => trash);
+      const toTrash = deleteGoesToTrash(id);
+      removeBoard(id, (ws, after) => (toTrash ? (after.trash ?? {}) : (ws.trash ?? {})));
+    },
+    /**
+     * A board this person shared was deleted for everyone (here, or on another of their devices):
+     * it goes from here whatever else is still loading. Their Trash keeps the entry another device
+     * already synced for it (with its cards' places); otherwise it gets one now.
+     */
+    shareDeleted(id: string) {
+      const ws = ctx.workspace();
+      if (id === ws.home || !ws.boards[id]) return;
+      removeBoard(id, (before, after) => (before.trash?.[id] ? before.trash : (after.trash ?? {})));
     },
     /**
      * Restore a board from Trash: puts the board back with its contents, removes it from Trash, and

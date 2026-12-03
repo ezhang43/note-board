@@ -312,6 +312,21 @@ describe('the put-back check', () => {
   });
 });
 
+describe('the connector deleting a board (job 376)', () => {
+  it('puts it in Trash, with the card that opened it', async () => {
+    const ws = readWorkspace(ownRaw())!.ws;
+    const p = planDelete(ws, 'home', ['work'], new Set(), (x) => x);
+    if ('error' in p) throw new Error(p.error);
+    const { fs, deps } = setup();
+    const r = await saveChange(deps, deleteThings('home', ['work'], new Set(), p.print, 'z'), { deleting: true });
+    expect(r.isError).toBeFalsy();
+    const after = readWorkspace(fs.own())!.ws;
+    expect(after.boards.work).toBeUndefined();
+    expect(after.trash?.work?.board.name).toBe(ws.boards.work.name);
+    expect(after.trash?.work?.cards.map((c) => c.card.id)).toEqual(['cardWork']);
+  });
+});
+
 describe('saving a delete (job 110)', () => {
   const deleteNote = () => {
     const ws = readWorkspace(ownRaw())!.ws;

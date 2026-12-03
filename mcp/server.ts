@@ -336,7 +336,7 @@ export function createServer(load: () => Promise<Snapshot>, write: Write, opts: 
         const seed = newId('d').slice(2);
         const r = await write(deleteThings(got.id, p.ids, got.shared, p.print, seed), { deleting: true });
         if (!r.text.startsWith('Saved:')) return r;
-        return { ...r, text: `${r.text}\n\nA copy of the boards as they were just before is in Version history (the History button in BusyAnts), so it can be put back.` };
+        return { ...r, text: `${r.text}\n\nA copy of the boards as they were just before is in Version history (the History button in BusyAnts), so it can be put back. A deleted board also waits in Trash for 30 days (Boards › Trash in BusyAnts).` };
       }),
   );
 

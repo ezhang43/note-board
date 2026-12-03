@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { boardPos, cards, fontsLoaded } from './helpers';
 
-// Trash for deleted boards (job 376, owner decision 2026-12-03): a deleted board waits in Trash for
+// Trash for deleted boards (job 376, owner decisions 2026-12-04): a deleted board waits in Trash for
 // 30 days; Restore puts it and its card back, Delete now asks first and removes it for good.
 
 const boardName = (page: Page) => page.getByLabel('Board name');

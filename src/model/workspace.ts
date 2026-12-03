@@ -27,6 +27,12 @@ export const HOME_ID = 'home';
  */
 export const WORKSPACE_VERSION = 7;
 export const OLDEST_WORKSPACE_VERSION = 3;
+/**
+ * The version a shared board's data is saved as (serializeShare). A share holds boards only, never
+ * Trash (version 7, job 376), so it stays at 6 and an app from before Trash still reads it. Raise it
+ * with WORKSPACE_VERSION whenever what a board holds changes (a test checks it is kept in step).
+ */
+export const SHARE_VERSION = 6;
 
 export function serializeWorkspace(ws: Workspace, now = Date.now()): string {
   const trash = pruneTrash(ws.trash, now);
@@ -63,7 +69,7 @@ export function readWorkspace(raw: string | null, now = Date.now()): { ws: Works
   const ids = Object.keys(boards);
   if (!ids.length) return null;
   const home = typeof data.home === 'string' && boards[data.home] ? data.home : ids[0];
-  const trash = parseTrash(data.trash, boards, home, now);
+  const trash = parseTrash(data.trash, home, now);
   return { ws: trash ? { home, boards, trash } : { home, boards }, legacy: false };
 }
 
@@ -170,5 +176,7 @@ export function withoutBoard(ws: Workspace, id: string, now = Date.now()): Works
 export function isLeftoverBoard(ws: Workspace, id: string): boolean {
   const b = ws.boards[id];
   if (!b || id === ws.home || b.name.trim() || b.order.length || Object.keys(b.cards).length) return false;
-  return !linkedBoards(ws).has(id);
+  if (linkedBoards(ws).has(id)) return false;
+  // A card for it on a board waiting in Trash (job 376) still opens it: restoring that board needs it.
+  return !Object.values(ws.trash ?? {}).some((t) => Object.values(t.board.cards).some((c) => c.kind === 'board' && c.boardId === id));
 }

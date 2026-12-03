@@ -140,10 +140,12 @@ export function boardActions(ctx: StoreContext) {
      * Restore a board from Trash: puts the board back with its contents, removes it from Trash, and
      * puts its board cards back in their places (falling back to loose on home). Adding cards to each
      * target board is one undoable change on that board; Ctrl+Z never loses the restored board itself.
+     * 'loading' (changing nothing) while it isn't yet known which boards are shared.
      */
-    restoreTrashedBoard(id: string) {
+    restoreTrashedBoard(id: string): 'loading' | undefined {
       const ws = ctx.workspace();
-      if (!ws.trash?.[id]) return;
+      if (!ws.trash?.[id] || ws.boards[id]) return;
+      if (!ctx.state.ui.sharesKnown) return 'loading';
       ctx.updateUi({ preview: null }); // an old version being looked at is put away first
       // Cards with no place left go on home: near the middle of the screen when home is open, else near its top left.
       const homeOpen = ctx.state.boards.open === ws.home;
@@ -153,14 +155,20 @@ export function boardActions(ctx: StoreContext) {
         skipBoard: (bid) => ctx.viewOnly(bid),
       });
       if (restored === ws) return;
-      const restoredBoard = restored.boards[id];
-      if (restoredBoard) setOthers((o) => ({ ...o, [id]: restoredBoard }));
-      setTrash(() => restored.trash ?? {});
+      // The board first, then its cards, and only then out of Trash.
+      setOthers((o) => ({ ...o, [id]: restored.boards[id] }));
       for (const bid of Object.keys(restored.boards)) {
         if (bid === id || restored.boards[bid] === ws.boards[bid]) continue;
         ctx.commitTo(bid, () => restored.boards[bid]);
         if (bid === ctx.state.boards.open) ctx.requestSettle();
       }
+      // Its cards couldn't go back (a board refused the change): one goes on home instead.
+      const opened = Object.values(ctx.workspace().boards).some((b) => Object.values(b.cards).some((c) => c.kind === 'board' && c.boardId === id));
+      if (!opened) {
+        const card = createBoardCard(id, newId('c'));
+        ctx.commitTo(ws.home, (b) => B.addCard(b, card, { type: 'loose', ...spotForNewBlock(b, CARD_W, NEW_BLOCK_H.board, { x: 40 + CARD_W / 2, y: 40 + NEW_BLOCK_H.board / 2 }, () => undefined) }));
+      }
+      setTrash(() => restored.trash ?? {});
     },
     /** Permanently remove a board from Trash. */
     deleteTrashedBoard(id: string) {

@@ -333,13 +333,18 @@ export async function restoreFromBackup(store: Store, versions: VersionStore | n
  * Delete a board (owner request: several boards), if this person may (canDeleteBoard). Every board as
  * it is now is saved as a version first (when version history is on), so the deleted board can be
  * brought back from there. A board this person shared is deleted for everyone, through `sharing`.
+ * False when it wasn't deleted (not allowed, also if that changed while the version was saved).
  */
-export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now) {
+export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now): Promise<boolean> {
   const { ui } = store.getState();
-  if (!store.canDeleteBoard(id)) return;
+  if (!store.canDeleteBoard(id)) return false;
   // Saving the version may fail or wait (offline): the board is deleted anyway, as the person asked.
   if (versions) await saveSafetyVersion(store, versions, now);
   const share = ui.shares.find((s) => s.root === id && s.owner);
   if (share && sharing) await sharing.deleteShare(share.id);
-  else store.deleteBoard(id);
+  else {
+    if (!store.canDeleteBoard(id)) return false;
+    store.deleteBoard(id);
+  }
+  return true;
 }

@@ -242,6 +242,19 @@ describe('board trash in store and sync', () => {
     expect(store.workspace().boards[habits]).toBeDefined();
   });
 
+  it('Restore waits (says loading, changes nothing) until it is known which boards are shared', () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    store.deleteBoard(x);
+    store.setShares([], false);
+    expect(store.restoreTrashedBoard(x)).toBe('loading');
+    expect(store.workspace().trash?.[x]).toBeDefined();
+    expect(store.workspace().boards[x]).toBeUndefined();
+    store.setShares([], true);
+    expect(store.restoreTrashedBoard(x)).toBeUndefined();
+    expect(store.workspace().boards[x]).toBeDefined();
+  });
+
   it('restoreBackup keeps current Trash (both single-board and full backups)', () => {
     const store = createStore(memoryStorage());
     const subId = store.addBoardCard();
@@ -332,5 +345,39 @@ describe('board trash in store and sync', () => {
 
     store.replaceWorkspace(parseWorkspace(null));
     expect(store.workspace().trash).toBeUndefined();
+  });
+});
+
+describe('Trash and the online size limit (job 376)', () => {
+  it('sync says when the boards are over the limit, so the note can point at Trash', async () => {
+    vi.useFakeTimers();
+    const store = createStore(memoryStorage());
+    const remote = fakeRemote();
+    const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
+    await vi.runAllTimersAsync();
+    expect(sync.tooBig()).toBe(false);
+    const big = store.addBoardCard();
+    store.openBoard(big);
+    store.renameBoard('x'.repeat(950_000));
+    store.openBoard(store.getState().boards.home);
+    store.deleteBoard(big);
+    expect(sync.tooBig()).toBe(true);
+    sync.stop();
+  });
+});
+
+describe('deleting while the safety version is saved (job 376)', () => {
+  it('says the board wasn’t deleted when deleting it stopped being allowed meanwhile', async () => {
+    const store = createStore(memoryStorage());
+    const x = store.addBoardCard();
+    const inner = localVersionStore(memoryStorage());
+    const versions = { ...inner, save: async (...args: Parameters<typeof inner.save>) => {
+      store.setShares([], false); // a share starts loading while the version is saved
+      return inner.save(...args);
+    } };
+    expect(await deleteBoardSafely(store, versions, x)).toBe(false);
+    expect(store.workspace().boards[x]).toBeDefined();
+    store.setShares([], true);
+    expect(await deleteBoardSafely(store, null, x)).toBe(true);
   });
 });

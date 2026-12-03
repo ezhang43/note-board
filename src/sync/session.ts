@@ -273,6 +273,8 @@ export const session = {
   /** Whether to say "Your account and data were deleted." on the sign-in screen. */
   wasDeleted: () => deleted,
   getSaveFailed: () => saveState === 'failed' || shareSaveState === 'failed',
+  /** The own boards' save failed because they are over the online limit (job 376: Trash counts too). */
+  getSaveTooBig: () => saveState === 'failed' && !!sync?.tooBig(),
   getSaveNote: saveNote,
   subscribe(listener: () => void) {
     listeners.add(listener);

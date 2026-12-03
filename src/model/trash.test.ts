@@ -218,7 +218,7 @@ describe('board trash model', () => {
         nanDate: { board: named('NaN'), deletedAt: null, cards: [] },
         badCards: { board: named('BadCards'), deletedAt: DEC_4, cards: 'nope' },
         notAnObject: 'hello',
-        // Clash with live board 'work': live board kept, trash entry dropped
+        // Same id as live board 'work' (a shared board still here on another device): both kept
         work: { board: named('Old Work'), deletedAt: DEC_4, cards: [] },
         // Entry for home board: dropped
         home: { board: named('Old Home'), deletedAt: DEC_4, cards: [] },
@@ -227,9 +227,11 @@ describe('board trash model', () => {
       },
     });
     const got = readWorkspace(raw, DEC_4)!;
-    expect(Object.keys(got.ws.trash ?? {}).sort()).toEqual(['future', 'trips']);
+    expect(Object.keys(got.ws.trash ?? {}).sort()).toEqual(['future', 'trips', 'work']);
     expect(got.ws.trash!.future.deletedAt).toBe(DEC_4);
     expect(got.ws.boards.work.name).toBe('Work');
+    // It can't be restored while the board is live: nothing changes.
+    expect(restoreFromTrash(got.ws, 'work')).toBe(got.ws);
   });
 
   it('older saved versions load with empty Trash, and WORKSPACE_VERSION is raised to 7', () => {
@@ -253,5 +255,7 @@ describe('board trash model', () => {
     t = withoutBoard(t, 'work', DEC_4 + 5000);
     const list = activeTrash(t.trash, DEC_4 + 10000);
     expect(list.map((e) => e.id)).toEqual(['work', 'trips']);
+    // One whose board is still live (a shared board on another device) isn't listed.
+    expect(activeTrash(t.trash, DEC_4 + 10000, { work: named('Work') }).map((e) => e.id)).toEqual(['trips']);
   });
 });

@@ -6,7 +6,7 @@ import { BOARD_VERSION, parseCard, readBoardData } from './persist';
 import type { Board, BoardCard, Point } from './types';
 import type { Workspace } from './workspace';
 
-// Trash for deleted boards (owner decision, STRATEGY.md verdict H5, 2026-12-03):
+// Trash for deleted boards (owner decisions 2026-12-04, after STRATEGY.md verdict H5 of 2026-12-03):
 // a deleted board waits in Trash for 30 days with its deletion time and where its board cards were,
 // so Restore puts the board and its cards back where they belong.
 
@@ -65,14 +65,16 @@ function parseTrashedCards(raw: unknown, targetBoardId: string): TrashedCard[] |
 
 /**
  * Reads saved Trash data. Damaged or wrong-typed entries, expired entries (> 30 days old), entries
- * for the home board, and entries clashing with a live board are dropped without failing the load.
+ * and entries for the home board are dropped without failing the load.
  * A deletion time in the future counts as `now`.
  */
-export function parseTrash(raw: unknown, liveBoards: Record<string, Board>, home: string, now = Date.now()): TrashMap | undefined {
+export function parseTrash(raw: unknown, home: string, now = Date.now()): TrashMap | undefined {
   if (!isObject(raw)) return undefined;
   const out: TrashMap = {};
   for (const id of Object.keys(raw).sort()) {
-    if (!id || id === home || liveBoards[id]) continue;
+    // An entry whose board is also live is kept (the owner's shared board, still here on another device
+    // until its share is seen to go): it can't be restored while the board is live.
+    if (!id || id === home) continue;
     const entry = raw[id];
     if (!isObject(entry)) continue;
     if (typeof entry.deletedAt !== 'number' || !Number.isFinite(entry.deletedAt)) continue;
@@ -88,6 +90,10 @@ export function parseTrash(raw: unknown, liveBoards: Record<string, Board>, home
 }
 
 /** Finds every board card opening `id` across all boards, with where each sits (loose or column+index). */
+// simple: only live boards are looked at. A card for `id` on a board that is itself in Trash stays
+// inside that board's entry, so restoring both can give `id` two cards (copies are allowed), and
+// restoring that board alone after `id` left Trash for good gives a card for a deleted board (as
+// Ctrl+Z after a delete does). Upgrade if the owner finds either confusing.
 export function captureBoardCards(ws: Workspace, id: string): TrashedCard[] {
   const out: TrashedCard[] = [];
   for (const bid of Object.keys(ws.boards).sort()) {
@@ -132,7 +138,7 @@ export function restoreFromTrash(ws: Workspace, id: string, opts: RestoreOptions
   const restTrash = { ...ws.trash };
   delete restTrash[id];
   const trash = Object.keys(restTrash).length ? restTrash : undefined;
-  if (ws.boards[id]) return trash ? { ...ws, trash } : { home: ws.home, boards: ws.boards };
+  if (ws.boards[id]) return ws; // still live (see parseTrash): not restored, kept in Trash
 
   const makeId = opts.makeId ?? newId;
   const centre = opts.centre ?? { x: 40 + CARD_W / 2, y: 40 + NEW_BLOCK_H.board / 2 };
@@ -193,11 +199,12 @@ export function deleteFromTrash(ws: Workspace, id: string): Workspace {
   return Object.keys(rest).length ? { ...ws, trash: rest } : { home: ws.home, boards: ws.boards };
 }
 
-/** Active (non-expired) Trash entries, newest first. */
-export function activeTrash(trash: TrashMap | undefined, now = Date.now()): { id: string; entry: TrashedBoard }[] {
+/** Active (non-expired) Trash entries, newest first; not one whose board is in `live` (it can't be restored yet). */
+export function activeTrash(trash: TrashMap | undefined, now = Date.now(), live: Record<string, unknown> = {}): { id: string; entry: TrashedBoard }[] {
   const pruned = pruneTrash(trash, now);
   if (!pruned) return [];
   return Object.entries(pruned)
+    .filter(([id]) => !live[id])
     .map(([id, entry]) => ({ id, entry }))
     .sort((a, b) => b.entry.deletedAt - a.entry.deletedAt || a.id.localeCompare(b.id));
 }

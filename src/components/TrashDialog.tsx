@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react';
 import { shownName } from '../model/board';
 import { activeTrash, formatTrashDates } from '../model/trash';
 import { appStore, useAppState } from '../store/appStore';
+import { collab } from '../sync/collabSession';
 import { ask } from './ConfirmDialog';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
 
 /**
- * Trash (job 376, owner decision 2026-12-03): opened by the Trash row in the Boards menu. Deleted
+ * Trash (job 376, owner decisions 2026-12-04): opened by the Trash row in the Boards menu. Deleted
  * boards, newest first, each with Restore and Delete now. A dialog over the board (a bottom sheet
  * on a phone), like "Start a board"; Escape, ×, or a press outside closes it.
  */
@@ -16,7 +17,9 @@ export function TrashDialog({ onClose }: { onClose: () => void }) {
   const backdrop = useRef<HTMLDivElement>(null);
   useCoverBoard(backdrop);
   const trash = useAppState((s) => s.boards.trash);
-  const entries = activeTrash(trash);
+  // Re-read when the boards change too (a board still live elsewhere in a share isn't listed).
+  useAppState((s) => s.boards.others);
+  const entries = activeTrash(trash, Date.now(), appStore.workspace().boards);
   /** Focus on the first board's Restore, else (Trash empty) on ×. */
   const focusFirst = () => {
     const panel = backdrop.current;
@@ -34,7 +37,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }) {
     'modal',
   );
   const restore = (id: string) => {
-    appStore.restoreTrashedBoard(id);
+    if (appStore.restoreTrashedBoard(id) === 'loading') return collab.setNotice('Your shared boards are still loading. Try again in a moment.');
     refocus();
   };
   const deleteNow = async (id: string, name: string) => {

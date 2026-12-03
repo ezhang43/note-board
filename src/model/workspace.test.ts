@@ -207,5 +207,8 @@ describe('removing boards', () => {
     expect(isLeftoverBoard({ ...ws, boards: { ...ws.boards, blank: { ...ws.boards.blank, name: 'Named' } } }, 'blank')).toBe(false);
     expect(isLeftoverBoard(ws, 'paris')).toBe(false); // empty, but a card opens it
     expect(isLeftoverBoard({ ...ws, boards: { ...ws.boards, h: { ...createBoard(), name: '' } } }, 'h')).toBe(false); // home
+    // A card for it on a board waiting in Trash still opens it (job 376): restoring that board needs it.
+    const holder = addCard(createBoard(), createBoardCard('blank', 'cBlank'), { type: 'loose', x: 0, y: 0 });
+    expect(isLeftoverBoard({ ...ws, trash: { gone: { board: holder, deletedAt: 1, cards: [] } } }, 'blank')).toBe(false);
   });
 });

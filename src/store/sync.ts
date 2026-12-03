@@ -624,6 +624,8 @@ export function startSync(
   }, opts.onError);
 
   return {
+    /** Whether the person's own boards (with Trash) are over the online limit, so saving them is refused. */
+    tooBig: () => overLimit(ownData(store.workspace())),
     /** Upload any waiting change now (used when the page is closed). */
     flush() {
       if (timer) upload();

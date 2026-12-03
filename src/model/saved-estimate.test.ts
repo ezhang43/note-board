@@ -30,9 +30,9 @@ function withCards(cards: Record<string, unknown>, version = WORKSPACE_VERSION):
 const loaded = (raw: string) => readWorkspace(raw)!.ws.boards.home;
 
 describe('saving and loading', () => {
-  it('boards are saved as version 6', () => {
-    expect(WORKSPACE_VERSION).toBe(6);
-    expect(saved(B.createBoard()).version).toBe(6);
+  it('boards are saved as WORKSPACE_VERSION (at least 6)', () => {
+    expect(WORKSPACE_VERSION).toBeGreaterThanOrEqual(6);
+    expect(saved(B.createBoard()).version).toBe(WORKSPACE_VERSION);
   });
 
   it('an estimate on a note and on items (and a ticked day) comes back as saved', () => {
@@ -45,18 +45,18 @@ describe('saving and loading', () => {
     expect(a.children[0].estimate).toBe(5);
   });
 
-  it('boards saved as version 5 (before estimates) open unchanged, and save as 6 with nothing added', () => {
+  it('boards saved as version 5 (before estimates) open unchanged, and save as current version with nothing added', () => {
     const b = board(note('n1'), [item('a', { done: true }), item('b')]);
     const v5 = asVersion(serializeWorkspace({ home: 'home', boards: { home: b } }), 5);
     const got = readWorkspace(v5);
     expect(got).not.toBeNull();
     const again = JSON.parse(serializeWorkspace(got!.ws));
-    expect(again).toEqual({ ...JSON.parse(v5), version: 6 });
+    expect(again).toEqual({ ...JSON.parse(v5), version: WORKSPACE_VERSION });
     expect(serializeWorkspace(got!.ws)).not.toMatch(/estimate|doneOn/);
   });
 
-  it('boards saved by a version above 6 are refused, so they are never saved over', () => {
-    expect(readWorkspace(asVersion(serializeWorkspace({ home: 'home', boards: { home: B.createBoard() } }), 7))).toBeNull();
+  it('boards saved by a version above WORKSPACE_VERSION are refused, so they are never saved over', () => {
+    expect(readWorkspace(asVersion(serializeWorkspace({ home: 'home', boards: { home: B.createBoard() } }), WORKSPACE_VERSION + 1))).toBeNull();
   });
 });
 

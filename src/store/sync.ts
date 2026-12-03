@@ -138,10 +138,11 @@ export function startSync(
   },
 ) {
   const isShared = opts.isShared ?? (() => false);
-  /** This person's own boards: every board but the shared ones. */
+  /** This person's own boards: every board but the shared ones, plus Trash. */
   const own = (ws: Workspace): Workspace => ({
     home: ws.home,
     boards: Object.fromEntries(Object.entries(ws.boards).filter(([id]) => id === ws.home || !isShared(id))),
+    ...(ws.trash && Object.keys(ws.trash).length ? { trash: ws.trash } : {}),
   });
   const ownData = (ws: Workspace) => serializeWorkspace(own(ws));
   /**
@@ -149,19 +150,24 @@ export function startSync(
    * doesn't depend on the order the boards happen to be in here (what is sent keeps that order).
    */
   const ownKey = (ws: Workspace) => {
-    const { boards } = own(ws);
-    return serializeWorkspace({ home: ws.home, boards: Object.fromEntries(Object.keys(boards).sort().map((id) => [id, boards[id]])) });
+    const { boards, trash } = own(ws);
+    const sortedBoards = Object.fromEntries(Object.keys(boards).sort().map((id) => [id, boards[id]]));
+    const sortedTrash = trash && Object.keys(trash).length ? Object.fromEntries(Object.keys(trash).sort().map((id) => [id, trash[id]])) : undefined;
+    return serializeWorkspace({ home: ws.home, boards: sortedBoards, ...(sortedTrash ? { trash: sortedTrash } : {}) });
   };
   /**
    * The note of changes held back (opts.heldBase), noted on the device: always written as saved by
    * HELD_NOTE_VERSION, so it still matches the same boards after a version bump.
    */
-  const heldHash = (ws: Workspace) => contentHash(asVersion(ownKey(ws), HELD_NOTE_VERSION));
-  /** Boards from the online copy, with the shared boards as they are here. */
+  // Of the boards only, as before Trash (job 376): a board leaving Trash after 30 days between the
+  // note and the check mustn't make the same boards look different.
+  const heldHash = (ws: Workspace) => contentHash(asVersion(ownKey({ home: ws.home, boards: ws.boards }), HELD_NOTE_VERSION));
+  /** Boards from the online copy (with its Trash), plus the shared boards as they are here. */
   const withShared = (ws: Workspace): Workspace => {
     const here = store.workspace().boards;
     const shared = Object.keys(here).filter((id) => id !== ws.home && isShared(id));
-    return { home: ws.home, boards: { ...own(ws).boards, ...Object.fromEntries(shared.map((id) => [id, here[id]])) } };
+    const boards = { ...own(ws).boards, ...Object.fromEntries(shared.map((id) => [id, here[id]])) };
+    return ws.trash && Object.keys(ws.trash).length ? { home: ws.home, boards, trash: ws.trash } : { home: ws.home, boards };
   };
   let phase: SyncPhase = PHASE_LOADING;
   const isLoading = () => phase === PHASE_LOADING || phase === PHASE_LOADING_HELD;
@@ -205,6 +211,7 @@ export function startSync(
   /** The person's own boards here (as ownKey) when `waiting` arrived. */
   let waitingFrom = '';
   let lastBoards = store.workspace().boards;
+  let lastTrash = store.workspace().trash;
   /**
    * Which of those boards were shared (once the first online version has come: until then the
    * sharing that answers isShared may not be set up yet, and no change counts as made here).
@@ -240,7 +247,7 @@ export function startSync(
     if (!online) return false;
     const seen = online;
     const newly = [...sharedBefore].filter((id) => !was.has(id) && seen.ws.boards[id]);
-    if (newly.length) seen.ws = { home: seen.ws.home, boards: Object.fromEntries(Object.entries(seen.ws.boards).filter(([id]) => !newly.includes(id))) };
+    if (newly.length) seen.ws = { ...seen.ws, boards: Object.fromEntries(Object.entries(seen.ws.boards).filter(([id]) => !newly.includes(id))) };
     const from = seen.ws.boards;
     const back = [...was].filter((id) => boards[id] && from[id] && !isShared(id) && !editedHere.has(id));
     if (!back.length) return false;
@@ -259,7 +266,7 @@ export function startSync(
           applying = false;
         }
       }
-      if (kept.length) seen.ws = { home: seen.ws.home, boards: { ...seen.ws.boards, ...Object.fromEntries(kept.map((id) => [id, now[id]])) } };
+      if (kept.length) seen.ws = { ...seen.ws, boards: { ...seen.ws.boards, ...Object.fromEntries(kept.map((id) => [id, now[id]])) } };
       // Nothing was sent or received since that copy: what is online counts these boards too.
       if (lastSynced === seen.key) lastSynced = seen.key = ownKey(seen.ws);
       if (ownKey(store.workspace()) !== lastSynced) schedule();
@@ -275,18 +282,20 @@ export function startSync(
    * changed, else 'other' (only shared boards, or which boards are shared).
    */
   const boardsChanged = (): 'own' | 'other' | false => {
-    const { home, boards } = store.workspace();
+    const { home, boards, trash } = store.workspace();
     const before = lastBoards;
     lastBoards = boards;
+    const trashChanged = trash !== lastTrash;
+    lastTrash = trash;
     const ids = boards === before ? [] : [...new Set([...Object.keys(boards), ...Object.keys(before)])].filter((id) => boards[id] !== before[id]);
     if (store.edits() !== seenEdits) ids.forEach((id) => editedHere.add(id));
     seenEdits = store.edits();
     // A board that went counts as it was then: a share that ended takes its board away without it being one of theirs.
     const own = (id: string) => id === home || (id in boards ? !isShared(id) : !sharedBefore.has(id));
     const ready = isReady();
-    const result = ready && ids.some(own) ? 'own' : 'other';
+    const result = ready && (ids.some(own) || trashChanged) ? 'own' : 'other';
     if (ready) takeOnline();
-    if (ids.length) return result;
+    if (ids.length || trashChanged) return result;
     // Which boards are shared changed: the person's own boards to upload change with it (a board
     // just shared leaves them straight away). Only the boards count: a new list of people or a
     // link turned off isn't a change here (main session check: "Saving…" flickered).
@@ -341,6 +350,9 @@ export function startSync(
     toldGone = false;
   };
 
+  /** The last refused upload was over the online limit (job 376: the note then points at Trash). */
+  let lastTooBig = false;
+
   function upload() {
     clearUploadTimer();
     // A newer version waits for a drag to end: this device's boards are older (the drag's own
@@ -355,13 +367,15 @@ export function startSync(
     }
     synced(key);
     sawOnline(own(ws), key);
-    remote.write({ data: ownData(ws), client: opts.client }).then(
+    const data = ownData(ws);
+    remote.write({ data, client: opts.client }).then(
       () => {
         // Saved, unless syncing stopped meanwhile (job 172) or a newer version was sent since. The
         // online copy is this page's again even while a new change waits (review 137-A M5: a change
         // typed and taken back left "failed" on for good); "Saved" waits for that change.
         if (phase === PHASE_STOPPED || lastSynced !== key) return;
         setFailed(false);
+        lastTooBig = false;
         noteHeld(null);
         opts.onSaveState?.(timer ? 'saving' : 'saved');
       },
@@ -369,6 +383,7 @@ export function startSync(
         // Not saved online: the next change tries again.
         if (phase === PHASE_STOPPED) return;
         if (lastSynced === key) lastSynced = null;
+        lastTooBig = overLimit(data);
         setFailed(true);
         opts.onSaveState?.('failed');
       },
@@ -416,7 +431,7 @@ export function startSync(
     if (got && (!got.legacy || isLoading())) return got.ws;
     if (got) {
       const ws = store.workspace();
-      return { home: ws.home, boards: { ...ws.boards, [ws.home]: got.ws.boards[HOME_ID] } };
+      return { ...ws, boards: { ...ws.boards, [ws.home]: got.ws.boards[HOME_ID] } };
     }
     enterStopped();
     opts.onError(new Error('The online board could not be read.'));
@@ -552,6 +567,7 @@ export function startSync(
     if (unconfirmed && overLimit(doc.data)) {
       clearUploadTimer();
       synced(null);
+      lastTooBig = true;
       setFailed(true);
       opts.onSaveState?.('failed');
     } else if (unconfirmed) opts.onSaveState?.('saving');
@@ -615,6 +631,8 @@ export function startSync(
   }, opts.onError);
 
   return {
+    /** Whether the last refused upload of the person's own boards (with Trash) was over the online limit. */
+    tooBig: () => lastTooBig,
     /** Upload any waiting change now (used when the page is closed). */
     flush() {
       if (timer) upload();

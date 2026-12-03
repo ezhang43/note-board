@@ -2,27 +2,32 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shownName } from '../model/board';
 import { boardRights } from '../model/sharing';
+import { activeTrash } from '../model/trash';
 import { boardTree } from '../model/workspace';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
-import { activeVersionStore, deleteBoardSafely, historyFull } from '../store/versions';
+import { activeVersionStore, deleteBoardSafely } from '../store/versions';
 import { collab } from '../sync/collabSession';
 import { ask } from './ConfirmDialog';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { arrowThroughMenu } from './menuArrows';
 import { BoardsIcon, CaretIcon, CloseIcon, ShareIcon } from './icons';
 import { TemplatesDialog } from './TemplatesDialog';
+import { TrashDialog } from './TrashDialog';
 
 // Several boards, and boards inside boards (owner request, 2026-10-05): the Boards menu lists every
 // board (boards inside another indented under it), opens one, makes a new board, adds a board
 // inside this one, or deletes a board (never the home board). The path above the open board shows
 // before its name, to go back out. Shared boards (owner request: editing together) are marked; only
-// the person who shared one can delete it, and that deletes it for everyone.
+// the person who shared one can delete it, and that deletes it for everyone. A deleted board waits in
+// Trash for 30 days (job 376): the Trash row at the end opens it.
 
 /** Boards button and menu. */
 export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
   const [open, setOpen] = useState(false);
   // The "Start a board" dialog (templates), opened from a row in the menu; focus goes back to the button after.
   const [gallery, setGallery] = useState(false);
+  // Trash (job 376), opened from its row in the menu; focus goes back to the button after.
+  const [trashOpen, setTrashOpen] = useState(false);
   const viewOnly = useViewOnly();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -30,11 +35,16 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     setGallery(false);
     requestAnimationFrame(() => button.current?.focus());
   }, []);
+  const closeTrash = useCallback(() => {
+    setTrashOpen(false);
+    requestAnimationFrame(() => button.current?.focus());
+  }, []);
   const openId = useAppState((s) => s.boards.open);
   const home = useAppState((s) => s.boards.home);
   const openName = useAppState((s) => s.board.name);
   const others = useAppState((s) => s.boards.others);
   const shares = useAppState((s) => s.ui.shares);
+  const trashCount = activeTrash(useAppState((s) => s.boards.trash), Date.now(), appStore.workspace().boards).length;
 
   // A click anywhere else, or Escape, closes the menu.
   useOutsidePointerDown(open, wrap, () => setOpen(false));
@@ -59,16 +69,18 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     const name = nameOf(id);
     const forEveryone = () => boardRights(appStore.getState().ui.shares, id, home).deleteForEveryone && !!collab.sharing();
     const everyone = forEveryone();
-    // Deleting a board isn't on Ctrl+Z (only Version history brings it back), so it always asks.
-    const back = historyFull(appStore) ? 'Your boards are too big for Version history, so it can’t be brought back.' : 'You can bring it back from Version history.';
+    // Deleting a board isn't on Ctrl+Z (Trash brings it back), so it always asks.
     const yes = await ask(
       everyone
-        ? { title: `Delete “${name}” for everyone?`, body: `It goes for everyone it’s shared with. Boards inside it are kept on your boards. ${back}`, action: 'Delete board', cancel: 'Keep board', danger: true }
-        : { title: `Delete “${name}”?`, body: `Everything on it goes. Boards inside it are kept. ${back}`, action: 'Delete board', cancel: 'Keep board', danger: true },
+        ? { title: `Delete “${name}” for everyone?`, body: 'It goes for everyone it’s shared with. Boards inside it are kept on your boards. Your copy waits in Trash for 30 days.', action: 'Delete board', cancel: 'Keep board', danger: true }
+        : { title: `Delete “${name}”?`, body: appStore.deleteGoesToTrash(id) ? 'It waits in Trash for 30 days. Boards inside it are kept.' : 'It goes for everyone it’s shared with, and not to your Trash (it’s in a board someone shared with you). Boards inside it are kept.', action: 'Delete board', cancel: 'Keep board', danger: true },
     );
     // Only what was asked: not if the board went, or started or stopped being shared, meanwhile.
     if (!yes || !appStore.workspace().boards[id] || forEveryone() !== everyone) return;
-    deleteBoardSafely(appStore, activeVersionStore(), id, sharing).catch(() => collab.setNotice(`“${name}” couldn’t be deleted. Check your connection and try again.`));
+    deleteBoardSafely(appStore, activeVersionStore(), id, sharing).then(
+      (done) => done || !appStore.workspace().boards[id] || collab.setNotice(`“${name}” wasn’t deleted: its sharing changed, or your shared boards are still loading. Try again in a moment.`),
+      () => collab.setNotice(`“${name}” couldn’t be deleted. Check your connection and try again.`),
+    );
   };
 
   return (
@@ -106,7 +118,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
                     </span>
                   )}
                 </button>
-                {boardRights(shares, id, home).delete && (
+                {appStore.canDeleteBoard(id) && (
                   <button type="button" className="icon-button" aria-label={`Delete board ${nameOf(id)}`} title="Delete this board" onClick={() => void remove(id)}>
                     <CloseIcon />
                   </button>
@@ -127,10 +139,18 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
             <button type="button" role="menuitem" aria-haspopup="dialog" title="Start a board from a ready-made one" onClick={pick(() => setGallery(true))}>
               New from a template…
             </button>
+            {/* Only while something is in Trash. */}
+            {trashCount > 0 && (
+              <button type="button" role="menuitem" aria-haspopup="dialog" className="boards-trash" title="Deleted boards, kept for 30 days" onClick={pick(() => setTrashOpen(true))}>
+                Trash
+                <span className="boards-trash-count">{trashCount}</span>
+              </button>
+            )}
           </div>
         </div>
       )}
       {gallery && createPortal(<TemplatesDialog onClose={closeGallery} />, document.querySelector('.app') ?? document.body)}
+      {trashOpen && createPortal(<TrashDialog onClose={closeTrash} />, document.querySelector('.app') ?? document.body)}
     </div>
   );
 }

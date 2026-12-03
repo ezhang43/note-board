@@ -3,7 +3,7 @@ import * as B from './board';
 import { createBoardCard } from './cards';
 import { boardRights, boardsToShare, clashingBoards, groupBoardIds, joinLink, keptNotice, parseJoin, readShare, restorable, savedByNewer, serializeShare } from './sharing';
 import type { Board } from './types';
-import { WORKSPACE_VERSION, type Workspace } from './workspace';
+import { SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
 
 const opening = (b: Board, to: string, id = `card-${to}`) => B.addCard(b, createBoardCard(to, id), { type: 'loose', x: 0, y: 0 });
 
@@ -98,6 +98,15 @@ describe('the shared boards as saved online', () => {
     const ws = sample();
     const boards = { trip: ws.boards.trip, days: ws.boards.days };
     expect(readShare(serializeShare('trip', boards))).toEqual({ root: 'trip', boards });
+  });
+
+  it('a share is saved as version 6, since it never holds Trash (job 376): an app from before Trash still reads it', () => {
+    const text = serializeShare('trip', { trip: sample().boards.trip });
+    expect(JSON.parse(text).version).toBe(6);
+    // Raise SHARE_VERSION with WORKSPACE_VERSION, unless (like Trash) only the person's own data changed.
+    expect(SHARE_VERSION, 'WORKSPACE_VERSION went up: raise SHARE_VERSION too if what a board holds changed').toBe(WORKSPACE_VERSION - 1);
+    expect(JSON.parse(text).trash).toBeUndefined();
+    expect(readShare(text)).toEqual({ root: 'trip', boards: { trip: sample().boards.trip } });
   });
 
   it('anything unreadable gives null', () => {

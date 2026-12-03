@@ -4,6 +4,7 @@ import { hrefOf } from '../src/model/cards';
 import { estimateLabel, tickedOn } from '../src/model/estimate';
 import { readShare } from '../src/model/sharing';
 import type { Board, Card, TodoItem } from '../src/model/types';
+import { TRASH_MS } from '../src/model/trash';
 import { boardTree, pathTo, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from '../src/model/workspace';
 
 // The connector's view of a person's boards (pure: no network). What Firestore holds is read in
@@ -172,7 +173,8 @@ export function boardOutline(got: Collected, e: BoardEntry): string {
  */
 export function safeToEdit(raw: string | null): { ok: true } | { ok: false; reason: string } {
   if (raw == null) return { ok: false, reason: 'nothing is saved online yet' };
-  const got = readWorkspace(raw);
+  const now = Date.now();
+  const got = readWorkspace(raw, now);
   if (!got) return { ok: false, reason: 'the saved boards can’t be read (damaged, or from a newer version of the app)' };
   if (got.legacy) return { ok: false, reason: 'the boards were saved by an older version of the app; open BusyAnts once to update them' };
   // Due dates were removed (owner, 2026-10-16): an item's old `due` is erased by the edit, not a
@@ -183,9 +185,21 @@ export function safeToEdit(raw: string | null): { ok: true } | { ok: false; reas
   });
   // Arrows saved before they were removed (owner, 2026-10-16) are known: the next save erases them.
   for (const b of Object.values(saved.boards)) delete (b as { arrows?: unknown } | null)?.arrows;
+  // Trash entries past 30 days are dropped on load and save, and a deletion time ahead of this clock
+  // (another device's) is read as now (see parseTrash): neither is unknown data.
+  if (saved.trash && typeof saved.trash === 'object' && !Array.isArray(saved.trash)) {
+    for (const [id, entry] of Object.entries(saved.trash)) {
+      const e = entry as { deletedAt?: unknown } | null;
+      if (!e || typeof e !== 'object' || typeof e.deletedAt !== 'number') continue;
+      const at = Math.min(e.deletedAt, now);
+      e.deletedAt = at;
+      if (now - at > TRASH_MS) delete saved.trash[id];
+    }
+    if (!Object.keys(saved.trash).length) delete saved.trash;
+  }
   // An older version the app still reads (readWorkspace said so) is saved as this one: nothing lost.
   saved.version = WORKSPACE_VERSION;
-  if (!isDeepStrictEqual(JSON.parse(serializeWorkspace(got.ws)), saved)) {
+  if (!isDeepStrictEqual(JSON.parse(serializeWorkspace(got.ws, now)), saved)) {
     return { ok: false, reason: 'the boards hold data this connector doesn’t know (saved by a newer version of the app?)' };
   }
   return { ok: true };

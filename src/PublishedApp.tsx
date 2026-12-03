@@ -30,6 +30,7 @@ export function PublishedApp() {
   const status = useSyncExternalStore(session.subscribe, session.getStatus);
   const error = useSyncExternalStore(session.subscribe, session.getSignInError);
   const saveFailed = useSyncExternalStore(session.subscribe, session.getSaveFailed);
+  const saveTooBig = useSyncExternalStore(session.subscribe, session.getSaveTooBig);
   const saveNote = useSyncExternalStore(session.subscribe, session.getSaveNote);
   useEffect(() => {
     if (status === 'loading' || status === 'ready') preloadBoard();
@@ -47,7 +48,13 @@ export function PublishedApp() {
           </Suspense>
         </BoardLoadFailed>
         {/* Said aloud by the board's live region (App.tsx), so it is not a live region itself. */}
-        {saveFailed && <p className="save-banner">Couldn’t save online. Changes are on this device only. They’ll be sent with your next change.</p>}
+        {saveFailed && (
+          <p className="save-banner">
+            {saveTooBig
+              ? 'Couldn’t save online: your boards are over the 900,000-character limit. Boards in Trash count too: Boards › Trash › Delete now makes room. Changes are on this device only.'
+              : 'Couldn’t save online. Changes are on this device only. They’ll be sent with your next change.'}
+          </p>
+        )}
       </>
     );
   return <SignInScreen status={status} error={error} deleted={session.wasDeleted()} onSignIn={signIn} onSignOut={session.signOut} />;

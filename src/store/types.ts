@@ -8,6 +8,7 @@ import type { ListSelection } from '../model/multiSelect';
 import type { TextSpot } from '../model/undoCursor';
 import type { ResizeDir } from '../model/sizing';
 import type { Board, CardKind, Point, Rect, View } from '../model/types';
+import type { TrashedBoard } from '../model/trash';
 import type { Links, Member, Role } from './collab';
 
 // The shapes of the store's state: board data, view, and what is on screen (ui).
@@ -256,6 +257,7 @@ export interface Boards {
   home: string;
   open: string;
   others: Record<string, Board>;
+  trash: Record<string, TrashedBoard>;
 }
 
 export interface AppState {

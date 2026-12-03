@@ -3,6 +3,7 @@ import { COLOR_KEYS, type ColorKey } from './palette';
 import { readBoard, serializeBoard } from './persist';
 import { SIZE_STEPS, type Block, type BlockType, type Highlight, type Run, type RunFont, type RunSize } from './richText';
 import type { Board, BoardCard, Card, Column, CompletedCard, CompletedEntry, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
+import type { TrashedBoard, TrashedCard } from './trash';
 import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspace';
 
 // Every saved field survives save, load and save again (review pass, job 156). The fixtures are typed
@@ -50,6 +51,16 @@ describe('save, load, save again', () => {
     expect(back).not.toBeNull();
     expect(JSON.parse(serializeWorkspace(back!.ws))).toEqual(JSON.parse(text));
   });
+
+  it('a workspace with Trash comes back exactly as it went out', () => {
+    const now = Date.UTC(2026, 11, 4, 12);
+    const trashedCard: Required<TrashedCard> = { boardId: 'home', card: { ...boardCard, boardId: 'gone' }, columnId: 'c1', index: 0 };
+    const trashed: Required<TrashedBoard> = { board: { ...board, name: 'Gone' }, deletedAt: now - 1000, cards: [trashedCard] };
+    const text = serializeWorkspace({ home: 'home', boards: { home: board }, trash: { gone: trashed } }, now);
+    const back = readWorkspace(text, now);
+    expect(back).not.toBeNull();
+    expect(JSON.parse(serializeWorkspace(back!.ws, now))).toEqual(JSON.parse(text));
+  });
 });
 
 // Review 137-A M1 (owner: "m1 yes", job 175). An older copy of the app still open somewhere reads
@@ -88,7 +99,7 @@ function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safe
   const walk = (v: unknown, path: string) => {
     if (Array.isArray(v)) return v.length ? v.forEach((x) => walk(x, `${path}[]`)) : void paths.add(`${path}[]`);
     if (typeof v !== 'object' || v === null) return void paths.add(path);
-    const ids = /(^|\.)(boards|cards|columns)$/.test(path);
+    const ids = /(^|\.)(boards|cards|columns|trash)$/.test(path);
     for (const [k, x] of Object.entries(v)) {
       if (safeItemFields.includes(k) && Array.isArray((v as { children?: unknown }).children)) continue; // a checklist item's
       if (safeNoteFields.includes(k) && (v as { kind?: unknown }).kind === 'note') continue; // a note's
@@ -276,6 +287,38 @@ SAVED_SHAPES[6] = [
   ].sort(),
   ...SAVED_SHAPES[5].filter((s) => s.includes(': ')),
 ];
+// Board Trash (30-day soft delete, job 376): raised so older copies of the app refuse instead of dropping Trash.
+const TRASH_BOARD_FIELDS = SAVED_SHAPES[6]
+  .filter((s) => s.startsWith('boards.*.'))
+  .map((s) => `trash.*.board.${s.slice('boards.*.'.length)}`);
+SAVED_SHAPES[7] = [
+  ...[
+    ...SAVED_SHAPES[6].filter((s) => !s.includes(': ')),
+    'boards.*.cards.note.rich[].paren',
+    ...TRASH_BOARD_FIELDS,
+    'trash.*.board.cards.note.rich[].paren',
+    'trash.*.cards[].boardId',
+    'trash.*.cards[].card.boardId',
+    'trash.*.cards[].card.collapsed',
+    'trash.*.cards[].card.collapsedH',
+    'trash.*.cards[].card.color',
+    'trash.*.cards[].card.h',
+    'trash.*.cards[].card.id',
+    'trash.*.cards[].card.kind',
+    'trash.*.cards[].card.style.bold',
+    'trash.*.cards[].card.style.font',
+    'trash.*.cards[].card.style.italic',
+    'trash.*.cards[].card.style.size',
+    'trash.*.cards[].card.titleColor',
+    'trash.*.cards[].card.w',
+    'trash.*.cards[].card.x',
+    'trash.*.cards[].card.y',
+    'trash.*.cards[].columnId',
+    'trash.*.cards[].index',
+    'trash.*.deletedAt',
+  ].sort(),
+  ...SAVED_SHAPES[6].filter((s) => s.includes(': ')).map((s) => (s.startsWith('size:') ? 'size: large small 10-36' : s)),
+];
 /**
  * Values added under a version number without raising it, because every older copy of the app that
  * saves that number reads them without losing anything written, so its saving over them is safe (and
@@ -319,7 +362,16 @@ const READ_SAFELY_RICH_FIELDS: Record<number, readonly string[]> = { 6: ['paren'
 
 describe('the saved version number goes up whenever the saved shape changes (review 137-A M1)', () => {
   it('the shape matches the one recorded for WORKSPACE_VERSION', () => {
-    const shape = shapeOf(serializeWorkspace({ home: 'home', boards: { home: board } }), READ_SAFELY[WORKSPACE_VERSION], READ_SAFELY_ITEM_FIELDS[WORKSPACE_VERSION], READ_SAFELY_NOTE_FIELDS[WORKSPACE_VERSION], READ_SAFELY_RICH_FIELDS[WORKSPACE_VERSION]);
+    const now = Date.UTC(2026, 11, 4, 12);
+    const trashedCard: Required<TrashedCard> = { boardId: 'home', card: { ...boardCard, boardId: 'gone' }, columnId: 'c1', index: 0 };
+    const trashed: Required<TrashedBoard> = { board, deletedAt: now - 1000, cards: [trashedCard] };
+    const shape = shapeOf(
+      serializeWorkspace({ home: 'home', boards: { home: board }, trash: { gone: trashed } }, now),
+      READ_SAFELY[WORKSPACE_VERSION],
+      READ_SAFELY_ITEM_FIELDS[WORKSPACE_VERSION],
+      READ_SAFELY_NOTE_FIELDS[WORKSPACE_VERSION],
+      READ_SAFELY_RICH_FIELDS[WORKSPACE_VERSION],
+    );
     expect(shape, 'The saved shape changed: raise WORKSPACE_VERSION and record the new shape under it').toEqual(SAVED_SHAPES[WORKSPACE_VERSION]);
   });
 

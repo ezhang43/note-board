@@ -118,7 +118,7 @@ test('deleting a board asks in the app: Escape keeps it and puts focus back, Del
   await menu.getByRole('button', { name: 'Delete board Old plans' }).click();
   const ask = page.getByRole('alertdialog', { name: 'Delete “Old plans”?' });
   await expect(ask).toBeVisible();
-  await expect(ask).toHaveAccessibleDescription(/Version history/);
+  await expect(ask).toHaveAccessibleDescription(/Trash for 30 days/);
   // The safe button has the focus; Tab moves to the action and back, staying in the question.
   await expect(ask.getByRole('button', { name: 'Keep board' })).toBeFocused();
   await page.keyboard.press('Tab');

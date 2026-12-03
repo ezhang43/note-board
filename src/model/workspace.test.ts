@@ -57,9 +57,9 @@ describe('saving several boards', () => {
 
   // Journal text 14 by default (owner pick B, 2026-11-11): a size of 16 is now saved, which an older
   // copy would drop, so the saved version goes 4 -> 5 and an older copy refuses instead of saving over.
-  it('saves as version 6, and reads boards saved as version 4 (Journal sizes and all) unchanged', () => {
-    expect(WORKSPACE_VERSION).toBe(6);
-    expect(JSON.parse(serializeWorkspace(sample())).version).toBe(6);
+  it('saves as version 7, and reads boards saved as version 4 (Journal sizes and all) unchanged', () => {
+    expect(WORKSPACE_VERSION).toBe(7);
+    expect(JSON.parse(serializeWorkspace(sample())).version).toBe(7);
     const rich = [
       { type: 'h1', runs: [{ text: 'Plans', size: 24 }] },
       { type: 'p', runs: [{ text: 'a' }, { text: 'b', size: 20 }, { text: 'c', size: 'small' }, { text: 'd', size: 'large' }, { text: 'e', size: 14 }] },
@@ -69,12 +69,13 @@ describe('saving several boards', () => {
     const got = readWorkspace(v4);
     expect(got).not.toBeNull();
     const back = JSON.parse(serializeWorkspace(got!.ws));
-    expect(back.version).toBe(6);
+    expect(back.version).toBe(7);
     expect(back.boards.home.cards.n1.rich).toEqual(rich);
   });
 
-  it('boards saved by a version above 6 are refused (null), so they are never saved over', () => {
-    expect(readWorkspace(asVersion(serializeWorkspace(sample()), 7))).toBeNull();
+  it('boards saved by a version above 7 are refused (null), so they are never saved over', () => {
+    expect(readWorkspace(asVersion(serializeWorkspace(sample()), 8))).toBeNull();
+    expect(readWorkspace(asVersion(serializeWorkspace(sample()), 6))).not.toBeNull();
     expect(readWorkspace(asVersion(serializeWorkspace(sample()), 5))).not.toBeNull();
     expect(readWorkspace(asVersion(serializeWorkspace(sample()), 4))).not.toBeNull();
   });
@@ -206,5 +207,8 @@ describe('removing boards', () => {
     expect(isLeftoverBoard({ ...ws, boards: { ...ws.boards, blank: { ...ws.boards.blank, name: 'Named' } } }, 'blank')).toBe(false);
     expect(isLeftoverBoard(ws, 'paris')).toBe(false); // empty, but a card opens it
     expect(isLeftoverBoard({ ...ws, boards: { ...ws.boards, h: { ...createBoard(), name: '' } } }, 'h')).toBe(false); // home
+    // A card for it on a board waiting in Trash still opens it (job 376): restoring that board needs it.
+    const holder = addCard(createBoard(), createBoardCard('blank', 'cBlank'), { type: 'loose', x: 0, y: 0 });
+    expect(isLeftoverBoard({ ...ws, trash: { gone: { board: holder, deletedAt: 1, cards: [] } } }, 'blank')).toBe(false);
   });
 });

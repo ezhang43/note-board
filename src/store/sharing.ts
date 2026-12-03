@@ -535,7 +535,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       if (s.root && ws.boards[s.root]) {
         applying = true;
         try {
-          store.deleteBoard(s.root);
+          store.shareDeleted(s.root);
         } finally {
           applying = false;
         }

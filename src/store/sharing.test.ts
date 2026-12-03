@@ -646,6 +646,21 @@ describe('main session check fixes (2026-10-06)', () => {
     expect(await newestHasTrip(versions)).toBe(true);
   });
 
+  it('the owner’s other device takes the deleted share away (into its Trash) even while another share is still loading (job 376)', async () => {
+    const { alice, trip, shareId } = await aliceShares();
+    alice.store.flush();
+    const laptop = memoryStorage();
+    alice.storage.data.forEach((v, k) => laptop.setItem(k, v));
+    const other = device('alice', laptop);
+    await settle();
+    expect(other.sharing.shareOf(trip)).toBe(shareId);
+    other.store.setShares(other.store.getState().ui.shares, false); // as while another share loads
+    await alice.sharing.deleteShare(shareId);
+    await settle();
+    expect(other.store.workspace().boards[trip]).toBeUndefined();
+    expect(other.store.workspace().trash?.[trip]).toBeDefined();
+  });
+
   it('deleting a board picks the way: the owner’s shared board goes for everyone, with one version saved first', async () => {
     const versions = localVersionStore(memoryStorage());
     const alice = device('alice', memoryStorage(), versions);

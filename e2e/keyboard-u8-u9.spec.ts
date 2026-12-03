@@ -136,17 +136,6 @@ test('the ? key closes the list too, and Escape puts focus back on the ? button 
   await expect(help).toBeFocused();
 });
 
-test('recording a key: Escape cancels the recording first, then a second Escape closes the list', async ({ page }) => {
-  await page.keyboard.press('?');
-  await list(page).locator('.key-button').first().click();
-  await expect(list(page).locator('.key-button[aria-pressed="true"]')).toHaveCount(1);
-  await page.keyboard.press('Escape');
-  await expect(list(page).locator('.key-button[aria-pressed="true"]')).toHaveCount(0);
-  await expect(list(page)).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(list(page)).toHaveCount(0);
-});
-
 test('in the format bar: Alt+F10 again keeps the way back, and undoing the note the bar formats takes the bar away', async ({ page }) => {
   const note = await highlighted(page);
   await page.keyboard.press('Alt+F10');

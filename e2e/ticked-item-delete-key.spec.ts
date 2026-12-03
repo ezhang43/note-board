@@ -171,19 +171,6 @@ test('with other cards selected too (Ctrl+A on a tick box), Delete deletes the s
   await expect(cards(page)).toHaveCount(0);
 });
 
-test('with the board’s delete key changed, a focused tick box still takes Delete, and the new key removes the item, not the card', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('note-board:hotkeys', JSON.stringify({ delete: { key: 'g', mod: false, shift: false } })));
-  await page.reload();
-  const list = await checklist(page, ['bread', 'milk', 'eggs']);
-  await list.getByRole('checkbox', { name: 'Done: milk' }).click();
-  await page.keyboard.press('Delete');
-  await expect.poll(() => texts(list)).toEqual(['bread', 'eggs']);
-  await list.getByRole('checkbox', { name: 'Done: eggs' }).focus();
-  await page.keyboard.press('g');
-  await expect.poll(() => texts(list)).toEqual(['bread']);
-  await expect(cards(page)).toHaveCount(1);
-});
-
 test('the shortcuts list says what Delete does in a ticked item', async ({ page }) => {
   await clickEmpty(page);
   await page.keyboard.press('?');

@@ -39,7 +39,15 @@ node scripts/claude-hooks.mjs level
 - A normal feature → `medium`. A tiny fix (style tweak, one small behavior) → `low` or none.
 - Only wording or documents → skip.
 
-Fix what the review confirms, tests first (write the failing test, see it fail, fix), then rerun step 2.
+**Gemini cross-review** (rule 10): for `medium` or `high`, also run, in the background or with a timeout of at least 360000 ms:
+
+```
+node scripts/gemini-review.mjs <medium|high>
+```
+
+Check each Gemini finding against the code yourself before acting: Gemini's wrong findings sound as sure as its right ones. If it says the CLI is not available here, write `GEMINI: needs coordinator run` in the report and do not merge the pull request yourself (as for a missing code review, below). If it fails, run it once more, then report the failure.
+
+Fix what either review confirms, tests first (write the failing test, see it fail, fix), then rerun step 2.
 
 **If the `code-review` skill can't run in this session** (a background crew worker has no Agent tool, and the review runs as a background agent): do not skip it and do not improvise one. Say so in the report as `REVIEW: needs coordinator review at <level>`, open the pull request, and do not merge it (step 7), even if low-risk. The crew coordinator runs `/code-review <level> <PR>` on the pull request, sends findings back, and merges once clean (crew skill, section 3). If the level above is "skip", there is nothing to wait for.
 
@@ -101,5 +109,6 @@ The full list:
 - **What to click**: numbered steps that show it working, and what they should see.
 - **Calls I made**: any decisions taken without asking, as recorded in `changes/<branch>.decisions.md`.
 - **Review**: which level ran, what it found, what was fixed or left alone, and why.
+- **Gemini's review**: what Gemini found, which findings held up and were fixed, which didn't and why (or why it didn't run).
 - **Security check**: ran or skipped (and why), what it found, what was fixed.
 - **Where it is**: committed on build/v1, or the pull request link and whether it is merged.

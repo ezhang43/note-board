@@ -159,7 +159,9 @@ export function startSync(
    * The note of changes held back (opts.heldBase), noted on the device: always written as saved by
    * HELD_NOTE_VERSION, so it still matches the same boards after a version bump.
    */
-  const heldHash = (ws: Workspace) => contentHash(asVersion(ownKey(ws), HELD_NOTE_VERSION));
+  // Of the boards only, as before Trash (job 376): a board leaving Trash after 30 days between the
+  // note and the check mustn't make the same boards look different.
+  const heldHash = (ws: Workspace) => contentHash(asVersion(ownKey({ home: ws.home, boards: ws.boards }), HELD_NOTE_VERSION));
   /** Boards from the online copy (with its Trash), plus the shared boards as they are here. */
   const withShared = (ws: Workspace): Workspace => {
     const here = store.workspace().boards;

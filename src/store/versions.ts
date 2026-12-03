@@ -28,7 +28,7 @@ export interface VersionStore {
 // Review 137-A M6: a version holds every board, shared ones too, so it can pass the online limit
 // when the person's own boards don't. Such a version isn't sent (it would only be refused); the
 // note says why. simple: shared boards' versions saved apart, so they don't count, is a later job.
-export const TOO_BIG_NOTE = 'Your boards are now too big for Version history, so new versions (and copies of deleted boards) aren’t being saved. Removing boards or long notes you don’t need makes room.';
+export const TOO_BIG_NOTE = 'Your boards are now too big for Version history, so new versions (and copies of deleted boards) aren’t being saved. Removing boards or long notes you don’t need makes room (a deleted board still counts until it leaves Trash).';
 export const TOO_BIG_RESTORE = 'Couldn’t restore it. Your boards are too big for Version history, so they couldn’t be saved first.';
 const tooBig = (versions: VersionStore, data: string) => versions.limit !== undefined && overLimit(data, versions.limit);
 /** The note, unless another is showing (it may say something more urgent, such as changes not being saved). */

@@ -95,6 +95,66 @@ describe('board trash in store and sync', () => {
     expect(store.workspace().trash?.[subId]).toBeUndefined();
   });
 
+  it('a board inside someone else’s share (Can edit) is deleted as before but never goes to this person’s Trash', () => {
+    const store = createStore(memoryStorage());
+    const root = store.addBoardCard();
+    store.openBoard(root);
+    const inner = store.addBoardCard();
+    store.openBoard(store.getState().boards.home);
+    store.setShares([{ id: 's1', root, boards: [root, inner], owner: false, ownerUid: 'alice', people: [], links: { edit: null, comment: null, view: null, roles: false }, role: 'edit' }], true);
+    store.deleteBoard(inner);
+    expect(store.workspace().boards[inner]).toBeUndefined();
+    expect(store.workspace().trash?.[inner]).toBeUndefined();
+  });
+
+  it('the Habits board can’t be deleted, also while it is open, and says so (canDeleteBoard)', () => {
+    const store = createStore(memoryStorage(), (fn) => fn());
+    store.setViewportSize({ width: 1000, height: 800 });
+    store.setShares([], true);
+    store.openHabits();
+    store.addHabit('Walk');
+    store.openHabits(); // closes the panel
+    const habits = store.habitsBoard()!;
+    expect(habits).toBeTruthy();
+    store.openBoard(habits);
+    expect(store.canDeleteBoard(habits)).toBe(false);
+    store.deleteBoard(habits);
+    expect(store.workspace().boards[habits]).toBeDefined();
+    const other = store.addBoardCard();
+    expect(store.canDeleteBoard(other)).toBe(true);
+    expect(store.canDeleteBoard(store.getState().boards.home)).toBe(false);
+    // Until it is known which boards are shared (just after sign-in), no board can be deleted.
+    store.setShares([], false);
+    expect(store.canDeleteBoard(other)).toBe(false);
+  });
+
+  it('Restore while an old version is previewed puts the cards back too (the preview is put away first)', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    store.deleteBoard(subId);
+    store.previewVersion({ id: 'v1', savedAt: 1, boards: 1, cards: 0 } as never, store.getState().board);
+    store.restoreTrashedBoard(subId);
+    expect(store.getState().ui.preview).toBeNull();
+    expect(Object.values(store.getState().board.cards).filter((c) => c.kind === 'board' && c.boardId === subId)).toHaveLength(1);
+  });
+
+  it('a card with no place left goes on home near home’s own view, not the open board’s', () => {
+    const store = createStore(memoryStorage());
+    const x = store.newBoard();
+    store.renameBoard('X');
+    const subId = store.addBoardCard();
+    store.openBoard(store.getState().boards.home);
+    store.deleteBoard(subId); // its card was on X
+    store.deleteBoard(x); // then X goes too: no place left
+    store.newBoard();
+    store.renameBoard('Elsewhere');
+    store.panBy(-5000, -5000);
+    store.restoreTrashedBoard(subId);
+    const home = store.workspace().boards[store.getState().boards.home];
+    const card = Object.values(home.cards).find((c) => c.kind === 'board' && c.boardId === subId)!;
+    expect(Math.abs(card.x) + Math.abs(card.y)).toBeLessThan(2000);
+  });
+
   it('a board this person shared goes to their Trash when deleted, and comes back as a private board', () => {
     const store = createStore(memoryStorage());
     const subId = store.addBoardCard();

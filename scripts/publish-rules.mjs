@@ -17,6 +17,8 @@ const RISKY = [
   /^src\/model\/history\.ts$/,
   /^src\/model\/versions\.ts$/,
   /^src\/model\/workspace\.ts$/,
+  // Trash for deleted boards (job 376): reading saved Trash, expiry, restore and Delete now.
+  /^src\/model\/trash\.ts$/,
   // Sharing: who may see and change a board, and how copies of a shared board merge.
   /^src\/store\/sharing\.ts$/,
   /^src\/store\/shareStorage\.ts$/,

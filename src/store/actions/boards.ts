@@ -32,8 +32,16 @@ export function boardActions(ctx: StoreContext) {
     return [hiddenJournal(ws, sharedIds()), hiddenHabits(ws, sharedIds()), hiddenChecklist(ws, sharedIds())].filter((id): id is string => !!id);
   };
 
+  /** Whether board `id` may be deleted here: never before shares are known, never home, a hidden special board (open or not), or a board this person may not delete (boardRights). */
+  const canDeleteBoard = (id: string): boolean => {
+    const ws = ctx.workspace();
+    // Not until it is known which boards are shared (and so which are hidden special boards).
+    return ctx.state.ui.sharesKnown && !!ws.boards[id] && boardRights(ctx.state.ui.shares, id, ws.home).delete && !specialHiddenIds(ws).includes(id);
+  };
+
   return {
     hiddenBoards: hidden,
+    canDeleteBoard,
     openBoard,
     /** A board's name ('' if unnamed or gone). */
     boardName(id: string): string {
@@ -84,9 +92,11 @@ export function boardActions(ctx: StoreContext) {
      */
     deleteBoard(id: string) {
       const ws = ctx.workspace();
-      // Home, boards shared with this person, view-only boards, and hidden special boards never go to Trash.
-      if (!ws.boards[id] || !boardRights(ctx.state.ui.shares, id, ws.home).delete || specialHiddenIds(ws).includes(id)) return;
+      if (!canDeleteBoard(id)) return;
       const after = withoutBoard(ws, id);
+      // A board in a share someone else shared with this person (one inside it, with Can edit) is
+      // deleted as before but isn't theirs to keep in Trash.
+      const trash = restorable(ctx.state.ui.shares, [id]).kept.length ? (ws.trash ?? {}) : (after.trash ?? {});
       if (ctx.state.boards.open === id) {
         const path = pathTo(ws, id);
         openBoard(path.length > 1 ? path[path.length - 2] : ws.home);
@@ -101,7 +111,7 @@ export function boardActions(ctx: StoreContext) {
         delete others[open];
         return others;
       });
-      setTrash(() => after.trash ?? {});
+      setTrash(() => trash);
     },
     /**
      * Restore a board from Trash: puts the board back with its contents, removes it from Trash, and
@@ -111,9 +121,12 @@ export function boardActions(ctx: StoreContext) {
     restoreTrashedBoard(id: string) {
       const ws = ctx.workspace();
       if (!ws.trash?.[id]) return;
+      ctx.updateUi({ preview: null }); // an old version being looked at is put away first
+      // Cards with no place left go on home: near the middle of the screen when home is open, else near its top left.
+      const homeOpen = ctx.state.boards.open === ws.home;
       const restored = restoreFromTrash(ws, id, {
-        centre: ctx.screenCentre(),
-        measured: ctx.measured,
+        centre: homeOpen ? ctx.screenCentre() : undefined,
+        measured: homeOpen ? ctx.measured : undefined,
         skipBoard: (bid) => ctx.viewOnly(bid),
       });
       if (restored === ws) return;

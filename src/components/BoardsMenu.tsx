@@ -115,7 +115,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
                     </span>
                   )}
                 </button>
-                {boardRights(shares, id, home).delete && (
+                {appStore.canDeleteBoard(id) && (
                   <button type="button" className="icon-button" aria-label={`Delete board ${nameOf(id)}`} title="Delete this board" onClick={() => void remove(id)}>
                     <CloseIcon />
                   </button>

@@ -179,7 +179,8 @@ test('the About page leads with four points: free with no limits, boards are saf
   await expect(highlights.nth(0)).toContainText('100 notes, images or links');
   await expect(highlights.nth(1)).toContainText('newest 100 versions');
   await expect(highlights.nth(1)).toContainText('download a backup');
-  await expect(highlights.nth(2)).toContainText('no built-in AI');
+  await expect(highlights.nth(2)).toContainText('no AI of its own');
+  await expect(highlights.nth(2)).toContainText('until you add your own key');
   await expect(highlights.nth(2)).toContainText('optional connector you set up yourself');
 });
 
@@ -215,7 +216,10 @@ test('the safety, phone and AI sections say only what the app does', async ({ pa
   await expect(page.locator('#ai h2')).toHaveText('No AI pushed on you');
   // Honest about the connector: optional, set up by the person, on their own computer, only when asked.
   const ai = page.locator('#ai');
-  await expect(ai).toContainText('no built-in AI');
+  await expect(ai).toContainText('no AI of its own');
+  await expect(ai).toContainText('does nothing until you add your own key');
+  await expect(ai).toContainText('sorted automatically');
+  await expect(ai).toContainText('straight from your browser to the AI provider');
   await expect(ai).toContainText('optional connector');
   await expect(ai).toContainText('You set it up yourself on your own computer');
   await expect(ai).toContainText('only when you ask Claude to');
@@ -228,7 +232,8 @@ test('the FAQ answers "Does BusyAnts use AI?" the same way', async ({ page }) =>
   await page.goto('/faq/#ai');
   const fold = page.locator('details:has(#ai)');
   await expect(fold).toHaveAttribute('open', '');
-  await expect(fold).toContainText('BusyAnts has no built-in AI');
+  await expect(fold).toContainText('BusyAnts has no AI of its own');
+  await expect(fold).toContainText('until you add your own key');
   await expect(fold).toContainText('optional');
   await expect(fold).toContainText('you set up yourself');
 });

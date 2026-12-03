@@ -57,7 +57,7 @@ node scripts/claude-hooks.mjs level origin/build/v1
 
 Run the `code-review` skill on the pull request: `high` if that says high or the pull request has the `high-risk` label, else `medium`. Also run the `spec-check` skill (or the `spec-checker` agent) on the merged result.
 
-Then Gemini's cross-review (rule 10) at the same level, from the pull request's branch, with a timeout of at least 360000 ms: `node scripts/gemini-review.mjs <medium|high> origin/build/v1`. Check each finding against the code before reporting it.
+Then Gemini's cross-review (rule 10) at the same level, from the pull request's branch, with a timeout of at least 660000 ms: `node scripts/gemini-review.mjs <medium|high> origin/build/v1`. Check each finding against the code before reporting it.
 
 ## 5. Report to the owner
 

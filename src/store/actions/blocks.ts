@@ -261,7 +261,12 @@ export function blockActions(ctx: StoreContext) {
         // A backup can't make a board shared with this person their home board: their home stays.
         const home = ok.has(got.ws.home) ? got.ws.home : now.home;
         boards[home] ??= now.boards[home];
-        ctx.replaceWorkspace({ home, boards });
+        // Restoring a backup keeps current Trash, dropping only entries whose board id is now live.
+        const keptTrash = now.trash
+          ? Object.fromEntries(Object.entries(now.trash).filter(([id]) => id !== home && !boards[id]))
+          : undefined;
+        const trash = keptTrash && Object.keys(keptTrash).length ? keptTrash : undefined;
+        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards });
         updateUi({ historyOpen: false });
         return result.kept;
       }

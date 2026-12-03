@@ -449,4 +449,20 @@ describe('guards (job 156)', () => {
     expect(MAX_SAVE).toBe(ONLINE_LIMIT);
     expect(readFileSync('firestore.rules', 'utf8')).toContain(`text.size() <= ${MAX_SAVE}`);
   });
+
+  it('keeps Trash untouched when saving a change', async () => {
+    const base = readWorkspace(ownRaw())!.ws;
+    const trashed = {
+      ...base,
+      trash: {
+        old: { board: { ...homeBoard(), name: 'Old board' }, deletedAt: Date.now() - 86_400_000, cards: [] },
+      },
+    };
+    const { fs, deps } = setup(serializeWorkspace(trashed));
+    const r = await saveChange(deps, addApples());
+    expect(r.isError).toBeFalsy();
+    const after = readWorkspace(fs.own())!.ws;
+    expect(after.trash?.old?.board.name).toBe('Old board');
+    expect(groceries(fs.own()).at(-1)!.text).toBe('Apples');
+  });
 });

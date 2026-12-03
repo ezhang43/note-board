@@ -5,7 +5,7 @@ import { serializeBoard } from '../src/model/persist';
 import { fromPlain, insertDivider, plainOf, setMark, toggleList, toggleMark } from '../src/model/richText';
 import { applyStyle, boxesOf } from '../src/model/textStyle';
 import type { Board, NoteCard, TodoCard } from '../src/model/types';
-import { readWorkspace, serializeWorkspace } from '../src/model/workspace';
+import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../src/model/workspace';
 import { boardOutline, collectBoards, findBoard, listBoardsText, safeToEdit } from './boards';
 import { homeBoard, ownRaw, sampleSnapshot, workBoard } from './sample';
 
@@ -196,18 +196,25 @@ describe('safe to edit (round trip)', () => {
     data.version = 5;
     expect(safeToEdit(JSON.stringify(data))).toEqual({ ok: true });
   });
-  it('estimates on notes and items, and the day an item was ticked (version 6), are kept: safe to edit', () => {
+  it('estimates on notes and items, and the day an item was ticked (version 6 and up), are kept: safe to edit', () => {
     const data = JSON.parse(ownRaw());
-    expect(data.version).toBe(6);
+    expect(data.version).toBe(WORKSPACE_VERSION);
     data.boards.home.cards.noteIdea.estimate = 45;
     const milk = data.boards.home.cards.listGroceries.items[0];
     Object.assign(milk, { estimate: 30, done: true, doneOn: '2026-11-11' });
     milk.children[0].estimate = 5;
     expect(safeToEdit(JSON.stringify(data))).toEqual({ ok: true });
   });
-  it('no for boards saved by a newer version (7)', () => {
+  it('boards in Trash (version 7) are known: safe to edit, also when deleted a moment "in the future" (another device’s clock) or long ago', () => {
     const data = JSON.parse(ownRaw());
-    data.version = 7;
+    const now = Date.now();
+    const gone = (name: string, deletedAt: number) => ({ board: { ...JSON.parse(ownRaw()).boards.work, name }, deletedAt, cards: [] });
+    data.trash = { soon: gone('Ahead', now + 60_000), old: gone('Old', now - 40 * 86_400_000), fresh: gone('Fresh', now - 1000) };
+    expect(safeToEdit(JSON.stringify(data))).toEqual({ ok: true });
+  });
+  it('no for boards saved by a newer version', () => {
+    const data = JSON.parse(ownRaw());
+    data.version = WORKSPACE_VERSION + 1;
     expect(safeToEdit(JSON.stringify(data)).ok).toBe(false);
   });
   it('key order alone doesn’t matter', () => {

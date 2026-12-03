@@ -1,5 +1,6 @@
 import { createBoard, deleteBlocks } from './board';
 import { BOARD_VERSION, readBoard, readBoardData } from './persist';
+import { captureBoardCards, parseTrash, pruneTrash, type TrashedBoard } from './trash';
 import type { Board } from './types';
 
 // Several boards, and boards inside boards (owner request, 2026-10-05). Every board is kept and
@@ -10,6 +11,8 @@ export interface Workspace {
   /** The board everything starts from: never deleted. */
   home: string;
   boards: Record<string, Board>;
+  /** Deleted boards waiting 30 days in Trash, keyed by board id. Left out when empty. */
+  trash?: Record<string, TrashedBoard>;
 }
 
 /** Which board is open, remembered on each device (not synced: each device can show its own). */
@@ -22,11 +25,12 @@ export const HOME_ID = 'home';
  * still open then refuses the boards instead of dropping what it doesn't know and saving that loss.
  * A test (persist-roundtrip) fails until it is raised. Every version from OLDEST_WORKSPACE_VERSION up to it is read.
  */
-export const WORKSPACE_VERSION = 6;
+export const WORKSPACE_VERSION = 7;
 export const OLDEST_WORKSPACE_VERSION = 3;
 
-export function serializeWorkspace(ws: Workspace): string {
-  return JSON.stringify({ version: WORKSPACE_VERSION, home: ws.home, boards: ws.boards });
+export function serializeWorkspace(ws: Workspace, now = Date.now()): string {
+  const trash = pruneTrash(ws.trash, now);
+  return JSON.stringify({ version: WORKSPACE_VERSION, home: ws.home, boards: ws.boards, ...(trash ? { trash } : {}) });
 }
 
 /** Saved text (as serializeWorkspace wrote it) as `version` would have saved the same boards: only the number differs. */
@@ -41,7 +45,7 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
  * the home board, and `legacy` is true). Null when it can't be read at all (damaged, or saved by
  * a newer version of the app).
  */
-export function readWorkspace(raw: string | null): { ws: Workspace; legacy: boolean } | null {
+export function readWorkspace(raw: string | null, now = Date.now()): { ws: Workspace; legacy: boolean } | null {
   const single = readBoard(raw);
   if (single) return { ws: { home: HOME_ID, boards: { [HOME_ID]: single } }, legacy: true };
   let data: unknown;
@@ -59,7 +63,8 @@ export function readWorkspace(raw: string | null): { ws: Workspace; legacy: bool
   const ids = Object.keys(boards);
   if (!ids.length) return null;
   const home = typeof data.home === 'string' && boards[data.home] ? data.home : ids[0];
-  return { ws: { home, boards }, legacy: false };
+  const trash = parseTrash(data.trash, boards, home, now);
+  return { ws: trash ? { home, boards, trash } : { home, boards }, legacy: false };
 }
 
 /** Reads saved data; anything unreadable gives a fresh workspace with one empty board. */
@@ -144,18 +149,21 @@ export function pathTo(ws: Workspace, id: string): string[] {
 }
 
 /**
- * Deletes board `id` and every card that opens it, on every board. Boards inside it are kept (they
- * then stand alone). The home board is never deleted.
+ * Deletes board `id` and every card that opens it, on every board, placing the board into Trash with
+ * the deletion time and its board cards' places. Boards inside it are kept (they then stand alone).
+ * The home board is never deleted.
  */
-export function withoutBoard(ws: Workspace, id: string): Workspace {
+export function withoutBoard(ws: Workspace, id: string, now = Date.now()): Workspace {
   if (id === ws.home || !ws.boards[id]) return ws;
+  const cards = captureBoardCards(ws, id);
   const boards: Record<string, Board> = {};
   for (const [bid, board] of Object.entries(ws.boards)) {
     if (bid === id) continue;
-    const cards = Object.values(board.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id);
-    boards[bid] = cards.length ? deleteBlocks(board, cards) : board;
+    const gone = Object.values(board.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id);
+    boards[bid] = gone.length ? deleteBlocks(board, gone) : board;
   }
-  return { ...ws, boards };
+  const trash: Record<string, TrashedBoard> = { ...ws.trash, [id]: { board: ws.boards[id], deletedAt: now, cards } };
+  return { home: ws.home, boards, trash };
 }
 
 /** An empty, unnamed board that isn't home and that no card opens: a new board left unused. */

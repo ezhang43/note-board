@@ -4,6 +4,7 @@ import { closeGaps, settle, type MeasuredHeight } from '../model/layout';
 import { packInLanes, placeCards } from '../model/milanote';
 import { BOARD_KEY, OWNER_KEY, UNREADABLE_KEY, VIEW_KEY, parseView, serializeView, type StorageLike } from '../model/persist';
 import { OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
+import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
 import { recordPushes, type Pushes } from '../model/placement';
 import { blockOf, createBoard, layoutSnapshot, type LayoutSnapshot } from '../model/board';
@@ -100,6 +101,8 @@ export interface StoreContext {
   workspace(): Workspace;
   /** Change the boards that aren't open (adding or removing boards). Not undoable. */
   setOthers(fn: (others: Record<string, Board>) => Record<string, Board>): void;
+  /** Change the boards in Trash (adding, restoring, or permanently deleting). Not undoable. */
+  setTrash(fn: (trash: Record<string, TrashedBoard>) => Record<string, TrashedBoard>): void;
   /** Open another board: its own undo history, nothing selected, brought into view once drawn. */
   openBoard(id: string): void;
   /** Swap in every board (from elsewhere, or a backup of every board); undo starts over. */
@@ -156,7 +159,9 @@ const BOARD_SWITCH_UI: Partial<Ui> = {
 /** The boards as one object, in a fixed order (so saving the same boards gives the same text). */
 function workspaceFrom(board: Board, boards: Boards): Workspace {
   const all: Record<string, Board> = { ...boards.others, [boards.open]: board };
-  return { home: boards.home, boards: Object.fromEntries(Object.keys(all).sort().map((id) => [id, all[id]])) };
+  const sorted = Object.fromEntries(Object.keys(all).sort().map((id) => [id, all[id]]));
+  // Trash is passed as it is (saving sorts it), so it stays the same object until it changes: sync tells changes by that.
+  return Object.keys(boards.trash).length ? { home: boards.home, boards: sorted, trash: boards.trash } : { home: boards.home, boards: sorted };
 }
 
 /** Splits a workspace into the board to open (`open`, if it exists, else home) and the others. */
@@ -164,7 +169,7 @@ function split(ws: Workspace, open: string | null): { board: Board; boards: Boar
   const id = open && ws.boards[open] ? open : ws.home;
   const others = { ...ws.boards };
   delete others[id];
-  return { board: ws.boards[id], boards: { home: ws.home, open: id, others } };
+  return { board: ws.boards[id], boards: { home: ws.home, open: id, others, trash: ws.trash ?? {} } };
 }
 
 export function createCore(storage: StorageLike | null, schedule: Schedule) {
@@ -299,7 +304,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     if (next.board === state.board && next.boards === state.boards && next.view === state.view && next.ui === state.ui) return;
     const prev = state;
     state = next;
-    if (next.board !== prev.board || next.boards.others !== prev.boards.others) {
+    if (next.board !== prev.board || next.boards.others !== prev.boards.others || next.boards.trash !== prev.boards.trash) {
       if (boardTimer) clearTimeout(boardTimer);
       boardTimer = setTimeout(flushBoard, BOARD_SAVE_DELAY);
     }
@@ -495,7 +500,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     delete others[id];
     // A new board left empty and unnamed, that no card opens, isn't kept (a shared one always is).
     const shared = state.ui.shares.some((s) => s.boards.includes(left));
-    if (!shared && isLeftoverBoard(workspaceFrom(board, { home: boards.home, open: id, others }), left)) {
+    if (!shared && isLeftoverBoard(workspaceFrom(board, { ...boards, open: id, others }), left)) {
       delete others[left];
       histories.delete(left);
     }
@@ -565,6 +570,11 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   function setOthers(fn: (others: Record<string, Board>) => Record<string, Board>) {
     const others = fn(state.boards.others);
     if (others !== state.boards.others) set({ ...state, boards: { ...state.boards, others } });
+  }
+
+  function setTrash(fn: (trash: Record<string, TrashedBoard>) => Record<string, TrashedBoard>) {
+    const trash = fn(state.boards.trash);
+    if (trash !== state.boards.trash) set({ ...state, boards: { ...state.boards, trash } });
   }
 
   const commitTo: StoreContext['commitTo'] = (id, fn, merge) => void commitBoard(id, fn, { merge });
@@ -678,6 +688,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     write,
     workspace,
     setOthers,
+    setTrash,
     openBoard,
     replaceWorkspace,
     commitTo,

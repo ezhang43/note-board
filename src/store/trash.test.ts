@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addCard, createBoard } from '../model/board';
+import { createCard } from '../model/cards';
+import { BOARD_KEY } from '../model/persist';
+import { parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
+import { BOARD_SAVE_DELAY, createStore } from './store';
+import { SYNC_DELAY, startSync, type Remote, type RemoteDoc } from './sync';
+
+function memoryStorage() {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+    map,
+  };
+}
+
+function fakeRemote() {
+  let doc: RemoteDoc | null = null;
+  const watchers: ((d: RemoteDoc | null) => void)[] = [];
+  const written: RemoteDoc[] = [];
+  const remote: Remote = {
+    watch(onChange) {
+      watchers.push(onChange);
+      queueMicrotask(() => onChange(doc));
+      return () => {};
+    },
+    async write(next) {
+      doc = next;
+      written.push(next);
+    },
+  };
+  return {
+    remote,
+    written,
+    set(next: RemoteDoc | null) {
+      doc = next;
+      watchers.forEach((w) => w(next));
+    },
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('board trash in store and sync', () => {
+  it('deleteBoard puts board in Trash; restoreTrashedBoard puts it and its card back; Ctrl+Z does not lose the restored board', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    store.openBoard(subId);
+    store.renameBoard('Ideas');
+    store.addCard('note');
+    store.openBoard(store.getState().boards.home);
+
+    store.deleteBoard(subId);
+    expect(store.workspace().boards[subId]).toBeUndefined();
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+    expect(store.workspace().trash?.[subId].board.name).toBe('Ideas');
+
+    store.restoreTrashedBoard(subId);
+    expect(store.workspace().boards[subId]?.name).toBe('Ideas');
+    expect(store.workspace().trash?.[subId]).toBeUndefined();
+    const cardsOnHome = Object.values(store.getState().board.cards).filter((c) => c.kind === 'board' && c.boardId === subId);
+    expect(cardsOnHome).toHaveLength(1);
+
+    // Ctrl+Z undoes the card landing on home, but must never lose the restored board itself.
+    store.undo();
+    expect(store.workspace().boards[subId]?.name).toBe('Ideas');
+    expect(Object.values(store.getState().board.cards).filter((c) => c.kind === 'board' && c.boardId === subId)).toHaveLength(0);
+  });
+
+  it('deleteTrashedBoard removes the entry and saves to storage', () => {
+    vi.useFakeTimers();
+    const storage = memoryStorage();
+    const store = createStore(storage);
+    const subId = store.addBoardCard();
+    store.deleteBoard(subId);
+    vi.advanceTimersByTime(BOARD_SAVE_DELAY + 10);
+    expect(readWorkspace(storage.getItem(BOARD_KEY))!.ws.trash?.[subId]).toBeDefined();
+
+    store.deleteTrashedBoard(subId);
+    expect(store.workspace().trash?.[subId]).toBeUndefined();
+    vi.advanceTimersByTime(BOARD_SAVE_DELAY + 10);
+    expect(readWorkspace(storage.getItem(BOARD_KEY))!.ws.trash).toBeUndefined();
+  });
+
+  it('boards shared with this person cannot be deleted into Trash', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    store.setShares([{ id: 's1', root: subId, boards: [subId], owner: false, ownerUid: 'alice', people: [], links: { edit: null, comment: null, view: null, roles: false }, role: 'edit' }], true);
+    store.deleteBoard(subId);
+    expect(store.workspace().boards[subId]).toBeDefined();
+    expect(store.workspace().trash?.[subId]).toBeUndefined();
+  });
+
+  it('a board this person shared goes to their Trash when deleted, and comes back as a private board', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    const share = { id: 's1', root: subId, boards: [subId], owner: true, ownerUid: 'me', people: [], links: { edit: null, comment: null, view: null, roles: false }, role: 'edit' as const };
+    store.setShares([share], true);
+    store.deleteBoard(subId);
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+    store.setShares([], true); // the share is gone for everyone
+    store.restoreTrashedBoard(subId);
+    expect(store.workspace().boards[subId]).toBeDefined();
+    expect(store.getState().ui.shares).toEqual([]);
+  });
+
+  it('restoreVersion keeps current Trash (and drops from Trash only boards restored by the version)', () => {
+    const store = createStore(memoryStorage());
+    const oldWs = store.workspace();
+    const a = store.addBoardCard();
+    const b = store.addBoardCard();
+    store.deleteBoard(a);
+    store.deleteBoard(b);
+    expect(Object.keys(store.workspace().trash ?? {}).sort()).toEqual([a, b].sort());
+
+    store.restoreVersion(oldWs);
+    // Neither a nor b was in oldWs, so both remain in Trash.
+    expect(Object.keys(store.workspace().trash ?? {}).sort()).toEqual([a, b].sort());
+  });
+
+  it('restoreBackup keeps current Trash (both single-board and full backups)', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    const otherId = store.addBoardCard();
+    store.deleteBoard(subId);
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+
+    const backupWs: Workspace = {
+      home: 'home',
+      boards: {
+        home: addCard({ ...createBoard(), name: 'Restored Home' }, createCard('note', 'n1'), { type: 'loose', x: 0, y: 0 }),
+        extra: { ...createBoard(), name: 'Extra' },
+      },
+    };
+    store.restoreBackup(serializeWorkspace(backupWs));
+    expect(store.workspace().boards.home.name).toBe('Restored Home');
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+    expect(store.workspace().boards[otherId]).toBeUndefined();
+  });
+
+  it('sync carries Trash from another device and uploads Trash changes', async () => {
+    vi.useFakeTimers();
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    const remote = fakeRemote();
+    const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
+    await vi.runAllTimersAsync();
+
+    // Another device sends a workspace with Trash
+    const remoteWs = store.workspace();
+    const withTrash: Workspace = {
+      home: remoteWs.home,
+      boards: { [remoteWs.home]: remoteWs.boards[remoteWs.home] },
+      trash: {
+        [subId]: { board: remoteWs.boards[subId], deletedAt: Date.now(), cards: [] },
+      },
+    };
+    remote.set({ data: serializeWorkspace(withTrash), client: 'c2' });
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+
+    // Deleting permanently from Trash on this device uploads the change
+    const beforeWrites = remote.written.length;
+    store.deleteTrashedBoard(subId);
+    vi.advanceTimersByTime(SYNC_DELAY + 50);
+    expect(remote.written.length).toBeGreaterThan(beforeWrites);
+    expect(readWorkspace(remote.written.at(-1)!.data)!.ws.trash).toBeUndefined();
+    sync.stop();
+  });
+
+  it('with boards in Trash, opening another board is not a change to upload', async () => {
+    vi.useFakeTimers();
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    const other = store.addBoardCard();
+    const remote = fakeRemote();
+    const onSaveState = vi.fn();
+    const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {}, onSaveState });
+    await vi.runAllTimersAsync();
+    store.deleteBoard(subId);
+    await vi.runAllTimersAsync();
+    const writes = remote.written.length;
+    expect(readWorkspace(remote.written.at(-1)!.data)!.ws.trash?.[subId]).toBeDefined();
+    onSaveState.mockClear();
+
+    store.openBoard(other);
+    await vi.runAllTimersAsync();
+    expect(remote.written.length).toBe(writes);
+    expect(onSaveState).not.toHaveBeenCalledWith('saving');
+    sync.stop();
+  });
+
+  it('restoring after Ctrl+Z brought the deleted board’s card back does not add a second card', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    store.deleteBoard(subId);
+    store.undo(); // the card comes back (showing a deleted board)
+    store.restoreTrashedBoard(subId);
+    const cards = Object.values(store.getState().board.cards).filter((c) => c.kind === 'board' && c.boardId === subId);
+    expect(cards).toHaveLength(1);
+    expect(store.workspace().boards[subId]).toBeDefined();
+  });
+
+  it('account deletion (replaceWorkspace with fresh workspace) clears Trash', () => {
+    const store = createStore(memoryStorage());
+    const subId = store.addBoardCard();
+    store.deleteBoard(subId);
+    expect(store.workspace().trash?.[subId]).toBeDefined();
+
+    store.replaceWorkspace(parseWorkspace(null));
+    expect(store.workspace().trash).toBeUndefined();
+  });
+});

@@ -85,12 +85,13 @@ test('instant results appear immediately while typing even when Google q search 
       await route.continue();
     },
   );
-  await searchButton(page).click();
-  // Let the preload finish (a few ms against local dev server), then type a partial query.
-  await page.waitForTimeout(150);
-  await box(page).fill('dent');
-  // Dentist shows right away without waiting for the held `q` request.
-  await expect(panel(page).getByRole('button', { name: '10 – 11am Dentist' })).toBeVisible({ timeout: 1000 });
-  releaseQ();
+  try {
+    await searchButton(page).click();
+    await box(page).fill('dent');
+    // Dentist shows right away without waiting for the held `q` request (whether the preload finished before or after typing).
+    await expect(panel(page).getByRole('button', { name: '10 – 11am Dentist' })).toBeVisible({ timeout: 1000 });
+  } finally {
+    releaseQ();
+  }
   expect(errors).toEqual([]);
 });

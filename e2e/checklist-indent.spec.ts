@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arrange, fontsLoaded, toggleCompleted } from './helpers';
-import { FONT_KEY, type FontSize } from '../src/model/font';
+import { FONT_KEY, FONT_SCALE, type FontSize } from '../src/model/font';
 
 // Checklist indent (owner request 2026-10-29: "it is not always clear in which hierarchy a set of indented checkboxes are in";
 // offered guide lines, a deeper indent or both, picked a deeper indent, 32px per level, up from 22px).
-// A sub-item's tick box sits 32px right of its parent's, a sub-sub-item's 64px. The indent is board pixels and does not
-// grow with the A- / A+ step (it never did), on a computer or a phone. Nesting by drag still works.
+// Owner request 2026-12-04: "the horizontal spacing of a sub bullet in the board's checklists should match that of the main checklist":
+// on a computer the indent grows with the A+ step (--bs, same as the tick boxes, never under 32px), so a sub-item's tick box
+// stays in the same place relative to its parent's at every text size. On a phone the tick box stays 16px (--bs: 1) and the indent stays 32px.
 
 type Item = { id: string; text: string; done: boolean; children: Item[] };
 const item = (id: string, children: Item[] = []): Item => ({ id, text: `Item ${id}`, done: false, children });
@@ -37,15 +38,16 @@ async function boxOffsets(page: Page) {
 
 function check(layout: 'desktop' | 'phone') {
   for (const size of ['normal', 'ultimate'] as FontSize[]) {
-    test(`each level's tick box sits 32px right of its parent's (${size}, ${layout})`, async ({ page }) => {
+    const step = layout === 'phone' ? 32 : 32 * Math.max(1, FONT_SCALE[size]);
+    test(`each level's tick box sits ${step}px right of its parent's (${size}, ${layout})`, async ({ page }) => {
       await page.goto('/');
       await fontsLoaded(page);
       await seed(page, size, size === 'normal' ? 280 : 800); // the biggest text needs a wide card (the narrow-card cap below); Normal's four levels need 96px of indent, which a 240px card, less the estimate clock's 26px, no longer has
       const [a, b, c, d, e] = await boxOffsets(page);
       expect(a).toBeCloseTo(0, 1);
-      expect(b).toBeCloseTo(32, 1);
-      expect(c).toBeCloseTo(64, 1);
-      expect(d).toBeCloseTo(96, 1);
+      expect(b).toBeCloseTo(step, 1);
+      expect(c).toBeCloseTo(step * 2, 1);
+      expect(d).toBeCloseTo(step * 3, 1);
       expect(e).toBeCloseTo(0, 1);
     });
   }

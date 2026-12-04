@@ -321,8 +321,8 @@
   /* The gap from the tick box to the text grows with A+, by the item buttons' step. */
   gap: calc(6px * var(--bb));
   border-radius: 4px;
-  /* Each level is indented 32px (--indent, set by the row: 32px times its level), but in a narrow list the deepest levels stop short so the text keeps 32px: the row's width less the tick box, the gap and the buttons' strip (the widest, 46px, plus the clock's 26px). */
-  --inset: min(var(--indent, 0px), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
+  /* Each level is indented 32px * --bs (--indent, set by the row: 32px times its level, scaling with the tick box's A+ step so board checklists match the Main checklist's horizontal spacing at every text size, owner request 2026-12-04), but in a narrow list the deepest levels stop short so the text keeps 32px: the row's width less the tick box, the gap and the buttons' strip (the widest, 46px, plus the clock's 26px). */
+  --inset: min(calc(var(--indent, 0px) * var(--bs)), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
 /* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much"): no extra row gap, no 30px floor, and each tucks 2px (times the text step) under the row above, which only overlaps the text box's empty padding. The Main checklist and every board's list share this rule. */
@@ -376,7 +376,7 @@
   translate: 0 -50%;
   width: min(
     max(calc(var(--fold-hit) + 4px), calc(100% + var(--reach))),
-    calc(var(--indent, 0px) - 1.89px * var(--bb) - var(--fold-extra-gap) + var(--reach) + var(--fold-room, 0px) + 12px)
+    calc(var(--indent, 0px) * var(--bs) - 1.89px * var(--bb) - var(--fold-extra-gap) + var(--reach) + var(--fold-room, 0px) + 12px)
   );
   height: max(var(--fold-hit), 100%);
 }

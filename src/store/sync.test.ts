@@ -815,6 +815,21 @@ describe('changes held back while the account is being deleted elsewhere (181-A 
     expect(next.fake.writes[0].data).toContain('Typed while held');
   });
 
+  it('a board leaving Trash after 30 days in between doesn’t stop the note matching the same boards (job 376)', () => {
+    const data = serializeWorkspace({
+      home: 'home',
+      boards: { home: { ...createBoard(), name: 'Mine' } },
+      trash: { old: { board: { ...createBoard(), name: 'Old' }, deletedAt: Date.now() - 30 * 86_400_000 + 3_600_000, cards: [] } },
+    });
+    const first = page({ data, client: 'old-page', deleting: 'started' });
+    first.store.renameBoard('Typed while held');
+    const base = first.onHeld.mock.calls[0][0] as string;
+    first.sync.stop();
+    vi.setSystemTime(Date.now() + 2 * 3_600_000); // the board in Trash is now past 30 days
+    const next = page({ data, client: 'old-page' }, base, first.store);
+    expect(next.store.getState().board.name).toBe('Typed while held');
+  });
+
   it('a note left by the app before text sizes became numbers (saved version 3) still matches the same boards', () => {
     const { first } = typedWhileHeld();
     const ws = readWorkspace(boardJson('Mine'))!.ws;

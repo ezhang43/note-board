@@ -1,3 +1,4 @@
+import { WORKSPACE_VERSION } from '../src/model/workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { cards, freshBoardEachTest } from './helpers';
 
@@ -542,7 +543,7 @@ test('normal Journal text is 14px, also in notes saved before; sized words and h
   await expect(editor(page).locator('[data-size="16"]')).toHaveCSS('font-size', '16px');
   await page.waitForTimeout(400);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('note-board:v1')!).version);
-  expect(saved).toBe(6);
+  expect(saved).toBe(WORKSPACE_VERSION);
   expect(((await savedNote(page)).rich as { runs: { size?: unknown }[] }[])[3].runs.map((r) => r.size)).toEqual([16, undefined, 20]);
 });
 

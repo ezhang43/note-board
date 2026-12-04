@@ -312,6 +312,21 @@ describe('the put-back check', () => {
   });
 });
 
+describe('the connector deleting a board (job 376)', () => {
+  it('puts it in Trash, with the card that opened it', async () => {
+    const ws = readWorkspace(ownRaw())!.ws;
+    const p = planDelete(ws, 'home', ['work'], new Set(), (x) => x);
+    if ('error' in p) throw new Error(p.error);
+    const { fs, deps } = setup();
+    const r = await saveChange(deps, deleteThings('home', ['work'], new Set(), p.print, 'z'), { deleting: true });
+    expect(r.isError).toBeFalsy();
+    const after = readWorkspace(fs.own())!.ws;
+    expect(after.boards.work).toBeUndefined();
+    expect(after.trash?.work?.board.name).toBe(ws.boards.work.name);
+    expect(after.trash?.work?.cards.map((c) => c.card.id)).toEqual(['cardWork']);
+  });
+});
+
 describe('saving a delete (job 110)', () => {
   const deleteNote = () => {
     const ws = readWorkspace(ownRaw())!.ws;
@@ -448,5 +463,21 @@ describe('guards (job 156)', () => {
   it('the 900,000 limit agrees in the connector, the app and firestore.rules', () => {
     expect(MAX_SAVE).toBe(ONLINE_LIMIT);
     expect(readFileSync('firestore.rules', 'utf8')).toContain(`text.size() <= ${MAX_SAVE}`);
+  });
+
+  it('keeps Trash untouched when saving a change', async () => {
+    const base = readWorkspace(ownRaw())!.ws;
+    const trashed = {
+      ...base,
+      trash: {
+        old: { board: { ...homeBoard(), name: 'Old board' }, deletedAt: Date.now() - 86_400_000, cards: [] },
+      },
+    };
+    const { fs, deps } = setup(serializeWorkspace(trashed));
+    const r = await saveChange(deps, addApples());
+    expect(r.isError).toBeFalsy();
+    const after = readWorkspace(fs.own())!.ws;
+    expect(after.trash?.old?.board.name).toBe('Old board');
+    expect(groceries(fs.own()).at(-1)!.text).toBe('Apples');
   });
 });

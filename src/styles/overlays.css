@@ -336,3 +336,15 @@
   .item-grip::before { left: -4px; }
   .canvas[data-big-text] .item-grip::before { left: -2px; }
 }
+/* Trash (job 376): deleted boards, newest first, in the "Start a board" dialog's look. */
+.trash-panel { width: min(520px, 100%); }
+.trash-list { margin: 0; padding: 0; list-style: none; }
+.trash-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.trash-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.trash-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trash-dates { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.tb-button.trash-delete { color: var(--danger); }
+.trash-empty { margin: 8px 0 0; padding: 16px 0 4px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-soft); }
+@media (max-width: 599px) {
+  .trash-panel .tb-button { height: 44px; }
+}

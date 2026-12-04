@@ -1,7 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { KEEP_VERSIONS, LOCAL_KEEP_VERSIONS, RETRY_MS, VERSION_GAP_MS, contentHash, needsVersion, sameSaved, summarizeWorkspace, versionsToDrop, type VersionMeta } from '../model/versions';
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
-import { boardRights } from '../model/sharing';
 import { collab } from '../sync/collabSession';
 import type { Sharing } from './sharing';
 import { overLimit } from './sync';
@@ -28,7 +27,7 @@ export interface VersionStore {
 // Review 137-A M6: a version holds every board, shared ones too, so it can pass the online limit
 // when the person's own boards don't. Such a version isn't sent (it would only be refused); the
 // note says why. simple: shared boards' versions saved apart, so they don't count, is a later job.
-export const TOO_BIG_NOTE = 'Your boards are now too big for Version history, so new versions (and copies of deleted boards) aren’t being saved. Removing boards or long notes you don’t need makes room.';
+export const TOO_BIG_NOTE = 'Your boards are now too big for Version history, so new versions (and copies of deleted boards) aren’t being saved. Removing boards or long notes you don’t need makes room (a deleted board still counts until it leaves Trash).';
 export const TOO_BIG_RESTORE = 'Couldn’t restore it. Your boards are too big for Version history, so they couldn’t be saved first.';
 const tooBig = (versions: VersionStore, data: string) => versions.limit !== undefined && overLimit(data, versions.limit);
 /** The note, unless another is showing (it may say something more urgent, such as changes not being saved). */
@@ -331,16 +330,21 @@ export async function restoreFromBackup(store: Store, versions: VersionStore | n
 }
 
 /**
- * Delete a board (owner request: several boards), if this person may (boardRights). Every board as
+ * Delete a board (owner request: several boards), if this person may (canDeleteBoard). Every board as
  * it is now is saved as a version first (when version history is on), so the deleted board can be
  * brought back from there. A board this person shared is deleted for everyone, through `sharing`.
+ * False when it wasn't deleted (not allowed, also if that changed while the version was saved).
  */
-export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now) {
-  const { ui, boards } = store.getState();
-  if (!boardRights(ui.shares, id, boards.home).delete) return;
+export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now): Promise<boolean> {
+  const ownedShare = () => store.getState().ui.shares.find((s) => s.root === id && s.owner);
+  if (!store.canDeleteBoard(id)) return false;
+  const sharedBefore = !!ownedShare();
   // Saving the version may fail or wait (offline): the board is deleted anyway, as the person asked.
   if (versions) await saveSafetyVersion(store, versions, now);
-  const share = ui.shares.find((s) => s.root === id && s.owner);
+  // Read again after the wait: only what was asked (not if deleting stopped being allowed, or the board started or stopped being shared).
+  const share = ownedShare();
+  if (!store.canDeleteBoard(id) || !!share !== sharedBefore) return false;
   if (share && sharing) await sharing.deleteShare(share.id);
   else store.deleteBoard(id);
+  return true;
 }

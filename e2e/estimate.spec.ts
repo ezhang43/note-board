@@ -1,3 +1,4 @@
+import { WORKSPACE_VERSION } from '../src/model/workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { fontsLoaded } from './helpers';
 
@@ -54,7 +55,7 @@ test('an item with an estimate: its pill changes it with a quick choice, it is s
   await expect(picker(page)).toBeHidden();
   await expect(pill('30m')).toHaveText('30m');
   await expect.poll(async () => (await saved(page)).item?.estimate).toBe(30);
-  expect((await saved(page)).version).toBe(6);
+  expect((await saved(page)).version).toBe(WORKSPACE_VERSION);
 
   await page.reload();
   await fontsLoaded(page);

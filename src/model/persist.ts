@@ -83,7 +83,7 @@ function parseGroups(v: unknown): CompletedGroup[] {
   });
 }
 
-function parseCard(id: string, c: unknown): Card | null {
+export function parseCard(id: string, c: unknown): Card | null {
   if (!isObject(c)) return null;
   const kind = c.kind;
   if (kind !== 'note' && kind !== 'todo' && kind !== 'link' && kind !== 'completed' && kind !== 'board') return null;

@@ -73,7 +73,7 @@ export interface ServerOptions {
 }
 
 export function createServer(load: () => Promise<Snapshot>, write: Write, opts: ServerOptions = {}): McpServer {
-  const server = new McpServer({ name: 'busyants', version: '1.7.0' });
+  const server = new McpServer({ name: 'busyants', version: '1.8.0' });
   const deleteAllowed = opts.deleteAllowed ?? (async () => false);
   // Previews waiting for a confirm, by preview id; each is used once (kept only while running).
   const previews = new Map<string, Preview>();
@@ -336,7 +336,7 @@ export function createServer(load: () => Promise<Snapshot>, write: Write, opts: 
         const seed = newId('d').slice(2);
         const r = await write(deleteThings(got.id, p.ids, got.shared, p.print, seed), { deleting: true });
         if (!r.text.startsWith('Saved:')) return r;
-        return { ...r, text: `${r.text}\n\nA copy of the boards as they were just before is in Version history (the History button in BusyAnts), so it can be put back.` };
+        return { ...r, text: `${r.text}\n\nA copy of the boards as they were just before is in Version history (the History button in BusyAnts), so it can be put back. A deleted board also waits in Trash for 30 days (Boards › Trash in BusyAnts).` };
       }),
   );
 

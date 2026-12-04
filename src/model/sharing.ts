@@ -1,6 +1,6 @@
 import { shownName } from './board';
 import type { Board } from './types';
-import { boardLinks, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from './workspace';
+import { asVersion, boardLinks, readWorkspace, serializeWorkspace, SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
 
 // Sharing a board (owner request, 2026-10-05): a shared board takes every board inside it along, and
 // is saved online apart from its owner's other boards, so everyone it is shared with can edit it.
@@ -133,7 +133,7 @@ export function clashingBoards(ws: Workspace, incoming: Record<string, Board>, h
 /** The shared boards as saved online: the same shape as a person's boards, with the shared board as "home". */
 export function serializeShare(root: string, boards: Record<string, Board>): string {
   const sorted = Object.fromEntries(Object.keys(boards).sort().map((id) => [id, boards[id]]));
-  return serializeWorkspace({ home: root, boards: sorted });
+  return asVersion(serializeWorkspace({ home: root, boards: sorted }), SHARE_VERSION);
 }
 
 export function readShare(raw: string | null): { root: string; boards: Record<string, Board> } | null {

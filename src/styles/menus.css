@@ -394,3 +394,6 @@
 .toolbar.phone .role-badge { height: 26px; padding: 0 9px 0 7px; font-size: 12px; }
 /* Nothing that changes a read-only board is shown on it: collapse, delete, resize, move and tidy buttons. */
 .app.view-only :is(.card-header > .icon-button, .column-actions, .resize-grip, .resize-edge, .resize-corner, .item-arrows, .item-trash, .item-grip, .estimate-chip.add, .list-clean-up) { display: none; }
+/* Trash (job 376): the last row while something is in it, with how many boards wait there. */
+.boards-menu .boards-trash { display: flex; align-items: center; gap: 8px; }
+.boards-trash-count { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }

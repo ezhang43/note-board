@@ -1,4 +1,5 @@
 import { BOARD_VERSION, readBoardData } from './persist';
+import type { Block, Rich } from './richText';
 import { parseJoin } from './sharing';
 import type { Board, Card, Column, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
 
@@ -65,6 +66,36 @@ export function isShareJoinUrl(raw: string): boolean {
   return false;
 }
 
+// A run of text with no spaces, brackets or quotes that mentions `join=`: a possible share link.
+const JOIN_CANDIDATE = /[^\s()<>[\]{}"'`]*join=[^\s()<>[\]{}"'`]*/g;
+
+/**
+ * Replaces every share-invite link (`?join=id.key`) in free text with "Private link", so its secret key is
+ * never published. Uses the same rule as `parseJoin` (through `isShareJoinUrl`); other URLs stay as they are.
+ */
+export function redactJoinLinks(s: string): string {
+  if (!s.includes('join=')) return s;
+  return s.replace(JOIN_CANDIDATE, (match) => {
+    // Sentence punctuation after a link is not part of it ("…key." ends a sentence).
+    const url = match.replace(/[.,;:!?]+$/, '');
+    return isShareJoinUrl(url) ? `Private link${match.slice(url.length)}` : match;
+  });
+}
+
+/** A rich-text block with its share links redacted; marks are kept when each link sits inside one run. */
+function redactBlock(blk: Block): Block {
+  const joined = blk.runs.map((r) => r.text).join('');
+  const target = redactJoinLinks(joined);
+  if (target === joined) return blk;
+  const runs = blk.runs.map((r) => ({ ...r, text: redactJoinLinks(r.text) }));
+  if (runs.map((r) => r.text).join('') === target) return { ...blk, runs };
+  // simple: a link split across differently styled runs turns the whole block into one plain run of the
+  // redacted text (its bold, highlight etc. are lost on the public page). Upgrade to per-run offsets if it matters.
+  return { ...blk, runs: [{ text: target }] };
+}
+
+const redactRich = (rich: Rich): Rich => rich.map(redactBlock);
+
 function allowStyle(s: TextStyle | undefined): TextStyle | undefined {
   if (!s) return undefined;
   const out: TextStyle = {};
@@ -95,7 +126,7 @@ function allowTodoItem(item: TodoItem): TodoItem {
   const style = allowStyle(item.style);
   return {
     id: item.id,
-    text: item.text,
+    text: redactJoinLinks(item.text),
     done: item.done,
     children: item.children.map(allowTodoItem),
     ...(style ? { style } : {}),
@@ -109,8 +140,8 @@ function allowNoteCard(card: NoteCard): NoteCard {
   return {
     ...allowCardBase(card),
     kind: 'note',
-    text: card.text,
-    ...(card.rich !== undefined ? { rich: card.rich } : {}),
+    text: redactJoinLinks(card.text),
+    ...(card.rich !== undefined ? { rich: redactRich(card.rich) } : {}),
     ...(card.estimate !== undefined ? { estimate: card.estimate } : {}),
   };
 }
@@ -119,7 +150,7 @@ function allowTodoCard(card: TodoCard): TodoCard {
   return {
     ...allowCardBase(card),
     kind: 'todo',
-    title: card.title,
+    title: redactJoinLinks(card.title),
     items: card.items.map(allowTodoItem),
     completedOpen: card.completedOpen,
   };
@@ -137,7 +168,7 @@ function allowLinkCard(card: LinkCard): LinkCard {
   return {
     ...allowCardBase(card),
     kind: 'link',
-    title: card.title,
+    title: redactJoinLinks(card.title),
     url: card.url,
   };
 }
@@ -146,7 +177,7 @@ function allowColumn(col: Column, dropped: Set<string>): Column {
   const style = allowStyle(col.style);
   return {
     id: col.id,
-    title: col.title,
+    title: redactJoinLinks(col.title),
     x: col.x,
     y: col.y,
     w: col.w,
@@ -163,6 +194,8 @@ function allowColumn(col: Column, dropped: Set<string>): Column {
  * - Strips hidden `completed` cards (archived Clean-up items not drawn on the canvas).
  * - Copies only known safe fields on every card, checklist item, and column (unknown fields are dropped).
  * - Blanks `?join=` share links on link cards and shows them as "Private link".
+ * - Replaces `?join=` share links inside every free-text field (names, titles, note text and rich text,
+ *   checklist items) with "Private link".
  * - Blanks `boardId` on every `board` card so internal board ids never leak.
  * - Includes `subBoards[cardId] = { pid, name }` ONLY when that sub-board is published itself.
  */
@@ -182,7 +215,7 @@ export function sanitizeBoardForPublic(
     if (card.kind === 'board') {
       const pub = card.boardId ? publishedSubBoards[card.boardId] : undefined;
       if (pub && isPublicId(pub.pid)) {
-        subBoards[id] = { pid: pub.pid, name: pub.name };
+        subBoards[id] = { pid: pub.pid, name: redactJoinLinks(pub.name) };
       }
       cards[id] = { ...allowCardBase(card), kind: 'board', boardId: '' };
       continue;
@@ -210,7 +243,7 @@ export function sanitizeBoardForPublic(
   return {
     version: PUBLIC_PAGE_VERSION,
     board: {
-      name: board.name,
+      name: redactJoinLinks(board.name),
       snap: board.snap,
       cards,
       columns,
@@ -249,7 +282,7 @@ export function readPublicPage(raw: string | null): PublicPagePayload | null {
   if (isObject(data.subBoards)) {
     for (const [cardId, entry] of Object.entries(data.subBoards)) {
       if (isObject(entry) && typeof entry.pid === 'string' && isPublicId(entry.pid) && typeof entry.name === 'string') {
-        subBoards[cardId] = { pid: entry.pid, name: entry.name };
+        subBoards[cardId] = { pid: entry.pid, name: redactJoinLinks(entry.name) };
       }
     }
   }

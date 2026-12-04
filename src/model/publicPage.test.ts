@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { addCard, createBoard, renameBoard } from './board';
 import { cleanUp } from './completed';
+import { journalRich, parseRich, plainOf, type Rich } from './richText';
 import {
   canPublishBoard,
   isPublicId,
   parsePublicId,
   publicPageLink,
   readPublicPage,
+  redactJoinLinks,
   sanitizeBoardForPublic,
   serializePublicPage,
 } from './publicPage';
-import type { Board, BoardCard, TodoCard } from './types';
+import type { Board, BoardCard, LinkCard, NoteCard, TodoCard } from './types';
 
 function boardWithEverything(): Board {
   let b = renameBoard(createBoard(), 'Roadmap');
@@ -244,6 +246,257 @@ describe('sanitizeBoardForPublic and serialization', () => {
     expect(payload.board.cards['l-secret']).toMatchObject({ kind: 'link', title: 'Private link', url: '' });
     expect(payload.board.cards['l-local']).toMatchObject({ kind: 'link', title: 'Private link', url: '' });
     expect(payload.board.cards['l-public']).toMatchObject({ kind: 'link', title: 'Docs', url: 'https://example.com/docs?page=2' });
+  });
+});
+
+describe('redactJoinLinks and free-text ?join= redaction', () => {
+  const KEY = 'secretJoinKey9876543210';
+  const JOIN_URL = `https://ezhang43.github.io/note-board/?join=share1234567890.${KEY}`;
+  const NORMAL_URL = 'https://example.com/docs?page=2';
+
+  it('redactJoinLinks replaces ?join= URLs in prose, punctuation, parens, markdown, and schemeless forms while keeping normal URLs', () => {
+    expect(redactJoinLinks(`Join ${JOIN_URL} or read ${NORMAL_URL}.`)).toBe(
+      `Join Private link or read ${NORMAL_URL}.`,
+    );
+    expect(redactJoinLinks(`Invite (${JOIN_URL}).`)).toBe('Invite (Private link).');
+    expect(redactJoinLinks(`[edit](${JOIN_URL}) and [docs](${NORMAL_URL})`)).toBe(
+      `[edit](Private link) and [docs](${NORMAL_URL})`,
+    );
+    expect(redactJoinLinks(`http://localhost:5173/?foo=1&join=sid123.${KEY}&bar=2#top`)).toBe('Private link');
+    expect(redactJoinLinks(`ezhang43.github.io/note-board/?join=sid123.${KEY}`)).toBe('Private link');
+    expect(redactJoinLinks(`/?join=sid123.${KEY}`)).toBe('Private link');
+    // Public page links (?id=...) and normal links stay untouched.
+    const pubUrl = 'https://ezhang43.github.io/note-board/p/?id=abcd1234efgh5678ijkl9012';
+    expect(redactJoinLinks(`Public: ${pubUrl}`)).toBe(`Public: ${pubUrl}`);
+  });
+
+  it('redacts ?join= links in a note card’s plain text while keeping normal URLs', () => {
+    let b = renameBoard(createBoard(), 'Notes');
+    const note: NoteCard = {
+      id: 'n1',
+      kind: 'note',
+      text: `Join at ${JOIN_URL} and see ${NORMAL_URL}`,
+      color: 'butter',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, note, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).toContain(NORMAL_URL);
+    const parsed = readPublicPage(raw)!;
+    expect((parsed.board.cards['n1'] as NoteCard).text).toBe(`Join at Private link and see ${NORMAL_URL}`);
+  });
+
+  it('redacts ?join= links in a note card’s rich text (including across styled runs) while keeping rich structure valid and normal URLs intact', () => {
+    let b = renameBoard(createBoard(), 'Journal');
+    const rich: Rich = [
+      { type: 'h1', runs: [{ text: `Heading ${JOIN_URL}`, b: true }] },
+      {
+        type: 'bullet',
+        indent: 1,
+        runs: [
+          { text: 'Split: ' },
+          { text: 'https://ezhang43.github.io/note-board/?join=share1234567890.', i: true },
+          { text: KEY, b: true, hl: 'yellow' },
+          { text: ` — docs: ${NORMAL_URL}` },
+        ],
+      },
+      { type: 'hr', runs: [{ text: '---' }] },
+    ];
+    const bodyText = plainOf(rich);
+    const note: NoteCard = {
+      id: 'n-rich',
+      kind: 'note',
+      text: `2026-12-04\n${bodyText}`,
+      rich,
+      color: 'butter',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, note, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).toContain(NORMAL_URL);
+
+    const parsed = readPublicPage(raw)!;
+    const outNote = parsed.board.cards['n-rich'] as NoteCard;
+    expect(outNote.rich).toBeDefined();
+    // Structure stays valid for parseRich and stays in sync with plain text for journalRich.
+    expect(parseRich(outNote.rich)).toEqual(outNote.rich);
+    expect(journalRich(outNote.text, outNote.rich)).toEqual(outNote.rich);
+    expect(outNote.rich![0]).toEqual({ type: 'h1', runs: [{ text: 'Heading Private link', b: true }] });
+    expect(outNote.rich![1].type).toBe('bullet');
+    expect(outNote.rich![1].indent).toBe(1);
+    expect(plainOf(outNote.rich!)).toContain('Private link');
+    expect(plainOf(outNote.rich!)).toContain(NORMAL_URL);
+    expect(outNote.rich![2]).toEqual({ type: 'hr', runs: [{ text: '---' }] });
+  });
+
+  it('redacts ?join= links in a checklist card’s title while keeping normal URLs', () => {
+    let b = renameBoard(createBoard(), 'Checklist Title');
+    const todo: TodoCard = {
+      id: 't1',
+      kind: 'todo',
+      title: `Team list ${JOIN_URL} (${NORMAL_URL})`,
+      items: [{ id: 'i1', text: 'Task', done: false, children: [] }],
+      completedOpen: false,
+      color: 'mint',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, todo, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).toContain(NORMAL_URL);
+    const parsed = readPublicPage(raw)!;
+    expect((parsed.board.cards['t1'] as TodoCard).title).toBe(`Team list Private link (${NORMAL_URL})`);
+  });
+
+  it('redacts ?join= links in checklist items and nested child items while keeping normal URLs', () => {
+    let b = renameBoard(createBoard(), 'Checklist Items');
+    const nestedKey = 'nestedSecretKey11223344';
+    const nestedJoin = `http://localhost:5173/?join=subshare99.${nestedKey}`;
+    const todo: TodoCard = {
+      id: 't2',
+      kind: 'todo',
+      title: 'Steps',
+      items: [
+        {
+          id: 'i1',
+          text: `Open ${JOIN_URL} and ${NORMAL_URL}`,
+          done: false,
+          children: [
+            {
+              id: 'i1-1',
+              text: `Nested invite: ${nestedJoin} / ${NORMAL_URL}`,
+              done: false,
+              children: [
+                {
+                  id: 'i1-1-1',
+                  text: `Deep (${JOIN_URL})`,
+                  done: false,
+                  children: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      completedOpen: false,
+      color: 'mint',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, todo, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).not.toContain(nestedKey);
+    expect(raw).toContain(NORMAL_URL);
+    const parsed = readPublicPage(raw)!;
+    const items = (parsed.board.cards['t2'] as TodoCard).items;
+    expect(items[0].text).toBe(`Open Private link and ${NORMAL_URL}`);
+    expect(items[0].children[0].text).toBe(`Nested invite: Private link / ${NORMAL_URL}`);
+    expect(items[0].children[0].children[0].text).toBe('Deep (Private link)');
+  });
+
+  it('redacts ?join= links in a link card’s title while keeping its normal URL and any normal URL in the title', () => {
+    let b = renameBoard(createBoard(), 'Link Title');
+    const link: LinkCard = {
+      id: 'l1',
+      kind: 'link',
+      title: `Invite ${JOIN_URL} — mirror ${NORMAL_URL}`,
+      url: 'https://example.com/project',
+      color: 'sky',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, link, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).toContain(NORMAL_URL);
+    expect(raw).toContain('https://example.com/project');
+    const parsed = readPublicPage(raw)!;
+    expect(parsed.board.cards['l1']).toMatchObject({
+      kind: 'link',
+      title: `Invite Private link — mirror ${NORMAL_URL}`,
+      url: 'https://example.com/project',
+    });
+  });
+
+  it('redacts ?join= links in a column title while keeping normal URLs', () => {
+    const base = renameBoard(createBoard(), 'Columns');
+    const b: Board = {
+      ...base,
+      columns: {
+        col1: {
+          id: 'col1',
+          title: `Col ${JOIN_URL} | ${NORMAL_URL}`,
+          x: 0,
+          y: 0,
+          w: 280,
+          h: null,
+          color: null,
+          collapsed: false,
+          cardIds: [],
+        },
+      },
+      order: ['col1'],
+    };
+
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    expect(raw).toContain(NORMAL_URL);
+    const parsed = readPublicPage(raw)!;
+    expect(parsed.board.columns['col1'].title).toBe(`Col Private link | ${NORMAL_URL}`);
+  });
+
+  it('redacts ?join= links in the board name (and published sub-board names) while keeping normal URLs', () => {
+    const subKey = 'subBoardSecretKey556677';
+    const subJoin = `https://ezhang43.github.io/note-board/?join=sub123.${subKey}`;
+    let b = renameBoard(createBoard(), `Board ${JOIN_URL} (${NORMAL_URL})`);
+    const subCard: BoardCard = {
+      id: 'bc1',
+      kind: 'board',
+      boardId: 'sub-board-id',
+      color: 'stone',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+    };
+    b = addCard(b, subCard, { type: 'loose', x: 0, y: 0 });
+
+    const raw = serializePublicPage(b, {
+      'sub-board-id': { pid: 'sub1234567890abcdef12345', name: `Sub ${subJoin} ${NORMAL_URL}` },
+    });
+    expect(raw).not.toContain(KEY);
+    expect(raw).not.toContain(subKey);
+    expect(raw).toContain(NORMAL_URL);
+    const parsed = readPublicPage(raw)!;
+    expect(parsed.board.name).toBe(`Board Private link (${NORMAL_URL})`);
+    expect(parsed.subBoards['bc1'].name).toBe(`Sub Private link ${NORMAL_URL}`);
   });
 });
 

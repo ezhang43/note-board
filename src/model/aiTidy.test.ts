@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildRequest, fail, NETWORK_FAILURE, readReply, type AiResult } from './ai';
+import { buildRequest, fail, NETWORK_FAILURE, readReply, stoppedBy, TIMEOUT, type AiResult } from './ai';
 import {
   BAD_TIDY_ANSWER,
   TIDY_ALREADY,
@@ -248,5 +248,34 @@ describe('readTidiedText and readTidyResult', () => {
 
   it('exports the changed-while-tidying message', () => {
     expect(TIDY_CHANGED).toBe('The note changed while tidying. Try again.');
+  });
+});
+
+describe('tidyNote time-out', () => {
+  // Stands in for askClaude: waits until it is stopped, then says why from the signal's reason.
+  const hangs = (args: { signal?: AbortSignal }) =>
+    new Promise<AiResult>((resolve) => args.signal?.addEventListener('abort', () => resolve(stoppedBy(args.signal))));
+
+  it('ends a request that hangs with the "took too long" message', async () => {
+    const res = await tidyNote({ ask: hangs, uid: 'u1', text: 'teh note', timeoutMs: 20 });
+    expect(res).toEqual({ kind: 'error', message: TIMEOUT.message });
+  });
+
+  it('a Cancel before the time-out is a cancel, not a time-out', async () => {
+    const ctrl = new AbortController();
+    const pending = tidyNote({ ask: hangs, uid: 'u1', text: 'teh note', signal: ctrl.signal, timeoutMs: 60_000 });
+    ctrl.abort();
+    expect(await pending).toEqual({ kind: 'cancelled' });
+  });
+
+  it('leaves no timer running after an answer', async () => {
+    vi.useFakeTimers();
+    try {
+      const ask = vi.fn(async (): Promise<AiResult> => ({ ok: true, value: { text: 'Fixed.' } }));
+      await tidyNote({ ask, uid: 'u1', text: 'fixd' });
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

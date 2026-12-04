@@ -605,7 +605,7 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
         type="button"
         className={`tb-button icon-only${findTarget ? ' find-target' : ''}`}
         aria-label="More"
-        title={folded ? 'More: Version history, Completed, Feedback, Brain dump, Arrange, File, Visualizer, AI settings, Appearance, Sign out' : 'More: Version history, Completed, Feedback, AI settings'}
+        title={folded ? 'More: Version history, Completed, Feedback, Brain dump, Tidy with AI, Arrange, File, Visualizer, AI settings, Appearance, Sign out' : 'More: Version history, Completed, Feedback, AI settings'}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -619,6 +619,7 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
             <CompletedButton onOpen={close} />
             <FeedbackButton onOpen={close} />
             {folded && !viewOnly && <BrainDumpButton labelled onOpen={close} />}
+            {folded && !viewOnly && <TidyButton labelled onOpen={close} />}
             {folded && !viewOnly && <ArrangeMenu />}
             {folded && <FileMenu />}
             {folded && <VisualizerButton onOpen={close} />}
@@ -706,7 +707,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
 
           <div className="toolbar-divider" aria-hidden="true" />
           <ColourControl />
-          <TidyButton />
+          {!folded && <TidyButton />}
         </>
       )}
       {!folded && (

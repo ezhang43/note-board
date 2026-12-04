@@ -263,6 +263,123 @@ test.describe('Tidy with AI on desktop', () => {
     await expect(card.getByLabel('Note text')).toBeFocused();
   });
 
+  test('replacing the AI key with another ending in the same four letters stops tidying', async ({ page }) => {
+    await routeAnthropic(page, () => ({ ...okReply('Clean text.'), delayMs: 3000 }));
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'mesy text');
+    await pressTidy(page, card);
+    const dlg = tidyDialog(page);
+    await expect(dlg.getByText('Tidying…')).toBeVisible();
+    const stopped = page.waitForEvent('requestfailed', (r) => r.url().includes('api.anthropic.com') && r.method() === 'POST');
+
+    // Another tab replaces the key with one that has the exact same last four letters ("1234"), so maskedKey stays "sk-ant-…1234".
+    await page.evaluate(() => {
+      sessionStorage.setItem('note-board:ai-key', 'sk-ant-api03-DIFFERENT-abcd1234');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'note-board:ai-key' }));
+    });
+    await expect(dlg.getByText('Tidying…')).toHaveCount(0);
+    await expect(dlg.getByText('Your AI key changed, so tidying stopped.')).toBeVisible();
+    await stopped;
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dlg).toHaveCount(0);
+    await expect(card.getByLabel('Note text')).toHaveValue('mesy text');
+  });
+
+  test('closing after key loss on a collapsed loose card focuses a header button, never a hidden resize grip', async ({ page }) => {
+    await routeAnthropic(page, () => ({ ...okReply('Clean text.'), delayMs: 3000 }));
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'mesy text');
+    // Collapse the loose card so it has no visible .note-text textarea; resize grips sit before .card-header in the DOM.
+    await card.hover();
+    await card.getByRole('button', { name: 'Collapse card' }).click();
+    await expect(card).toHaveClass(/collapsed/);
+    await pressTidy(page, card);
+    const dlg = tidyDialog(page);
+    await expect(dlg.getByText('Tidying…')).toBeVisible();
+
+    // Forget the key so the toolbar button is gone on close.
+    await page.evaluate(() => {
+      sessionStorage.removeItem('note-board:ai-key');
+      sessionStorage.removeItem('note-board:ai-key-user');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'note-board:ai-key' }));
+    });
+    await expect(dlg.getByText('Your AI key changed, so tidying stopped.')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dlg).toHaveCount(0);
+
+    // Focus must land on a real visible header button (Expand card), never an aria-hidden resize grip or hidden chip.
+    await expect(card.getByRole('button', { name: 'Expand card' })).toBeFocused();
+    const focusedHidden = await page.evaluate(() => document.activeElement?.getAttribute('aria-hidden'));
+    expect(focusedHidden).not.toBe('true');
+  });
+
+  test('a request that hangs ends with the "took too long" message', async ({ page }) => {
+    await page.clock.install();
+    await page.reload();
+    await fontsLoaded(page);
+    let requestArrived!: () => void;
+    const arrived = new Promise<void>((resolve) => {
+      requestArrived = resolve;
+    });
+    await routeAnthropic(page, () => {
+      requestArrived();
+      return { ...okReply('Late.'), delayMs: 30_000 };
+    });
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'mesy text');
+    await pressTidy(page, card);
+    const dlg = tidyDialog(page);
+    await expect(dlg.getByText('Tidying…')).toBeVisible();
+    await page.clock.runFor(50);
+    await arrived;
+
+    // Fast-forward past TIDY_TIMEOUT_MS (90s) while the routed answer is still waiting.
+    await page.clock.fastForward('01:31');
+    await expect(dlg.getByText('Anthropic took too long to answer. Try again in a minute.')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dlg).toHaveCount(0);
+    await expect(card.getByLabel('Note text')).toHaveValue('mesy text');
+  });
+
+  test('a note over 20,000 characters is refused without sending anything', async ({ page }) => {
+    const bodies = await routeAnthropic(page, () => okReply('Shorter.'));
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'a'.repeat(20_001));
+    await pressTidy(page, card);
+    const dlg = tidyDialog(page);
+    await expect(dlg.getByText('This note is too long to tidy (the limit is 20,000 characters).')).toBeVisible();
+    expect(bodies).toEqual([]);
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(dlg).toHaveCount(0);
+  });
+
+  test('an answer that cannot be read shows a plain error and leaves the note unchanged', async ({ page }) => {
+    let reply: Record<string, unknown> = { wrong: 1 };
+    await routeAnthropic(page, () => ({
+      json: {
+        type: 'message',
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: JSON.stringify(reply) }],
+      },
+    }));
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'mesy text');
+
+    // Missing text field.
+    await pressTidy(page, card);
+    const dlg = tidyDialog(page);
+    await expect(dlg.getByText("The answer couldn't be read. Try again.")).toBeVisible();
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(card.getByLabel('Note text')).toHaveValue('mesy text');
+
+    // Empty text field.
+    reply = { text: '' };
+    await pressTidy(page, card);
+    await expect(dlg.getByText("The answer couldn't be read. Try again.")).toBeVisible();
+    await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await expect(card.getByLabel('Note text')).toHaveValue('mesy text');
+  });
+
   test('the read-only Now and Tidied panes show the keyboard focus ring', async ({ page }) => {
     await routeAnthropic(page, () => okReply('Clean text.'));
     await saveKey(page);
@@ -356,7 +473,79 @@ test.describe('Tidy with AI on phone layout', () => {
     expect(nowRect).not.toBeNull();
     expect(tidiedRect).not.toBeNull();
     expect(tidiedRect!.y).toBeGreaterThanOrEqual(nowRect!.y + nowRect!.height - 1);
+
+    // Closing Tidy opened from the phone ⋯ sheet returns focus to the ⋯ More button, never the note's textarea (which would pop up the keyboard).
+    await dlg.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dlg).toHaveCount(0);
+    await expect(card.getByLabel('Note text')).not.toBeFocused();
+    await expect(page.locator('.phone-bar').getByRole('button', { name: 'More' })).toBeFocused();
   });
+});
+
+test('Keep shows the note-changed message when the note was edited while tidying', async ({ browser }) => {
+  const t = tag();
+  const noteBoard = (name: string) => ({
+    name,
+    snap: true,
+    cards: {
+      n1: { id: 'n1', kind: 'note', color: 'stone', collapsed: false, x: 40, y: 40, w: null, h: null, text: 'teh note' },
+    },
+    columns: {},
+    order: ['n1'],
+  });
+  async function person(name: string, boards: Record<string, unknown>, path = '/') {
+    const context = await browser.newContext();
+    const uid = `demo-${name.toLowerCase()}`;
+    await context.addInitScript(
+      ([k, v, key, who]) => {
+        if (!localStorage.getItem(k)) localStorage.setItem(k, v);
+        sessionStorage.setItem('note-board:ai-key', key);
+        sessionStorage.setItem('note-board:ai-key-user', who);
+      },
+      [`${uid}:note-board:v1`, JSON.stringify({ version: 6, home: 'home', boards }), KEY, uid] as const,
+    );
+    const page = await context.newPage();
+    const url = new URL(path, 'http://x');
+    url.searchParams.set('demo-user', name);
+    await page.goto(url.pathname + url.search);
+    await fontsLoaded(page);
+    return page;
+  }
+
+  const alice = await person(`AliceEdit${t}`, { home: noteBoard('Home'), [`trip${t}`]: noteBoard('Trip') });
+  await routeAnthropic(alice, () => okReply('The note.'));
+  await alice.getByRole('button', { name: 'Boards', exact: true }).click();
+  await alice.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name: 'Trip' }).click();
+  await alice.locator('header.toolbar').getByRole('button', { name: 'Share' }).click();
+  const share = alice.getByRole('dialog', { name: /Share/ });
+  await share.getByRole('button', { name: 'Share this board' }).click();
+  await expect(share.getByLabel('Share link')).toHaveValue(/\?join=/);
+  const link = (await share.getByLabel('Share link').inputValue()).replace(/^https?:\/\/[^/]+/, '');
+  await alice.keyboard.press('Escape');
+
+  const bob = await person(`BobEdit${t}`, { home: noteBoard('Home') }, link);
+  await expect(bob.getByLabel('Board name')).toHaveValue('Trip');
+
+  // Alice opens Tidy with AI and gets the preview.
+  const aliceNote = alice.locator('article.card[data-kind="note"]').first();
+  await pressTidy(alice, aliceNote);
+  const dlg = tidyDialog(alice);
+  await expect(dlg.getByRole('region', { name: 'Tidied' })).toHaveText('The note.');
+
+  // While Alice's dialog is open, Bob edits the same note.
+  const bobNote = bob.locator('article.card[data-kind="note"]').first();
+  await bobNote.getByLabel('Note text').fill('edited by Bob');
+  await expect(aliceNote.getByLabel('Note text')).toHaveValue('edited by Bob');
+
+  // Alice clicks Keep: refuses to overwrite Bob's edit and shows the plain message.
+  await dlg.getByRole('button', { name: 'Keep' }).click();
+  await expect(dlg.getByText('The note changed while tidying. Try again.')).toBeVisible();
+  await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(dlg).toHaveCount(0);
+  await expect(aliceNote.getByLabel('Note text')).toHaveValue('edited by Bob');
+
+  await alice.context().close();
+  await bob.context().close();
 });
 
 test('a board shared with you never offers Tidy with AI, while a board you shared does', async ({ browser }) => {

@@ -6,6 +6,7 @@ import { collab } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
+import { isPhone } from './usePhone';
 
 // "Tidy with AI" dialog (owner decision H1, job 377): sends only the note's text to Anthropic with the
 // person's own key, shows Before ("Now") and After ("Tidied") side by side (stacked on a phone), and
@@ -29,19 +30,32 @@ function Dialog({ boardId, cardId }: { boardId: string; cardId: string }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [opener] = useState(() => document.activeElement);
+  const [fromMenu] = useState(() => ({
+    phone: opener instanceof Element && opener.closest('.phone-sheet') !== null,
+    toolbarMore: opener instanceof Element && opener.closest('.toolbar-more') !== null,
+  }));
   useCoverBoard(backdrop);
 
-  // If the Tidy button is gone on close (for example the key was forgotten), return focus to the note's text box.
+  // If the Tidy button is gone on close (for example opened from a closed ⋯ menu or the key was forgotten),
+  // return focus safely: on a phone go back to ⋯ More (never the textarea, which pops up the keyboard);
+  // from a folded desktop ⋯ menu go back to ⋯; otherwise focus the note's text box or a card-header button (never a hidden resize grip).
   useEffect(() => {
     const el = backdrop.current;
     return () => {
       if (!el || el.isConnected) return;
       if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) return;
+      if (fromMenu.phone || isPhone()) {
+        document.querySelector<HTMLElement>('.phone-bar button[aria-label="More"]')?.focus({ preventScroll: true });
+        return;
+      }
+      if (fromMenu.toolbarMore) {
+        document.querySelector<HTMLElement>('header.toolbar button[aria-label="More"]')?.focus({ preventScroll: true });
+        return;
+      }
       const card = document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"]`);
-      // The note's text box first (a selector list would pick the header's first button, which comes earlier in the card).
-      (card?.querySelector<HTMLElement>('.note-text textarea') ?? card?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
+      (card?.querySelector<HTMLElement>('.note-text textarea') ?? card?.querySelector<HTMLElement>('.card-header > .icon-button'))?.focus({ preventScroll: true });
     };
-  }, [cardId, opener]);
+  }, [cardId, opener, fromMenu]);
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
@@ -91,11 +105,8 @@ function Dialog({ boardId, cardId }: { boardId: string; cardId: string }) {
 
     const ctrl = new AbortController();
     const personUid = initialUid.current;
-    // Watch the key's masked look (never the key itself: only askClaude reads that), so a key that is forgotten or
-    // replaced in another tab stops the request and says so instead of leaving "Tidying…" on screen.
-    const keyAtStart = ai.maskedKey(personUid);
-    const off = ai.subscribe(() => {
-      if (ai.maskedKey(personUid) === keyAtStart) return;
+    // Watch for any key replacement or forget inside ai.ts (never reading the key here): catches same-suffix and short keys too.
+    const off = ai.watchKey(personUid, () => {
       setPhase((p) => (p.kind === 'loading' ? { kind: 'error', message: TIDY_KEY_CHANGED } : p));
       ctrl.abort();
     });

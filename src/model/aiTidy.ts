@@ -12,6 +12,8 @@ export const TIDY_MAX_INPUT = 20_000;
 export const TIDY_MAX_OUTPUT = 40_000;
 /** Hard cap per request; thinking shares it, so tidy leaves room for longer notes. */
 export const TIDY_MAX_TOKENS = 16_000;
+/** How long one tidy request may take before it stops with the "took too long" message (a long note can think for a while). */
+export const TIDY_TIMEOUT_MS = 90_000;
 
 export const TIDY_EMPTY = 'Nothing to tidy.';
 export const TIDY_TOO_LONG = 'This note is too long to tidy (the limit is 20,000 characters).';
@@ -124,6 +126,7 @@ export async function tidyNote({
   uid,
   text,
   signal,
+  timeoutMs = TIDY_TIMEOUT_MS,
 }: {
   ask: (args: {
     uid: string | null;
@@ -136,6 +139,7 @@ export async function tidyNote({
   uid: string | null;
   text: string;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }): Promise<TidyOutcome> {
   const check = checkTidyInput(text);
   if (!check.ok) {
@@ -143,6 +147,17 @@ export async function tidyNote({
       ? { kind: 'empty', message: check.message }
       : { kind: 'error', message: check.message };
   }
-  const res = await ask({ uid, ...buildTidyRequest(text), signal });
-  return readTidyResult(res, text);
+  // simple: forwards Cancel by hand with a timer for the time-out, like sortWithAi; AbortSignal.any / .timeout need iOS Safari 17.4+ / 16. Upgrade when older iPhones no longer matter.
+  const own = new AbortController();
+  const cancel = () => own.abort(signal?.reason);
+  signal?.addEventListener('abort', cancel);
+  if (signal?.aborted) cancel();
+  const timer = setTimeout(() => own.abort(new DOMException('Timed out', 'TimeoutError')), timeoutMs);
+  try {
+    const res = await ask({ uid, ...buildTidyRequest(text), signal: own.signal });
+    return readTidyResult(res, text);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
 }

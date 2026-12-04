@@ -500,6 +500,69 @@ describe('redactJoinLinks and free-text ?join= redaction', () => {
   });
 });
 
+describe('redactJoinLinks never leaves a share key, whatever wraps it', () => {
+  const KEY = 'wrappedSecretKey13579';
+  const KEY2 = 'secondSecretKey24680';
+  const URL = `https://ezhang43.github.io/note-board/?join=sid42.${KEY}`;
+
+  function noteBoard(text: string): Board {
+    const note: NoteCard = { id: 'n', kind: 'note', text, color: 'butter', collapsed: false, x: 0, y: 0, w: null, h: null };
+    return addCard(renameBoard(createBoard(), 'B'), note, { type: 'loose', x: 0, y: 0 });
+  }
+
+  const cases: [string, string, string][] = [
+    ['markdown bold', `See **${URL}** now`, 'See **Private link** now'],
+    ['markdown italic', `See *${URL}* now`, 'See *Private link* now'],
+    ['Unicode closing quote', `He said “${URL}” today`, 'He said “Private link” today'],
+    ['ideographic full stop', `链接 ${URL}。`, '链接 Private link。'],
+    ['uppercase JOIN=', `Go https://x.example/?JOIN=sid42.${KEY} ok`, 'Go Private link ok'],
+    ['percent-encoded join%3D', `Go https://x.example/?next=%2F%3Fjoin%3Dsid42.${KEY} ok`, 'Go Private link ok'],
+    ['comma-joined links', `Links: a?join=x1.${KEY},b?join=z2.${KEY2} end`, 'Links: Private link end'],
+    ['sentence full stop', `Open ${URL}.`, 'Open Private link.'],
+  ];
+
+  for (const [name, input, expected] of cases) {
+    it(`redacts ${name}`, () => {
+      expect(redactJoinLinks(input)).toBe(expected);
+      const raw = serializePublicPage(noteBoard(input));
+      expect(raw).not.toContain(KEY);
+      expect(raw).not.toContain(KEY2);
+    });
+  }
+
+  it('leaves normal URLs and a bare "join=" with no key unchanged', () => {
+    const prose = 'Use join= to add people, or see https://example.com/?join=now and https://example.com/a?b=c.';
+    expect(redactJoinLinks(prose)).toBe(prose);
+  });
+
+  it('redacts a wrapped link inside rich-text runs', () => {
+    const rich: Rich = [
+      { type: 'p', runs: [{ text: `Bold **${URL}**`, b: true }, { text: ' and ' }, { text: `“${URL}”`, i: true }] },
+      { type: 'p', runs: [{ text: 'https://x.example/?JOIN=sid42.' }, { text: KEY, b: true }, { text: '。' }] },
+    ];
+    const note: NoteCard = {
+      id: 'r', kind: 'note', text: `2026-12-04\n${plainOf(rich)}`, rich,
+      color: 'butter', collapsed: false, x: 0, y: 0, w: null, h: null,
+    };
+    const b = addCard(renameBoard(createBoard(), 'R'), note, { type: 'loose', x: 0, y: 0 });
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain(KEY);
+    const out = readPublicPage(raw)!.board.cards['r'] as NoteCard;
+    expect(parseRich(out.rich)).toEqual(out.rich);
+    expect(journalRich(out.text, out.rich)).toEqual(out.rich);
+    expect(out.rich![0].runs[0]).toEqual({ text: 'Bold **Private link**', b: true });
+  });
+
+  it('blanks a link card whose url hides the key in a percent-encoded join%3D', () => {
+    const link: LinkCard = {
+      id: 'l', kind: 'link', title: 'Invite', url: `https://x.example/?next=%3Fjoin%3Dsid42.${KEY}`,
+      color: 'sky', collapsed: false, x: 0, y: 0, w: null, h: null,
+    };
+    const b = addCard(renameBoard(createBoard(), 'L'), link, { type: 'loose', x: 0, y: 0 });
+    expect(serializePublicPage(b)).not.toContain(KEY);
+  });
+});
+
 describe('canPublishBoard', () => {
   it('allows publishing own boards and boards in a share the user owns, never boards shared by someone else', () => {
     const shares = [

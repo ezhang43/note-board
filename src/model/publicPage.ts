@@ -66,19 +66,21 @@ export function isShareJoinUrl(raw: string): boolean {
   return false;
 }
 
-// A run of text with no spaces, brackets or quotes that mentions `join=`: a possible share link.
-const JOIN_CANDIDATE = /[^\s()<>[\]{}"'`]*join=[^\s()<>[\]{}"'`]*/g;
+// `join=id.key` (also `join%3D`, any case) with the id and key in the character set `parseJoin` accepts
+// (`SAFE` in sharing.ts), inside a token of URL characters. Markdown `*`, brackets, quotes and Unicode
+// punctuation are not URL characters, so they stay around the "Private link" that replaces the token.
+const URL_CHAR = "[A-Za-z0-9\\-._~:/?#@!$&+,;=%]";
+const JOIN_TOKEN = new RegExp(`${URL_CHAR}*join(?:=|%3D)[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+${URL_CHAR}*`, 'gi');
 
 /**
  * Replaces every share-invite link (`?join=id.key`) in free text with "Private link", so its secret key is
- * never published. Uses the same rule as `parseJoin` (through `isShareJoinUrl`); other URLs stay as they are.
+ * never published, whatever wraps it. Other URLs, and a "join=" with no id.key after it, stay as they are.
  */
 export function redactJoinLinks(s: string): string {
-  if (!s.includes('join=')) return s;
-  return s.replace(JOIN_CANDIDATE, (match) => {
-    // Sentence punctuation after a link is not part of it ("…key." ends a sentence).
-    const url = match.replace(/[.,;:!?]+$/, '');
-    return isShareJoinUrl(url) ? `Private link${match.slice(url.length)}` : match;
+  return s.replace(JOIN_TOKEN, (token) => {
+    // Sentence punctuation after a link is not part of it ("…key." ends a sentence); a key never ends in it.
+    const tail = /[.,;:!?]*$/.exec(token)![0];
+    return `Private link${tail}`;
   });
 }
 
@@ -157,7 +159,7 @@ function allowTodoCard(card: TodoCard): TodoCard {
 }
 
 function allowLinkCard(card: LinkCard): LinkCard {
-  if (isShareJoinUrl(card.url)) {
+  if (isShareJoinUrl(card.url) || redactJoinLinks(card.url) !== card.url) {
     return {
       ...allowCardBase(card),
       kind: 'link',

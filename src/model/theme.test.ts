@@ -44,19 +44,26 @@ describe('column colours in dark mode', () => {
     expect(swatchFor(null, 'dark')).toBe(DARK_COLUMN_DEFAULT);
   });
 
-  it('every dark colour is different, dark, and readable with the light text', () => {
+  it('every dark colour is different, dark, and readable with the light text (WCAG AA; owner picked Option B)', () => {
     const bgs = COLOR_KEYS.map((k) => DARK_PALETTE[k].bg.toLowerCase());
     expect(new Set(bgs).size).toBe(COLOR_KEYS.length);
-    for (const s of [...COLOR_KEYS.map((k) => DARK_PALETTE[k]), DARK_COLUMN_DEFAULT]) {
-      expect(contrast(DARK_INK, s.bg)).toBeGreaterThanOrEqual(7);
-      expect(contrast(s.text, s.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast('#000000', s.bg)).toBeLessThan(3); // genuinely dark, not a pastel
+    // Uncoloured dark columns keep >= 7:1 AAA contrast with DARK_INK.
+    expect(contrast(DARK_INK, DARK_COLUMN_DEFAULT.bg)).toBeGreaterThanOrEqual(7);
+    expect(contrast(DARK_COLUMN_DEFAULT.text, DARK_COLUMN_DEFAULT.bg)).toBeGreaterThanOrEqual(7);
+    // Option B's vibrant jewel fills keep WCAG AA (>= 4.5:1) for title/body text and >= 3:1 for borders.
+    for (const key of COLOR_KEYS) {
+      const s = DARK_PALETTE[key];
+      expect(contrast(DARK_INK, s.bg), `${key} ink on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(s.text, s.bg), `${key} text on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(s.edge, DARK_CANVAS), `${key} edge on canvas`).toBeGreaterThanOrEqual(3);
+      expect(contrast('#000000', s.bg), `${key} stays dark`).toBeLessThan(3.5); // genuinely dark, not a light pastel
     }
   });
 });
 
-/** Dark mode's card background (--card-bg). */
-const DARK_CARD = '#2A2824';
+/** Dark mode's canvas and card backgrounds (--canvas and --card-bg, Option B). */
+const DARK_CANVAS = '#161513';
+const DARK_CARD = '#262420';
 
 /** CSS color-mix(in srgb, a p, b): the share p of a, the rest b. */
 function mix(a: string, b: string, p: number) {
@@ -90,22 +97,23 @@ describe('bold colours (owner request, 2026-10-15)', () => {
     }
   });
 
-  it('dark mode has a deep shade of each, readable the same way', () => {
+  it('dark mode has a vibrant jewel shade of each, readable at WCAG AA (Option B, 2026-12-04)', () => {
     for (const key of BOLD_KEYS) {
       const s = DARK_PALETTE[key];
       expect(s.label).toBe(PALETTE[key].label);
-      expect(contrast(DARK_INK, s.bg)).toBeGreaterThanOrEqual(7);
-      expect(contrast(s.text, s.bg)).toBeGreaterThanOrEqual(7);
-      expect(contrast(mix(s.text, s.bg, 0.8), s.bg)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(DARK_INK, mix(s.bg, DARK_CARD, 0.6))).toBeGreaterThanOrEqual(7); // a card's header tint
-      expect(contrast(s.text, mix(s.bg, DARK_CARD, 0.6))).toBeGreaterThanOrEqual(4.5); // its icons and title placeholder
+      expect(contrast(DARK_INK, s.bg), `${key} ink on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(s.text, s.bg), `${key} text on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(mix(s.text, s.bg, 0.8), s.bg), `${key} placeholder`).toBeGreaterThanOrEqual(4.5);
+      // In dark mode (Option B), a card's colored top uses the full swatch fill (100% s.bg) with s.edge as the 3px accent bar.
+      expect(contrast(s.edge, DARK_CARD), `${key} top accent bar on card`).toBeGreaterThanOrEqual(3);
     }
   });
 
-  it("a card's header tint (Color, owner decision 2026-10-16) keeps the usual ink readable on every colour", () => {
+  it("a card's header tint keeps ink readable on every colour (light >= 7:1, dark Option B full top >= 4.5:1 AA)", () => {
     for (const key of COLOR_KEYS) {
       expect(contrast('#1F1D1A', mix(PALETTE[key].bg, '#FFFFFF', 0.6))).toBeGreaterThanOrEqual(7);
-      expect(contrast(DARK_INK, mix(DARK_PALETTE[key].bg, DARK_CARD, 0.6))).toBeGreaterThanOrEqual(7);
+      expect(contrast(DARK_INK, DARK_PALETTE[key].bg), `dark ${key} card top`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(DARK_PALETTE[key].text, DARK_PALETTE[key].bg), `dark ${key} card top icons`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -205,5 +213,51 @@ describe('colour themes', () => {
       // Paler than the current green, so the past still reads as faded.
       expect(v['--cal-green-past']).not.toBe(v['--cal-green-soft']);
     }
+  });
+
+  it('dark mode (Option B, 2026-12-04) uses the vibrant palette and passes every WCAG AA contrast pair while light mode stays unchanged', () => {
+    const light = vars('base', false);
+    const dark = { ...light, ...vars('base', true) };
+
+    // Light mode stays completely unchanged.
+    expect(light['--canvas']).toBe('#f8f5ee');
+    expect(light['--toolbar-bg']).toBe('#fffdf8');
+    expect(light['--card-bg']).toBe('#ffffff');
+    expect(light['--ink']).toBe('#1f1d1a');
+    expect(light['--accent']).toBe('#8a5a00');
+    expect(light['--honey']).toBe('#f2b62b');
+    expect(COLUMN_DEFAULT).toEqual({ label: 'Default', bg: '#EFECE6', edge: '#E2DDD4', text: '#1F1D1A' });
+    expect(PALETTE.tomato).toEqual({ label: 'Tomato', bg: '#FF8C78', edge: '#E8553F', text: '#400A03' });
+    expect(PALETTE.ocean).toEqual({ label: 'Ocean', bg: '#6BB8F5', edge: '#2E86D9', text: '#042446' });
+    expect(PALETTE.magenta).toEqual({ label: 'Magenta', bg: '#F58BD6', edge: '#D94BB0', text: '#430732' });
+
+    // Option B core dark values match the owner-approved tokens.
+    expect(dark['--canvas']).toBe('#161513');
+    expect(dark['--toolbar-bg']).toBe('#201e1b');
+    expect(dark['--card-bg']).toBe('#262420');
+    expect(dark['--ink']).toBe('#f7f4ee');
+    expect(DARK_INK.toLowerCase()).toBe(dark['--ink'].toLowerCase());
+    expect(dark['--accent']).toBe('#ffca28');
+    expect(dark['--checkbox']).toBe('#2ee092');
+    expect(dark['--danger']).toBe('#ff6685');
+
+    // Every pair in job-382 notes.md's contrast table clears WCAG AA (and 7:1 where B keeps AAA).
+    expect(contrast(dark['--ink'], dark['--card-bg'])).toBeGreaterThanOrEqual(7);
+    expect(contrast(dark['--ink'], dark['--canvas'])).toBeGreaterThanOrEqual(7);
+    expect(contrast(dark['--ink'], dark['--surface'])).toBeGreaterThanOrEqual(7);
+    expect(contrast(dark['--ink-soft'], dark['--card-bg'])).toBeGreaterThanOrEqual(7);
+    expect(contrast(dark['--ink-faint'], dark['--card-bg'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--placeholder'], dark['--card-bg'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--checkbox'], dark['--card-bg'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--danger'], dark['--card-bg'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--danger'], dark['--surface'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(dark['--toast-action'], dark['--ink'])).toBeGreaterThanOrEqual(4.5);
+    // --tick-edge: color-mix(in srgb, var(--accent) 75%, var(--card-bg)) >= 3:1 against card
+    const tickEdge = mix(dark['--accent'], dark['--card-bg'], 0.75);
+    expect(contrast(tickEdge, dark['--card-bg'])).toBeGreaterThanOrEqual(3);
+
+    // Dark-only Option B rules: 1.5px container borders and 3px colored card top accent bar.
+    expect(css).toMatch(/:root\[data-theme='dark'\]\s+\.column\s*\{\s*border-width:\s*1\.5px;\s*\}/);
+    expect(css).toMatch(/:root\[data-theme='dark'\]\s+\.card\.tinted:not\(\.collapsed\)\s+\.card-header\s*\{[^}]*border-top:\s*3px solid var\(--tint-edge\);/);
   });
 });

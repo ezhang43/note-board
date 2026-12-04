@@ -14,6 +14,6 @@ test('the toolbar shows the BusyAnts ant and is warm cream (Honey Workshop, 2026
 
 test('dark mode keeps a warm, dark toolbar', async ({ page }) => {
   await toggleDark(page);
-  await expect(page.locator('.toolbar')).toHaveCSS('background-color', 'rgb(36, 34, 30)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#24221E');
+  await expect(page.locator('.toolbar')).toHaveCSS('background-color', 'rgb(32, 30, 27)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#201E1B');
 });

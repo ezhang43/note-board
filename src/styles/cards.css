@@ -147,6 +147,24 @@
   --ink-faint: var(--tint-text);
   --placeholder: var(--tint-text);
 }
+/* Dark mode vibrant colors (Option B, owner pick 2026-12-04): full colored card tops with a 3px accent bar and tinted card edge; light mode stays unchanged. */
+:root[data-theme='dark'] .card.tinted {
+  border-color: color-mix(in srgb, var(--tint-edge) 55%, var(--card-edge));
+}
+:root[data-theme='dark'] .card.tinted .card-header {
+  --ink-soft: var(--tint-text);
+  --ink-faint: var(--tint-text);
+  --placeholder: var(--tint-text);
+}
+:root[data-theme='dark'] .card.tinted:not(.collapsed) .card-header {
+  border-top: 3px solid var(--tint-edge);
+  border-bottom: 1px solid color-mix(in srgb, var(--tint-edge) 50%, transparent);
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+:root[data-theme='dark'] .card.tinted.collapsed {
+  border-top: 3px solid var(--tint-edge);
+}
 .card.in-column { width: auto; margin: 0 16px 10px; }
 .card.collapsed { padding-bottom: 0; }
 /* A collapsed loose card is as tall as a collapsed column (owner request); made taller, it keeps its header in the middle. */
@@ -154,6 +172,7 @@
 
 .card.selected, .column.selected { outline: 2px solid var(--accent); }
 .card.selected { outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 28%, transparent); }
+:root[data-theme='dark'] .card.selected { box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 38%, transparent); }
 .column.selected { outline-offset: 3px; }
 
 .card.dragging, .column.dragging {
@@ -396,7 +415,7 @@
 }
 /* The tick is dark on the lighter amber of dark mode. */
 :root[data-theme='dark'] .todo-item input[type='checkbox']:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.4l3.3 3.3L15 6.6' fill='none' stroke='%23241a08' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.4l3.3 3.3L15 6.6' fill='none' stroke='%231a1304' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 /* The text box may be narrower than one letter (at 400% a narrow card has almost no room beside the tick box and the strip): the grid track gives way instead of pushing the text over the item buttons. */
 .item-text { grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); line-height: var(--line); --pad: 4px; }
@@ -501,6 +520,7 @@
   border: 1px solid var(--edge);
   border-radius: 12px;
 }
+:root[data-theme='dark'] .column { border-width: 1.5px; }
 .column.collapsed { min-height: 0; }
 /* On a bold column the soft greys would be too faint: the count, hints, icons and placeholder use the colour's own dark (or, in dark mode, light) text. */
 .column.bold :is(.column-header, .column-empty) {

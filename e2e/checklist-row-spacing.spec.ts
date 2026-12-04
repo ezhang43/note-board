@@ -51,6 +51,17 @@ function check(layout: 'desktop' | 'phone') {
       const rows = await gaps(page);
       expect(rows).toHaveLength(4);
       for (const [i, r] of rows.entries()) {
+        // Rows b->c and c->d lead to a sub-item (owner request 2026-12-04): no 30px floor, no extra gap, tucked 2px x step up.
+        if (i === 1 || i === 2) {
+          expect(r.gap, `${size}, ${layout}, sub row ${i + 1} to ${i + 2}`).toBeCloseTo(-2 * fs, 1);
+          expect(r.rowGap, `${size}, ${layout}, sub rows overlap by the tuck`).toBeCloseTo(-2 * fs, 1);
+          continue;
+        }
+        if (i === 3) {
+          // Back to a top-level item after the sub-items: 1.5px x step.
+          expect(r.gap, `${size}, ${layout}, row 4 to 5`).toBeCloseTo(1.5 * fs, 1);
+          continue;
+        }
         // What was there before: a row is at least 30px tall.
         const before = Math.max(0, 30 - r.boxH);
         expect(r.gap, `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeCloseTo(before + 1.5 * fs, 1);

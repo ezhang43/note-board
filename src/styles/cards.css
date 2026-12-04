@@ -261,7 +261,7 @@
   color: var(--ink-faint);
   user-select: none;
 }
-.item-count { position: relative; top: 0.03em; margin-left: 0.5em; font-size: 0.8em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
+.item-count { position: relative; top: 0; /* drawn at the text's own size on its baseline (owner request 2026-12-04) */ margin-left: 0.5em; font-size: 1em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
 /* A parent item's count takes no room in the text's wrapping (owner decision 2026-11-11): its slot is a zero-width box that the count spills out of, so the count can never drop to a line of its own or make the item taller. When the last line is full it reaches into the room the row keeps free at its right end for the hover buttons; the card and its width are untouched. */
 .tail-slot { display: inline-block; width: 0; white-space: nowrap; line-height: 0; }
 .title-count.all-done, .item-count.all-done { color: var(--checkbox); }
@@ -325,6 +325,10 @@
   --inset: min(var(--indent, 0px), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
+/* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much"): no extra row gap, no 30px floor, and each tucks 2px (times the text step) under the row above, which only overlaps the text box's empty padding. The Main checklist and every board's list share this rule. */
+.todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: 0; }
+.todo-item.sub { margin-top: calc(-2px * var(--fs, 1)); }
+.todo-item.sub + .todo-item:not(.sub) { margin-top: calc(1.5px * var(--fs, 1)); }
 /*
  * A parent item's fold arrow (owner request, 2026-11-09): just left of its tick box, in the indent (a top-level
  * item's sits in the list's own left room, below), on the middle of the first line. Above the tick box's widened press area.

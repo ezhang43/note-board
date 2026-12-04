@@ -1,5 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { serverBackend, type CollabServer, type Person } from '../store/collab';
+import type { PublicPageBackend, PublicPageReader, PublishedEntry } from '../store/publicPage';
 
 // Demo people for trying editing together locally (`npm run dev`, then ?demo-user=Alice in one
 // window and ?demo-user=Bob in another). Each demo person keeps their own boards on this device,
@@ -109,11 +110,63 @@ function demoBackend(person: Person) {
   return serverBackend(server, person);
 }
 
+/** Talks to the pretend public-page server in `npm run dev` (for a demo owner). */
+function demoPublicBackend(person: Person): PublicPageBackend {
+  const base = `${import.meta.env.BASE_URL}__collab`;
+  async function call(method: string, ...args: unknown[]) {
+    const res = await fetch(`${base}/public-call`, { method: 'POST', body: JSON.stringify({ who: person, method, args }) });
+    const body = (await res.json()) as { ok?: unknown; error?: { code: string; message: string } };
+    if (body.error) throw new CallError(body.error.code, body.error.message);
+    return body.ok;
+  }
+  return {
+    watchMyPublished(onChange, onError) {
+      const q = new URLSearchParams({ who: JSON.stringify(person) });
+      const events = new EventSource(`${base}/public-watch?${q}`);
+      events.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as { value?: PublishedEntry[]; error?: { code: string } };
+        if (msg.error) onError(new CallError(msg.error.code, 'refused'));
+        else if (msg.value) onChange(msg.value);
+      };
+      return () => events.close();
+    },
+    publish: async (boardId, pid, data) => void (await call('publish', boardId, pid, data)),
+    updatePublished: async (pid, data) => void (await call('updatePublished', pid, data)),
+    unpublish: async (boardId, pid) => void (await call('unpublish', boardId, pid)),
+  };
+}
+
+/** Signed-out reader talking to the pretend public-page server in `npm run dev`. */
+export function devPublicReader(): PublicPageReader {
+  // Always relative to the app root (`/` in dev, `/note-board/` in build/preview), even from `/p/`.
+  const base = `${import.meta.env.BASE_URL}__collab`;
+  return {
+    watchPublic(pid, onChange, onError) {
+      const q = new URLSearchParams({ pid });
+      const events = new EventSource(`${base}/public-read?${q}`);
+      events.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as { value?: { data: string } | null; error?: { code: string } };
+        if (msg.error) {
+          events.close();
+          onError(new CallError(msg.error.code, 'refused'));
+        } else {
+          onChange(msg.value ?? null);
+        }
+      };
+      events.onerror = () => {
+        // EventSource retries on transient drop; if closed, nothing more.
+      };
+      return () => events.close();
+    },
+  };
+}
+
 /** Starts editing together for a demo person (local runs only). */
 export async function startDemo(person: Person) {
-  const [{ appStore }, { startSharing }, { collab, joinFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
+  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
     import('../store/appStore'),
     import('../store/sharing'),
+    import('../store/publicPage'),
     import('./collabSession'),
     import('./pageHide'),
     import('../store/versions'),
@@ -127,6 +180,7 @@ export async function startDemo(person: Person) {
     if (!res.ok) throw new Error('Not sent');
   });
   const backend = demoBackend(person);
+  const pubBackend = demoPublicBackend(person);
   const start = () => {
     const next = startSharing(appStore, backend, {
       client: crypto.randomUUID(),
@@ -135,23 +189,42 @@ export async function startDemo(person: Person) {
       onReady: () => joinFromAddress(appStore, next),
       versions: activeVersionStore,
     });
+    const nextPub = startPublishing(appStore, pubBackend);
     collab.set(next, person);
-    return next;
+    collab.setPublishing(nextPub);
+    return { sharing: next, publishing: nextPub };
   };
-  let sharing = start();
-  flushWhenHidden(document, window, () => sharing.flush());
-  window.addEventListener('online', () => sharing.retry());
+  let active = start();
+  flushWhenHidden(document, window, () => {
+    active.sharing.flush();
+    active.publishing.flush();
+  });
+  window.addEventListener('online', () => active.sharing.retry());
   // Delete account, as on the published site (job #63): a demo person's own boards are only on
-  // this device, so online there are just their shares.
+  // this device, so online there are just their shares and published pages.
   account.setRemover(async () => {
     const shares = appStore.getState().ui.shares.map((s) => ({ id: s.id, owner: s.ownerUid }));
-    sharing.flush();
-    sharing.stop();
+    const pubEntries = Object.entries(appStore.getState().ui.published);
+    active.sharing.flush();
+    active.publishing.flush();
+    active.sharing.stop();
+    active.publishing.stop();
     let done: { shareIds: string[] };
     try {
-      done = await deleteAccountData(person.uid, { myShares: async () => shares, deleteShare: backend.deleteShare, leave: async (id) => (await backend.deleteMyComments(id), await backend.leave(id)), markDeleting: async () => {}, unmarkDeleting: () => {}, deleteOwnData: async () => {}, markDeleted: async () => {}, deleteUser: async () => {} });
+      done = await deleteAccountData(person.uid, {
+        myShares: async () => shares,
+        deleteShare: backend.deleteShare,
+        leave: async (id) => (await backend.deleteMyComments(id), await backend.leave(id)),
+        markDeleting: async () => {},
+        unmarkDeleting: () => {},
+        deleteOwnData: async () => {
+          for (const [boardId, pid] of pubEntries) await pubBackend.unpublish(boardId, pid).catch(() => {});
+        },
+        markDeleted: async () => {},
+        deleteUser: async () => {},
+      });
     } catch (e) {
-      sharing = start();
+      active = start();
       throw e;
     }
     finishDeletion(appStore, localStorage, person.uid, done.shareIds, `${person.uid}:`);

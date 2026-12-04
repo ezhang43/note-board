@@ -6,6 +6,7 @@ import { BOARD_KEY, OWNER_KEY, UNREADABLE_KEY, VIEW_KEY, parseView, serializeVie
 import { OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
+import type { PublicSubBoard } from '../model/publicPage';
 import { recordPushes, type Pushes } from '../model/placement';
 import { blockOf, createBoard, layoutSnapshot, type LayoutSnapshot } from '../model/board';
 import { caretAfterStep, cursorAfterStep, type TypingAt } from '../model/undoCursor';
@@ -323,8 +324,8 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     return (Object.keys(full) as (keyof Ui)[]).every((k) => ui[k] === full[k]) ? ui : { ...ui, ...full };
   }
 
-  /** Whether board `id` can only be viewed or commented on here (job 161). */
-  const locked = (id = state.boards.open) => viewOnly(state.ui.shares, id);
+  /** Whether board `id` can only be viewed or commented on here (job 161, or public read-only page job 378). */
+  const locked = (id = state.boards.open) => state.ui.publicView || viewOnly(state.ui.shares, id);
 
   /** A change that can't be made: a gesture that ends still clears what it showed (a drag outline, a size label). */
   function refuse(change: Partial<Ui> = {}) {
@@ -748,6 +749,43 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     /** The shared boards' details, as the screen shows them (not saved, not undone). */
     setShares(shares: Ui['shares'], sharesKnown: boolean) {
       set({ ...state, ui: uiWith({ shares, sharesKnown }) });
+    },
+    /** The signed-in owner's published public pages (boardId → pid; not saved, not undone). */
+    setPublished(published: Record<string, string>) {
+      set({ ...state, ui: uiWith({ published }) });
+    },
+    /** Loads or updates the single board shown on a signed-out public read-only page (preserves pan/zoom on live edits). */
+    setPublicBoard(board: Board, publicSubBoards: Record<string, PublicSubBoard>) {
+      const first = !state.ui.publicView;
+      const openId = state.boards.open;
+      histories.clear();
+      if (first) centreOnArrival = true;
+      swaps++;
+      outsideChanges++;
+      set({
+        ...state,
+        board,
+        boards: { home: openId, open: openId, others: {}, trash: {} },
+        ui: uiWith({
+          ...(first ? BOARD_SWITCH_UI : {}),
+          publicView: true,
+          publicSubBoards,
+          selection: first ? [] : liveSelection(board),
+        }),
+      });
+    },
+    /** Wipes board contents from memory on a public page (e.g. when unpublished live). */
+    clearPublicBoard() {
+      const openId = state.boards.open;
+      histories.clear();
+      swaps++;
+      outsideChanges++;
+      set({
+        ...state,
+        board: createBoard(),
+        boards: { home: openId, open: openId, others: {}, trash: {} },
+        ui: uiWith({ ...BOARD_SWITCH_UI, publicView: true, publicSubBoards: {} }),
+      });
     },
     undo: () => undoOn(state.boards.open, 'undo'),
     redo: () => undoOn(state.boards.open, 'redo'),

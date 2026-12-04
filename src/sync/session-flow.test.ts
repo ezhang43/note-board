@@ -69,6 +69,12 @@ vi.mock('./database', async () => {
       const backend = h.server.backendFor({ uid: u.uid, name: u.uid, photo: null });
       return h.silentShares ? { ...backend, watchMyShares: () => () => {} } : backend;
     },
+    publicPageRemote: () => ({
+      watchMyPublished: () => () => {},
+      publish: vi.fn(async () => {}),
+      updatePublished: vi.fn(async () => {}),
+      unpublish: vi.fn(async () => {}),
+    }),
     versionsRemote: () => versionsStore,
     boardRemote: (uid: string) => {
       let listener: Listener | null = null;

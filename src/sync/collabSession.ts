@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { parseJoin } from '../model/sharing';
 import type { Person } from '../store/collab';
+import type { Publishing } from '../store/publicPage';
 import type { Sharing } from '../store/sharing';
 import type { Store } from '../store/store';
 
@@ -8,6 +9,7 @@ import type { Store } from '../store/store';
 // ?demo-user=), for the screen to reach: the Share panel, the Boards menu, notices.
 
 let sharing: Sharing | null = null;
+let publishing: Publishing | null = null;
 let me: Person | null = null;
 let notice: string | null = null;
 const listeners = new Set<() => void>();
@@ -16,10 +18,16 @@ const changed = () => listeners.forEach((l) => l());
 export const collab = {
   /** Null where nothing can be shared (running locally without a demo person). */
   sharing: () => sharing,
+  /** Null where boards can't be published as public pages (running locally without a demo person). */
+  publishing: () => publishing,
   me: () => me,
   set(next: Sharing | null, person: Person | null) {
     sharing = next;
     me = person;
+    changed();
+  },
+  setPublishing(next: Publishing | null) {
+    publishing = next;
     changed();
   },
   notice: () => notice,
@@ -38,6 +46,11 @@ export const collab = {
 /** The sharing in use, re-rendering when it starts or stops. */
 export function useSharing() {
   return useSyncExternalStore(collab.subscribe, collab.sharing);
+}
+
+/** The public-page publisher in use, re-rendering when it starts or stops. */
+export function usePublishing() {
+  return useSyncExternalStore(collab.subscribe, collab.publishing);
 }
 
 export function useNotice() {

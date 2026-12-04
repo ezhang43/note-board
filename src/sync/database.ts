@@ -32,8 +32,10 @@ import {
   type Transaction,
 } from 'firebase/firestore';
 import type { Comment } from '../model/comments';
+import { isPublicId } from '../model/publicPage';
 import type { AccountBackend } from '../store/account';
 import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBackend, type Links, type NewKeys, type Role, type ShareDoc } from '../store/collab';
+import type { PublicPageBackend } from '../store/publicPage';
 import { ONLINE_LIMIT, type Remote } from '../store/sync';
 import type { VersionStore } from '../store/versions';
 import { app } from './firebase';
@@ -90,8 +92,33 @@ export function accountRemote(user: User, shares: CollabBackend, client: string)
       });
     },
     async deleteOwnData() {
-      const subs = await Promise.all(['versions', 'versionData', 'shared'].map((name) => getDocsFromServer(collection(own, name))));
+      const subs = await Promise.all(['versions', 'versionData', 'shared', 'published', 'publishedTombstones'].map((name) => getDocsFromServer(collection(own, name))));
+      const pubDocs = subs[3].docs;
+      const tombDocs = subs[4].docs;
       const refs = subs.flatMap((s) => s.docs.map((d) => d.ref));
+      // During account deletion (boards/{uid} has `deleting`), delete every active published page AND
+      // every private/meta tombstone so no metadata outlives the account.
+      for (const d of pubDocs) {
+        const pid = d.data().pid;
+        if (typeof pid !== 'string' || !isPublicId(pid)) continue;
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'published', pid));
+        batch.delete(doc(db, 'published', pid, 'private', 'meta'));
+        batch.delete(d.ref);
+        await batch.commit().catch((e: { code?: string }) => {
+          if (e?.code !== 'permission-denied') throw e;
+        });
+      }
+      for (const d of tombDocs) {
+        const pid = d.id;
+        if (!isPublicId(pid)) continue;
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'published', pid, 'private', 'meta'));
+        batch.delete(d.ref);
+        await batch.commit().catch((e: { code?: string }) => {
+          if (e?.code !== 'permission-denied') throw e;
+        });
+      }
       // A batch takes at most 500 writes.
       for (let i = 0; i < refs.length; i += 400) {
         const batch = writeBatch(db);
@@ -629,6 +656,54 @@ export function collabRemote(user: User): CollabBackend {
         mine.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
         await batch.commit();
       }
+    },
+  };
+}
+
+/**
+ * Public read-only pages (job 378, H10):
+ * - `published/{pid}` holds ONLY `{ data, updatedAt }` (sanitized single-board JSON, no owner UID).
+ * - `published/{pid}/private/meta` holds `{ owner, boardId }` (owner-only; tombstoned with `{ unpublished: true }`
+ *   on unpublish so nobody can ever reuse an old link; deleted only on account deletion).
+ * - `boards/{uid}/published/{boardId}` indexes active published boards `{ pid, publishedAt }`.
+ * - `boards/{uid}/publishedTombstones/{pid}` records tombstoned ids so account deletion cleans up every `private/meta`.
+ */
+export function publicPageRemote(user: User): PublicPageBackend {
+  const pubRef = (pid: string) => doc(db, 'published', pid);
+  const metaRef = (pid: string) => doc(db, 'published', pid, 'private', 'meta');
+  const indexRef = (boardId: string) => doc(db, 'boards', user.uid, 'published', boardId);
+  const tombRef = (pid: string) => doc(db, 'boards', user.uid, 'publishedTombstones', pid);
+  return {
+    watchMyPublished(onChange, onError) {
+      return onSnapshot(
+        collection(db, 'boards', user.uid, 'published'),
+        (snap) => {
+          const entries = snap.docs
+            .map((d) => ({ boardId: d.id, pid: String(d.data().pid ?? '') }))
+            .filter((e) => isPublicId(e.pid))
+            .sort((a, b) => a.boardId.localeCompare(b.boardId));
+          onChange(entries);
+        },
+        onError,
+      );
+    },
+    async publish(boardId, pid, data) {
+      const batch = writeBatch(db);
+      batch.set(pubRef(pid), { data, updatedAt: serverTimestamp() });
+      batch.set(metaRef(pid), { owner: user.uid, boardId });
+      batch.set(indexRef(boardId), { pid, publishedAt: serverTimestamp() });
+      await batch.commit();
+    },
+    async updatePublished(pid, data) {
+      await updateDoc(pubRef(pid), { data, updatedAt: serverTimestamp() });
+    },
+    async unpublish(boardId, pid) {
+      const batch = writeBatch(db);
+      batch.delete(pubRef(pid));
+      batch.update(metaRef(pid), { unpublished: true });
+      batch.delete(indexRef(boardId));
+      batch.set(tombRef(pid), { unpublishedAt: serverTimestamp() });
+      await batch.commit();
     },
   };
 }

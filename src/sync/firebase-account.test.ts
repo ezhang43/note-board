@@ -143,6 +143,28 @@ describe('accountRemote', () => {
     expect(calls).toEqual(['comments s2', 'leave s2']);
   });
 
+  it('deletes active published pages, their private/meta records, and tombstoned private/meta records on account deletion (job 378)', async () => {
+    const activePid = 'pubactive1234567890abcdef';
+    const tombPid = 'pubtombstone1234567890abc';
+    const bobPid = 'pubbobsboard1234567890abc';
+    fs.docs.set('boards/me', { deleting: 'done', client: 'page1' });
+    fs.docs.set('boards/me/published/b1', { pid: activePid, publishedAt: 1 });
+    fs.docs.set(`published/${activePid}`, { data: '{}', updatedAt: 1 });
+    fs.docs.set(`published/${activePid}/private/meta`, { owner: 'me', boardId: 'b1' });
+    fs.docs.set(`boards/me/publishedTombstones/${tombPid}`, { unpublishedAt: 1 });
+    fs.docs.set(`published/${tombPid}/private/meta`, { owner: 'me', boardId: 'b0', unpublished: true });
+    // Bob's published page and metadata must remain untouched.
+    fs.docs.set(`published/${bobPid}`, { data: '{}', updatedAt: 1 });
+    fs.docs.set(`published/${bobPid}/private/meta`, { owner: 'bob', boardId: 'b9' });
+
+    await accountRemote(user, shares, 'page1').deleteOwnData();
+    expect([...fs.docs.keys()].sort()).toEqual([
+      'boards/me',
+      `published/${bobPid}`,
+      `published/${bobPid}/private/meta`,
+    ]);
+  });
+
   it('the sign-in is deleted with Firebase’s own call', async () => {
     await accountRemote(user, shares, 'page1').deleteUser();
     expect(fs.deleteUser).toHaveBeenCalledWith(user);

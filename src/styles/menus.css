@@ -364,3 +364,11 @@
 /* Trash (job 376): the last row while something is in it, with how many boards wait there. */
 .boards-menu .boards-trash { display: flex; align-items: center; gap: 8px; }
 .boards-trash-count { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* Public read-only page section in SharePanel & public page header (job 378). */
+.share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.public-toolbar { gap: 10px; }
+.public-toolbar-logo { flex-shrink: 0; border-radius: 6px; }
+.public-board-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.public-state-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--ink); }
+.board-open { text-decoration: none; display: inline-flex; align-items: center; }

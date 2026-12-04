@@ -46,11 +46,14 @@ vi.mock('../store/sharing', () => ({
   ownBoardsGuard: () => ({ remote: {}, isShared: () => false, known: vi.fn() }),
   startSharing: m.startSharing,
 }));
+vi.mock('../store/publicPage', () => ({
+  startPublishing: vi.fn(() => ({ stop: vi.fn(), flush: vi.fn(), pidOf: () => null, link: () => null, publish: vi.fn(), unpublish: vi.fn() })),
+}));
 vi.mock('../store/sync', () => ({ startSync: m.startSync }));
 vi.mock('../store/versions', () => ({ activeVersionStore: () => null, startVersions: vi.fn() }));
 vi.mock('../store/account', () => ({ claimDevice: m.claimDevice, deleteAccountData: m.deleteAccountData, OWNER_KEY: 'owner', heldKey: (uid: string) => `held:${uid}` }));
 vi.mock('./account', () => ({ account: { setRemover: (fn: unknown) => void (m.remover = fn as typeof m.remover) }, finishDeletion: vi.fn(), takeDeletedNote: () => false }));
-vi.mock('./collabSession', () => ({ collab: { set: vi.fn(), setNotice: vi.fn() }, joinFromAddress: vi.fn() }));
+vi.mock('./collabSession', () => ({ collab: { set: vi.fn(), setPublishing: vi.fn(), setNotice: vi.fn() }, joinFromAddress: vi.fn() }));
 vi.mock('./feedback', () => ({ feedback: { reset: vi.fn(), setSender: vi.fn() } }));
 vi.mock('./pageHide', () => ({ flushWhenHidden: vi.fn() }));
 
@@ -71,7 +74,7 @@ async function openPage() {
     m.requested = true;
     await gate;
     if (m.fail) throw new Error('Failed to fetch dynamically imported module');
-    return { collabRemote: m.collabRemote, boardRemote: vi.fn(() => ({})), versionsRemote: vi.fn(() => ({})), accountRemote: m.accountRemote, clearOfflineCopy: vi.fn(), sendFeedback: vi.fn() };
+    return { collabRemote: m.collabRemote, publicPageRemote: vi.fn(() => ({})), boardRemote: vi.fn(() => ({})), versionsRemote: vi.fn(() => ({})), accountRemote: m.accountRemote, clearOfflineCopy: vi.fn(), sendFeedback: vi.fn() };
   });
   const { session } = await import('./session');
   return session;

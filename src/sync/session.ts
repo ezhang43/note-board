@@ -1,5 +1,6 @@
 import { appStore } from '../store/appStore';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
+import { startPublishing, type Publishing } from '../store/publicPage';
 import { startSync, type SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
 import { claimDevice, deleteAccountData, heldKey, OWNER_KEY } from '../store/account';
@@ -33,6 +34,7 @@ const listeners = new Set<() => void>();
 let sync: ReturnType<typeof startSync> | null = null;
 let versions: ReturnType<typeof startVersions> | null = null;
 let sharing: Sharing | null = null;
+let publishing: Publishing | null = null;
 /** If the shared boards can't be listed (no connection on a first visit), the person's own boards open anyway after this long. */
 const SHARED_WAIT_MS = 5000;
 /** Identifies this open page, so it can ignore its own uploads when they come back. */
@@ -72,6 +74,8 @@ function stopAll() {
   versions = null;
   sharing?.stop();
   sharing = null;
+  publishing?.stop();
+  publishing = null;
   // Nothing is being saved now, so no "Couldn't save online" from before shows to whoever is next (job 172).
   saveState = shareSaveState = 'saved';
   listeners.forEach((l) => l());
@@ -84,6 +88,7 @@ watchUser((user) => {
   turn++;
   stopAll();
   collab.set(null, null);
+  collab.setPublishing(null);
   feedback.reset();
   // The Brain dump's text is this person's (code review, 2026-11-15): never shown to whoever is next.
   appStore.forgetBrainDump();
@@ -115,7 +120,7 @@ async function start(user: User, quiet = false) {
   }
   // Signed out, or someone else signed in, while it was on its way: that start is the one that counts.
   if (mine !== turn) return;
-  const { boardRemote, collabRemote, versionsRemote } = db;
+  const { boardRemote, collabRemote, publicPageRemote, versionsRemote } = db;
   // Boards another account left on this device are kept aside, never shown or uploaded (job #145).
   try {
     claimDevice(appStore, localStorage, user.uid, held);
@@ -202,7 +207,9 @@ async function start(user: User, quiet = false) {
     onNotice: collab.setNotice,
   });
   sharing = active;
+  publishing = startPublishing(appStore, publicPageRemote(user));
   collab.set(active, backend.me);
+  collab.setPublishing(publishing);
   setTimeout(startOwnBoards, SHARED_WAIT_MS);
 }
 
@@ -223,6 +230,7 @@ async function deleteAccount() {
   // online copy, none are lost.
   sync?.flush();
   sharing?.flush();
+  publishing?.flush();
   stopAll();
   deleting = true;
   let done: { shareIds: string[] };
@@ -249,6 +257,7 @@ feedback.setSender(async (text) => {
 flushWhenHidden(document, window, () => {
   sync?.flush();
   sharing?.flush();
+  publishing?.flush();
 });
 
 for (const event of ['online', 'offline'] as const) {
@@ -294,6 +303,7 @@ export const session = {
   signOut() {
     sync?.flush();
     sharing?.flush();
+    publishing?.flush();
     void signOutUser();
   },
 };

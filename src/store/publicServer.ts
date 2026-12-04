@@ -1,0 +1,149 @@
+import type { Person } from './collab.ts';
+
+// Shared interfaces and in-memory pretend server for public read-only pages (job 378, H10).
+// Kept separate from `publicPage.ts` with no extensionless runtime imports so Vite's config
+// loader (`src/sync/devServer.ts`) can import it cleanly.
+
+const PUBLIC_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+export interface PublishedEntry {
+  boardId: string;
+  pid: string;
+}
+
+export interface PublicPageDoc {
+  data: string;
+}
+
+/** Owner operations for publishing, updating, and unpublishing boards. */
+export interface PublicPageBackend {
+  watchMyPublished(onChange: (entries: PublishedEntry[]) => void, onError: (e: unknown) => void): () => void;
+  publish(boardId: string, pid: string, data: string): Promise<void>;
+  updatePublished(pid: string, data: string): Promise<void>;
+  unpublish(boardId: string, pid: string): Promise<void>;
+}
+
+/** Signed-out reader interface for watching a single public page live. */
+export interface PublicPageReader {
+  watchPublic(pid: string, onChange: (doc: PublicPageDoc | null) => void, onError: (e: unknown) => void): () => void;
+}
+
+/** Pretend server interface (for unit tests and `npm run dev`). */
+export interface PublicPageServer {
+  watchMyPublished(who: Person, onChange: (entries: PublishedEntry[]) => void, onError: (e: unknown) => void): () => void;
+  watchPublic(pid: string, onChange: (doc: PublicPageDoc | null) => void, onError: (e: unknown) => void): () => void;
+  publish(who: Person, boardId: string, pid: string, data: string): Promise<void>;
+  updatePublished(who: Person, pid: string, data: string): Promise<void>;
+  unpublish(who: Person, boardId: string, pid: string): Promise<void>;
+}
+
+class NotAllowed extends Error {
+  code = 'permission-denied';
+}
+
+export function publicServerBackend(server: PublicPageServer, me: Person): PublicPageBackend {
+  return {
+    watchMyPublished: (onChange, onError) => server.watchMyPublished(me, onChange, onError),
+    publish: (boardId, pid, data) => server.publish(me, boardId, pid, data),
+    updatePublished: (pid, data) => server.updatePublished(me, pid, data),
+    unpublish: (boardId, pid) => server.unpublish(me, boardId, pid),
+  };
+}
+
+/**
+ * In-memory pretend server enforcing the same access rules as firestore.rules:
+ * - Signed-out readers can only read an existing `published/{pid}` document (never missing/unpublished ones,
+ *   never owner metadata, never other boards).
+ * - Only the owner can publish, update, or unpublish.
+ * - Unpublishing immediately deletes the document, keeps a permanent tombstone for `pid` so nobody can
+ *   reuse the old link, and notifies active readers with `permission-denied`.
+ */
+export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => setTimeout(fn, 0)) {
+  const docs = new Map<string, { data: string; owner: string; boardId: string }>();
+  const tombstones = new Set<string>();
+  const byOwner = new Map<string, Map<string, string>>();
+  const watchers = new Set<() => void>();
+  const notify = () => deliver(() => watchers.forEach((w) => w()));
+
+  const ownerMap = (uid: string) => {
+    let m = byOwner.get(uid);
+    if (!m) {
+      m = new Map();
+      byOwner.set(uid, m);
+    }
+    return m;
+  };
+
+  function watch(fn: () => void) {
+    watchers.add(fn);
+    deliver(fn);
+    return () => {
+      watchers.delete(fn);
+    };
+  }
+
+  const server: PublicPageServer = {
+    watchMyPublished(who, onChange) {
+      let last = '';
+      return watch(() => {
+        const entries: PublishedEntry[] = [...(byOwner.get(who.uid)?.entries() ?? [])]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([boardId, pid]) => ({ boardId, pid }));
+        const json = JSON.stringify(entries);
+        if (json !== last) {
+          last = json;
+          onChange(entries);
+        }
+      });
+    },
+    watchPublic(pid, onChange, onError) {
+      let last = '';
+      let stopped = false;
+      let stop = () => {};
+      stop = watch(() => {
+        if (stopped) return;
+        const d = docs.get(pid);
+        if (!d) {
+          stopped = true;
+          stop();
+          onError(new NotAllowed('Not published'));
+          return;
+        }
+        if (d.data !== last) {
+          last = d.data;
+          onChange({ data: d.data });
+        }
+      });
+      return () => {
+        stopped = true;
+        stop();
+      };
+    },
+    async publish(who, boardId, pid, data) {
+      if (!who?.uid || !PUBLIC_ID_RE.test(pid) || docs.has(pid) || tombstones.has(pid) || data.length > 900000) throw new NotAllowed('Not allowed');
+      docs.set(pid, { data, owner: who.uid, boardId });
+      ownerMap(who.uid).set(boardId, pid);
+      notify();
+    },
+    async updatePublished(who, pid, data) {
+      const d = docs.get(pid);
+      if (!d || d.owner !== who?.uid || data.length > 900000) throw new NotAllowed('Not allowed');
+      d.data = data;
+      notify();
+    },
+    async unpublish(who, boardId, pid) {
+      const d = docs.get(pid);
+      if (!d || d.owner !== who?.uid) throw new NotAllowed('Not allowed');
+      docs.delete(pid);
+      tombstones.add(pid);
+      byOwner.get(who.uid)?.delete(boardId);
+      notify();
+    },
+  };
+
+  const reader: PublicPageReader = {
+    watchPublic: (pid, onChange, onError) => server.watchPublic(pid, onChange, onError),
+  };
+
+  return { server, reader, docs, backendFor: (who: Person) => publicServerBackend(server, who) };
+}

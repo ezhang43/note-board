@@ -326,7 +326,7 @@
   padding-left: var(--inset);
 }
 /* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much"): no extra row gap, no 30px floor, and each tucks 2px (times the text step) under the row above, which only overlaps the text box's empty padding. The Main checklist and every board's list share this rule. */
-.todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: 0; }
+.todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: var(--bh); }
 .todo-item.sub { margin-top: calc(-2px * var(--fs, 1)); }
 .todo-item.sub + .todo-item:not(.sub) { margin-top: calc(1.5px * var(--fs, 1)); }
 /*

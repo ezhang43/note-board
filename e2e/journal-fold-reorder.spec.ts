@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshBoardEachTest } from './helpers';
+import { freshBoardEachTest, unfoldGeneralNotes } from './helpers';
 
 // Folding all the general notes at once, and rearranging them (owner request, 2026-11-21: "for journal,
 // please give the ability to collapse all the different notes, and also give the ability to re-arrange them").
@@ -10,7 +10,11 @@ import { freshBoardEachTest } from './helpers';
 freshBoardEachTest();
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Journal' });
-const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+// The general notes start folded the first time the panel opens in a page load (2026-12-04), so these tests unfold them.
+const openJournal = async (page: Page) => {
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  await unfoldGeneralNotes(page);
+};
 const sections = (page: Page) => panel(page).locator('section.journal-notes');
 const note = (page: Page, i: number) => sections(page).nth(i);
 const fold = (page: Page, i: number) => note(page, i).locator('.jg-notes');
@@ -82,10 +86,12 @@ test('one button left of the + folds every general note, then unfolds them; the 
   await expect(foldAll(page)).toHaveAttribute('aria-label', 'Unfold all general notes');
   await foldAll(page).click();
   for (let i = 0; i < 3; i++) await expect(fold(page, i)).toHaveAttribute('aria-expanded', 'true');
-  // Folds are not saved: closing and opening the panel opens them all.
+  // Folds are kept in memory for the session (2026-12-04): closing and opening the panel keeps them folded.
   await foldAll(page).click();
   await page.keyboard.press('Escape');
-  await openJournal(page);
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  for (let i = 0; i < 3; i++) await expect(fold(page, i)).toHaveAttribute('aria-expanded', 'false');
+  await foldAll(page).click();
   for (let i = 0; i < 3; i++) await expect(fold(page, i)).toHaveAttribute('aria-expanded', 'true');
   // Folding is not an undo step: Ctrl+Z in the panel takes back the last typing, not a fold.
   await note(page, 2).locator('.rich').click();

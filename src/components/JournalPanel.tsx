@@ -19,6 +19,12 @@ const OPEN_KEY = 'note-board:journal-open';
 const PLAIN: Look = { type: 'p', b: false, i: false, u: false, s: false };
 const PLACEHOLDER = 'Write about today…';
 const NOTES_PLACEHOLDER = 'Notes to keep, not tied to a day…';
+/**
+ * The folds the person left in this session (owner request, 2026-12-04: the first open folds everything but today's page).
+ * Kept in memory only, so a reload or a closed tab starts over: nothing is saved, synced, backed up or undoable.
+ * Null until the panel has been opened once.
+ */
+let sessionFolds: { notes: ReadonlySet<string>; days: ReadonlySet<string>; firstId: string } | null = null;
 const count = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
 
 /**
@@ -83,16 +89,17 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       )}
     </button>
   );
-  // The general notes (owner request, 2026-10-29; several, with names, 2026-11-10): each open every time the
-  // panel opens (view state, like a day's fold). With none written yet, one "General notes" note is shown,
-  // under the id it gets when it is first written, renamed, or has a note added above it, so its sheet stays the same.
-  const [firstId] = useState(() => newId('k'));
+  // The general notes (owner request, 2026-10-29; several, with names, 2026-11-10): all folded the first time the
+  // panel opens in a session, then kept as the person left them (2026-12-04; view state, like a day's fold). With none
+  // written yet, one "General notes" note is shown, under the id it gets when it is first written, renamed, or has a
+  // note added above it, so its sheet stays the same. Its id is kept for the session, so a fold left on it stays too.
+  const [firstId] = useState(() => sessionFolds?.firstId ?? newId('k'));
   const generals = written.length ? written : [firstId];
   /** The notes shown now, for a name field that goes with its note (see finish). */
   const shown = useRef(generals);
   shown.current = generals;
-  /** General notes folded this visit, by id. */
-  const [shutNotes, setShutNotes] = useState<ReadonlySet<string>>(new Set());
+  /** General notes folded, by id: all of them the first time the panel opens in a session, then as the person left them. */
+  const [shutNotes, setShutNotes] = useState<ReadonlySet<string>>(() => sessionFolds?.notes ?? new Set(generals));
   /** The name being typed in a general note's header (view state until Enter or leaving the field saves it). */
   const [renaming, setRenaming] = useState<{ key: string; draft: string } | null>(null);
   // A name field has the cursor, with its text selected, each time it appears (owner decision, 2026-11-10):
@@ -116,9 +123,21 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   /** Ends the drag under way (its listeners and the shifts), if there is one. */
   const dragEnd = useRef<(() => void) | null>(null);
   useEffect(() => () => dragEnd.current?.(), []);
-  // Days whose fold was turned over this visit (view state: not saved, not undoable, gone when the panel closes):
-  // today starts open and every earlier day starts folded, showing its first line.
-  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set());
+  // Days whose fold was turned over (view state: not saved, not undoable, kept until the page is reloaded):
+  // today starts open and every earlier day starts folded, showing its first line. Today's page opens again
+  // each time the panel opens, with the cursor in it.
+  const [turned, setTurned] = useState<ReadonlySet<string>>(() => {
+    const days = new Set(sessionFolds?.days);
+    if (todayEntry) days.delete(todayEntry.id);
+    return days;
+  });
+  useEffect(() => {
+    // Only earlier days' open states are carried across opens; today always opens, and folding today
+    // must not leave it marked as an unfolded earlier day if the date rolls over before a reload.
+    const days = new Set(turned);
+    if (todayEntry) days.delete(todayEntry.id);
+    sessionFolds = { notes: shutNotes, days, firstId };
+  }, [shutNotes, turned, firstId, todayEntry?.id]);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<RichEditorHandle>(null);
   /** The entry being typed in, so the panel keeps the keyboard if undo takes that entry away. */

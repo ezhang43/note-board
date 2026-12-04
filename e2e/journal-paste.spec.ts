@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, clickEmpty, freshBoardEachTest } from './helpers';
+import { add, clickEmpty, freshBoardEachTest, unfoldGeneralNotes } from './helpers';
 
 // Rich paste (owner request, 2026-11-01): lines copied in the Journal keep their sizes, lists and looks when
 // pasted into a Journal note; checklist items pasted there become a bulleted list; Journal lines pasted into an
@@ -13,7 +13,11 @@ const notes = (page: Page) => panel(page).getByRole('textbox', { name: 'General 
 const tools = (page: Page) => panel(page).getByRole('toolbar', { name: 'Formatting' });
 const tool = (page: Page, name: string) => tools(page).getByRole('button', { name, exact: true });
 const blocks = (ed: Locator) => ed.locator(':scope > div');
-const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+// The general notes start folded the first time the panel opens in a page load (2026-12-04), so these tests unfold them.
+const openJournal = async (page: Page) => {
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  await unfoldGeneralNotes(page);
+};
 const rows = (list: Locator) => list.getByLabel('Item text').evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
 const depths = (list: Locator) => list.locator('[data-item-id]').evaluateAll((els) => els.map((el) => Math.round(parseFloat(getComputedStyle(el as HTMLElement).paddingLeft) / 32)));
 const typeOf = (ed: Locator) => blocks(ed).evaluateAll((els) => els.map((el) => `${el.getAttribute('data-type')}${el.getAttribute('data-indent') ?? ''}:${el.textContent}`));

@@ -19,7 +19,7 @@ const group = (page: Page, name: string) => panel(page).getByRole('button', { na
 /** Each day's date line, top to bottom (a day's heading is named by it; today's page comes first). */
 const dates = (page: Page) => panel(page).locator('.journal-entry h3').evaluateAll((els) => els.map((e) => e.querySelector('.sr-only')?.textContent));
 /** The group headers that are shut, top to bottom (a group's name is its first words; counts and days are left out). */
-const shutGroups = (page: Page) => panel(page).locator('.jg-head[aria-expanded="false"]:not(.jg-day)').evaluateAll((els) => els.map((e) => e.childNodes[0].textContent));
+const shutGroups = (page: Page) => panel(page).locator('.jg-head[aria-expanded="false"]:not(.jg-day):not(.jg-notes)').evaluateAll((els) => els.map((e) => e.childNodes[0].textContent));
 const openDay = (page: Page, date: string) => panel(page).getByRole('button', { name: new RegExp(`^${date}`) }).click();
 const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
 

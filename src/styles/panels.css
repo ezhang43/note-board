@@ -66,6 +66,9 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
 /* The list itself: a checklist card without its frame, as wide as the panel. */
 /* The list starts --checklist-inset in from the panel's padding, so a parent's fold arrow lines up with the title "Checklist" and the tick boxes sit clear of the edge (owner, 2026-11-21). */
 .checklist-sheet.card { width: auto; padding: 0 2px 12px calc(2px + var(--checklist-inset)); background: transparent; border: none; box-shadow: none; }
+/* No time estimates in the Main checklist (owner request 2026-12-04): no pill, no clock, and no strip kept free for the clock. Estimates already saved on its items stay in the data, unseen. */
+.checklist-sheet .estimate-chip { display: none; }
+.checklist-sheet .todo-item { --clock: 0px; }
 /* Its drag ghost is drawn on the page, above the panel. */
 .item-ghost.panel-ghost { position: fixed; z-index: 45; }
 .history-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 8px; }

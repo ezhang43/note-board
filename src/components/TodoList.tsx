@@ -191,6 +191,7 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
   const tail = sub.total && item.text.trim() !== '' ? { text: `${sub.done}/${sub.total}`, done: sub.done === sub.total } : null;
   const classes = [
     'todo-item',
+    depth > 0 && 'sub',
     item.done && 'done',
     tickPop && 'tick-pop',
     picked && 'picked',

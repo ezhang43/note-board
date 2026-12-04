@@ -37,7 +37,7 @@ function showTheme() {
   root.dataset.theme = theme;
   root.dataset.colorTheme = colorTheme;
   // The title bar takes the toolbar's color, read from the stylesheet so it is defined once.
-  const bar = getComputedStyle(root).getPropertyValue('--toolbar-bg').trim().toUpperCase() || (theme === 'dark' ? '#24221E' : '#FFFDF8'); // the old colors if the stylesheet isn't in yet
+  const bar = getComputedStyle(root).getPropertyValue('--toolbar-bg').trim().toUpperCase() || (theme === 'dark' ? '#201E1B' : '#FFFDF8'); // the old colors if the stylesheet isn't in yet
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
 }
 if (typeof document !== 'undefined') {

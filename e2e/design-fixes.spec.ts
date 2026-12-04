@@ -45,7 +45,7 @@ test('placeholder text is dark enough to read (light and dark mode)', async ({ p
   const note = page.getByLabel('Note text');
   expect(await style(note, 'color', '::placeholder')).toBe('rgb(115, 108, 98)');
   await toggleDark(page);
-  expect(await style(note, 'color', '::placeholder')).toBe('rgb(163, 157, 147)');
+  expect(await style(note, 'color', '::placeholder')).toBe('rgb(171, 164, 153)');
 });
 
 test('faded toolbar buttons are a little stronger in dark mode', async ({ page }) => {

@@ -172,6 +172,8 @@ export interface Ui {
   brainDumpText: string;
   /** The AI settings dialog (⋯ menu): the person's own key, model and monthly cap. Never holds the key itself. */
   aiSettingsOpen: boolean;
+  /** The Tidy with AI dialog, open for one board note card (not saved, never undoable). */
+  tidyNote: { boardId: string; cardId: string } | null;
   confirm: ConfirmDelete | null;
   /** Ctrl+Shift+Backspace (owner request): asking "Delete N completed items?", or saying there are none. */
   deleteCompleted: 'ask' | 'none' | null;
@@ -291,6 +293,7 @@ export const emptyUi: Ui = {
   brainDumpOpen: false,
   brainDumpText: '',
   aiSettingsOpen: false,
+  tidyNote: null,
   confirm: null,
   deleteCompleted: null,
   undoToast: null,

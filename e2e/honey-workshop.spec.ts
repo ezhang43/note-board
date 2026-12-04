@@ -141,8 +141,8 @@ test('the Honey Workshop colours, light and dark', async ({ page }) => {
   // The Share button's colour (honey) is the theme's own.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#f2b62b');
   await toggleDark(page);
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(27, 26, 23)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(36, 34, 30)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 21, 19)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(32, 30, 27)');
 });
 
 test.describe('on a phone', () => {

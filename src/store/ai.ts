@@ -155,6 +155,20 @@ export function createAiStore({
         : null;
     },
     hasKey: (uid: string | null) => store.getKey(uid) !== null,
+    /**
+     * Calls `onChange` once, the first time the key for `uid` is forgotten or replaced by a different one (here or by
+     * another tab's storage event). The keys are compared in here and never handed out, so a screen can watch for a
+     * change without reading the key. Returns a function that stops watching.
+     */
+    watchKey(uid: string | null, onChange: () => void): () => void {
+      const before = store.getKey(uid);
+      const stop = store.subscribe(() => {
+        if (store.getKey(uid) === before) return;
+        stop();
+        onChange();
+      });
+      return stop;
+    },
     /** Whether the key is kept on this device (ticked "Remember") rather than for this browser session. */
     isRemembered: () => !!read(device, KEY_NAME),
     /** Saves the key for `uid`, in sessionStorage unless `remember`. False when it is not a usable key or storage said no (a key saved before is then kept). */

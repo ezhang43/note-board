@@ -101,11 +101,11 @@ test('the side panels and the search bar keep the dark colors', async ({ page })
     await togglePanel(page, name);
     const panel = page.locator('aside.history-panel');
     await expect(panel).toBeVisible();
-    expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(36, 34, 30)');
+    expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(32, 30, 27)');
     await togglePanel(page, name);
   }
   await page.keyboard.press('Control+f');
-  expect(await page.locator('.find-bar').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(36, 34, 30)');
+  expect(await page.locator('.find-bar').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(32, 30, 27)');
 });
 
 test('Tab reaches every button with a focus ring, and no text field shows one', async ({ page }) => {

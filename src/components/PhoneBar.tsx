@@ -14,6 +14,7 @@ import {
   FileMenu,
   SameWidthButton,
   SnapButton,
+  TidyButton,
 } from './Toolbar';
 import { TextSizeButtons } from './ZoomControl';
 import { DONATE_URL } from '../model/constants';
@@ -119,6 +120,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
                   <BrainDumpButton labelled onOpen={() => setOpen(null)} />
                   <SnapButton />
                   <ColourControl />
+                  <TidyButton labelled onOpen={() => setOpen(null)} />
                 </div>
                 <div className="phone-trio">
                   <CollapseAllButton labelled />

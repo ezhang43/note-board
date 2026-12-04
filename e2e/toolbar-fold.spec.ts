@@ -194,3 +194,48 @@ test('Sign out from ⋯ closes the menu', async ({ page }) => {
   await moreMenu(page).getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(moreMenu(page)).toHaveCount(0);
 });
+
+// Tidy with AI shows in the toolbar only once an AI key is saved (job 377): the toolbar must still fit with it.
+async function startWithKey(page: Page, width: number, inSubBoard = false) {
+  const name = `Fold${Math.random().toString(36).slice(2, 8)}`;
+  await page.addInitScript(
+    ([key, who]) => {
+      sessionStorage.setItem('note-board:ai-key', key);
+      sessionStorage.setItem('note-board:ai-key-user', who);
+    },
+    ['sk-ant-api03-SECRET-abcd1234', `demo-${name.toLowerCase()}`] as const,
+  );
+  await page.setViewportSize({ width, height: 800 });
+  await page.goto(`/?signed-in&demo-user=${name}`);
+  await fontsLoaded(page);
+  if (inSubBoard) {
+    // A long board name and a sub-board: the path back up takes toolbar room too.
+    await page.getByLabel('Board name').fill('A fairly long name for the home board');
+    await page.getByRole('button', { name: 'Boards', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Add a sub-board here' }).click();
+    await cards(page).first().getByRole('button', { name: 'Open board' }).click();
+    await page.getByLabel('Board name').fill('A fairly long sub-board name');
+    await page.getByLabel('Board name').blur();
+  }
+}
+
+for (const [width, sub] of [[1180, false], [1280, false], [1280, true]] as const) {
+  test(`with an AI key saved, at ${width}px${sub ? ' inside a sub-board' : ''} the toolbar fits, with ⋯ and Sign out fully visible`, async ({ page }) => {
+    await startWithKey(page, width, sub);
+    await expectFits(page, width);
+    for (const name of ['More', 'Sign out', 'Share']) {
+      const b = await box(toolbar(page).getByRole('button', { name, exact: true }));
+      expect(b.x + b.width, `${name} inside the window`).toBeLessThanOrEqual(width);
+    }
+    // Tidy with AI is on the toolbar (faded: no note is selected).
+    await expect(toolbar(page).getByRole('button', { name: 'Tidy with AI' })).toBeVisible();
+  });
+}
+
+test('with an AI key saved, a folded toolbar (1179px) holds Tidy with AI in ⋯ and still fits', async ({ page }) => {
+  await startWithKey(page, 1179);
+  await expectFits(page, 1179);
+  await expect(toolbar(page).getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
+  await more(page).click();
+  await expect(moreMenu(page).getByRole('button', { name: 'Tidy with AI' })).toBeVisible();
+});

@@ -32,7 +32,7 @@ export function startingColorTheme(saved: string | null): ColorTheme {
 }
 
 /** Text colour on dark backgrounds (dark mode's --ink). */
-export const DARK_INK = '#ECE8E1';
+export const DARK_INK = '#F7F4EE';
 
 /** The choice saved on this device; with none saved, follow the computer's setting. */
 export function startingTheme(saved: string | null, prefersDark: boolean): Theme {
@@ -40,36 +40,36 @@ export function startingTheme(saved: string | null, prefersDark: boolean): Theme
   return prefersDark ? 'dark' : 'light';
 }
 
-/** Dark mode's column colours: a deep, muted shade of each palette colour, same names. */
+/** Dark mode's column & card-top colours (Option B "Bold color", owner pick 2026-12-04): vibrant jewel shades, WCAG AA readable. */
 export const DARK_PALETTE: Record<ColorKey, Swatch> = {
-  butter: { label: 'Butter', bg: '#3B3420', edge: '#5A4E2C', text: '#F5DFA0' },
-  sand: { label: 'Sand', bg: '#362F25', edge: '#54493A', text: '#E9D7BB' },
-  peach: { label: 'Peach', bg: '#3E2D22', edge: '#604532', text: '#F6C9A7' },
-  coral: { label: 'Coral', bg: '#3F2722', edge: '#633A31', text: '#F6B8A6' },
-  rose: { label: 'Rose', bg: '#3D2229', edge: '#60353F', text: '#F3B4C3' },
-  orchid: { label: 'Orchid', bg: '#39233A', edge: '#5A385A', text: '#E8B7E4' },
-  lavender: { label: 'Lavender', bg: '#2E2840', edge: '#483E63', text: '#CFC1F2' },
-  periwinkle: { label: 'Periwinkle', bg: '#262A42', edge: '#3C4266', text: '#BFC6F3' },
-  sky: { label: 'Sky', bg: '#212C3E', edge: '#344662', text: '#B4CBF0' },
-  aqua: { label: 'Aqua', bg: '#1D3238', edge: '#2E4E57', text: '#A7DCE8' },
-  teal: { label: 'Teal', bg: '#1D3331', edge: '#2E504C', text: '#A6DBD6' },
-  mint: { label: 'Mint', bg: '#1F3328', edge: '#315040', text: '#ADDDC1' },
-  sage: { label: 'Sage', bg: '#283028', edge: '#404D3E', text: '#C4D4BA' },
-  lime: { label: 'Lime', bg: '#2D3420', edge: '#475233', text: '#D2E39D' },
-  slate: { label: 'Slate', bg: '#272C32', edge: '#3E4650', text: '#C6D0DB' },
-  stone: { label: 'Stone', bg: '#2C2A27', edge: '#45413B', text: '#DDD7CD' },
-  tomato: { label: 'Tomato', bg: '#5E2219', edge: '#8A3527', text: '#FFB8AA' },
-  tangerine: { label: 'Tangerine', bg: '#5A3214', edge: '#86501F', text: '#FFC994' },
-  sunflower: { label: 'Sunflower', bg: '#4C3E0E', edge: '#73601A', text: '#FFE27A' },
-  grass: { label: 'Grass', bg: '#2E4614', edge: '#486A22', text: '#C8F08F' },
-  emerald: { label: 'Emerald', bg: '#11452F', edge: '#1E6948', text: '#8EEBC2' },
-  ocean: { label: 'Ocean', bg: '#173A5E', edge: '#25598C', text: '#A8D4FF' },
-  violet: { label: 'Violet', bg: '#33245E', edge: '#4F3A8C', text: '#D3C4FF' },
-  magenta: { label: 'Magenta', bg: '#561D48', edge: '#80316D', text: '#FFB3EA' },
+  butter: { label: 'Butter', bg: '#66520E', edge: '#D9B026', text: '#FFF0A3' },
+  sand: { label: 'Sand', bg: '#5E492A', edge: '#BA9154', text: '#FAE5C3' },
+  peach: { label: 'Peach', bg: '#753F18', edge: '#E07B34', text: '#FFDBBD' },
+  coral: { label: 'Coral', bg: '#7A2F20', edge: '#E35D42', text: '#FFCDC2' },
+  rose: { label: 'Rose', bg: '#78233C', edge: '#E04C78', text: '#FFC9D9' },
+  orchid: { label: 'Orchid', bg: '#6B2673', edge: '#CC52DB', text: '#FAD1FF' },
+  lavender: { label: 'Lavender', bg: '#483287', edge: '#916DF2', text: '#E6D6FF' },
+  periwinkle: { label: 'Periwinkle', bg: '#323E8A', edge: '#6F85F2', text: '#D6DFFF' },
+  sky: { label: 'Sky', bg: '#1E4D87', edge: '#4A98F5', text: '#CCE5FF' },
+  aqua: { label: 'Aqua', bg: '#12586E', edge: '#32B2D9', text: '#BAF2FF' },
+  teal: { label: 'Teal', bg: '#115C54', edge: '#2EBAA9', text: '#B5F7EE' },
+  mint: { label: 'Mint', bg: '#165C37', edge: '#38BA75', text: '#BFF7D8' },
+  sage: { label: 'Sage', bg: '#32542B', edge: '#6EB060', text: '#D5F5CE' },
+  lime: { label: 'Lime', bg: '#465C12', edge: '#98C229', text: '#E6FAAA' },
+  slate: { label: 'Slate', bg: '#334559', edge: '#6C8EB3', text: '#D9E8F7' },
+  stone: { label: 'Stone', bg: '#47423A', edge: '#877D6E', text: '#F0EAE1' },
+  tomato: { label: 'Tomato', bg: '#942216', edge: '#FF5947', text: '#FFE0DC' },
+  tangerine: { label: 'Tangerine', bg: '#873F07', edge: '#FF8C2E', text: '#FFECD6' },
+  sunflower: { label: 'Sunflower', bg: '#705400', edge: '#F5C418', text: '#FFF7BD' },
+  grass: { label: 'Grass', bg: '#37660C', edge: '#84D62D', text: '#E6FFBD' },
+  emerald: { label: 'Emerald', bg: '#09633F', edge: '#28DB91', text: '#CCFFEB' },
+  ocean: { label: 'Ocean', bg: '#105091', edge: '#42A4FF', text: '#DEEEFF' },
+  violet: { label: 'Violet', bg: '#4D28A6', edge: '#A06EFF', text: '#EDE3FF' },
+  magenta: { label: 'Magenta', bg: '#87196E', edge: '#F54CD0', text: '#FFDEF7' },
 };
 
 /** An uncoloured column in dark mode. */
-export const DARK_COLUMN_DEFAULT: Swatch = { label: 'Default', bg: '#2A2825', edge: '#3D3A35', text: DARK_INK };
+export const DARK_COLUMN_DEFAULT: Swatch = { label: 'Default', bg: '#262420', edge: '#433F37', text: DARK_INK };
 
 /** The swatch to draw a colour with in this theme (null = an uncoloured column). */
 export function swatchFor(key: ColorKey | null, theme: Theme): Swatch {

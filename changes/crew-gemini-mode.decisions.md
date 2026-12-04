@@ -1,4 +1,0 @@
-## Two build modes (2026-12-04)
-
-- 2026-12-04 Owner asked for a second mode where Gemini (Neon, medium effort, through foreman) builds, designs, tests and reviews a job and Claude reviews it, besides the existing Claude-builds / Gemini-reviews mode. Mode B runs only on the owner's Windows computer, at most 2 at a time. In Mode B Claude runs code-review at the job's level, spec-check and the full checks, plus `scripts/gemini-review.mjs` from outside (the nested agy self-review inside foreman timed out, so it is skipped). First Mode B job: 373 (calendar search fixes).
-- 2026-12-04 Owner: "mode A, and continue to switch back and forth when quota runs out, but with mode B as default." Mode B is the default; when the Antigravity quota runs out, jobs switch to Mode A (finished by a Claude worker from Gemini's worktree) and get Gemini's review once the quota resets.

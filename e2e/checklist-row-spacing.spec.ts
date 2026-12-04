@@ -48,23 +48,27 @@ function check(layout: 'desktop' | 'phone') {
       await fontsLoaded(page);
       await seed(page, size);
       const fs = FONT_SCALE[size];
+      const bs = layout === 'phone' ? 1 : Math.max(1, fs);
       const rows = await gaps(page);
       expect(rows).toHaveLength(4);
       for (const [i, r] of rows.entries()) {
-        // Rows b->c and c->d lead to a sub-item (owner request 2026-12-04): no 30px floor, no extra gap, tucked 2px x step up.
+        // Rows b->c and c->d lead to a sub-item (owner request 2026-12-04): vertical spacing scales with --bs so
+        // board checklists match the Main checklist proportionally (6px * bs - 8px between text boxes).
         if (i === 1 || i === 2) {
-          expect(r.gap, `${size}, ${layout}, sub row ${i + 1} to ${i + 2}`).toBeCloseTo(-2 * fs, 1);
-          expect(r.rowGap, `${size}, ${layout}, sub rows overlap by the tuck`).toBeCloseTo(-2 * fs, 1);
+          const subGap = 6 * bs - 8;
+          expect(r.gap, `${size}, ${layout}, sub row ${i + 1} to ${i + 2}`).toBeCloseTo(subGap, 1);
+          expect(r.rowGap, `${size}, ${layout}, sub rows overlap only when tucked`).toBeCloseTo(Math.min(0, subGap), 1);
           continue;
         }
         if (i === 3) {
-          // Back to a top-level item after the sub-items: 1.5px x step.
-          expect(r.gap, `${size}, ${layout}, row 4 to 5`).toBeCloseTo(1.5 * fs, 1);
+          // Back to a top-level item after the sub-items: 1.5px * fs + 8px * (bs - 1), in padding-bottom (no dead gap).
+          expect(r.gap, `${size}, ${layout}, row 4 to 5`).toBeCloseTo(1.5 * fs + 8 * (bs - 1), 1);
+          expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
           continue;
         }
-        // What was there before: a row is at least 30px tall.
-        const before = Math.max(0, 30 - r.boxH);
-        expect(r.gap, `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeCloseTo(before + 1.5 * fs, 1);
+        // Top-level row pitch scales with --bs (30px * bs + 1.5px * fs floor) so checkbox gaps stay proportional.
+        const want = Math.max(1.5 * fs + 8 * (bs - 1), 30 * bs + 1.5 * fs - r.boxH);
+        expect(Math.abs(r.gap - want), `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeLessThan(0.1);
         // No dead gap between rows: the space belongs to a row (a drop there lands on the row above), so rows touch.
         expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
       }

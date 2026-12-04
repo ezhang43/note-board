@@ -312,10 +312,10 @@
   --bh: calc(20px * var(--bs) + 8px);
   /* The buttons' widths, icons and the strip kept free for them stop growing at 190%, so that at 400% the tick box (80px), its gap and the strip still fit the 174px row of a 200px card without the box covering a button. */
   --bb: min(var(--bs), 1.9);
-  /* The space under every row, so rows sit 1.5px further apart at Normal (owner request 2026-10-24; 2px was "a bit too large", 1px then went to 1.5px on 2026-10-26), growing with the text step. It is part of the row, so a drop there still lands on this row; the tick box and the buttons are placed from the row's top and do not move. */
-  --row-gap: calc(1.5px * var(--fs, 1));
+  /* The space under every row, so rows sit 1.5px further apart at Normal (owner request 2026-10-24; 2px was "a bit too large", 1px then went to 1.5px on 2026-10-26), scaling with the A+ text step (--bs, owner request 2026-12-04, so board checklists match the Main checklist's vertical spacing proportionally at every text size). It is part of the row, so a drop there still lands on this row; the tick box and the buttons are placed from the row's top and do not move. */
+  --row-gap: calc(1.5px * var(--fs, 1) + 8px * (var(--bs) - 1));
   padding-bottom: var(--row-gap);
-  min-height: calc(30px + var(--row-gap));
+  min-height: calc(30px * var(--bs) + 1.5px * var(--fs, 1));
   display: flex;
   align-items: flex-start;
   /* The gap from the tick box to the text grows with A+, by the item buttons' step. */
@@ -325,10 +325,11 @@
   --inset: min(calc(var(--indent, 0px) * var(--bs)), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
-/* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much"): no extra row gap, no 30px floor, and each tucks 2px (times the text step) under the row above, which only overlaps the text box's empty padding. The Main checklist and every board's list share this rule. */
+/* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much", and vertical spacing scales with --bs so board checklists match the Main checklist proportionally at every text size): 6px * --bs between checkboxes (26px * --bs pitch for single-line items, vs 31.5px * --bs for top-level items). Negative adjustment tucks over the text box's empty padding; positive adjustment goes in padding-bottom so there is no dead gap between rows. */
 .todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: var(--bh); }
-.todo-item.sub { margin-top: calc(-2px * var(--fs, 1)); }
-.todo-item.sub + .todo-item:not(.sub) { margin-top: calc(1.5px * var(--fs, 1)); }
+.todo-item:has(+ .sub) { padding-bottom: max(0px, calc(6px * var(--bs) - 8px)); }
+.todo-item.sub { margin-top: min(0px, calc(6px * var(--bs) - 8px)); }
+.todo-item.sub:has(+ .todo-item:not(.sub)) { padding-bottom: calc(1.5px * var(--fs, 1) + 8px * (var(--bs) - 1)); }
 /*
  * A parent item's fold arrow (owner request, 2026-11-09): just left of its tick box, in the indent (a top-level
  * item's sits in the list's own left room, below), on the middle of the first line. Above the tick box's widened press area.

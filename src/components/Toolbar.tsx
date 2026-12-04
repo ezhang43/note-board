@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
@@ -21,6 +21,7 @@ import { CompletedButton, useCompletedFindTarget } from './CompletedPanel';
 import { VisualizerButton } from './VisualizerButton';
 import { HistoryButton } from './HistoryPanel';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
+import { ai, useAiSettings } from '../store/ai';
 import { collab } from '../sync/collabSession';
 import { account, useAccountRemover } from '../sync/account';
 import { feedback, useFeedbackSender } from '../sync/feedback';
@@ -29,7 +30,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -284,6 +285,36 @@ export function AiSettingsButton({ onOpen }: { onOpen?: () => void }) {
     >
       <KeyIcon />
       AI settings
+    </button>
+  );
+}
+
+/**
+ * Tidy with AI (owner pick, 2026-12-04: in the toolbar, not on the note): tidies the one selected board note after
+ * showing before and after. Not there without the person's AI key. Faded unless exactly one note is selected and
+ * the store's rule (canTidy) allows it. On a computer an icon beside Color; on a phone (`labelled`) a row in ⋯ More.
+ */
+export function TidyButton({ labelled = false, onOpen }: { labelled?: boolean; onOpen?: () => void }) {
+  useAiSettings(); // the key may be saved or forgotten while this is showing
+  const uid = useSyncExternalStore(collab.subscribe, () => collab.me()?.uid ?? null);
+  const id = useAppState((s) => (s.ui.selection.length === 1 && appStore.canTidy(s.ui.selection[0]) ? s.ui.selection[0] : null));
+  if (!ai.hasKey(uid)) return null;
+  return (
+    <button
+      type="button"
+      className={`tb-button faded-colour quiet${labelled ? '' : ' icon-only'}`}
+      aria-label="Tidy with AI"
+      title={id ? 'Tidy with AI: fix spelling, grammar and layout of the selected note (you see the result before anything changes)' : 'Select one note to tidy it with AI'}
+      aria-disabled={id ? undefined : true}
+      onClick={() => {
+        if (!id) return;
+        onOpen?.();
+        appStore.openTidyNote(id);
+      }}
+      {...keepsBlockCursor}
+    >
+      <TidyIcon />
+      {labelled && 'Tidy with AI'}
     </button>
   );
 }
@@ -675,6 +706,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
 
           <div className="toolbar-divider" aria-hidden="true" />
           <ColourControl />
+          <TidyButton />
         </>
       )}
       {!folded && (

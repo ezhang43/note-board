@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { cspGuard, violations } from './csp-guard';
 import { add, clickEmpty, fontsLoaded, freshBoardEachTest, toggleHistory } from './helpers';
 
@@ -14,6 +14,14 @@ const tag = () => Math.random().toString(36).slice(2, 8);
 
 const tidyDialog = (page: Page) => page.getByRole('dialog', { name: 'Tidy with AI' });
 const aiSettingsDialog = (page: Page) => page.getByRole('dialog', { name: 'AI settings' });
+/** Tidy with AI lives in the toolbar (owner pick, 2026-12-04): it acts on the one selected note. */
+const tidyButton = (page: Page) => page.locator('header.toolbar').getByRole('button', { name: 'Tidy with AI' });
+
+/** Selects the note (a click on an empty spot of its header) and presses the toolbar's Tidy with AI. */
+async function pressTidy(page: Page, card: Locator) {
+  await card.locator('.card-header').click({ position: { x: 12, y: 8 } });
+  await tidyButton(page).click();
+}
 
 async function saveKey(page: Page) {
   await page.locator('header.toolbar').getByRole('button', { name: 'More', exact: true }).click();
@@ -73,15 +81,52 @@ test.describe('Tidy with AI on desktop', () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test('without a key, pressing Tidy with AI opens AI settings and sends nothing', async ({ page }) => {
+  test('without a key the toolbar has no Tidy with AI button, even with a note selected, and nothing is sent', async ({ page }) => {
     const bodies = await routeAnthropic(page, () => okReply('Tidied.'));
     const card = await addNoteWithText(page, 'teh quik fox');
-    await card.hover();
-    await card.getByRole('button', { name: 'Tidy with AI' }).click();
-
-    await expect(aiSettingsDialog(page)).toBeVisible();
-    await expect(tidyDialog(page)).toHaveCount(0);
+    await card.locator('.card-header').click({ position: { x: 12, y: 8 } });
+    await expect(card).toHaveClass(/selected/);
+    await expect(tidyButton(page)).toHaveCount(0);
     expect(bodies).toEqual([]);
+  });
+
+  test('with a key the toolbar button is faded unless exactly one board note is selected', async ({ page }) => {
+    await saveKey(page);
+    const toolbar = page.locator('header.toolbar');
+    const first = await addNoteWithText(page, 'one');
+    const second = await addNoteWithText(page, 'two');
+    const clickHeader = (c: Locator, modifiers: ('Shift')[] = []) => c.locator('.card-header').click({ position: { x: 12, y: 8 }, modifiers });
+
+    // Nothing selected: shown but faded, with a plain tooltip.
+    await clickEmpty(page);
+    await expect(tidyButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(tidyButton(page)).toHaveAttribute('title', /Select one note/);
+
+    // One note selected: ready.
+    await clickHeader(first);
+    await expect(tidyButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+    // Two selected: faded again.
+    await clickHeader(second, ['Shift']);
+    await expect(tidyButton(page)).toHaveAttribute('aria-disabled', 'true');
+
+    // A faded button does nothing when pressed.
+    await tidyButton(page).click({ force: true });
+    await expect(tidyDialog(page)).toHaveCount(0);
+
+    // A checklist selected: faded too.
+    await toolbar.getByRole('button', { name: 'Checklist', exact: true }).click();
+    const todoCard = page.locator('article.card[data-kind="todo"]').last();
+    await clickHeader(todoCard);
+    await expect(tidyButton(page)).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('the note header keeps just its two buttons', async ({ page }) => {
+    await saveKey(page);
+    const card = await addNoteWithText(page, 'plain');
+    await card.hover();
+    await expect(card.locator('.card-header > .icon-button')).toHaveCount(2);
+    await expect(card.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
   });
 
   test('shows Now and Tidied side by side, sends only the note text, Keep applies as one undoable step', async ({ page }) => {
@@ -93,9 +138,7 @@ test.describe('Tidy with AI on desktop', () => {
     await addNoteWithText(page, 'SECRET OTHER CARD');
     const card = await addNoteWithText(page, 'buy  milk\n- eggs\n-  bred');
 
-    await card.hover();
-    const tidyBtn = card.getByRole('button', { name: 'Tidy with AI' });
-    await tidyBtn.click();
+    await pressTidy(page, card);
 
     const dlg = tidyDialog(page);
     await expect(dlg).toBeVisible();
@@ -135,9 +178,8 @@ test.describe('Tidy with AI on desktop', () => {
     await saveKey(page);
     const card = await addNoteWithText(page, 'mesy text');
 
-    await card.hover();
-    const tidyBtn = card.getByRole('button', { name: 'Tidy with AI' });
-    await tidyBtn.click();
+    const tidyBtn = tidyButton(page);
+    await pressTidy(page, card);
     const dlg = tidyDialog(page);
     await expect(dlg.getByRole('region', { name: 'Tidied' })).toHaveText('Clean text.');
 
@@ -158,24 +200,21 @@ test.describe('Tidy with AI on desktop', () => {
 
     // Empty note sends nothing.
     const emptyCard = await addNoteWithText(page, '   ');
-    await emptyCard.hover();
-    await emptyCard.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, emptyCard);
     await expect(tidyDialog(page).getByText('Nothing to tidy.')).toBeVisible();
     expect(bodies).toEqual([]);
     await tidyDialog(page).getByRole('button', { name: 'Close', exact: true }).last().click();
 
     // Identical reply shows "Already tidy." with Close.
     const cleanCard = await addNoteWithText(page, 'Already clean.');
-    await cleanCard.hover();
-    await cleanCard.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, cleanCard);
     await expect(tidyDialog(page).getByText('Already tidy.')).toBeVisible();
     await expect(tidyDialog(page).getByRole('button', { name: 'Keep' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     // Error shows plain message from askClaude.
     mode = 'error';
-    await cleanCard.hover();
-    await cleanCard.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, cleanCard);
     await expect(tidyDialog(page).getByText(/too many requests/i)).toBeVisible();
     await page.keyboard.press('Escape');
   });
@@ -185,9 +224,8 @@ test.describe('Tidy with AI on desktop', () => {
     await saveKey(page);
     const card = await addNoteWithText(page, 'mesy text');
 
-    await card.hover();
-    const tidyBtn = card.getByRole('button', { name: 'Tidy with AI' });
-    await tidyBtn.click();
+    const tidyBtn = tidyButton(page);
+    await pressTidy(page, card);
     const dlg = tidyDialog(page);
     await expect(dlg.getByText('Tidying…')).toBeVisible();
     const stopped = page.waitForEvent('requestfailed', (r) => r.url().includes('api.anthropic.com') && r.method() === 'POST');
@@ -203,8 +241,7 @@ test.describe('Tidy with AI on desktop', () => {
     await routeAnthropic(page, () => ({ ...okReply('Clean text.'), delayMs: 3000 }));
     await saveKey(page);
     const card = await addNoteWithText(page, 'mesy text');
-    await card.hover();
-    await card.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, card);
     const dlg = tidyDialog(page);
     await expect(dlg.getByText('Tidying…')).toBeVisible();
     const stopped = page.waitForEvent('requestfailed', (r) => r.url().includes('api.anthropic.com') && r.method() === 'POST');
@@ -221,14 +258,16 @@ test.describe('Tidy with AI on desktop', () => {
     await dlg.getByRole('button', { name: 'Close', exact: true }).last().click();
     await expect(dlg).toHaveCount(0);
     await expect(card.getByLabel('Note text')).toHaveValue('mesy text');
+    // The toolbar button went with the key, so focus goes to the note's text box rather than the page.
+    await expect(tidyButton(page)).toHaveCount(0);
+    await expect(card.getByLabel('Note text')).toBeFocused();
   });
 
   test('the read-only Now and Tidied panes show the keyboard focus ring', async ({ page }) => {
     await routeAnthropic(page, () => okReply('Clean text.'));
     await saveKey(page);
     const card = await addNoteWithText(page, 'mesy text');
-    await card.hover();
-    await card.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, card);
     const dlg = tidyDialog(page);
     const nowBox = dlg.getByRole('region', { name: 'Now' });
     await expect(dlg.getByRole('region', { name: 'Tidied' })).toHaveText('Clean text.');
@@ -244,7 +283,7 @@ test.describe('Tidy with AI on desktop', () => {
     expect(ring.width).toBeGreaterThan(0);
   });
 
-  test('when the Tidy button is gone on close (an old version is shown), focus goes to the note text, not the page', async ({ page }) => {
+  test('showing an old version while the dialog is open closes it and returns focus to the toolbar button', async ({ page }) => {
     // A fixed midday and a fresh page, as in the Version history tests, so skipping 11 minutes ahead saves a version.
     await page.clock.install({ time: new Date(2026, 9, 14, 12) });
     await page.reload();
@@ -262,29 +301,30 @@ test.describe('Tidy with AI on desktop', () => {
     await toggleHistory(page);
     const panel = page.getByRole('complementary', { name: 'Version history' });
     const card = page.locator('article.card[data-kind="note"]').first();
-    await card.hover();
-    await card.getByRole('button', { name: 'Tidy with AI' }).click();
+    await pressTidy(page, card);
     const dlg = tidyDialog(page);
     await expect(dlg.getByText('Tidying…')).toBeVisible();
 
-    // Something shows an old version while the dialog is open: it closes, and the Tidy button is gone with the preview.
+    // Something shows an old version while the dialog is open: it closes, and Tidy is faded while the old version shows.
     await panel.getByRole('button', { name: /card|Empty board/ }).first().dispatchEvent('click');
     await expect(dlg).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
-    await expect(page.getByLabel('Note text').first()).toBeFocused();
+    await expect(tidyButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(tidyButton(page)).toBeFocused();
   });
 
-  test('checklists never show the Tidy with AI button', async ({ page }) => {
-    await page.locator('header.toolbar').getByRole('button', { name: 'Checklist', exact: true }).click();
-    const todoCard = page.locator('article.card[data-kind="todo"]').last();
-    await todoCard.hover();
-    await expect(todoCard.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
-  });
 });
 
 test.describe('Tidy with AI on phone layout', () => {
   test.use({ viewport: { width: 390, height: 844 } });
   freshBoardEachTest();
+
+  test('without a key the phone More sheet has no Tidy with AI row', async ({ page }) => {
+    await page.locator('.phone-bar').getByRole('button', { name: 'Add' }).click();
+    await page.getByRole('menu', { name: 'Add' }).getByRole('menuitem', { name: 'Note' }).click();
+    await page.locator('.phone-bar').getByRole('button', { name: 'More' }).click();
+    await expect(page.getByRole('button', { name: 'AI settings' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
+  });
 
   test('stacks Now and Tidied vertically on a phone', async ({ page }) => {
     await routeAnthropic(page, () => okReply('Buy milk.'));
@@ -300,7 +340,11 @@ test.describe('Tidy with AI on phone layout', () => {
     await page.getByRole('menu', { name: 'Add' }).getByRole('menuitem', { name: 'Note' }).click();
     const card = page.locator('article.card[data-kind="note"]').last();
     await card.getByLabel('Note text').fill('buy milk');
-    await card.getByRole('button', { name: 'Tidy with AI' }).click();
+    await card.locator('.card-header').click({ position: { x: 12, y: 8 } });
+    // On a phone it is a row in the ⋯ More sheet, and the note header has no extra button.
+    await expect(card.locator('.card-header > .icon-button')).toHaveCount(2);
+    await page.locator('.phone-bar').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Tidy with AI' }).click();
 
     const dlg = tidyDialog(page);
     const nowBox = dlg.getByRole('region', { name: 'Now' });
@@ -315,7 +359,7 @@ test.describe('Tidy with AI on phone layout', () => {
   });
 });
 
-test('board shared with you never shows Tidy with AI, while a board you shared does', async ({ browser }) => {
+test('a board shared with you never offers Tidy with AI, while a board you shared does', async ({ browser }) => {
   const t = tag();
   const noteBoard = (name: string) => ({
     name,
@@ -330,10 +374,12 @@ test('board shared with you never shows Tidy with AI, while a board you shared d
     const context = await browser.newContext();
     const uid = `demo-${name.toLowerCase()}`;
     await context.addInitScript(
-      ([k, v]) => {
+      ([k, v, key, who]) => {
         if (!localStorage.getItem(k)) localStorage.setItem(k, v);
+        sessionStorage.setItem('note-board:ai-key', key);
+        sessionStorage.setItem('note-board:ai-key-user', who);
       },
-      [`${uid}:note-board:v1`, JSON.stringify({ version: 6, home: 'home', boards })] as const,
+      [`${uid}:note-board:v1`, JSON.stringify({ version: 6, home: 'home', boards }), KEY, uid] as const,
     );
     const page = await context.newPage();
     const url = new URL(path, 'http://x');
@@ -353,17 +399,19 @@ test('board shared with you never shows Tidy with AI, while a board you shared d
   const link = (await share.getByLabel('Share link').inputValue()).replace(/^https?:\/\/[^/]+/, '');
   await alice.keyboard.press('Escape');
 
-  // Alice shared it herself -> she sees Tidy with AI.
+  // Alice shared it herself -> with her note selected, Tidy with AI is ready.
   const aliceNote = alice.locator('article.card[data-kind="note"]').first();
-  await aliceNote.hover();
-  await expect(aliceNote.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(1);
+  await aliceNote.locator('.card-header').click({ position: { x: 12, y: 8 } });
+  await expect(tidyButton(alice)).toHaveCount(1);
+  await expect(tidyButton(alice)).not.toHaveAttribute('aria-disabled', 'true');
 
-  // Bob joined Alice's board -> Bob does NOT see Tidy with AI.
+  // Bob joined Alice's board -> Bob's button stays faded even with the note selected.
   const bob = await person(`Bob${t}`, { home: noteBoard('Home') }, link);
   await expect(bob.getByLabel('Board name')).toHaveValue('Trip');
   const bobNote = bob.locator('article.card[data-kind="note"]').first();
-  await bobNote.hover();
-  await expect(bobNote.getByRole('button', { name: 'Tidy with AI' })).toHaveCount(0);
+  await bobNote.locator('.card-header').click({ position: { x: 12, y: 8 } });
+  await expect(bobNote).toHaveClass(/selected/);
+  await expect(tidyButton(bob)).toHaveAttribute('aria-disabled', 'true');
 
   await alice.context().close();
   await bob.context().close();

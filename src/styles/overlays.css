@@ -297,8 +297,6 @@
   .card-header > .icon-button::before { top: -12px; bottom: -2px; }
   /* The first icon button (not :first-of-type: a note's estimate clock is a button too and comes before it). */
   .card-header > .icon-button:not(.icon-button ~ .icon-button)::before { left: -10px; right: -4px; }
-  /* When Tidy with AI sits before the collapse arrow, the collapse arrow's press area starts at its own edge so it never covers Tidy. */
-  .card-header > .note-tidy + .icon-button::before { left: 0; right: -4px; }
   /* A note's estimate clock leaves a gap that this wider press area fills, so it never covers the clock (more specific than its 4px below). */
   .card > .card-header > .estimate-chip { margin-right: 10px; }
   /* A comment chip before them keeps its own press area (job 161, PR 4). */

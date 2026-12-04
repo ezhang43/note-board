@@ -31,7 +31,7 @@ function Dialog({ boardId, cardId }: { boardId: string; cardId: string }) {
   const [opener] = useState(() => document.activeElement);
   useCoverBoard(backdrop);
 
-  // If the Tidy button is gone on close (for example the board became view-only), return focus to the card.
+  // If the Tidy button is gone on close (for example the key was forgotten), return focus to the note's text box.
   useEffect(() => {
     const el = backdrop.current;
     return () => {

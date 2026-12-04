@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cards, freshBoardEachTest } from './helpers';
+import { cards, freshBoardEachTest, unfoldGeneralNotes } from './helpers';
 
 // Several general notes in the Journal panel, each with a name (owner request, 2026-11-10): one + at the
 // very top of the general notes (not in each note, owner request 2026-11-11) adds an "Untitled note" as
@@ -8,7 +8,11 @@ import { cards, freshBoardEachTest } from './helpers';
 freshBoardEachTest();
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Journal' });
-const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+// The general notes start folded the first time the panel opens in a page load (2026-12-04), so these tests unfold them.
+const openJournal = async (page: Page) => {
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  await unfoldGeneralNotes(page);
+};
 const sections = (page: Page) => panel(page).locator('section.journal-notes');
 const note = (page: Page, i: number) => sections(page).nth(i);
 const fold = (page: Page, i: number) => note(page, i).locator('.jg-notes');

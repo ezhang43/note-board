@@ -1,13 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshBoardEachTest } from './helpers';
+import { freshBoardEachTest, unfoldGeneralNotes } from './helpers';
 
-// General notes in the Journal panel (owner request, 2026-10-29): a section at the top, open whenever
-// the panel opens, for notes not tied to a day. It is one note on the Journal board, made on first typing.
+// General notes in the Journal panel (owner request, 2026-10-29): a section at the top, folded the first time
+// the panel opens in a session (2026-12-04), for notes not tied to a day. It is one note on the Journal board, made on first typing.
 
 freshBoardEachTest();
 
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Journal' });
-const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+// The general notes start folded the first time the panel opens in a page load (2026-12-04), so these tests unfold them.
+const openJournal = async (page: Page) => {
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  await unfoldGeneralNotes(page);
+};
 const header = (page: Page) => panel(page).getByRole('button', { name: /^General notes/ });
 const notes = (page: Page) => panel(page).getByRole('textbox', { name: 'General notes' });
 const today = (page: Page) => panel(page).locator('.journal-page').getByRole('textbox');
@@ -46,7 +50,7 @@ test('the general notes are open at the top; typing in them saves one note, kept
   await expect(page.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name: 'Journal' })).toHaveCount(0);
 });
 
-test('the header folds them (click, Enter or Space), bringing today’s page up, and they are open again the next time the panel opens', async ({ page }) => {
+test('the header folds them (click, Enter or Space), bringing today’s page up, and they stay as left the next time the panel opens', async ({ page }) => {
   await openJournal(page);
   const before = (await today(page).boundingBox())!.y;
   await header(page).click();
@@ -57,10 +61,13 @@ test('the header folds them (click, Enter or Space), bringing today’s page up,
   await expect(header(page)).toHaveAttribute('aria-expanded', 'true');
   await header(page).press(' ');
   await expect(header(page)).toHaveAttribute('aria-expanded', 'false');
-  await openJournal(page); // closes
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click(); // closes
   await expect(panel(page)).toHaveCount(0);
-  await openJournal(page);
-  await expect(header(page)).toHaveAttribute('aria-expanded', 'true');
+  // Opened again in the same page load, they are as they were left (folded here), not open again (2026-12-04).
+  await page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
+  await expect(header(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(notes(page)).toHaveCount(0);
+  await header(page).click();
   await expect(notes(page)).toBeVisible();
 });
 
@@ -95,6 +102,7 @@ test.describe('on a phone', () => {
   test('the full-screen panel has them on top, with a header at least 44px tall', async ({ page }) => {
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
+    await unfoldGeneralNotes(page);
     await expect(header(page)).toHaveAttribute('aria-expanded', 'true');
     expect((await header(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await header(page).tap();

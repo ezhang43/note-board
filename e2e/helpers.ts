@@ -205,3 +205,18 @@ export async function rowSpace(list: Locator, n: number) {
     return p;
   });
 }
+
+/**
+ * The Journal folds its general notes the first time it opens in a page load (owner request, 2026-12-04). For a test that
+ * works in them: unfolds them all without moving the keyboard from where it is (today's note). Call it with the panel open.
+ */
+export async function unfoldGeneralNotes(page: Page) {
+  await page.locator('.jn-fold-all').waitFor();
+  await page.evaluate(() => {
+    const all = document.querySelector<HTMLButtonElement>('.jn-fold-all[aria-label="Unfold all general notes"]');
+    if (!all) return;
+    const was = document.activeElement as HTMLElement | null;
+    all.click();
+    was?.focus();
+  });
+}

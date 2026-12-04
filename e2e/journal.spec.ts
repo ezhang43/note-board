@@ -123,7 +123,7 @@ test('what is written is kept after a reload, and earlier days are listed below 
   // Earlier days are in shut year / month / week groups (journal-groups.spec.ts): open them all.
   expect(await dateLines(page)).toEqual([today]);
   await expect(entries(page).first()).toBeFocused();
-  const shut = panel(page).getByRole('button', { expanded: false });
+  const shut = panel(page).locator('button[aria-expanded="false"]:not(.jg-notes)'); // not the general notes (folded the first time the panel opens)
   while (await shut.count()) await shut.first().click();
   // Today's year first (today, then the earlier day in it), then the year written ahead (owner choice, job 120).
   expect(await dateLines(page)).toEqual([today, 'Thu 1 Jan 2026', 'Fri 1 Jan 2100']);

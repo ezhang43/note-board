@@ -140,6 +140,7 @@ export interface StoreContext {
 const BOARD_SWITCH_UI: Partial<Ui> = {
   selection: [],
   confirm: null,
+  tidyNote: null, // the Tidy with AI dialog belongs to a note on the board being left
   deleteCompleted: null,
   undoToast: null,
   drag: null,

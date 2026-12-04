@@ -264,3 +264,46 @@ describe("the key never reaches the board", () => {
     expect(s.getState().ui.canUndo).toBe(false);
   });
 });
+
+describe("watchKey (a change signal that never hands out the key)", () => {
+  it("fires once when the key is replaced, even by one with the same last four letters or one that masks the same", () => {
+    const { ai } = make();
+    ai.setKey("sk-ant-api03-FIRST-abcd1234", { remember: false, uid: "u1" });
+    const changed = vi.fn();
+    ai.watchKey("u1", changed);
+    ai.setKey("sk-ant-api03-OTHER-abcd1234", { remember: false, uid: "u1" });
+    expect(changed).toHaveBeenCalledTimes(1);
+    ai.setKey("sk-ant-api03-THIRD-abcd1234", { remember: false, uid: "u1" });
+    expect(changed).toHaveBeenCalledTimes(1); // it stops after the first change
+  });
+
+  it("fires when the key is forgotten, and when another tab changes it (a storage event reloads)", () => {
+    const { ai, session } = make();
+    ai.setKey("sk-ant-api03-FIRST-abcd1234", { remember: false, uid: "u1" });
+    const gone = vi.fn();
+    ai.watchKey("u1", gone);
+    ai.forgetKey();
+    expect(gone).toHaveBeenCalledTimes(1);
+
+    ai.setKey("sk-ant-api03-FIRST-abcd1234", { remember: false, uid: "u1" });
+    const other = vi.fn();
+    ai.watchKey("u1", other);
+    session.data["note-board:ai-key"] = "sk-ant-api03-SECOND-abcd1234"; // written by another tab
+    ai.reload();
+    expect(other).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet for the same key saved again, a model or limit change, a counted use and the stop function", () => {
+    const { ai } = make();
+    ai.setKey("sk-ant-api03-FIRST-abcd1234", { remember: false, uid: "u1" });
+    const changed = vi.fn();
+    const stop = ai.watchKey("u1", changed);
+    ai.setKey("sk-ant-api03-FIRST-abcd1234", { remember: false, uid: "u1" });
+    ai.setCap(50);
+    ai.recordUse();
+    expect(changed).not.toHaveBeenCalled();
+    stop();
+    ai.forgetKey();
+    expect(changed).not.toHaveBeenCalled();
+  });
+});

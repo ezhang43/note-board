@@ -452,6 +452,16 @@ export function ClipboardCheckIcon() {
   );
 }
 
+/** Tidy with AI: a four-point spark with a small companion spark. */
+export function TidyIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 16 16" strokeWidth="1.5" {...common}>
+      <path d="M7.5 2L8.9 6.1L13 7.5L8.9 8.9L7.5 13L6.1 8.9L2 7.5L6.1 6.1Z" />
+      <path d="M12.5 2v2.4M11.3 3.2h2.4" />
+    </svg>
+  );
+}
+
 /** Expand or collapse the Calendar panel in Month view (arrows pointing out to widen, in to restore). */
 export function ExpandPanelIcon({ expanded }: { expanded: boolean }) {
   return (

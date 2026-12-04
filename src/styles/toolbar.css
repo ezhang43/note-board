@@ -32,6 +32,11 @@
   /* Room for Share beside Sign out (owner request: editing together). */
   .toolbar .toolbar-divider { margin: 0 1px; }
 }
+/* Just above the 1180px fold point, tighten slightly so Tidy with AI (40px) fits beside Sign out without raising the breakpoint. */
+@media (max-width: 1260px) and (min-width: 1180px) {
+  .toolbar { gap: 2px; padding: 0 8px; }
+  .toolbar .tb-button:not(.icon-only) { gap: 4px; padding: 0 5px; }
+}
 
 /*
  * Medium windows (owner pick, 2026-10-22): under 1180px wide the less-used buttons fold into ⋯ (see

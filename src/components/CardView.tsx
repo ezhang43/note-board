@@ -68,10 +68,16 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   // Inside a column a card follows the column's width and fits its content.
   const w = resize?.liveW ?? card.w ?? CARD_W;
   const h = resize?.liveH ?? card.h;
-  // A colour picked in the Color menu lightly tints the card's header; the text keeps its usual ink (owner decision 2026-10-16).
+  // A colour picked in the Color menu lightly tints the card's header in light mode, and gives a bold colored top with an accent bar in dark mode (owner pick, Option B, 2026-12-04).
   const tint = card.titleColor ? swatchFor(card.titleColor, theme) : null;
   const style = {
-    ...(tint ? { '--tint': `color-mix(in srgb, ${tint.bg} 60%, var(--card-bg))`, '--tint-text': tint.text } : {}),
+    ...(tint
+      ? {
+          '--tint': theme === 'dark' ? tint.bg : `color-mix(in srgb, ${tint.bg} 60%, var(--card-bg))`,
+          '--tint-edge': tint.edge,
+          '--tint-text': tint.text,
+        }
+      : {}),
     ...(inColumn ? {} : { left: resize?.liveX ?? pos.x, top: resize?.liveY ?? pos.y, width: w, minHeight: (card.collapsed ? (resize?.liveH ?? card.collapsedH) : h) ?? undefined }),
   } as CSSProperties;
   const classes = [

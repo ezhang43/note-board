@@ -99,18 +99,18 @@ test('Dark mode still works from the menu, and a theme has its own dark version;
   await (await appearance(page)).getByRole('button', { name: 'Dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 25, 28)');
-  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(42, 40, 36)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
+  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(38, 36, 32)');
   await page.keyboard.press('Escape');
   await page.reload();
   await fontsLoaded(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 25, 28)');
-  // Back to Honey: today's dark look.
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
+  // Back to Honey: dark mode's warm charcoal look (Option B, 2026-12-04).
   await (await appearance(page)).getByRole('button', { name: 'Honey' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(27, 26, 23)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(36, 34, 30)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 21, 19)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(32, 30, 27)');
 });
 
 test('the menu opens fully on screen at 1280px and the toolbar still fits', async ({ page }) => {
@@ -156,7 +156,7 @@ test.describe('on a phone', () => {
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 243, 250)');
     await group.getByRole('button', { name: 'Dark mode' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(24, 22, 28)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 28)');
     // Remembered after a reload.
     await page.reload();
     await fontsLoaded(page);

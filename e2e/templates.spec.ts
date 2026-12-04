@@ -134,7 +134,7 @@ test.describe('in dark mode', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     const tile = picks(page).locator('.tpl-tile').first();
     const bg = await tile.evaluate((e) => getComputedStyle(e).backgroundColor);
-    expect(bg).toBe('rgb(42, 40, 36)'); // --card-bg in dark
+    expect(bg).toBe('rgb(38, 36, 32)'); // --card-bg in dark
     const col = picks(page).locator('.tpl-thumb i').first();
     expect(await col.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgb(255, 243, 207)'); // not the light Butter
   });

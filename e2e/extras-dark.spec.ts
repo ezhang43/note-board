@@ -59,6 +59,30 @@ test('in dark mode cards are dark with light text, and columns use deep shades o
   await page.getByRole('button', { name: 'Color of selected cards and containers' }).click();
   await page.getByRole('button', { name: 'Rose' }).click();
   await expect(columns(page).first()).toHaveCSS('background-color', hexToRgb(DARK_PALETTE.rose.bg));
+  await expect(columns(page).first()).toHaveCSS('border-top-color', hexToRgb(DARK_PALETTE.rose.edge));
+});
+
+test('a colored card in dark mode has a full colored top and a 3px accent bar; in light mode it does not', async ({ page }) => {
+  await add(page, 'Checklist', { stayInTitle: true });
+  const card = looseCards(page).first();
+  await page.getByRole('button', { name: 'Color of selected cards and containers' }).click();
+  await page.getByRole('button', { name: 'Ocean' }).click();
+  await page.keyboard.press('Escape');
+
+  // Light mode: no 3px top accent bar, and the header uses the subtle 60% blend (not the full Ocean bg).
+  const header = card.locator('.card-header');
+  await expect(header).toHaveCSS('border-top-width', '0px');
+  await expect(header).not.toHaveCSS('background-color', hexToRgb('#6BB8F5'));
+
+  // Dark mode (Option B): full colored top (DARK_PALETTE.ocean.bg) + 3px accent bar (DARK_PALETTE.ocean.edge).
+  await toggleDark(page);
+  await expect(header).toHaveCSS('background-color', hexToRgb(DARK_PALETTE.ocean.bg));
+  await expect(header).toHaveCSS('border-top-width', '3px');
+  await expect(header).toHaveCSS('border-top-color', hexToRgb(DARK_PALETTE.ocean.edge));
+
+  // Switching back to light mode removes the dark-only accent bar cleanly.
+  await toggleDark(page);
+  await expect(header).toHaveCSS('border-top-width', '0px');
 });
 
 test('undo does not switch the mode back', async ({ page }) => {

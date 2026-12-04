@@ -1,5 +1,117 @@
 # Changelog
 
+## Tidy with AI on board notes (2026-12-04)
+
+- There is now a **Tidy with AI** button in the toolbar beside Color (on a phone, a row in the ⋯ More sheet). It tidies the one selected note, and is faded unless exactly one tidy-able note is selected. It only shows once you have saved an AI key. Note cards keep just their collapse and delete buttons. It is not available on checklists, Journal notes, read-only boards, old-version previews, and boards shared with you by someone else.
+- With a key, it sends only that note's text and shows **Now** and **Tidied** side by side (stacked on a phone).
+- Pressing **Keep** replaces the note's text as one undoable change (Ctrl+Z restores the original text, Ctrl+Y redoes it), and refuses to overwrite if the note changed or was deleted while tidying.
+- If your AI key is forgotten or replaced (for example in another tab) while it is tidying, the dialog stops and says so instead of staying on "Tidying…"; the Now and Tidied panes show the keyboard focus ring.
+
+## Claude Code setup notes (2026-11-29)
+
+- The crew skill now tells workers to check for merge conflicts before waiting on tests and again before merging (GitHub does not announce them), and tells the coordinator to check every open pull request when giving a status.
+- The crew skill now says what the coordinator does when no jobs are running: save state to the Crew Board, then ask the owner to compact the chat so later turns cost less.
+- The best-practices notes record that agent teams are not adopted, add a weekly `/usage` check on the Windows computer, and track five more Claude Code pages.
+
+## Claude Code setup notes: weekly check (2026-11-29)
+
+- The weekly check of Anthropic's Claude Code best-practices pages found no change to the advice, so no rules, hooks or settings changed. The notes now carry the current page fingerprints and today's date.
+- Two more official pages are tracked, "Run agents in parallel" and "Run parallel sessions with worktrees", each with a short note on how the crew already follows them.
+
+## Trash for deleted boards (2026-12-04)
+
+- A deleted board now waits in Trash for 30 days instead of going at once. The Boards menu ends with a Trash row (with how many boards are in it) while anything is there.
+- Trash lists each deleted board, newest first, with when it was deleted and when it goes for good. Restore puts the board back with everything on it, and its board cards back where they were. Delete now asks first, then removes it for good.
+- Trash is saved with your boards, syncs between your devices, and counts toward the online size limit. After 30 days a board leaves Trash by itself.
+- The saved format goes up to version 7: an older copy of the app still open in another tab or device stops syncing instead of saving over Trash (reloading it fixes that). The Claude connector keeps Trash as it is: install the new BusyAnts .mcpb so it can read the new format.
+
+## Quieter test runs and up-to-date build checks (2026-12-04)
+
+- Cleaned up internal file references so test runs stop printing startup warnings, and updated the automated check and publish tools on GitHub to their current versions. Nothing changes in the app.
+
+## Anonymous button-use counts (2026-12-04)
+
+- On the published site only, pressing an allowlisted main button now sends only that button's name to GoatCounter as a cookie-free event, so the maker can see which features get used.
+- Nothing typed on a board, no card or board names, and no user ID or cookies are ever sent. Nothing is sent in `npm run dev` or in automated tests.
+- The Privacy policy ("Counting visits"), Play Store data-safety notes, and `SPEC.md` now describe button-use counts alongside page-visit counts.
+
+## Calendar: drags and Escape no longer interrupt (2026-11-30)
+
+- Dragging another event while an "All events in the series" change is on its way to Google no longer closes the form or card that is waiting. It stays open, so Google's answer (or refusal) still shows in it, and a late answer can never close a different form that opened since.
+- In the Month view, Escape pressed while typing in the calendar search (or any text field) now does its normal job, instead of being used up by the hover preview of an event.
+
+## Calendar search fixes (2026-12-04)
+
+- Switching Google accounts while the Calendar search box is open no longer flashes the previous person's events when you type or reopen search; the panel clears the old search and reloads for the new account right away.
+- Clicking Search while Google Calendar is disconnected no longer opens Google's sign-in window before you type a search.
+- Partial-word search now reads each of the next five years separately (as it already did for the past five years), so calendars with many repeating events no longer lose distant future events.
+
+## Calendar forgets the last person on sign-out (2026-11-30)
+
+- Signing out, or another person signing in, in the same tab now closes the Google Calendar panel and forgets everything in it: the events, the search, the "Event saved" message with its Undo, and every Ctrl+Z / Ctrl+Y step. Before, the next person could see the last person's calendar, and their Ctrl+Z could send the last person's undo (even a delete of a shared invited event) to Google with the new person's access.
+- Every call to Google of a change, undo or redo the last person started checks first that they are still signed in, so nothing of theirs is sent with the next person's access, even part-way through an "All events in the series" change. One that Google answers after they left shows no message and fetches nothing, and a fetch of several pages stops instead of asking for access again.
+- A failed undo of the last person's no longer stops the next person's Ctrl+Z from going through.
+- Disconnect calendar now also waits for queued Ctrl+Z / Ctrl+Y presses and for an "All events" save or delete still on its way, and nothing fetches by itself afterwards, so Google's window never opens without being asked. If the person signs out while it waits, it disconnects no one (never the next person's calendar).
+- The sign-in screen stays as small as before: the calendar code isn't loaded with it.
+
+## Two build modes for the crew (2026-12-04)
+
+- The crew can now build a job two ways. Mode B (the usual): Gemini builds and tests it, and Claude reviews it before it goes anywhere. Mode A: Claude builds it and Gemini reviews it. When Gemini's quota runs out the crew switches to Mode A, has Gemini review that work once the quota resets, and goes back to Mode B. Mode B runs only on your Windows computer.
+
+## Standard keyboard shortcuts only (2026-12-04)
+
+- Removed custom keyboard shortcuts; Select all (Ctrl+A), Copy (Ctrl+C), Paste (Ctrl+V), Duplicate (Ctrl+D) and Delete selection (Delete or Backspace) now always use the standard keys.
+- The Keyboard shortcuts panel (? button or ? key) now lists these shortcuts as plain text with no buttons to change or reset them, and any old custom keys saved in this browser are cleared on startup.
+
+## Gemini reviews every normal and risky change (2026-12-03)
+
+- Besides Claude's own code review, every normal change now also gets a second opinion from Google Gemini (through your Antigravity CLI), and changes to saving, sync, undo or deleting get Gemini's stronger model. Claude checks each of Gemini's findings before fixing anything, and the report says what Gemini found and what was done about it. Tiny fixes and wording changes skip it.
+
+## Fix: three small checklist glitches from the weekly review (2026-11-30)
+
+- With the Main checklist board open, Backspace on an empty item or Ctrl+Z on a new item in the Checklist panel no longer lets the board's copy of the list take the cursor.
+- On the Main checklist board itself, Escape now drops the items selected in its list first; a second Escape closes the Checklist panel.
+- A folded sub-checklist item with one sub-item that is moved out to the top level (Shift+Tab or a drag) now stays open, so its only sub-item does not suddenly hide.
+- The Journal's cursor after undoing a note move was checked and already stays put; a test now guards it (weekly code review 2026-11-29, items 3, 10, 11, 12).
+
+## Fix: Escape closes the phone's Add and More sheets again (2026-11-30)
+
+- On a phone with a keyboard, Escape now closes the Add and ⋯ sheets (it had stopped working). If the Visualizer can't load, its "Couldn't open" note no longer covers another note you still need to read (weekly code review 2026-11-29, items 6 and 7).
+
+## Publish safety list now covers the Journal, Habits and checklist panel code (2026-11-30)
+
+- Changes to the code that deletes habits, Journal notes and weights, undoes and redoes on those hidden boards, and creates them are no longer published automatically. They now wait for the owner, like other saving, sync, undo and deleting code.
+- The same list picks the review level for a change, so these files now get the thorough review too.
+- Nothing changes in the app or in saved boards.
+
+## Review calls written down (2026-11-30)
+
+- Wrote down two owner answers from the code review: the calendar helper accepts any page on the site's address as a known trade-off, and the block and checklist files keep their low-risk quick publishing.
+
+## Deleting a shared board never loses its comments half-way (2026-11-30)
+
+- Deleting a shared board now removes it, its people, its links and its comments in one step. If that fails, nothing is deleted: the board stays shared with every comment, and deleting it again finishes it. Before, the comments went first, so a failure after that left the board still shared with its comments gone.
+- A shared board too big for one step (hundreds of comments or people) is first closed: every link off and everyone else taken off it. Only then do its comments go, so a failure part-way leaves it seen by its owner alone, and deleting it again finishes it.
+- Without a connection, deleting a shared board now says at once that it couldn't be deleted, instead of waiting.
+
+## Deleting a shared board: the last gaps closed (2026-12-03)
+
+- A very big shared board (hundreds of comments or people) now reads its comments once more right before the last step and deletes what is left together with the board, so a comment the owner posts from another device meanwhile no longer stays behind where nobody can read or delete it.
+- If a delete already went through but its answer was lost (or it was sent from a tab closed before), deleting the board again no longer fails with "couldn't be deleted": it sees the board is gone and just takes it off the owner's list.
+- Deleting your account: if a very big shared board fails part-way, the note now says some of your data is already deleted, instead of saying nothing was.
+- The spec now says what happens when the connection drops just after a delete starts: it waits on the device and goes once the connection is back.
+
+## Fix: a failed shared-board delete no longer shows a false "Saved" (2026-11-30)
+
+- If deleting a shared board failed (no connection, say), a change to it that hadn't reached the server yet could be forgotten while the note said "Saved". Such a change is now remembered and sent once the delete fails, and the note says "Saving…" until it is online (weekly code review 2026-11-29, item 8).
+
+## Project vision written down, and the About page says what the AI does today (2026-12-03)
+
+- New `STRATEGY.md` holds BusyAnts's vision: what the app is for, what it never does, and what it will not become. It is the yardstick for deciding which changes to accept.
+- The About page and the FAQ now say what is true today: BusyAnts has no AI of its own and never changes your boards in the background. AI does nothing until you add your own key. With a key, finished checklist items are sorted automatically (on by default), and the text goes straight from your browser to the AI provider.
+- Added the third-party `vision` skill (MIT license) used to write the vision.
+
+
 ## About page shows ticked items staying in place (2026-10-24)
 
 - The demo video on the About page now matches the app: ticking an item leaves it where it is, struck through and faded, then Clean up in the list's title row sends it away. Light and dark versions and both poster pictures were retaken; the lists in the demo are a bit wider so their titles fit beside Clean up.

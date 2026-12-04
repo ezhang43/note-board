@@ -315,7 +315,7 @@
   /* The space under every row, so rows sit 1.5px further apart at Normal (owner request 2026-10-24; 2px was "a bit too large", 1px then went to 1.5px on 2026-10-26), scaling with the A+ text step (--bs, owner request 2026-12-04, so board checklists match the Main checklist's vertical spacing proportionally at every text size). It is part of the row, so a drop there still lands on this row; the tick box and the buttons are placed from the row's top and do not move. */
   --row-gap: calc(1.5px * var(--fs, 1) + 8px * (var(--bs) - 1));
   padding-bottom: var(--row-gap);
-  min-height: calc(30px * var(--bs) + 1.5px * var(--fs, 1));
+  min-height: calc(28px * var(--bs) + 1.5px * var(--fs, 1));
   display: flex;
   align-items: flex-start;
   /* The gap from the tick box to the text grows with A+, by the item buttons' step. */

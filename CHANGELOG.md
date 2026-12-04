@@ -2,7 +2,7 @@
 
 ## Checklist spacing, counts and the Main checklist (2026-12-04)
 
-- Sub-items sit a little closer together, in the Main checklist and on every board's checklist alike.
+- Sub-items sit closer together, and top-level items are slightly tighter as well, in the Main checklist and on every board's checklist alike.
 - On a computer, sub-item indent and vertical spacing between checklist bullets on board checklists now scale with the A− / A+ text size step alongside the tick boxes, so board checklists match the Main checklist's proportions at every text size.
 - The Main checklist no longer shows time estimates (no pill, no clock). Estimates already saved there are kept, just not shown.
 - A parent item's "1/3" count is now the same size as the item's text and sits on the same line as its last letter.

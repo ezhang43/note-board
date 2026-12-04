@@ -66,8 +66,8 @@ function check(layout: 'desktop' | 'phone') {
           expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
           continue;
         }
-        // Top-level row pitch scales with --bs (28px * bs + 1.5px * fs floor) so checkbox gaps stay proportional.
-        const want = Math.max(1.5 * fs + 8 * (bs - 1), 28 * bs + 1.5 * fs - r.boxH);
+        // Top-level row pitch scales with --bs (28.5px * bs + 1.5px * fs floor) so checkbox gaps stay proportional.
+        const want = Math.max(1.5 * fs + 8 * (bs - 1), 28.5 * bs + 1.5 * fs - r.boxH);
         expect(Math.abs(r.gap - want), `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeLessThan(0.1);
         // No dead gap between rows: the space belongs to a row (a drop there lands on the row above), so rows touch.
         expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);

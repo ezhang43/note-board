@@ -69,15 +69,37 @@ export function isShareJoinUrl(raw: string): boolean {
 // `join=id.key` (also `join%3D`, any case) with the id and key in the character set `parseJoin` accepts
 // (`SAFE` in sharing.ts), inside a token of URL characters. Markdown `*`, brackets, quotes and Unicode
 // punctuation are not URL characters, so they stay around the "Private link" that replaces the token.
-const URL_CHAR = "[A-Za-z0-9\\-._~:/?#@!$&+,;=%]";
-const JOIN_TOKEN = new RegExp(`${URL_CHAR}*join(?:=|%3D)[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+${URL_CHAR}*`, 'gi');
+const URL_TOKEN = /[A-Za-z0-9\-._~:/?#@!$&+,;=%]+/g;
+const JOIN_VALUE = /join=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/i;
+
+/**
+ * Whether a token carries a share key: `join=id.key` as written or after up to 5 rounds of percent-decoding.
+ * Fails closed: a token with a `%` escape that decodes to any `join=` is treated as a share link, since
+ * `URLSearchParams` (what the app reads links with) decodes leniently. A plain "join=" with no `%` and no
+ * id.key stays readable.
+ */
+function hasJoinKey(token: string): boolean {
+  if (!/join|%/i.test(token)) return false;
+  let text = token;
+  for (let pass = 0; pass < 5; pass++) {
+    if (JOIN_VALUE.test(text)) return true;
+    // Each %XX is decoded on its own (not decodeURIComponent, which throws on one bad escape like %E0 and
+    // would skip the whole token); only ASCII matters for spotting `join=`.
+    const next = text.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+    if (next === text) break;
+    text = next;
+  }
+  return JOIN_VALUE.test(text) || (token.includes('%') && /join(=|%3D)/i.test(text));
+}
 
 /**
  * Replaces every share-invite link (`?join=id.key`) in free text with "Private link", so its secret key is
- * never published, whatever wraps it. Other URLs, and a "join=" with no id.key after it, stay as they are.
+ * never published, whatever wraps it or however it is percent-encoded. Other URLs, and a "join=" with no
+ * id.key after it, stay as they are.
  */
 export function redactJoinLinks(s: string): string {
-  return s.replace(JOIN_TOKEN, (token) => {
+  return s.replace(URL_TOKEN, (token) => {
+    if (!hasJoinKey(token)) return token;
     // Sentence punctuation after a link is not part of it ("…key." ends a sentence); a key never ends in it.
     const tail = /[.,;:!?]*$/.exec(token)![0];
     return `Private link${tail}`;

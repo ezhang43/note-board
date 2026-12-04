@@ -530,6 +530,31 @@ describe('redactJoinLinks never leaves a share key, whatever wraps it', () => {
     });
   }
 
+  const encoded: [string, string, string][] = [
+    ['%2E in place of the dot', `Go https://x.example/?join=sid42%2E${KEY} ok`, KEY],
+    ['j%6Fin=', `Go https://x.example/?j%6Fin=sid42.${KEY} ok`, KEY],
+    ['encoded characters inside the id', `Go https://x.example/?join=s%69d42.${KEY} ok`, KEY],
+    ['encoded characters inside the key', `Go https://x.example/?join=sid42.wrapped%53ecretKey13579 ok`, 'ecretKey13579'],
+    ['double-encoded join%253D', `Go https://x.example/?next=join%253Dsid42.${KEY} ok`, KEY],
+    ['an encoded link next to a broken %ZZ', `Go https://x.example/?a=%ZZ&j%6Fin=sid42.${KEY} ok`, KEY],
+    ['a bad escape %E0 before the join', `Go https://x.example/?x=%E0&join=sid42%2E${KEY} ok`, KEY],
+    ['an unfinished % at the end', `Go https://x.example/?join=sid42%2E${KEY}% ok`, KEY],
+    ['triple-encoded join%25253D', `Go https://x.example/?next=join%25253Dsid42%25252E${KEY} ok`, KEY],
+    ['an encoded join= whose value is not a clean id.key (fail closed)', `Go https://x.example/?j%6Fin=sid42%ZZ${KEY} ok`, KEY],
+  ];
+
+  for (const [name, input, secret] of encoded) {
+    it(`redacts ${name}`, () => {
+      expect(redactJoinLinks(input)).toBe('Go Private link ok');
+      expect(serializePublicPage(noteBoard(input))).not.toContain(secret);
+    });
+  }
+
+  it('leaves a normal URL with %20 unchanged', () => {
+    const s = 'See https://example.com/my%20file?x=1%2C2 and 100% done.';
+    expect(redactJoinLinks(s)).toBe(s);
+  });
+
   it('leaves normal URLs and a bare "join=" with no key unchanged', () => {
     const prose = 'Use join= to add people, or see https://example.com/?join=now and https://example.com/a?b=c.';
     expect(redactJoinLinks(prose)).toBe(prose);

@@ -162,9 +162,6 @@
   padding-top: 2px;
   padding-bottom: 2px;
 }
-:root[data-theme='dark'] .card.tinted.collapsed {
-  border-top: 3px solid var(--tint-edge);
-}
 .card.in-column { width: auto; margin: 0 16px 10px; }
 .card.collapsed { padding-bottom: 0; }
 /* A collapsed loose card is as tall as a collapsed column (owner request); made taller, it keeps its header in the middle. */

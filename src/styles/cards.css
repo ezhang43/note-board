@@ -261,7 +261,7 @@
   color: var(--ink-faint);
   user-select: none;
 }
-.item-count { position: relative; top: 0.03em; margin-left: 0.5em; font-size: 0.8em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
+.item-count { position: relative; top: 0; /* drawn at the text's own size on its baseline (owner request 2026-12-04) */ margin-left: 0.5em; font-size: 1em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
 /* A parent item's count takes no room in the text's wrapping (owner decision 2026-11-11): its slot is a zero-width box that the count spills out of, so the count can never drop to a line of its own or make the item taller. When the last line is full it reaches into the room the row keeps free at its right end for the hover buttons; the card and its width are untouched. */
 .tail-slot { display: inline-block; width: 0; white-space: nowrap; line-height: 0; }
 .title-count.all-done, .item-count.all-done { color: var(--checkbox); }
@@ -312,19 +312,24 @@
   --bh: calc(20px * var(--bs) + 8px);
   /* The buttons' widths, icons and the strip kept free for them stop growing at 190%, so that at 400% the tick box (80px), its gap and the strip still fit the 174px row of a 200px card without the box covering a button. */
   --bb: min(var(--bs), 1.9);
-  /* The space under every row, so rows sit 1.5px further apart at Normal (owner request 2026-10-24; 2px was "a bit too large", 1px then went to 1.5px on 2026-10-26), growing with the text step. It is part of the row, so a drop there still lands on this row; the tick box and the buttons are placed from the row's top and do not move. */
-  --row-gap: calc(1.5px * var(--fs, 1));
+  /* Vertical spacing between top-level rows (owner request 2026-12-05: slightly tighter between parent bullets and between a sub-bullet group and the next parent): 28px * --bs pitch (8px * --bs between checkboxes, vs 6px * --bs for sub-bullets), scaling with --bs so board checklists match the Main checklist proportionally at every text size. Kept in padding-bottom so rows touch with no dead gap. */
+  --row-gap: calc(8px * (var(--bs) - 1));
   padding-bottom: var(--row-gap);
-  min-height: calc(30px + var(--row-gap));
+  min-height: calc(28px * var(--bs));
   display: flex;
   align-items: flex-start;
   /* The gap from the tick box to the text grows with A+, by the item buttons' step. */
   gap: calc(6px * var(--bb));
   border-radius: 4px;
-  /* Each level is indented 32px (--indent, set by the row: 32px times its level), but in a narrow list the deepest levels stop short so the text keeps 32px: the row's width less the tick box, the gap and the buttons' strip (the widest, 46px, plus the clock's 26px). */
-  --inset: min(var(--indent, 0px), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
+  /* Each level is indented 32px * --bs (--indent, set by the row: 32px times its level, scaling with the tick box's A+ step so board checklists match the Main checklist's horizontal spacing at every text size, owner request 2026-12-04), but in a narrow list the deepest levels stop short so the text keeps 32px: the row's width less the tick box, the gap and the buttons' strip (the widest, 46px, plus the clock's 26px). */
+  --inset: min(calc(var(--indent, 0px) * var(--bs)), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
+/* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much", and vertical spacing scales with --bs so board checklists match the Main checklist proportionally at every text size): 6px * --bs between checkboxes (26px * --bs pitch for single-line items, vs 31.5px * --bs for top-level items). Negative adjustment tucks over the text box's empty padding; positive adjustment goes in padding-bottom so there is no dead gap between rows. */
+.todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: var(--bh); }
+.todo-item:has(+ .sub) { padding-bottom: max(0px, calc(6px * var(--bs) - 8px)); }
+.todo-item.sub { margin-top: min(0px, calc(6px * var(--bs) - 8px)); }
+.todo-item.sub:has(+ .todo-item:not(.sub)) { padding-bottom: calc(8px * (var(--bs) - 1)); }
 /*
  * A parent item's fold arrow (owner request, 2026-11-09): just left of its tick box, in the indent (a top-level
  * item's sits in the list's own left room, below), on the middle of the first line. Above the tick box's widened press area.
@@ -372,7 +377,7 @@
   translate: 0 -50%;
   width: min(
     max(calc(var(--fold-hit) + 4px), calc(100% + var(--reach))),
-    calc(var(--indent, 0px) - 1.89px * var(--bb) - var(--fold-extra-gap) + var(--reach) + var(--fold-room, 0px) + 12px)
+    calc(var(--indent, 0px) * var(--bs) - 1.89px * var(--bb) - var(--fold-extra-gap) + var(--reach) + var(--fold-room, 0px) + 12px)
   );
   height: max(var(--fold-hit), 100%);
 }

@@ -135,7 +135,7 @@ function check(layout: 'desktop' | 'phone') {
           return { ascent: m.actualBoundingBoxAscent * k, fontAscent: m.fontBoundingBoxAscent * k, fontDescent: m.fontBoundingBoxDescent * k };
         };
         // Middle (y) of the lowercase letters (an "x") of the first line of a text field, from its font and box.
-        const xMiddle = (field: HTMLElement) => {
+        const xMiddle = (field: HTMLElement, base = false) => {
           const cs = getComputedStyle(field);
           const m = metrics(field, 'x');
           const lh = cs.lineHeight === 'normal' ? m.fontAscent + m.fontDescent : parseFloat(cs.lineHeight);
@@ -144,10 +144,10 @@ function check(layout: 'desktop' | 'phone') {
           const top = box.top + (parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth)) * scale;
           const contentH = field instanceof HTMLInputElement ? field.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : lh;
           const baseline = top + ((contentH - (m.fontAscent + m.fontDescent)) / 2 + m.fontAscent) * scale;
-          return baseline - (m.ascent * scale) / 2;
+          return base ? baseline : baseline - (m.ascent * scale) / 2;
         };
-        // Middle (y) of the digits of a count.
-        const digitMiddle = (count: HTMLElement) => {
+        // Middle (y) of the digits of a count (or its baseline).
+        const digitMiddle = (count: HTMLElement, base = false) => {
           const m = metrics(count, '0123456789');
           const probe = document.createElement('span');
           probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
@@ -156,16 +156,27 @@ function check(layout: 'desktop' | 'phone') {
           probe.remove();
           const box = count.getBoundingClientRect();
           const scale = box.height / count.offsetHeight;
-          return baseline - (m.ascent * scale) / 2;
+          return base ? baseline : baseline - (m.ascent * scale) / 2;
         };
         const c = document.querySelector('[data-card-id="t1"]')!;
         const item = c.querySelector('[data-item-id="trip"]')!;
         return {
-          item: digitMiddle(item.querySelector('.item-count')!) - xMiddle(item.querySelector('textarea')!),
+          // A parent item's count is drawn at the text's own size (owner request 2026-12-04), so it shares the text's baseline:
+          // compared with a probe set in the same line of the text's mirror, just before the count's slot.
+          item: (() => {
+            const count = item.querySelector<HTMLElement>('.item-count')!;
+            const slot = count.parentElement!;
+            const probe = document.createElement('span');
+            probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+            slot.before(probe);
+            const textBase = probe.getBoundingClientRect().bottom;
+            probe.remove();
+            return digitMiddle(count, true) - textBase;
+          })(),
           title: digitMiddle(c.querySelector('.title-count')!) - xMiddle(c.querySelector('.card-title input')!),
         };
       });
-      expect(Math.abs(r.item), `the parent item's digits are ${r.item.toFixed(2)}px off the lowercase middle`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(r.item), `the parent item's digits are ${r.item.toFixed(2)}px off the text's baseline`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(r.title), `the list's digits are ${r.title.toFixed(2)}px off the lowercase middle`).toBeLessThanOrEqual(0.5);
     });
   }

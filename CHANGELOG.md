@@ -1,5 +1,18 @@
 # Changelog
 
+## Checklist spacing, counts and the Main checklist (2026-12-04)
+
+- Sub-items sit closer together, and top-level items are slightly tighter as well, in the Main checklist and on every board's checklist alike.
+- On a computer, sub-item indent and vertical spacing between checklist bullets on board checklists now scale with the A− / A+ text size step alongside the tick boxes, so board checklists match the Main checklist's proportions at every text size.
+- The Main checklist no longer shows time estimates (no pill, no clock). Estimates already saved there are kept, just not shown.
+- A parent item's "1/3" count is now the same size as the item's text and sits on the same line as its last letter.
+
+## More vibrant dark mode colors (2026-12-04)
+
+- Dark mode now uses richer, more vibrant colors across accents, all 24 swatch shades, and all five dark color themes (Ocean, Forest, Lavender, Rose and Slate), set against slightly deeper warm dark surfaces so colors stand out cleanly.
+- Colored cards in dark mode now show a full-color header top with a 3px bright accent bar along the top edge and a subtle tinted card border, while colored containers get stronger jewel-tone fills and crisp 1.5px borders.
+- Light mode is completely unchanged, and every dark text, icon and border pair stays readable at WCAG AA contrast (at least 4.5:1 for text and 3:1 for icons and borders).
+
 ## Tidy with AI on board notes (2026-12-04)
 
 - There is now a **Tidy with AI** button in the toolbar beside Color (on a phone, a row in the ⋯ More sheet). It tidies the one selected note, and is faded unless exactly one tidy-able note is selected. It only shows once you have saved an AI key. Note cards keep just their collapse and delete buttons. It is not available on checklists, Journal notes, read-only boards, old-version previews, and boards shared with you by someone else.

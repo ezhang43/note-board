@@ -203,3 +203,33 @@ test('only the board owner sees Publish as a page (a shared collaborator cannot 
 
   expect([...alice.errors, ...bob.errors]).toEqual([]);
 });
+
+test('a link card containing a ?join= share link is redacted to Private link on the public page', async ({ browser }) => {
+  const t = tag();
+  const alice = await person(browser, `Alice${t}`);
+
+  // Alice creates a board and puts a ?join= share link card on it via clipboard paste or Add link.
+  await alice.getByRole('button', { name: 'Boards', exact: true }).click();
+  await alice.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name: 'New board' }).click();
+  await boardName(alice).fill('Link Safety');
+  await alice.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'https://ezhang43.github.io/note-board/?join=s123456789012.secretkey9876543210');
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+  });
+  await expect(alice.locator('.card[data-kind="link"]')).toBeVisible({ timeout: 8000 });
+
+  await openShare(alice);
+  await panel(alice).getByRole('button', { name: 'Publish as a page' }).click();
+  const pubLink = await panel(alice).getByLabel('Public page link').inputValue();
+
+  const viewer = await signedOutVisitor(browser, pubLink);
+  await expect(viewer.getByRole('heading', { name: 'Link Safety' })).toBeVisible({ timeout: 8000 });
+  const linkCard = viewer.locator('.card[data-kind="link"]');
+  await expect(linkCard).toBeVisible();
+  await expect(linkCard).toContainText('Private link');
+  await expect(viewer.locator('body')).not.toContainText('secretkey9876543210');
+  await expect(linkCard.locator('a')).toHaveCount(0);
+
+  expect([...alice.errors, ...viewer.errors]).toEqual([]);
+});

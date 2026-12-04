@@ -90,6 +90,7 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const open = useAppState((s) => s.boards.open);
   const home = useAppState((s) => s.boards.home);
   const pubPid = useAppState((s) => s.ui.published[open] ?? null);
+  const publishedKnown = useAppState((s) => s.ui.publishedKnown);
   const name = useAppState((s) => shownName(s.board.name));
   const rootName = useAppState((s) => (share ? shownName(share.root === s.boards.open ? s.board.name : (s.boards.others[share.root]?.name ?? '')) : ''));
   const [busy, setBusy] = useState(false);
@@ -302,7 +303,7 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                 type="button"
                 className="tb-button share-link-toggle"
                 aria-busy={busy}
-                disabled={busy}
+                disabled={busy || !publishedKnown}
                 onClick={() => run(() => publishing.publish(open))}
               >
                 Publish as a page

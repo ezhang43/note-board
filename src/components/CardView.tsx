@@ -326,10 +326,18 @@ function LinkTitle({ card }: { card: LinkCard }) {
 }
 
 function LinkBody({ card }: { card: LinkCard }) {
+  const publicView = useAppState((s) => s.ui.publicView);
   const href = hrefOf(card.url);
   // The address box is a plain field: a search match there rings the whole box.
   const findCurrent = useAppState((s) => s.ui.find?.current?.key === `url:${card.id}`);
   const readOnly = use(BoardReadOnly);
+  if (publicView && !card.url) {
+    return (
+      <div className="link-body">
+        <span className="board-card-count">Private link</span>
+      </div>
+    );
+  }
   return (
     <div className="link-body">
       <LinkMedia card={card} />

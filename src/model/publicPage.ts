@@ -1,9 +1,11 @@
 import { BOARD_VERSION, readBoardData } from './persist';
-import type { Board, Card, Column } from './types';
+import { parseJoin } from './sharing';
+import type { Board, Card, Column, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
 
 // Publishing a board as a public read-only page (job 378, H10).
-// A published page holds ONLY a sanitized single-board snapshot: no hidden `completed` cards, no
-// other boards, no internal boardIds, no comments, and no unpublished sub-board names or contents.
+// A published page holds ONLY an allowlisted, sanitized single-board snapshot: no hidden `completed`
+// cards, no unknown future fields, no other boards, no internal boardIds, no ?join= share links,
+// no comments, and no unpublished sub-board names or contents.
 
 export const PUBLIC_PAGE_VERSION = 1;
 
@@ -46,8 +48,121 @@ export function parsePublicId(search: string): string | null {
 }
 
 /**
- * Produces a public-safe snapshot of a single board:
+ * Whether `raw` looks like one of the app's `?join=id.key` share links, whose secret key must
+ * never be published on a public page.
+ */
+export function isShareJoinUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  for (const candidate of [trimmed, `https://${trimmed}`, `https://example.invalid/${trimmed.replace(/^\/+/, '')}`]) {
+    try {
+      const u = new URL(candidate);
+      if (parseJoin(u.search) !== null) return true;
+    } catch {
+      // Try next candidate shape.
+    }
+  }
+  return false;
+}
+
+function allowStyle(s: TextStyle | undefined): TextStyle | undefined {
+  if (!s) return undefined;
+  const out: TextStyle = {};
+  if (s.size !== undefined) out.size = s.size;
+  if (s.bold === true) out.bold = true;
+  if (s.italic === true) out.italic = true;
+  if (s.font !== undefined) out.font = s.font;
+  return Object.keys(out).length ? out : undefined;
+}
+
+function allowCardBase(card: Card) {
+  const style = allowStyle(card.style);
+  return {
+    id: card.id,
+    color: card.color,
+    collapsed: card.collapsed,
+    x: card.x,
+    y: card.y,
+    w: card.w,
+    h: card.h,
+    ...(card.titleColor !== undefined ? { titleColor: card.titleColor } : {}),
+    ...(card.collapsedH !== undefined ? { collapsedH: card.collapsedH } : {}),
+    ...(style ? { style } : {}),
+  };
+}
+
+function allowTodoItem(item: TodoItem): TodoItem {
+  const style = allowStyle(item.style);
+  return {
+    id: item.id,
+    text: item.text,
+    done: item.done,
+    children: item.children.map(allowTodoItem),
+    ...(style ? { style } : {}),
+    ...(item.folded === true ? { folded: true as const } : {}),
+    ...(item.estimate !== undefined ? { estimate: item.estimate } : {}),
+    ...(item.doneOn !== undefined ? { doneOn: item.doneOn } : {}),
+  };
+}
+
+function allowNoteCard(card: NoteCard): NoteCard {
+  return {
+    ...allowCardBase(card),
+    kind: 'note',
+    text: card.text,
+    ...(card.rich !== undefined ? { rich: card.rich } : {}),
+    ...(card.estimate !== undefined ? { estimate: card.estimate } : {}),
+  };
+}
+
+function allowTodoCard(card: TodoCard): TodoCard {
+  return {
+    ...allowCardBase(card),
+    kind: 'todo',
+    title: card.title,
+    items: card.items.map(allowTodoItem),
+    completedOpen: card.completedOpen,
+  };
+}
+
+function allowLinkCard(card: LinkCard): LinkCard {
+  if (isShareJoinUrl(card.url)) {
+    return {
+      ...allowCardBase(card),
+      kind: 'link',
+      title: 'Private link',
+      url: '',
+    };
+  }
+  return {
+    ...allowCardBase(card),
+    kind: 'link',
+    title: card.title,
+    url: card.url,
+  };
+}
+
+function allowColumn(col: Column, dropped: Set<string>): Column {
+  const style = allowStyle(col.style);
+  return {
+    id: col.id,
+    title: col.title,
+    x: col.x,
+    y: col.y,
+    w: col.w,
+    h: col.h,
+    color: col.color,
+    collapsed: col.collapsed,
+    cardIds: dropped.size ? col.cardIds.filter((cid) => !dropped.has(cid)) : [...col.cardIds],
+    ...(style ? { style } : {}),
+  };
+}
+
+/**
+ * Produces a public-safe snapshot of a single board using strict field allowlists:
  * - Strips hidden `completed` cards (archived Clean-up items not drawn on the canvas).
+ * - Copies only known safe fields on every card, checklist item, and column (unknown fields are dropped).
+ * - Blanks `?join=` share links on link cards and shows them as "Private link".
  * - Blanks `boardId` on every `board` card so internal board ids never leak.
  * - Includes `subBoards[cardId] = { pid, name }` ONLY when that sub-board is published itself.
  */
@@ -69,19 +184,28 @@ export function sanitizeBoardForPublic(
       if (pub && isPublicId(pub.pid)) {
         subBoards[id] = { pid: pub.pid, name: pub.name };
       }
-      cards[id] = { ...card, boardId: '' };
+      cards[id] = { ...allowCardBase(card), kind: 'board', boardId: '' };
       continue;
     }
-    cards[id] = card;
+    if (card.kind === 'note') {
+      cards[id] = allowNoteCard(card);
+      continue;
+    }
+    if (card.kind === 'todo') {
+      cards[id] = allowTodoCard(card);
+      continue;
+    }
+    if (card.kind === 'link') {
+      cards[id] = allowLinkCard(card);
+    }
   }
 
   const columns: Record<string, Column> = {};
   for (const [id, col] of Object.entries(board.columns)) {
-    const cardIds = dropped.size ? col.cardIds.filter((cid) => !dropped.has(cid)) : col.cardIds;
-    columns[id] = cardIds === col.cardIds ? col : { ...col, cardIds };
+    columns[id] = allowColumn(col, dropped);
   }
 
-  const order = dropped.size ? board.order.filter((id) => !dropped.has(id)) : board.order;
+  const order = dropped.size ? board.order.filter((id) => !dropped.has(id)) : [...board.order];
 
   return {
     version: PUBLIC_PAGE_VERSION,
@@ -129,7 +253,7 @@ export function readPublicPage(raw: string | null): PublicPagePayload | null {
       }
     }
   }
-  // Defense in depth: never let completed cards or raw boardIds through from untrusted data.
+  // Defense in depth: never let completed cards, raw boardIds, or ?join= links through from untrusted data.
   const clean = sanitizeBoardForPublic(board);
   return { version: PUBLIC_PAGE_VERSION, board: clean.board, subBoards };
 }

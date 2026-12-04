@@ -18,7 +18,11 @@ export interface PublicPageDoc {
 /** Owner operations for publishing, updating, and unpublishing boards. */
 export interface PublicPageBackend {
   watchMyPublished(onChange: (entries: PublishedEntry[]) => void, onError: (e: unknown) => void): () => void;
-  publish(boardId: string, pid: string, data: string): Promise<void>;
+  /**
+   * Publishes `boardId` under `pid` if no active index entry exists on the server; if another device
+   * already published `boardId`, returns that existing `pid` without creating an orphan page.
+   */
+  publish(boardId: string, pid: string, data: string): Promise<string>;
   updatePublished(pid: string, data: string): Promise<void>;
   unpublish(boardId: string, pid: string): Promise<void>;
 }
@@ -32,7 +36,7 @@ export interface PublicPageReader {
 export interface PublicPageServer {
   watchMyPublished(who: Person, onChange: (entries: PublishedEntry[]) => void, onError: (e: unknown) => void): () => void;
   watchPublic(pid: string, onChange: (doc: PublicPageDoc | null) => void, onError: (e: unknown) => void): () => void;
-  publish(who: Person, boardId: string, pid: string, data: string): Promise<void>;
+  publish(who: Person, boardId: string, pid: string, data: string): Promise<string>;
   updatePublished(who: Person, pid: string, data: string): Promise<void>;
   unpublish(who: Person, boardId: string, pid: string): Promise<void>;
 }
@@ -55,14 +59,18 @@ export function publicServerBackend(server: PublicPageServer, me: Person): Publi
  * - Signed-out readers can only read an existing `published/{pid}` document (never missing/unpublished ones,
  *   never owner metadata, never other boards).
  * - Only the owner can publish, update, or unpublish.
+ * - Publishing an already-indexed board returns the existing `pid` (transaction semantics: never overwrites
+ *   the index with a different `pid` or creates an orphan page).
  * - Unpublishing immediately deletes the document, keeps a permanent tombstone for `pid` so nobody can
  *   reuse the old link, and notifies active readers with `permission-denied`.
+ * - `control.offline` simulates being offline (all writes fail until back online).
  */
 export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => setTimeout(fn, 0)) {
   const docs = new Map<string, { data: string; owner: string; boardId: string }>();
   const tombstones = new Set<string>();
   const byOwner = new Map<string, Map<string, string>>();
   const watchers = new Set<() => void>();
+  const control = { offline: false };
   const notify = () => deliver(() => watchers.forEach((w) => w()));
 
   const ownerMap = (uid: string) => {
@@ -120,18 +128,26 @@ export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => s
       };
     },
     async publish(who, boardId, pid, data) {
-      if (!who?.uid || !PUBLIC_ID_RE.test(pid) || docs.has(pid) || tombstones.has(pid) || data.length > 900000) throw new NotAllowed('Not allowed');
+      if (control.offline) throw new Error('offline');
+      if (!who?.uid || !PUBLIC_ID_RE.test(pid) || data.length > 900000) throw new NotAllowed('Not allowed');
+      // Same transaction semantics as database.ts: if boardId already has an active pid, reuse it.
+      const existing = byOwner.get(who.uid)?.get(boardId);
+      if (existing && docs.has(existing)) return existing;
+      if (docs.has(pid) || tombstones.has(pid)) throw new NotAllowed('Not allowed');
       docs.set(pid, { data, owner: who.uid, boardId });
       ownerMap(who.uid).set(boardId, pid);
       notify();
+      return pid;
     },
     async updatePublished(who, pid, data) {
+      if (control.offline) throw new Error('offline');
       const d = docs.get(pid);
       if (!d || d.owner !== who?.uid || data.length > 900000) throw new NotAllowed('Not allowed');
       d.data = data;
       notify();
     },
     async unpublish(who, boardId, pid) {
+      if (control.offline) throw new Error('offline');
       const d = docs.get(pid);
       if (!d || d.owner !== who?.uid) throw new NotAllowed('Not allowed');
       docs.delete(pid);
@@ -145,5 +161,5 @@ export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => s
     watchPublic: (pid, onChange, onError) => server.watchPublic(pid, onChange, onError),
   };
 
-  return { server, reader, docs, backendFor: (who: Person) => publicServerBackend(server, who) };
+  return { server, reader, docs, control, backendFor: (who: Person) => publicServerBackend(server, who) };
 }

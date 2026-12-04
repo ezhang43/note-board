@@ -140,6 +140,111 @@ describe('sanitizeBoardForPublic and serialization', () => {
     const parsed = readPublicPage(raw);
     expect(parsed?.subBoards).toEqual({ good: { pid: 'valid1234567890abcdef123', name: 'Good' } });
   });
+
+  it('copies only allowlisted card, item, and column fields (unknown fields are stripped)', () => {
+    const base = boardWithEverything();
+    const noteWithExtra = { ...base.cards['c-note'], secretExtra: 'do-not-leak', general: 2 };
+    const todoCard = base.cards['c-todo'] as TodoCard;
+    const todoWithExtra = {
+      ...todoCard,
+      privateFlag: true,
+      items: [{ ...todoCard.items[0], internalNote: 'hidden-item-field' }],
+    };
+    const boardWithCol: Board = {
+      ...base,
+      cards: {
+        ...base.cards,
+        'c-note': noteWithExtra as Board['cards'][string],
+        'c-todo': todoWithExtra as Board['cards'][string],
+      },
+      columns: {
+        col1: {
+          id: 'col1',
+          title: 'Col',
+          x: 0,
+          y: 0,
+          w: 280,
+          h: null,
+          color: null,
+          collapsed: false,
+          cardIds: [],
+          unknownColField: 'secret-col',
+        } as unknown as Board['columns'][string],
+      },
+      order: [...base.order, 'col1'],
+    };
+
+    const raw = serializePublicPage(boardWithCol);
+    expect(raw).not.toContain('do-not-leak');
+    expect(raw).not.toContain('secretExtra');
+    expect(raw).not.toContain('privateFlag');
+    expect(raw).not.toContain('hidden-item-field');
+    expect(raw).not.toContain('internalNote');
+    expect(raw).not.toContain('unknownColField');
+    expect(raw).not.toContain('secret-col');
+    expect(raw).not.toContain('"general"');
+  });
+
+  it('blanks ?join= share link URLs on link cards and marks them Private link, while keeping normal links', () => {
+    let b = renameBoard(createBoard(), 'Links');
+    b = addCard(
+      b,
+      {
+        id: 'l-secret',
+        kind: 'link',
+        title: 'Team edit invite',
+        url: 'https://ezhang43.github.io/note-board/?join=s123456789012.secretkey9876543210',
+        color: 'sky',
+        collapsed: false,
+        x: 0,
+        y: 0,
+        w: null,
+        h: null,
+      },
+      { type: 'loose', x: 0, y: 0 },
+    );
+    b = addCard(
+      b,
+      {
+        id: 'l-local',
+        kind: 'link',
+        title: 'Local invite',
+        url: 'http://localhost:5173/?join=s123456789012.localsecret12345678',
+        color: 'sky',
+        collapsed: false,
+        x: 0,
+        y: 120,
+        w: null,
+        h: null,
+      },
+      { type: 'loose', x: 0, y: 120 },
+    );
+    b = addCard(
+      b,
+      {
+        id: 'l-public',
+        kind: 'link',
+        title: 'Docs',
+        url: 'https://example.com/docs?page=2',
+        color: 'sky',
+        collapsed: false,
+        x: 0,
+        y: 240,
+        w: null,
+        h: null,
+      },
+      { type: 'loose', x: 0, y: 240 },
+    );
+
+    const payload = sanitizeBoardForPublic(b);
+    const raw = serializePublicPage(b);
+    expect(raw).not.toContain('secretkey9876543210');
+    expect(raw).not.toContain('localsecret12345678');
+    expect(raw).not.toContain('Team edit invite');
+    expect(payload.board.cards['l-secret']).toMatchObject({ kind: 'link', title: 'Private link', url: '' });
+    expect(payload.board.cards['l-local']).toMatchObject({ kind: 'link', title: 'Private link', url: '' });
+    expect(payload.board.cards['l-public']).toMatchObject({ kind: 'link', title: 'Docs', url: 'https://example.com/docs?page=2' });
+  });
 });
 
 describe('canPublishBoard', () => {

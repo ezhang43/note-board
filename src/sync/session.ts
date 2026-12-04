@@ -1,6 +1,6 @@
 import { appStore } from '../store/appStore';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
-import { startPublishing, type Publishing } from '../store/publicPage';
+import type { Publishing } from '../store/publicPage';
 import { startSync, type SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
 import { claimDevice, deleteAccountData, heldKey, OWNER_KEY } from '../store/account';
@@ -120,7 +120,7 @@ async function start(user: User, quiet = false) {
   }
   // Signed out, or someone else signed in, while it was on its way: that start is the one that counts.
   if (mine !== turn) return;
-  const { boardRemote, collabRemote, publicPageRemote, versionsRemote } = db;
+  const { boardRemote, collabRemote, publicPageRemote, startPublishing, versionsRemote } = db;
   // Boards another account left on this device are kept aside, never shown or uploaded (job #145).
   try {
     claimDevice(appStore, localStorage, user.uid, held);
@@ -155,6 +155,7 @@ async function start(user: User, quiet = false) {
       onReady: () => {
         // Version history starts once the online board is in, so its arrival isn't taken for an edit.
         versions = startVersions(appStore, versionsRemote(user.uid));
+        publishing?.boardsReady();
         update('ready');
         joinFromAddress(appStore, active);
       },
@@ -207,7 +208,7 @@ async function start(user: User, quiet = false) {
     onNotice: collab.setNotice,
   });
   sharing = active;
-  publishing = startPublishing(appStore, publicPageRemote(user));
+  publishing = startPublishing(appStore, publicPageRemote(user), { waitForBoards: true });
   collab.set(active, backend.me);
   collab.setPublishing(publishing);
   setTimeout(startOwnBoards, SHARED_WAIT_MS);
@@ -263,7 +264,10 @@ flushWhenHidden(document, window, () => {
 for (const event of ['online', 'offline'] as const) {
   window.addEventListener(event, () => {
     online = navigator.onLine;
-    if (online) sharing?.retry();
+    if (online) {
+      sharing?.retry();
+      publishing?.retry();
+    }
     listeners.forEach((l) => l());
   });
 }

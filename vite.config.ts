@@ -17,8 +17,9 @@ export default defineConfig(({ command, isPreview, mode }) => ({
     goatcounter(),
     // The Content Security Policy on every page (job 11); runs last, so it sees GoatCounter's loader.
     csp(),
-    // Public read-only pages (/p/) always carry an X-Robots-Tag: noindex, nofollow response header
-    // in addition to the page's <meta name="robots" content="noindex, nofollow"> tag (job 378).
+    // Public read-only pages (/p/) get an X-Robots-Tag: noindex, nofollow response header on the
+    // Vite dev and preview servers. GitHub Pages cannot send custom HTTP headers, so production
+    // relies on the page's static <meta name="robots" content="noindex, nofollow"> tag (job 378).
     {
       name: 'public-page-noindex',
       configureServer(server) {

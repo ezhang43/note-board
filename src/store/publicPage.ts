@@ -25,22 +25,41 @@ export {
 // Publishing a board as a public read-only page (job 378, H10).
 // Each published board has its own Firestore document `published/{pid}` holding a sanitized single-board
 // snapshot, plus owner-only metadata (`published/{pid}/private/meta`) and index (`boards/{uid}/published/{boardId}`).
+//
+// simple: live updates to a published board are pushed only from the owner's devices (Firestore rules allow
+// only the owner to update `published/{pid}`). On a board that is both shared and published, another editor's
+// change appears on the public page only while the owner has the app open (and receives that edit). Upgrade
+// with a server-side trigger if live collaborator-to-public propagation while the owner is away is needed.
+
+export interface PublishingOptions {
+  /** Wait until `boardsReady()` is called before sweeping deleted boards (prevents unpublishing on a fresh sign-in before online boards arrive). */
+  waitForBoards?: boolean;
+}
 
 /**
  * Manages the signed-in owner's published boards:
- * - Mirrors `boards/{uid}/published` into `store.setPublished`.
+ * - Mirrors `boards/{uid}/published` into `store.setPublished` (with `publishedKnown` once loaded).
  * - Watches board edits and pushes sanitized updates live after `SYNC_DELAY`.
+ * - Sweeps and unpublishes any published board that no longer exists in `ws.boards` (deleted to Trash,
+ *   removed via `shareDeleted`, or deleted before the published list arrived), once shares, own boards,
+ *   and the published list are all known.
  * - Keeps parent boards' `subBoards` links in sync when sub-boards are published, renamed, or unpublished.
  */
-export function startPublishing(store: Store, backend: PublicPageBackend) {
+export function startPublishing(store: Store, backend: PublicPageBackend, opts: PublishingOptions = {}) {
   const published = new Map<string, string>(); // boardId → pid
   const lastSent = new Map<string, string>(); // pid → last serialized payload
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const unpublishing = new Set<string>(); // boardIds whose unpublish is currently in flight
+  let known = false;
+  let boardsLoaded = !opts.waitForBoards;
   let stopped = false;
 
   function syncUi() {
     const next = Object.fromEntries([...published.entries()].sort(([a], [b]) => a.localeCompare(b)));
-    if (!deepEqual(next, store.getState().ui.published)) store.setPublished(next);
+    const ui = store.getState().ui;
+    if (!deepEqual(next, ui.published) || known !== ui.publishedKnown) {
+      store.setPublished(next, known);
+    }
   }
 
   /** Map of boardId → { pid, name } for every currently-published board of this owner. */
@@ -103,9 +122,49 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
     }
   }
 
+  async function runUnpublish(boardId: string, pid: string): Promise<void> {
+    if (unpublishing.has(boardId)) return;
+    unpublishing.add(boardId);
+    clearTimer(boardId);
+    try {
+      await backend.unpublish(boardId, pid);
+      if (stopped) return;
+      if (published.get(boardId) === pid) {
+        published.delete(boardId);
+        lastSent.delete(pid);
+        syncUi();
+      }
+      refreshParentsOf(boardId);
+    } finally {
+      unpublishing.delete(boardId);
+    }
+  }
+
+  /**
+   * Unpublishes any board in `published` that is no longer in `ws.boards` (deleted to Trash,
+   * deleted remotely via `shareDeleted`, or deleted before the published list loaded).
+   * Only runs once the published list, shared boards, and own boards have all loaded so a fresh
+   * sign-in never mistakenly unpublishes boards that haven't arrived yet.
+   */
+  function sweepDeleted() {
+    if (stopped || !known || !boardsLoaded || !store.getState().ui.sharesKnown) return;
+    const ws = store.workspace();
+    for (const [boardId, pid] of [...published.entries()]) {
+      if (!ws.boards[boardId] && !unpublishing.has(boardId)) {
+        void runUnpublish(boardId, pid).catch(() => {
+          // Offline or transient failure: remains in `published` and retries on `retry()` or next snapshot.
+        });
+      }
+    }
+  }
+
+  // Mark publishedKnown=false immediately while waiting for the first snapshot.
+  syncUi();
+
   const stopWatch = backend.watchMyPublished(
     (entries) => {
       if (stopped) return;
+      const changed: string[] = [];
       const nextIds = new Set(entries.map((e) => e.boardId));
       for (const bid of [...published.keys()]) {
         if (!nextIds.has(bid)) {
@@ -113,26 +172,43 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
           published.delete(bid);
           lastSent.delete(oldPid);
           clearTimer(bid);
+          changed.push(bid);
         }
       }
       for (const { boardId, pid } of entries) {
         if (!isPublicId(pid)) continue;
+        if (published.get(boardId) !== pid) changed.push(boardId);
         published.set(boardId, pid);
       }
+      known = true;
       syncUi();
+      sweepDeleted();
+      for (const bid of changed) refreshParentsOf(bid);
     },
     () => {
-      // Couldn't read published list (offline or rules not deployed yet): keep working quietly.
+      // Couldn't read published list (offline or rules not deployed yet): mark known so UI doesn't stay stuck.
+      known = true;
+      syncUi();
     },
   );
 
   let lastWs: Workspace | null = null;
+  let lastSharesKnown = store.getState().ui.sharesKnown;
   const unsubscribe = store.subscribe(() => {
-    if (stopped || !published.size) return;
+    if (stopped) return;
+    const sharesKnown = store.getState().ui.sharesKnown;
+    if (sharesKnown && !lastSharesKnown) {
+      lastSharesKnown = true;
+      sweepDeleted();
+    } else {
+      lastSharesKnown = sharesKnown;
+    }
+    if (!published.size) return;
     const ws = store.workspace();
     if (ws === lastWs) return;
     const prev = lastWs;
     lastWs = ws;
+    sweepDeleted();
     for (const [boardId, pid] of published) {
       const board = ws.boards[boardId];
       if (!board) continue;
@@ -153,7 +229,18 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
       const pid = published.get(boardId);
       return pid ? publicPageLink(pageBase, pid) : null;
     },
+    /** Signals that the owner's online boards have finished loading, enabling deleted-board sweeps. */
+    boardsReady() {
+      boardsLoaded = true;
+      sweepDeleted();
+    },
+    /** Retries any pending deleted-board unpublishes or unsent updates once back online. */
+    retry() {
+      sweepDeleted();
+      for (const boardId of published.keys()) pushNow(boardId);
+    },
     async publish(boardId: string): Promise<string> {
+      if (!known) throw new Error('Published pages are still loading. Try again in a moment.');
       const existing = published.get(boardId);
       if (existing) return existing;
       if (!canPublishBoard(store.getState().ui.shares, boardId)) {
@@ -163,14 +250,15 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
       if (!ws.boards[boardId]) throw new Error('Board not found');
       const pid = randomKey(24);
       const data = buildPayload(ws, boardId)!;
-      await backend.publish(boardId, pid, data);
-      if (stopped) return pid;
-      published.set(boardId, pid);
-      lastSent.set(pid, data);
+      // Transaction on the backend: returns the existing server pid if another device already published boardId.
+      const actualPid = await backend.publish(boardId, pid, data);
+      if (stopped) return actualPid;
+      published.set(boardId, actualPid);
+      if (actualPid === pid) lastSent.set(actualPid, data);
       lastWs = store.workspace();
       syncUi();
       refreshParentsOf(boardId);
-      return pid;
+      return actualPid;
     },
     async unpublish(boardId: string): Promise<void> {
       const pid = published.get(boardId);
@@ -178,13 +266,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
       if (!canPublishBoard(store.getState().ui.shares, boardId)) {
         throw new Error('Only the board’s owner can unpublish it.');
       }
-      clearTimer(boardId);
-      await backend.unpublish(boardId, pid);
-      if (stopped) return;
-      published.delete(boardId);
-      lastSent.delete(pid);
-      syncUi();
-      refreshParentsOf(boardId);
+      await runUnpublish(boardId, pid);
     },
     flush() {
       for (const boardId of [...timers.keys()]) pushNow(boardId);
@@ -196,6 +278,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend) {
       for (const boardId of [...timers.keys()]) clearTimer(boardId);
       published.clear();
       lastSent.clear();
+      known = false;
       syncUi();
     },
   };

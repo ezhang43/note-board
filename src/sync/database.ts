@@ -35,6 +35,7 @@ import type { Comment } from '../model/comments';
 import { isPublicId } from '../model/publicPage';
 import type { AccountBackend } from '../store/account';
 import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBackend, type Links, type NewKeys, type Role, type ShareDoc } from '../store/collab';
+export { startPublishing } from '../store/publicPage';
 import type { PublicPageBackend } from '../store/publicPage';
 import { ONLINE_LIMIT, type Remote } from '../store/sync';
 import type { VersionStore } from '../store/versions';
@@ -92,33 +93,39 @@ export function accountRemote(user: User, shares: CollabBackend, client: string)
       });
     },
     async deleteOwnData() {
-      const subs = await Promise.all(['versions', 'versionData', 'shared', 'published', 'publishedTombstones'].map((name) => getDocsFromServer(collection(own, name))));
-      const pubDocs = subs[3].docs;
-      const tombDocs = subs[4].docs;
-      const refs = subs.flatMap((s) => s.docs.map((d) => d.ref));
-      // During account deletion (boards/{uid} has `deleting`), delete every active published page AND
-      // every private/meta tombstone so no metadata outlives the account.
-      for (const d of pubDocs) {
+      const [versions, versionData, shared, pubSnap, tombSnap] = await Promise.all(
+        ['versions', 'versionData', 'shared', 'published', 'publishedTombstones'].map((name) => getDocsFromServer(collection(own, name))),
+      );
+      // During account deletion (boards/{uid} has `deleting`), unpublish every active public page and
+      // replace every private/meta (active or already tombstoned) with an ownerless `{ unpublished: true }`
+      // tombstone so no user data stays and old links remain permanently unclaimable.
+      // Each index doc is deleted ONLY in the same atomic batch as its page/meta, and errors (including
+      // permission-denied) propagate so a retry can still find and finish any page that failed.
+      for (const d of pubSnap.docs) {
         const pid = d.data().pid;
-        if (typeof pid !== 'string' || !isPublicId(pid)) continue;
+        if (typeof pid !== 'string' || !isPublicId(pid)) {
+          await deleteDoc(d.ref);
+          continue;
+        }
         const batch = writeBatch(db);
         batch.delete(doc(db, 'published', pid));
-        batch.delete(doc(db, 'published', pid, 'private', 'meta'));
+        batch.set(doc(db, 'published', pid, 'private', 'meta'), { unpublished: true });
         batch.delete(d.ref);
-        await batch.commit().catch((e: { code?: string }) => {
-          if (e?.code !== 'permission-denied') throw e;
-        });
+        await batch.commit();
       }
-      for (const d of tombDocs) {
+      for (const d of tombSnap.docs) {
         const pid = d.id;
-        if (!isPublicId(pid)) continue;
+        if (!isPublicId(pid)) {
+          await deleteDoc(d.ref);
+          continue;
+        }
         const batch = writeBatch(db);
-        batch.delete(doc(db, 'published', pid, 'private', 'meta'));
+        batch.set(doc(db, 'published', pid, 'private', 'meta'), { unpublished: true });
         batch.delete(d.ref);
-        await batch.commit().catch((e: { code?: string }) => {
-          if (e?.code !== 'permission-denied') throw e;
-        });
+        await batch.commit();
       }
+      // Only versions, versionData, and shared belong in the bulk delete (published indexes are already removed above).
+      const refs = [versions, versionData, shared].flatMap((s) => s.docs.map((d) => d.ref));
       // A batch takes at most 500 writes.
       for (let i = 0; i < refs.length; i += 400) {
         const batch = writeBatch(db);
@@ -664,9 +671,9 @@ export function collabRemote(user: User): CollabBackend {
  * Public read-only pages (job 378, H10):
  * - `published/{pid}` holds ONLY `{ data, updatedAt }` (sanitized single-board JSON, no owner UID).
  * - `published/{pid}/private/meta` holds `{ owner, boardId }` (owner-only; tombstoned with `{ unpublished: true }`
- *   on unpublish so nobody can ever reuse an old link; deleted only on account deletion).
+ *   on unpublish so nobody can ever reuse an old link; anonymized to ownerless `{ unpublished: true }` on account deletion).
  * - `boards/{uid}/published/{boardId}` indexes active published boards `{ pid, publishedAt }`.
- * - `boards/{uid}/publishedTombstones/{pid}` records tombstoned ids so account deletion cleans up every `private/meta`.
+ * - `boards/{uid}/publishedTombstones/{pid}` records tombstoned ids so account deletion anonymizes every `private/meta`.
  */
 export function publicPageRemote(user: User): PublicPageBackend {
   const pubRef = (pid: string) => doc(db, 'published', pid);
@@ -687,12 +694,18 @@ export function publicPageRemote(user: User): PublicPageBackend {
         onError,
       );
     },
-    async publish(boardId, pid, data) {
-      const batch = writeBatch(db);
-      batch.set(pubRef(pid), { data, updatedAt: serverTimestamp() });
-      batch.set(metaRef(pid), { owner: user.uid, boardId });
-      batch.set(indexRef(boardId), { pid, publishedAt: serverTimestamp() });
-      await batch.commit();
+    publish(boardId, pid, data) {
+      // Transaction reads the server's index first so a second device (or stale snapshot) can never
+      // overwrite boards/{uid}/published/{boardId} and leave an orphaned live page behind.
+      return runTransaction(db, async (tx) => {
+        const existing = await tx.get(indexRef(boardId));
+        const currentPid = existing.exists() ? existing.data().pid : null;
+        if (typeof currentPid === 'string' && isPublicId(currentPid)) return currentPid;
+        tx.set(pubRef(pid), { data, updatedAt: serverTimestamp() });
+        tx.set(metaRef(pid), { owner: user.uid, boardId });
+        tx.set(indexRef(boardId), { pid, publishedAt: serverTimestamp() });
+        return pid;
+      });
     },
     async updatePublished(pid, data) {
       await updateDoc(pubRef(pid), { data, updatedAt: serverTimestamp() });

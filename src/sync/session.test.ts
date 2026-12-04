@@ -32,6 +32,7 @@ m.appStore.closeSidePanel = (panel) => {
 };
 
 vi.mock('./firebase', () => ({
+  app: {},
   watchUser: (fn: typeof m.onUser) => {
     m.onUser = fn;
   },
@@ -45,9 +46,6 @@ vi.mock('../store/sharing', () => ({
   boardsInKeptShares: () => [],
   ownBoardsGuard: () => ({ remote: {}, isShared: () => false, known: vi.fn() }),
   startSharing: m.startSharing,
-}));
-vi.mock('../store/publicPage', () => ({
-  startPublishing: vi.fn(() => ({ stop: vi.fn(), flush: vi.fn(), pidOf: () => null, link: () => null, publish: vi.fn(), unpublish: vi.fn() })),
 }));
 vi.mock('../store/sync', () => ({ startSync: m.startSync }));
 vi.mock('../store/versions', () => ({ activeVersionStore: () => null, startVersions: vi.fn() }));
@@ -74,7 +72,16 @@ async function openPage() {
     m.requested = true;
     await gate;
     if (m.fail) throw new Error('Failed to fetch dynamically imported module');
-    return { collabRemote: m.collabRemote, publicPageRemote: vi.fn(() => ({})), boardRemote: vi.fn(() => ({})), versionsRemote: vi.fn(() => ({})), accountRemote: m.accountRemote, clearOfflineCopy: vi.fn(), sendFeedback: vi.fn() };
+    return {
+      collabRemote: m.collabRemote,
+      publicPageRemote: vi.fn(() => ({})),
+      startPublishing: vi.fn(() => ({ stop: vi.fn(), flush: vi.fn(), boardsReady: vi.fn(), retry: vi.fn(), pidOf: () => null, link: () => null, publish: vi.fn(), unpublish: vi.fn() })),
+      boardRemote: vi.fn(() => ({})),
+      versionsRemote: vi.fn(() => ({})),
+      accountRemote: m.accountRemote,
+      clearOfflineCopy: vi.fn(),
+      sendFeedback: vi.fn(),
+    };
   });
   const { session } = await import('./session');
   return session;

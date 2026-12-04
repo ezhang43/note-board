@@ -225,6 +225,8 @@ export interface Ui {
   sharesKnown: boolean;
   /** Published public pages owned by this person (job 378): maps boardId → public page id (`pid`). */
   published: Record<string, string>;
+  /** Whether the initial published-pages list has loaded (Publish stays disabled until true). */
+  publishedKnown: boolean;
   /** True on the dedicated signed-out public read-only page (`p/index.html`): locks the entire store. */
   publicView: boolean;
   /** On a public page, maps board-card id → published sub-board link & name (omitted for private sub-boards). */
@@ -308,6 +310,7 @@ export const emptyUi: Ui = {
   shares: [],
   sharesKnown: true,
   published: {},
+  publishedKnown: true,
   publicView: false,
   publicSubBoards: {},
 };

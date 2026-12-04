@@ -188,6 +188,145 @@ describe('publishing and unpublishing boards', () => {
     stop();
     pub.stop();
   });
+
+  it('waits until the published list has loaded before allowing publish, and a second device reuses the existing pid instead of creating an orphan page', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const store1 = makeStore();
+    const boardId = store1.newBoard();
+    store1.renameBoard('Shared Home');
+
+    // Simulate a backend whose initial watchMyPublished snapshot has not arrived yet.
+    let deliverSnapshot: ((entries: { boardId: string; pid: string }[]) => void) | null = null;
+    const rawBackend = server.backendFor(alice);
+    const delayedBackend = {
+      ...rawBackend,
+      watchMyPublished(onChange: (entries: { boardId: string; pid: string }[]) => void) {
+        deliverSnapshot = onChange;
+        return () => {};
+      },
+    };
+    const pub1 = startPublishing(store1, delayedBackend);
+    expect(store1.getState().ui.publishedKnown).toBe(false);
+    await expect(pub1.publish(boardId)).rejects.toThrow();
+
+    // Once the first snapshot arrives, publish works.
+    deliverSnapshot!([]);
+    expect(store1.getState().ui.publishedKnown).toBe(true);
+    const pid1 = await pub1.publish(boardId);
+    expect(server.docs.size).toBe(1);
+
+    // Second device with a stale snapshot tries to publish the same boardId: must reuse pid1 and not create a second doc.
+    const store2 = makeStore();
+    store2.replaceWorkspace(store1.workspace());
+    const staleBackend = {
+      ...rawBackend,
+      watchMyPublished(onChange: (entries: { boardId: string; pid: string }[]) => void) {
+        onChange([]); // stale empty snapshot
+        return () => {};
+      },
+    };
+    const pub2 = startPublishing(store2, staleBackend);
+    const pid2 = await pub2.publish(boardId);
+    expect(pid2).toBe(pid1);
+    expect(server.docs.size).toBe(1);
+
+    pub1.stop();
+    pub2.stop();
+  });
+
+  it('automatically unpublishes a board deleted directly from the store (Trash) or via remote shareDeleted, and restoring from Trash does not republish it', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const store = makeStore();
+    const b1 = store.newBoard();
+    store.renameBoard('Direct Delete');
+    const b2 = store.newBoard();
+    store.renameBoard('Remote Share Delete');
+    const pub = startPublishing(store, server.backendFor(alice));
+
+    const pid1 = await pub.publish(b1);
+    const pid2 = await pub.publish(b2);
+
+    // 1. Delete b1 directly through store.deleteBoard (moves to Trash), bypassing deleteBoardSafely.
+    store.deleteBoard(b1);
+    await vi.runAllTimersAsync();
+    expect(store.getState().ui.published[b1]).toBeUndefined();
+    const err1: string[] = [];
+    const stop1 = server.reader.watchPublic(pid1, () => {}, (e) => err1.push((e as { code?: string })?.code ?? ''));
+    expect(err1).toContain('permission-denied');
+    stop1();
+
+    // Restoring b1 from Trash must NOT republish it.
+    store.restoreTrashedBoard(b1);
+    await vi.runAllTimersAsync();
+    expect(store.getState().ui.published[b1]).toBeUndefined();
+
+    // 2. Remote shareDeleted removes b2 from ws.boards -> sweep unpublishes pid2.
+    store.shareDeleted(b2);
+    await vi.runAllTimersAsync();
+    expect(store.getState().ui.published[b2]).toBeUndefined();
+    const err2: string[] = [];
+    const stop2 = server.reader.watchPublic(pid2, () => {}, (e) => err2.push((e as { code?: string })?.code ?? ''));
+    expect(err2).toContain('permission-denied');
+    stop2();
+
+    pub.stop();
+  });
+
+  it('sweeps a board deleted before the published list arrived, without sweeping before own boards are ready', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const store = makeStore();
+    const b1 = store.newBoard();
+    const b2 = store.newBoard();
+    // Seed both boards as published on the server before this device loads its published list.
+    const pid1 = 'pub1111111111111111111111';
+    const pid2 = 'pub2222222222222222222222';
+    await server.backendFor(alice).publish(b1, pid1, '{}');
+    await server.backendFor(alice).publish(b2, pid2, '{}');
+    // Delete b1 locally before the published list arrives; keep b2.
+    store.deleteBoard(b1);
+
+    // Start with waitForBoards: true (simulating sign-in before Firestore own boards arrive).
+    const pub = startPublishing(store, server.backendFor(alice), { waitForBoards: true });
+    await vi.runAllTimersAsync();
+    // Neither should be unpublished before boardsReady() is signalled.
+    expect(server.docs.has(pid1)).toBe(true);
+    expect(server.docs.has(pid2)).toBe(true);
+
+    // Once own boards are ready, b1 (missing from ws.boards) is swept and unpublished; b2 stays published!
+    pub.boardsReady();
+    await vi.runAllTimersAsync();
+    expect(server.docs.has(pid1)).toBe(false);
+    expect(server.docs.has(pid2)).toBe(true);
+
+    pub.stop();
+  });
+
+  it('deleting a published board while offline does not hang, and unpublishes once back online', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const store = makeStore();
+    const boardId = store.newBoard();
+    store.renameBoard('Offline Delete');
+    const pub = startPublishing(store, server.backendFor(alice));
+    const pid = await pub.publish(boardId);
+
+    // Go offline: deleteBoardSafely must resolve immediately and move the board to Trash.
+    server.control.offline = true;
+    const deleted = await deleteBoardSafely(store, null, boardId, null, Date.now, pub);
+    expect(deleted).toBe(true);
+    expect(store.workspace().boards[boardId]).toBeUndefined();
+    expect(store.workspace().trash?.[boardId]).toBeDefined();
+    // Still live on server while offline.
+    expect(server.docs.has(pid)).toBe(true);
+
+    // Back online: retry() sweeps the deleted board and unpublishes it.
+    server.control.offline = false;
+    pub.retry();
+    await vi.runAllTimersAsync();
+    expect(server.docs.has(pid)).toBe(false);
+    expect(store.getState().ui.published[boardId]).toBeUndefined();
+
+    pub.stop();
+  });
 });
 
 describe('public view store lock', () => {

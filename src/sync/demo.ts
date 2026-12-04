@@ -1,5 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { serverBackend, type CollabServer, type Person } from '../store/collab';
+import type { PublicPageBackend, PublicPageReader } from '../store/publicPage';
 
 // Demo people for trying editing together locally (`npm run dev`, then ?demo-user=Alice in one
 // window and ?demo-user=Bob in another). Each demo person keeps their own boards on this device,
@@ -28,11 +29,11 @@ class CallError extends Error {
   }
 }
 
-/** Talks to the pretend server in the dev server. */
-function demoBackend(person: Person) {
+/** Talks to the pretend server in the dev server (shares + published lists share one SSE stream to stay under Chrome's 6-connection cap). */
+function demoBackends(person: Person): { collab: ReturnType<typeof serverBackend>; pub: PublicPageBackend } {
   const base = `${import.meta.env.BASE_URL}__collab`;
-  async function call(method: string, ...args: unknown[]) {
-    const res = await fetch(`${base}/call`, { method: 'POST', body: JSON.stringify({ who: person, method, args }) });
+  async function call(endpoint: string, method: string, ...args: unknown[]) {
+    const res = await fetch(`${base}/${endpoint}`, { method: 'POST', body: JSON.stringify({ who: person, method, args }) });
     const body = (await res.json()) as { ok?: unknown; error?: { code: string; message: string } };
     if (body.error) throw new CallError(body.error.code, body.error.message);
     return body.ok;
@@ -48,72 +49,106 @@ function demoBackend(person: Person) {
     return () => events.close();
   }
   /**
-   * A shared board's people and comments come down one stream (job 161, PR 4): a browser opens at
-   * most six connections to the dev server at once, and with a stream each, two shared boards used
-   * them all, so saves waited.
+   * Multiplexes two feeds onto one SSE stream so a browser's 6-connection-per-origin cap isn't
+   * exhausted when two shared boards are open at once (job 161 PR 4, job 378).
    */
-  type Part = 'people' | 'comments';
-  interface Stream {
-    last: Partial<Record<Part, never>>;
-    fns: Set<{ part: Part; onChange: (v: never) => void; onError: (e: unknown) => void }>;
-    stop: () => void;
-  }
-  const both = new Map<string, Stream>();
-  function watchBoth(id: string, part: Part, onChange: (v: never) => void, onError: (e: unknown) => void) {
-    let s = both.get(id);
-    if (!s) {
-      const made: Stream = { last: {}, fns: new Set(), stop: () => {} };
-      made.stop = watch(
-        'people',
-        id,
-        (msg: { part: Part; value: never }) => {
-          made.last[msg.part] = msg.value;
-          made.fns.forEach((f) => f.part === msg.part && f.onChange(msg.value));
-        },
-        (e) => made.fns.forEach((f) => f.onError(e)),
-      );
-      both.set(id, made);
-      s = made;
+  function createMux<P extends string>(what: string) {
+    interface Stream {
+      last: Partial<Record<P, never>>;
+      fns: Set<{ part: P; onChange: (v: never) => void; onError: (e: unknown) => void }>;
+      stop: () => void;
     }
-    const me = { part, onChange, onError };
-    s.fns.add(me);
-    if (s.last[part] !== undefined) onChange(s.last[part]!);
-    const held = s;
-    return () => {
-      held.fns.delete(me);
-      if (held.fns.size) return;
-      held.stop();
-      both.delete(id);
+    const streams = new Map<string, Stream>();
+    return (id: string, part: P, onChange: (v: never) => void, onError: (e: unknown) => void) => {
+      let s = streams.get(id);
+      if (!s) {
+        const made: Stream = { last: {}, fns: new Set(), stop: () => {} };
+        made.stop = watch(
+          what,
+          id,
+          (msg: { part: P; value: never }) => {
+            made.last[msg.part] = msg.value;
+            made.fns.forEach((f) => f.part === msg.part && f.onChange(msg.value));
+          },
+          (e) => made.fns.forEach((f) => f.onError(e)),
+        );
+        streams.set(id, made);
+        s = made;
+      }
+      const me = { part, onChange, onError };
+      s.fns.add(me);
+      if (s.last[part] !== undefined) onChange(s.last[part]!);
+      const held = s;
+      return () => {
+        held.fns.delete(me);
+        if (held.fns.size) return;
+        held.stop();
+        streams.delete(id);
+      };
     };
   }
+  const watchBoth = createMux<'people' | 'comments'>('people');
+  const watchMine = createMux<'shares' | 'published'>('shares');
   const server: CollabServer = {
-    watchMyShares: (_who, onChange, onError) => watch('shares', '', onChange, onError),
+    watchMyShares: (_who, onChange, onError) => watchMine('', 'shares', onChange, onError),
     watchShare: (_who, id, onChange, onError) => watch('share', id, onChange, onError),
     watchPeople: (_who, id, onChange, onError) => watchBoth(id, 'people', onChange, onError),
-    read: (_who, id) => call('read', id) as Promise<{ data: string; rev: number }>,
-    write: (_who, id, data, client, rev) => call('write', id, data, client, rev) as Promise<boolean>,
-    createShare: async (_who, ...args) => void (await call('createShare', ...args)),
-    join: async (_who, ...args) => (await call('join', ...args)) === true,
-    leave: async (_who, ...args) => void (await call('leave', ...args)),
-    removePerson: async (_who, ...args) => void (await call('removePerson', ...args)),
-    makeLink: async (_who, ...args) => void (await call('makeLink', ...args)),
-    linksOff: async (_who, ...args) => void (await call('linksOff', ...args)),
-    setRole: async (_who, ...args) => void (await call('setRole', ...args)),
-    deleteShare: async (_who, ...args) => void (await call('deleteShare', ...args)),
+    read: (_who, id) => call('call', 'read', id) as Promise<{ data: string; rev: number }>,
+    write: (_who, id, data, client, rev) => call('call', 'write', id, data, client, rev) as Promise<boolean>,
+    createShare: async (_who, ...args) => void (await call('call', 'createShare', ...args)),
+    join: async (_who, ...args) => (await call('call', 'join', ...args)) === true,
+    leave: async (_who, ...args) => void (await call('call', 'leave', ...args)),
+    removePerson: async (_who, ...args) => void (await call('call', 'removePerson', ...args)),
+    makeLink: async (_who, ...args) => void (await call('call', 'makeLink', ...args)),
+    linksOff: async (_who, ...args) => void (await call('call', 'linksOff', ...args)),
+    setRole: async (_who, ...args) => void (await call('call', 'setRole', ...args)),
+    deleteShare: async (_who, ...args) => void (await call('call', 'deleteShare', ...args)),
     watchComments: (_who, id, onChange, onError) => watchBoth(id, 'comments', onChange, onError),
-    addComment: async (_who, ...args) => void (await call('addComment', ...args)),
-    resolveComment: async (_who, ...args) => void (await call('resolveComment', ...args)),
-    deleteComment: async (_who, ...args) => void (await call('deleteComment', ...args)),
-    deleteMyComments: async (_who, ...args) => void (await call('deleteMyComments', ...args)),
+    addComment: async (_who, ...args) => void (await call('call', 'addComment', ...args)),
+    resolveComment: async (_who, ...args) => void (await call('call', 'resolveComment', ...args)),
+    deleteComment: async (_who, ...args) => void (await call('call', 'deleteComment', ...args)),
+    deleteMyComments: async (_who, ...args) => void (await call('call', 'deleteMyComments', ...args)),
   };
-  return serverBackend(server, person);
+  const pub: PublicPageBackend = {
+    watchMyPublished: (onChange, onError) => watchMine('', 'published', onChange as (v: never) => void, onError),
+    publish: async (boardId, pid, data) => String(await call('public-call', 'publish', boardId, pid, data)),
+    updatePublished: async (pid, data) => void (await call('public-call', 'updatePublished', pid, data)),
+    unpublish: async (boardId, pid) => void (await call('public-call', 'unpublish', boardId, pid)),
+  };
+  return { collab: serverBackend(server, person), pub };
+}
+
+/** Signed-out reader talking to the pretend public-page server in `npm run dev`. */
+export function devPublicReader(): PublicPageReader {
+  // Always relative to the app root (`/` in dev, `/note-board/` in build/preview), even from `/p/`.
+  const base = `${import.meta.env.BASE_URL}__collab`;
+  return {
+    watchPublic(pid, onChange, onError) {
+      const q = new URLSearchParams({ pid });
+      const events = new EventSource(`${base}/public-read?${q}`);
+      events.onmessage = (e) => {
+        const msg = JSON.parse(e.data) as { value?: { data: string } | null; error?: { code: string } };
+        if (msg.error) {
+          events.close();
+          onError(new CallError(msg.error.code, 'refused'));
+        } else {
+          onChange(msg.value ?? null);
+        }
+      };
+      events.onerror = () => {
+        // EventSource retries on transient drop; if closed, nothing more.
+      };
+      return () => events.close();
+    },
+  };
 }
 
 /** Starts editing together for a demo person (local runs only). */
 export async function startDemo(person: Person) {
-  const [{ appStore }, { startSharing }, { collab, joinFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
+  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
     import('../store/appStore'),
     import('../store/sharing'),
+    import('../store/publicPage'),
     import('./collabSession'),
     import('./pageHide'),
     import('../store/versions'),
@@ -126,7 +161,7 @@ export async function startDemo(person: Person) {
     const res = await fetch(`${import.meta.env.BASE_URL}__collab/feedback`, { method: 'POST', body: JSON.stringify({ text, uid: person.uid }) });
     if (!res.ok) throw new Error('Not sent');
   });
-  const backend = demoBackend(person);
+  const { collab: backend, pub: pubBackend } = demoBackends(person);
   const start = () => {
     const next = startSharing(appStore, backend, {
       client: crypto.randomUUID(),
@@ -135,23 +170,45 @@ export async function startDemo(person: Person) {
       onReady: () => joinFromAddress(appStore, next),
       versions: activeVersionStore,
     });
+    const nextPub = startPublishing(appStore, pubBackend);
     collab.set(next, person);
-    return next;
+    collab.setPublishing(nextPub);
+    return { sharing: next, publishing: nextPub };
   };
-  let sharing = start();
-  flushWhenHidden(document, window, () => sharing.flush());
-  window.addEventListener('online', () => sharing.retry());
+  let active = start();
+  flushWhenHidden(document, window, () => {
+    active.sharing.flush();
+    active.publishing.flush();
+  });
+  window.addEventListener('online', () => {
+    active.sharing.retry();
+    active.publishing.retry();
+  });
   // Delete account, as on the published site (job #63): a demo person's own boards are only on
-  // this device, so online there are just their shares.
+  // this device, so online there are just their shares and published pages.
   account.setRemover(async () => {
     const shares = appStore.getState().ui.shares.map((s) => ({ id: s.id, owner: s.ownerUid }));
-    sharing.flush();
-    sharing.stop();
+    const pubEntries = Object.entries(appStore.getState().ui.published);
+    active.sharing.flush();
+    active.publishing.flush();
+    active.sharing.stop();
+    active.publishing.stop();
     let done: { shareIds: string[] };
     try {
-      done = await deleteAccountData(person.uid, { myShares: async () => shares, deleteShare: backend.deleteShare, leave: async (id) => (await backend.deleteMyComments(id), await backend.leave(id)), markDeleting: async () => {}, unmarkDeleting: () => {}, deleteOwnData: async () => {}, markDeleted: async () => {}, deleteUser: async () => {} });
+      done = await deleteAccountData(person.uid, {
+        myShares: async () => shares,
+        deleteShare: backend.deleteShare,
+        leave: async (id) => (await backend.deleteMyComments(id), await backend.leave(id)),
+        markDeleting: async () => {},
+        unmarkDeleting: () => {},
+        deleteOwnData: async () => {
+          for (const [boardId, pid] of pubEntries) await pubBackend.unpublish(boardId, pid).catch(() => {});
+        },
+        markDeleted: async () => {},
+        deleteUser: async () => {},
+      });
     } catch (e) {
-      sharing = start();
+      active = start();
       throw e;
     }
     finishDeletion(appStore, localStorage, person.uid, done.shareIds, `${person.uid}:`);

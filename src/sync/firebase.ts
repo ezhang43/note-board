@@ -3,21 +3,12 @@ import { getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopu
 import { dropAccess, keepAccess, readAccess } from '../model/calendar';
 import { dropAiKeyUnlessFor } from '../model/aiKey';
 import { dropAiLabelsUnlessFor } from '../model/aiLabelsName';
-import { AUTH_DOMAIN } from './firebaseProject';
+import { AUTH_DOMAIN, FIREBASE_CONFIG } from './firebaseProject';
 
 // Sign-in only, so the sign-in screen downloads no more of Firebase than it needs (job 169); the
 // database (Firestore) is in ./database, loaded once someone is signed in.
 
-// Not secret: these only say which Firebase project to talk to. The rules in
-// firestore.rules decide who may read or write the board.
-export const app = initializeApp({
-  apiKey: 'AIzaSyBHun-34SrmkErUqS25OJax0JCzl2xe4Wo',
-  authDomain: AUTH_DOMAIN,
-  projectId: 'note-board-a672a',
-  storageBucket: 'note-board-a672a.firebasestorage.app',
-  messagingSenderId: '1016497512471',
-  appId: '1:1016497512471:web:8b68c1ed7d063aa39cbc52',
-});
+export const app = initializeApp({ ...FIREBASE_CONFIG, authDomain: AUTH_DOMAIN });
 
 const auth = getAuth(app);
 

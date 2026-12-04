@@ -3,6 +3,7 @@ import { TITLE_PX } from '../model/textStyle';
 import { EstimateChip } from './Estimate';
 import { memo, use, useRef, useState, type CSSProperties } from 'react';
 import { shownName } from '../model/board';
+import { publicPageLink } from '../model/publicPage';
 import { collapsedPreview, domainOf, hrefOf, isPermanent } from '../model/cards';
 import { hasTicked } from '../model/checklist';
 import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
@@ -40,8 +41,13 @@ function cardName(card: Card, boardName: string): string {
 /** A note, to-do list or link card, either loose on the board or inside a column. */
 export const CardView = memo(function CardView({ id, inColumn }: { id: string; inColumn: boolean }) {
   const card = useAppState((s) => s.board.cards[id]);
-  // A board card is named after the board it opens.
-  const boardName = useAppState((s) => (card?.kind === 'board' ? (s.boards.open === card.boardId ? s.board.name : (s.boards.others[card.boardId]?.name ?? '')) : ''));
+  const publicView = useAppState((s) => s.ui.publicView);
+  // A board card is named after the board it opens. On a public page, unpublished sub-boards leak no name.
+  const boardName = useAppState((s) => {
+    if (card?.kind !== 'board') return '';
+    if (s.ui.publicView) return s.ui.publicSubBoards[id]?.name ?? 'Private board';
+    return s.boards.open === card.boardId ? s.board.name : (s.boards.others[card.boardId]?.name ?? '');
+  });
   const selected = useAppState((s) => s.ui.selection.includes(id));
   const theme = useAppState((s) => s.view.theme);
   const drag = useAppState((s) => (s.ui.drag?.id === id ? s.ui.drag : null));
@@ -117,8 +123,8 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       )}
       {/* A (not collapsed) list's title row counts as part of the list when items or a whole list are dropped on it (data-todo-of), as its title did when it sat in the body. */}
       <div className="card-header" data-todo-of={card.kind === 'todo' && !card.collapsed ? id : undefined}>
-        <span className="card-meta">{card.collapsed ? (card.kind === 'board' ? <BoardCardName boardId={card.boardId} /> : collapsedPreview(card)) : ''}</span>
-        <CommentChip id={id} />
+        <span className="card-meta">{card.collapsed ? (card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)) : ''}</span>
+        {!publicView && <CommentChip id={id} />}
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
         <button
           type="button"
@@ -197,21 +203,46 @@ const CardBody = memo(function CardBody({ card }: { card: Card }) {
   }
 });
 
-/** The name of board `boardId`, kept up to date (on the board itself it is renamed). */
-function BoardCardName({ boardId }: { boardId: string }) {
-  const name = useAppState((s) => (s.boards.open === boardId ? s.board.name : (s.boards.others[boardId]?.name ?? '')));
+/** The name of board `boardId`, kept up to date (on the board itself it is renamed). On a public page, unpublished sub-boards show "Private board". */
+function BoardCardName({ cardId, boardId }: { cardId: string; boardId: string }) {
+  const name = useAppState((s) => {
+    if (s.ui.publicView) return s.ui.publicSubBoards[cardId]?.name ?? 'Private board';
+    return s.boards.open === boardId ? s.board.name : (s.boards.others[boardId]?.name ?? '');
+  });
   return <>{shownName(name)}</>;
 }
 
 /**
  * A board card (owner request: boards inside boards): the board's name, how many cards are on it,
  * and Open board. Double-clicking the card opens it too. A deleted board's card says so.
+ * On a published public page (job 378), unpublished sub-boards show "Not published" and never open;
+ * published sub-boards link to their own public page.
  */
 function BoardBody({ card }: { card: BoardCard }) {
+  const publicView = useAppState((s) => s.ui.publicView);
+  const publicSub = useAppState((s) => (s.ui.publicView ? (s.ui.publicSubBoards[card.id] ?? null) : null));
   const count = useAppState((s) => {
+    if (s.ui.publicView) return -1;
     const b = s.boards.open === card.boardId ? s.board : s.boards.others[card.boardId];
     return b ? Object.values(b.cards).filter((c) => c.kind !== 'completed').length : -1; // the Completed record isn't drawn
   });
+  if (publicView) {
+    if (!publicSub) {
+      return (
+        <div className="board-body">
+          <span className="board-card-count">Not published</span>
+        </div>
+      );
+    }
+    const href = publicPageLink(new URL(import.meta.env.BASE_URL, location.origin).href, publicSub.pid);
+    return (
+      <div className="board-body" onDoubleClick={() => (location.href = href)}>
+        <a className="tb-button board-open" href={href}>
+          Open board
+        </a>
+      </div>
+    );
+  }
   const open = () => count >= 0 && appStore.openBoard(card.boardId);
   return (
     <div className="board-body" onDoubleClick={open}>
@@ -301,10 +332,18 @@ function LinkTitle({ card }: { card: LinkCard }) {
 }
 
 function LinkBody({ card }: { card: LinkCard }) {
+  const publicView = useAppState((s) => s.ui.publicView);
   const href = hrefOf(card.url);
   // The address box is a plain field: a search match there rings the whole box.
   const findCurrent = useAppState((s) => s.ui.find?.current?.key === `url:${card.id}`);
   const readOnly = use(BoardReadOnly);
+  if (publicView && !card.url) {
+    return (
+      <div className="link-body">
+        <span className="board-card-count">Private link</span>
+      </div>
+    );
+  }
   return (
     <div className="link-body">
       <LinkMedia card={card} />

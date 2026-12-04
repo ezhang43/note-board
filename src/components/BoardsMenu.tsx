@@ -77,7 +77,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     );
     // Only what was asked: not if the board went, or started or stopped being shared, meanwhile.
     if (!yes || !appStore.workspace().boards[id] || forEveryone() !== everyone) return;
-    deleteBoardSafely(appStore, activeVersionStore(), id, sharing).then(
+    deleteBoardSafely(appStore, activeVersionStore(), id, sharing, Date.now, collab.publishing()).then(
       (done) => done || !appStore.workspace().boards[id] || collab.setNotice(`“${name}” wasn’t deleted: its sharing changed, or your shared boards are still loading. Try again in a moment.`),
       () => collab.setNotice(`“${name}” couldn’t be deleted. Check your connection and try again.`),
     );

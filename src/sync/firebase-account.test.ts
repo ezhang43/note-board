@@ -8,6 +8,8 @@ const fs = vi.hoisted(() => ({
   docs: new Map<string, Record<string, unknown>>(),
   /** Paths whose read is refused (as by the rules, for a share the person was removed from). */
   refused: new Set<string>(),
+  /** Paths whose batch write throws permission-denied (simulating failed page cleanup). */
+  failWrite: new Set<string>(),
   deleted: [] as string[],
   batches: 0,
   deleteUser: vi.fn(async () => {}),
@@ -50,14 +52,22 @@ vi.mock('firebase/firestore', () => {
       return { exists: () => fs.docs.has(d.path), data: () => fs.docs.get(d.path) };
     },
     writeBatch: () => {
-      const dels: string[] = [];
+      const ops: ({ kind: 'delete'; path: string } | { kind: 'set'; path: string; data: Record<string, unknown> })[] = [];
       return {
-        delete: (r: { path: string }) => dels.push(r.path),
+        delete: (r: { path: string }) => ops.push({ kind: 'delete', path: r.path }),
+        set: (r: { path: string }, data: Record<string, unknown>) => ops.push({ kind: 'set', path: r.path, data }),
         commit: async () => {
           fs.batches++;
-          for (const p of dels) {
-            fs.docs.delete(p);
-            fs.deleted.push(p);
+          for (const op of ops) {
+            if (fs.failWrite.has(op.path)) throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+          }
+          for (const op of ops) {
+            if (op.kind === 'delete') {
+              fs.docs.delete(op.path);
+              fs.deleted.push(op.path);
+            } else {
+              fs.docs.set(op.path, op.data);
+            }
           }
         },
       };
@@ -72,6 +82,7 @@ const { accountRemote } = await import('./database');
 beforeEach(() => {
   fs.docs.clear();
   fs.refused.clear();
+  fs.failWrite.clear();
   fs.deleted = [];
   fs.batches = 0;
 });
@@ -141,6 +152,47 @@ describe('accountRemote', () => {
     const both = { deleteMyComments: async (id: string) => void calls.push(`comments ${id}`), leave: async (id: string) => void calls.push(`leave ${id}`) } as unknown as CollabBackend;
     await accountRemote(user, both, 'page1').leave('s2');
     expect(calls).toEqual(['comments s2', 'leave s2']);
+  });
+
+  it('replaces active and tombstoned private/meta with ownerless { unpublished: true } tombstones on account deletion (job 378)', async () => {
+    const activePid = 'pubactive1234567890abcdef';
+    const tombPid = 'pubtombstone1234567890abc';
+    const bobPid = 'pubbobsboard1234567890abc';
+    fs.docs.set('boards/me', { deleting: 'done', client: 'page1' });
+    fs.docs.set('boards/me/published/b1', { pid: activePid, publishedAt: 1 });
+    fs.docs.set(`published/${activePid}`, { data: '{}', updatedAt: 1 });
+    fs.docs.set(`published/${activePid}/private/meta`, { owner: 'me', boardId: 'b1' });
+    fs.docs.set(`boards/me/publishedTombstones/${tombPid}`, { unpublishedAt: 1 });
+    fs.docs.set(`published/${tombPid}/private/meta`, { owner: 'me', boardId: 'b0', unpublished: true });
+    // Bob's published page and metadata must remain untouched.
+    fs.docs.set(`published/${bobPid}`, { data: '{}', updatedAt: 1 });
+    fs.docs.set(`published/${bobPid}/private/meta`, { owner: 'bob', boardId: 'b9' });
+
+    await accountRemote(user, shares, 'page1').deleteOwnData();
+    expect([...fs.docs.keys()].sort()).toEqual([
+      'boards/me',
+      `published/${activePid}/private/meta`,
+      `published/${bobPid}`,
+      `published/${bobPid}/private/meta`,
+      `published/${tombPid}/private/meta`,
+    ]);
+    // Both meta records are now ownerless tombstones with no owner UID or boardId.
+    expect(fs.docs.get(`published/${activePid}/private/meta`)).toEqual({ unpublished: true });
+    expect(fs.docs.get(`published/${tombPid}/private/meta`)).toEqual({ unpublished: true });
+  });
+
+  it('does not swallow permission-denied on published page cleanup and keeps the index doc so retry can finish', async () => {
+    const activePid = 'pubactive1234567890abcdef';
+    fs.docs.set('boards/me', { deleting: 'done', client: 'page1' });
+    fs.docs.set('boards/me/published/b1', { pid: activePid, publishedAt: 1 });
+    fs.docs.set(`published/${activePid}`, { data: '{}', updatedAt: 1 });
+    fs.docs.set(`published/${activePid}/private/meta`, { owner: 'me', boardId: 'b1' });
+    fs.failWrite.add(`published/${activePid}`);
+
+    await expect(accountRemote(user, shares, 'page1').deleteOwnData()).rejects.toMatchObject({ code: 'permission-denied' });
+    // Index doc MUST remain so a retry can still find and unpublish the page.
+    expect(fs.docs.has('boards/me/published/b1')).toBe(true);
+    expect(fs.docs.has(`published/${activePid}`)).toBe(true);
   });
 
   it('the sign-in is deleted with Firebase’s own call', async () => {

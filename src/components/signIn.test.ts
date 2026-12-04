@@ -76,8 +76,8 @@ describe('who can use BusyAnts', () => {
 
   it('the online rules cap what can be saved: a board or version under 900,000 characters, only the fields the app writes', () => {
     expect(rules).toContain('text.size() <= 900000');
-    // The board, a version's board, and a shared board (owner request: editing together).
-    expect(rules.match(/boardText\(request\.resource\.data\.data\)/g)?.length).toBe(3);
+    // The board, a version's board, a shared board (owner request: editing together), and a published public page (job 378).
+    expect(rules.match(/boardText\(request\.resource\.data\.data\)/g)?.length).toBe(4);
     expect(rules).toContain("hasOnly(['data', 'client', 'updatedAt'])");
     expect(rules).toContain("hasOnly(['data'])");
     expect(rules).toContain("hasOnly(['savedAt', 'cards', 'columns', 'boards', 'hash', 'kind'])");
@@ -103,8 +103,8 @@ describe('who can use BusyAnts', () => {
   });
 
   it('the online rules let a person delete everything of theirs, so deleting an account needs no new rules (job #63)', () => {
-    // Their boards, version history (list and boards) and list of shares.
-    expect(rules.match(/allow read, delete: if isOwner\(uid\);/g)?.length).toBe(4);
+    // Their boards, version history (list and boards), list of shares, and published-page indexes (active and tombstones, job 378).
+    expect(rules.match(/allow read, delete: if isOwner\(uid\);/g)?.length).toBe(6);
     // The boards they shared, everyone's records on those, and their own record on anyone's.
     expect(rules).toContain('allow delete: if signedIn() && resource.data.owner == request.auth.uid;');
     expect(rules).toContain("(!existsAfter(sharePath()) || (keyChanged('edit') && keyChanged('comment') && keyChanged('view')))");

@@ -9,6 +9,7 @@ import type { TextSpot } from '../model/undoCursor';
 import type { ResizeDir } from '../model/sizing';
 import type { Board, CardKind, Point, Rect, View } from '../model/types';
 import type { TrashedBoard } from '../model/trash';
+import type { PublicSubBoard } from '../model/publicPage';
 import type { Links, Member, Role } from './collab';
 
 // The shapes of the store's state: board data, view, and what is on screen (ui).
@@ -224,6 +225,14 @@ export interface Ui {
    * which shares this person has, and each one's boards are known. Until then nothing is restored.
    */
   sharesKnown: boolean;
+  /** Published public pages owned by this person (job 378): maps boardId → public page id (`pid`). */
+  published: Record<string, string>;
+  /** Whether the initial published-pages list has loaded (Publish stays disabled until true). */
+  publishedKnown: boolean;
+  /** True on the dedicated signed-out public read-only page (`p/index.html`): locks the entire store. */
+  publicView: boolean;
+  /** On a public page, maps board-card id → published sub-board link & name (omitted for private sub-boards). */
+  publicSubBoards: Record<string, PublicSubBoard>;
 }
 
 /** A shared board as the screen shows it. */
@@ -303,4 +312,8 @@ export const emptyUi: Ui = {
   journalBoard: null,
   shares: [],
   sharesKnown: true,
+  published: {},
+  publishedKnown: true,
+  publicView: false,
+  publicSubBoards: {},
 };

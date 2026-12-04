@@ -69,6 +69,23 @@ const BASE: Record<string, string[]> = {
   'form-action': ["'self'"],
 };
 
+/** Narrowed policy for signed-out public board pages (`p/index.html`, job 378): Firestore, fonts, media embeds only. */
+const PUBLIC_BASE: Record<string, string[]> = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'"],
+  'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+  'media-src': ["'self'", 'blob:', 'https:'],
+  'connect-src': ["'self'", 'https://firestore.googleapis.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'],
+  'frame-src': ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
+  'worker-src': ["'none'"],
+  'manifest-src': ["'none'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'none'"],
+};
+
 /** Only in the built site: the GoatCounter visit counter (scripts/goatcounter.ts), never loaded in `npm run dev`. */
 export const BUILD_ONLY: Record<string, string[]> = {
   'script-src': ['https://gc.zgo.at/count.js'],
@@ -110,9 +127,23 @@ export function cspPolicy(opts: { dev: boolean; inline?: string[]; helper?: stri
     .join('; ');
 }
 
+/** Narrowed CSP for public board pages (`p/index.html`, job 378): no Anthropic, Calendar, Auth, or GoatCounter. */
+export function publicCspPolicy(opts: { dev: boolean; inline?: string[] }): string {
+  const extra = opts.dev ? DEV_ONLY : {};
+  const hashes = opts.dev ? [] : [...new Set((opts.inline ?? []).map(scriptHash))];
+  return Object.entries(PUBLIC_BASE)
+    .map(([name, sources]) => {
+      const all = [...sources, ...(name === 'script-src' ? hashes : []), ...(extra[name] ?? [])];
+      return `${name} ${all.join(' ')}`;
+    })
+    .join('; ');
+}
+
 /** Adds the policy to a page's HTML, right after <meta charset>. */
 export function withCsp(html: string, dev: boolean, helper?: string): string {
-  const tag = `<meta http-equiv="Content-Security-Policy" content="${cspPolicy({ dev, inline: inlineScripts(html), helper })}" />`;
+  const inline = inlineScripts(html);
+  const policy = html.includes('data-public-page="1"') ? publicCspPolicy({ dev, inline }) : cspPolicy({ dev, inline, helper });
+  const tag = `<meta http-equiv="Content-Security-Policy" content="${policy}" />`;
   const charset = /<meta charset="[^"]*"\s*\/?>/i;
   if (!charset.test(html)) throw new Error('A page without <meta charset> would get no Content Security Policy');
   return html.replace(charset, (m) => `${m}\n    ${tag}`);

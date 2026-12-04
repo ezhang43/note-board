@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { shownName } from '../model/board';
+import { canPublishBoard, publicPageLink } from '../model/publicPage';
 import { UPDATED_NOTICE } from '../model/updated';
 import { above, lowers, ROLES, type Person, type Role } from '../store/collab';
 import { appStore, useAppState } from '../store/appStore';
 import { copyText } from '../store/env';
-import { collab, useNotice, useSharing } from '../sync/collabSession';
+import { collab, useNotice, usePublishing, useSharing } from '../sync/collabSession';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, ShareIcon } from './icons';
 import { ask } from './ConfirmDialog';
@@ -83,9 +84,13 @@ export function ShareButton({ phone = false, onOpen }: { phone?: boolean; onOpen
 
 function SharePanel({ onClose }: { onClose: () => void }) {
   const sharing = useSharing();
+  const publishing = usePublishing();
   const share = useOpenShare();
+  const shares = useAppState((s) => s.ui.shares);
   const open = useAppState((s) => s.boards.open);
   const home = useAppState((s) => s.boards.home);
+  const pubPid = useAppState((s) => s.ui.published[open] ?? null);
+  const publishedKnown = useAppState((s) => s.ui.publishedKnown);
   const name = useAppState((s) => shownName(s.board.name));
   const rootName = useAppState((s) => (share ? shownName(share.root === s.boards.open ? s.board.name : (s.boards.others[share.root]?.name ?? '')) : ''));
   const [busy, setBusy] = useState(false);
@@ -96,6 +101,8 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const [pick, setPick] = useState<Role>('edit');
   const me = collab.me();
   if (!sharing) return null;
+  const canPublish = Boolean(publishing) && canPublishBoard(shares, open);
+  const pubLink = pubPid ? publicPageLink(pageAddress(), pubPid) : null;
 
   /** Runs an action, showing what went wrong if it fails. Resolves to whether it worked. */
   const run = async (action: () => Promise<unknown>) => {
@@ -261,6 +268,49 @@ function SharePanel({ onClose }: { onClose: () => void }) {
             </button>
           )}
         </>
+      )}
+      {canPublish && publishing && (
+        <div className="share-public">
+          <h3>Public page</h3>
+          {pubLink ? (
+            <>
+              <div className="share-link">
+                <input aria-label="Public page link" readOnly value={pubLink} onFocus={(e) => e.currentTarget.select()} />
+                <button
+                  type="button"
+                  className="tb-button"
+                  onClick={async () => {
+                    if (await copyText(pubLink)) setCopied(pubLink);
+                  }}
+                >
+                  {copied === pubLink ? 'Copied' : 'Copy link'}
+                </button>
+              </div>
+              <p className="share-hint">Anyone with this unlisted link can view “{name}” live without signing in. Sub-boards stay private unless published too.</p>
+              <button
+                type="button"
+                className="tb-button quiet share-link-toggle"
+                disabled={busy}
+                onClick={() => run(() => publishing.unpublish(open))}
+              >
+                Unpublish
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="share-hint">Make an unlisted read-only link that anyone can open without signing in. Sub-boards stay private.</p>
+              <button
+                type="button"
+                className="tb-button share-link-toggle"
+                aria-busy={busy}
+                disabled={busy || !publishedKnown}
+                onClick={() => run(() => publishing.publish(open))}
+              >
+                Publish as a page
+              </button>
+            </>
+          )}
+        </div>
       )}
       {error && (
         <p className="share-error" role="alert">

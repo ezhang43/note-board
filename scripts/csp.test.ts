@@ -115,4 +115,21 @@ describe('Content Security Policy', () => {
     expect(JSON.stringify(dev)).not.toMatch(/gc\.zgo\.at|goatcounter/);
     expect(built['script-src']).toContain('https://gc.zgo.at/count.js');
   });
+
+  it('narrows the Content Security Policy on public board pages (no Anthropic, Calendar, Auth frame, or GoatCounter)', () => {
+    const pubHtml = '<!doctype html><html lang="en" data-public-page="1"><head><meta charset="utf-8" /></head><body></body></html>';
+    const out = withCsp(pubHtml, false, 'https://calendar-helper.example.workers.dev/');
+    const match = out.match(/content="([^"]+)"/);
+    expect(match).not.toBeNull();
+    const pub = parse(match![1]);
+    expect(pub['connect-src']).toContain('https://firestore.googleapis.com');
+    expect(pub['connect-src']).not.toContain('https://api.anthropic.com');
+    expect(pub['connect-src']).not.toContain('https://www.googleapis.com/calendar/v3/');
+    expect(pub['connect-src']).not.toContain('https://identitytoolkit.googleapis.com');
+    expect(pub['connect-src']).not.toContain('https://busyants.goatcounter.com');
+    expect(pub['connect-src']).not.toContain('https://calendar-helper.example.workers.dev');
+    expect(pub['frame-src']).not.toContain(`https://${AUTH_DOMAIN}`);
+    expect(pub['frame-src']).toContain('https://www.youtube-nocookie.com');
+    expect(pub['script-src']).toEqual(["'self'"]);
+  });
 });

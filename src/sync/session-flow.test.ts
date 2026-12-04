@@ -46,6 +46,7 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 vi.mock('./firebase', () => ({
+  app: {},
   watchUser: (cb: (u: unknown) => void) => ((h.userCb = cb), () => {}),
   currentUser: () => h.user,
   signInWithGoogle: vi.fn(async () => {}),
@@ -69,6 +70,13 @@ vi.mock('./database', async () => {
       const backend = h.server.backendFor({ uid: u.uid, name: u.uid, photo: null });
       return h.silentShares ? { ...backend, watchMyShares: () => () => {} } : backend;
     },
+    publicPageRemote: () => ({
+      watchMyPublished: () => () => {},
+      publish: vi.fn(async (_b: string, pid: string) => pid),
+      updatePublished: vi.fn(async () => {}),
+      unpublish: vi.fn(async () => {}),
+    }),
+    startPublishing: vi.fn(() => ({ stop: vi.fn(), flush: vi.fn(), boardsReady: vi.fn(), retry: vi.fn(), pidOf: () => null, link: () => null, publish: vi.fn(), unpublish: vi.fn() })),
     versionsRemote: () => versionsStore,
     boardRemote: (uid: string) => {
       let listener: Listener | null = null;

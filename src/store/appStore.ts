@@ -7,7 +7,11 @@ import { askToNotify, chime, notifyIfHidden } from './env';
 import { viewOnly } from '../model/sharing';
 import { createPomodoro } from './pomodoro';
 
+/** True when running on the dedicated signed-out public page (`p/index.html`): never touches localStorage. */
+const isPublicPage = () => typeof document !== 'undefined' && document.documentElement.dataset.publicPage === '1';
+
 function browserStorage() {
+  if (isPublicPage()) return null;
   try {
     // Running locally with ?demo-user=: each demo person keeps their own boards on this device.
     const demo = demoUser();
@@ -82,8 +86,8 @@ export function storeOfCard(cardId: string | null | undefined) {
   return id && s.boards.others[id]?.cards[cardId] ? appStore.storeFor(id) : appStore;
 }
 
-/** Whether the open board is shared with this person to view or comment on only (job 161): nothing on it can be changed. */
-export const useViewOnly = () => useAppState((s) => viewOnly(s.ui.shares, s.boards.open));
+/** Whether the open board is read-only (view/comment share or signed-out public page): nothing on it can be changed. */
+export const useViewOnly = () => useAppState((s) => s.ui.publicView || viewOnly(s.ui.shares, s.boards.open));
 
 const ROUND_NAME: Record<Phase, string> = { focus: 'focus round', short: 'short break', long: 'long break' };
 

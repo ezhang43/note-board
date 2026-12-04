@@ -320,6 +320,131 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Public read-only pages (job 378, H10) ----------
+    // Assumed data model:
+    // - boards/{uid}/published/{boardId}: owner-only index mapping each published boardId to its
+    //   public id: { pid: string ([A-Za-z0-9_-]{16,64}, required, immutable on update),
+    //   publishedAt?: timestamp }.
+    // - boards/{uid}/publishedTombstones/{pid}: owner-only index of unpublished pids so account
+    //   deletion can locate and anonymize their private/meta tombstones: { unpublishedAt?: timestamp }.
+    // - published/{pid}: public single-board snapshot with no owner UID or PII:
+    //   { data: string (<= 900000, required), updatedAt: timestamp (== request.time, required) }.
+    //   Readable only by direct get when the document exists (no list/enumeration, no reads once
+    //   unpublished/deleted).
+    // - published/{pid}/private/meta: owner-only ownership & permanent tombstone record:
+    //   - Active: { owner: string (== request.auth.uid), boardId: string (1..100) }.
+    //   - Unpublished tombstone: { owner, boardId, unpublished: true } (set once on Unpublish,
+    //     atomically with deleting published/{pid}).
+    //   - Account-deleted tombstone: { unpublished: true } (owner & boardId scrubbed during account
+    //     deletion so no user data remains while the pid stays permanently unclaimable; never deleted).
+
+    // Each person's list of their own published boards (boardId → pid).
+    match /boards/{uid}/published/{boardId} {
+      function publishedIndex() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['pid', 'publishedAt'])
+          && d.keys().hasAll(['pid'])
+          && d.pid is string
+          && d.pid.matches('[A-Za-z0-9_-]{16,64}')
+          && (!('publishedAt' in d) || d.publishedAt is timestamp);
+      }
+      allow read, delete: if isOwner(uid);
+      allow create: if isOwner(uid) && !deleting(uid) && publishedIndex();
+      allow update: if isOwner(uid) && !deleting(uid) && publishedIndex()
+        && request.resource.data.pid == resource.data.pid;
+    }
+
+    // Each person's list of unpublished pid tombstones (so account deletion can anonymize private/meta).
+    match /boards/{uid}/publishedTombstones/{pid} {
+      function tombstoneIndex() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['unpublishedAt'])
+          && (!('unpublishedAt' in d) || d.unpublishedAt is timestamp);
+      }
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && !deleting(uid)
+        && pid.matches('[A-Za-z0-9_-]{16,64}')
+        && tombstoneIndex();
+    }
+
+    // A published read-only page: anyone with the link may get it while it exists (never list it,
+    // never read it once unpublished/deleted). Only its owner (recorded in private/meta) may
+    // publish, update, or unpublish it; once unpublished, private/meta keeps a permanent tombstone
+    // so the old link can never be reused (even after account deletion).
+    match /published/{pid} {
+      function pubPath() {
+        return /databases/$(database)/documents/published/$(pid);
+      }
+      function metaPath() {
+        return /databases/$(database)/documents/published/$(pid)/private/meta;
+      }
+      function pubFields() {
+        return request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['data', 'updatedAt'])
+          && boardText(request.resource.data.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      allow get: if resource != null;
+      allow create: if signedIn() && !deleting(request.auth.uid)
+        && pid.matches('[A-Za-z0-9_-]{16,64}')
+        && pubFields()
+        && existsAfter(metaPath())
+        && getAfter(metaPath()).data.get('owner', null) == request.auth.uid
+        && getAfter(metaPath()).data.get('unpublished', false) != true;
+      allow update: if signedIn() && !deleting(request.auth.uid)
+        && exists(metaPath())
+        && get(metaPath()).data.get('owner', null) == request.auth.uid
+        && get(metaPath()).data.get('unpublished', false) != true
+        && pubFields();
+      allow delete: if signedIn()
+        && exists(metaPath())
+        && get(metaPath()).data.get('owner', null) == request.auth.uid
+        && existsAfter(metaPath())
+        && getAfter(metaPath()).data.get('unpublished', false) == true;
+
+      // Ownership metadata & permanent tombstone: owner-only get (never list/collectionGroup);
+      // created atomically with published/{pid}; updated to { owner, boardId, unpublished: true }
+      // on Unpublish or anonymized to { unpublished: true } during account deletion; never deleted.
+      match /private/{name} {
+        function metaFields() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['owner', 'boardId'])
+            && d.keys().hasAll(['owner', 'boardId'])
+            && d.owner == request.auth.uid
+            && d.boardId is string
+            && d.boardId.size() >= 1
+            && d.boardId.size() <= 100;
+        }
+        function tombstoneMeta() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['owner', 'boardId', 'unpublished'])
+            && d.keys().hasAll(['owner', 'boardId', 'unpublished'])
+            && d.diff(resource.data).affectedKeys().hasOnly(['unpublished'])
+            && resource.data.get('unpublished', false) != true
+            && d.unpublished == true;
+        }
+        function ownerlessTombstone() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['unpublished'])
+            && d.keys().hasAll(['unpublished'])
+            && d.unpublished == true;
+        }
+        allow get: if name == 'meta' && signedIn()
+          && resource != null
+          && resource.data.get('owner', null) == request.auth.uid;
+        allow create: if name == 'meta' && signedIn() && !deleting(request.auth.uid)
+          && pid.matches('[A-Za-z0-9_-]{16,64}')
+          && metaFields()
+          && existsAfter(pubPath());
+        allow update: if name == 'meta' && signedIn()
+          && resource != null
+          && resource.data.get('owner', null) == request.auth.uid
+          && !existsAfter(pubPath())
+          && (tombstoneMeta() || (deleting(request.auth.uid) && ownerlessTombstone()));
+      }
+    }
+
     // ---------- Feedback (job #69) ----------
     // A signed-in person can send a short note, as themselves, with their own email so the owner can
     // reply. No one can read, change or delete feedback from the app: the owner reads it in the

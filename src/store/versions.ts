@@ -3,6 +3,7 @@ import { KEEP_VERSIONS, LOCAL_KEEP_VERSIONS, RETRY_MS, VERSION_GAP_MS, contentHa
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import { collab } from '../sync/collabSession';
 import type { Sharing } from './sharing';
+import type { Publishing } from './publicPage';
 import { overLimit } from './sync';
 import type { Store } from './store';
 
@@ -335,7 +336,7 @@ export async function restoreFromBackup(store: Store, versions: VersionStore | n
  * brought back from there. A board this person shared is deleted for everyone, through `sharing`.
  * False when it wasn't deleted (not allowed, also if that changed while the version was saved).
  */
-export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now): Promise<boolean> {
+export async function deleteBoardSafely(store: Store, versions: VersionStore | null, id: string, sharing: Sharing | null = null, now: () => number = Date.now, publishing: Publishing | null = null): Promise<boolean> {
   const ownedShare = () => store.getState().ui.shares.find((s) => s.root === id && s.owner);
   if (!store.canDeleteBoard(id)) return false;
   const sharedBefore = !!ownedShare();
@@ -344,6 +345,9 @@ export async function deleteBoardSafely(store: Store, versions: VersionStore | n
   // Read again after the wait: only what was asked (not if deleting stopped being allowed, or the board started or stopped being shared).
   const share = ownedShare();
   if (!store.canDeleteBoard(id) || !!share !== sharedBefore) return false;
+  // Kick off unpublish without waiting on the commit (while offline, Firestore's persistent cache won't
+  // resolve until connectivity returns); the publisher's deleted-board sweep catches anything unfinished.
+  if (publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
   if (share && sharing) await sharing.deleteShare(share.id);
   else store.deleteBoard(id);
   return true;

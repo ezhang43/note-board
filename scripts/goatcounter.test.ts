@@ -49,4 +49,11 @@ describe('GoatCounter build step', () => {
     expect(out.indexOf('<script>')).toBeLessThan(out.indexOf('</head>'));
     expect(out.split('gc.zgo.at').length - 1).toBe(1);
   });
+
+  it('skips public board pages so they carry no analytics (job 378)', () => {
+    const pub = '<html lang="en" data-public-page="1"><head><title>x</title></head><body></body></html>';
+    const out = (plugin.transformIndexHtml as (h: string) => string)(pub);
+    expect(out).toBe(pub);
+    expect(out).not.toContain('gc.zgo.at');
+  });
 });

@@ -13,11 +13,11 @@ export const goatcounterLoader =
   "s.dataset.goatcounterSettings=JSON.stringify({path:location.pathname});" +
   "s.async=true;s.src='https://gc.zgo.at/count.js';document.head.appendChild(s)}";
 
-// Vite runs this on every HTML page it builds: the app and each website page.
+// Vite runs this on every HTML page it builds EXCEPT published public board pages (job 378: no analytics on public pages).
 export function goatcounter(): Plugin {
   return {
     name: 'goatcounter',
     apply: 'build',
-    transformIndexHtml: (html) => html.replace('</head>', `<script>${goatcounterLoader}</script>\n  </head>`),
+    transformIndexHtml: (html) => (html.includes('data-public-page="1"') ? html : html.replace('</head>', `<script>${goatcounterLoader}</script>\n  </head>`)),
   };
 }

@@ -605,7 +605,20 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
         id,
         (doc) => received(s, doc),
         (e) => {
-          if ((e as { code?: string })?.code === 'permission-denied') gone(s, 'removed');
+          if ((e as { code?: string })?.code !== 'permission-denied') return;
+          if (!s.owner) return gone(s, 'removed');
+          // Its owner refused: deleted (a delete sent after its page was closed, say; job
+          // share-delete-notes) once the server says it is gone, with no "no longer shared with you",
+          // as for any delete of their own. Still there, or that can't be asked (offline): left as
+          // it is, not to Trash and no clean-up leave (which would take the owner off a share still
+          // open to everyone else); the page opened again listens again.
+          // simple: a device that never had it (no remembered entry, so not known as theirs) still
+          // shows the note; the server can't say whose a share it refuses was. Upgrade (keep the
+          // owner in the list entry) if owners report it.
+          backend.stillThere(id).then(
+            (there) => !there && !stopped && gone(s, 'deleted'),
+            () => {},
+          );
         },
       ),
       backend.watchPeople(
@@ -825,7 +838,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       if (s.timer) clearTimeout(s.timer);
       s.timer = null;
       try {
-        await backend.deleteShare(id);
+        await backend.deleteShare(id, s.ownerUid);
       } catch (e) {
         if (s.upload.kind === 'deleting') {
           const owed = s.upload.again;

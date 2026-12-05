@@ -126,8 +126,16 @@ export interface CollabBackend {
    * that is on for a role above their new one (they may have seen those links).
    */
   setRole(id: string, uid: string, role: Role, keys: NewKeys): Promise<void>;
-  /** Owner only. */
-  deleteShare(id: string): Promise<void>;
+  /**
+   * Owner only. `ownerUid`: whose the app knows it is (read from the share). A refusal counts as
+   * "already deleted" only for its owner, once the server says it is gone (job share-delete-notes).
+   */
+  deleteShare(id: string, ownerUid: string): Promise<void>;
+  /**
+   * Whether this person's own share is still there, asked of the server: false once it is gone (or
+   * it isn't theirs). Fails when it can't be asked (offline, say). Job share-delete-notes.
+   */
+  stillThere(id: string): Promise<boolean>;
   /** Its comments as they change (everyone on it; job 161, PR 4). */
   watchComments(id: string, onChange: (comments: Comment[]) => void, onError: (e: unknown) => void): () => void;
   /** Editors and commenters: a comment as this person. */
@@ -159,6 +167,7 @@ export interface CollabServer {
   linksOff(who: Person, id: string): Promise<void>;
   setRole(who: Person, id: string, uid: string, role: Role, keys: NewKeys): Promise<void>;
   deleteShare(who: Person, id: string): Promise<void>;
+  stillThere(who: Person, id: string): Promise<boolean>;
   watchComments(who: Person, id: string, onChange: (comments: Comment[]) => void, onError: (e: unknown) => void): () => void;
   addComment(who: Person, id: string, comment: NewComment): Promise<void>;
   resolveComment(who: Person, id: string, commentId: string, resolved: boolean): Promise<void>;
@@ -190,6 +199,7 @@ export function serverBackend(server: CollabServer, me: Person): CollabBackend {
     linksOff: (id) => server.linksOff(me, id),
     setRole: (id, uid, role, keys) => server.setRole(me, id, uid, role, keys),
     deleteShare: (id) => server.deleteShare(me, id),
+    stillThere: (id) => server.stillThere(me, id),
     watchComments: (id, onChange, onError) => server.watchComments(me, id, onChange, onError),
     addComment: (id, comment) => server.addComment(me, id, comment),
     resolveComment: (id, commentId, resolved) => server.resolveComment(me, id, commentId, resolved),
@@ -368,6 +378,10 @@ export function memoryServer(deliver: (fn: () => void) => void = (fn) => setTime
       shares.delete(id); // its comments with it
       dropMine(who.uid, id);
       notify();
+    },
+    async stillThere(who, id) {
+      check(true);
+      return owns(who, shares.get(id));
     },
     watchComments(who, id, onChange) {
       let last = '';

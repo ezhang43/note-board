@@ -109,8 +109,8 @@ function listedShares(list: string | null): string[] {
 export interface AccountBackend {
   /** Every share on this person's list, with who shared it (null: gone or no longer readable). */
   myShares(): Promise<ShareOwner[]>;
-  /** A board they shared: deleted for everyone, with its records of who has it. */
-  deleteShare(id: string): Promise<void>;
+  /** A board they shared (`ownerUid`: theirs): deleted for everyone, with its records of who has it. */
+  deleteShare(id: string, ownerUid: string): Promise<void>;
   /** A board shared with them: their record on it, and on their list, goes. */
   leave(id: string): Promise<void>;
   /**
@@ -174,7 +174,7 @@ export async function deleteAccountData(uid: string, backend: AccountBackend): P
     });
     partial = false;
     const plan = planShares(uid, shares);
-    for (const id of plan.deleteForEveryone) await step(() => backend.deleteShare(id));
+    for (const id of plan.deleteForEveryone) await step(() => backend.deleteShare(id, uid));
     for (const id of plan.leave) await step(() => backend.leave(id));
   } catch (e) {
     // Their pages carry on syncing and saving versions (a shared board already gone is kept there

@@ -364,6 +364,7 @@ export function collabRemote(user: User): CollabBackend {
   }
   return {
     me,
+    stillThere,
     watchMyShares(onChange, onError) {
       // With metadata changes, so the list confirmed by the server arrives after the offline copy's.
       return onSnapshot(
@@ -559,7 +560,7 @@ export function collabRemote(user: User): CollabBackend {
         changeLinks(tx, id, now, above(role), keys, now.links.roles ? {} : { comment: null, view: null });
       });
     },
-    async deleteShare(id) {
+    async deleteShare(id, ownerUid) {
       // Its member, joins and links records go with it (security review fix), so if its id were ever
       // used again they wouldn't let anyone into the new one; so do its comments. The rules let the
       // owner delete comments, joins and others' member records only while the share is there (or
@@ -621,8 +622,10 @@ export function collabRemote(user: User): CollabBackend {
         // Refused, and the share is gone (asked of the server, stillThere): it was already deleted,
         // by a delete whose answer never came or one sent from a tab closed before it was (job
         // share-delete-leftovers). Only the owner's list entry is left.
-        // (Not known, offline say: counted as still there, and this failure stands.)
-        const gone = (e as { code?: string }).code === 'permission-denied' && !(await stillThere(id).catch(() => true));
+        // (Not known, offline say: counted as still there, and this failure stands.) Only for a share
+        // the app knows is this person's (`ownerUid`, read from the share): stillThere is refused for
+        // anyone else too, so their refusal stands (job share-delete-notes).
+        const gone = (e as { code?: string }).code === 'permission-denied' && ownerUid === me.uid && !(await stillThere(id).catch(() => true));
         if (!gone) throw some ? Object.assign(e as object, { partial: true }) : e;
         await deleteDoc(mineRef(id));
         return;

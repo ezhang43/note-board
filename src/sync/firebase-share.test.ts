@@ -514,7 +514,8 @@ describe('links in a private record and joining through joins (job 161)', () => 
   // Code review (high): comments can be written online already, and two records per person
   // overflowed a batch (at most 500 writes) sooner than before.
   it('deleting a shared board takes its comments too, and never sends more than 500 writes at once', async () => {
-    const docs: Record<string, Data> = { 'shared/s1': { ...oldShare, link: null }, 'shared/s1/private/links': { edit: 'k' } };
+    // Its owner is on it too, as on every share (only the people on it may read it).
+    const docs: Record<string, Data> = { 'shared/s1': { ...oldShare, link: null }, 'shared/s1/private/links': { edit: 'k' }, 'shared/s1/members/u1': { name: 'Eric', photo: null, role: 'edit', joinedAt: 0 } };
     for (let i = 0; i < 300; i++) {
       docs[`shared/s1/members/m${i}`] = { name: 'M', photo: null, role: 'edit', joinedAt: 0 };
       docs[`shared/s1/joins/m${i}`] = { key: 'k' };

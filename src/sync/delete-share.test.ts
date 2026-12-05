@@ -102,7 +102,13 @@ vi.mock('firebase/firestore', () => {
     deleteDoc: async (ref: string) => void fs.server.delete(ref),
     onSnapshot: vi.fn(),
     getDoc: vi.fn(),
-    getDocFromServer: vi.fn(),
+    getDocFromServer: async (ref: string) => {
+      if (fs.state.offline) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      // As the rules do: only the people on a share read it.
+      const share = /^shared\/([^/]+)$/.exec(ref)?.[1];
+      if (share && !fs.server.has(`shared/${share}/members/u1`)) throw Object.assign(new Error('refused'), { code: 'permission-denied' });
+      return snap(ref);
+    },
     setDoc: vi.fn(),
     updateDoc: vi.fn(),
     addDoc: vi.fn(),
@@ -340,6 +346,21 @@ describe('deleting a shared board (Stop sharing)', () => {
     await expect(owner.deleteShare('s1')).rejects.toMatchObject({ code: 'permission-denied' });
     expect(fs.server.has('shared/s1')).toBe(true);
     expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
+  });
+
+  it('someone on a share who isn’t its owner is refused: their list entry stays and nothing goes (job share-delete-notes)', async () => {
+    for (const [people, comments] of [
+      [3, 20],
+      [250, 700],
+    ]) {
+      fs.reset();
+      seed(people, comments);
+      fs.server.set('shared/s1', { ...fs.server.get('shared/s1'), owner: 'u9' });
+      const before = [...fs.server.keys()].sort();
+      await expect(owner.deleteShare('s1')).rejects.toMatchObject({ code: 'permission-denied' });
+      expect([...fs.server.keys()].sort()).toEqual(before);
+      expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
+    }
   });
 
   it('a failure says whether something was already deleted: never for a small share, and for a big one once people or comments went', async () => {

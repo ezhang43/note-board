@@ -1417,3 +1417,49 @@ describe('a share never takes one of the person’s own boards (whole-app review
     h.sharing.stop();
   });
 });
+
+describe('a share deleted while the page was closed, noticed as a refusal (job share-delete-notes)', () => {
+  // The real server refuses to read a share that is gone (only the people on it may read it, and
+  // their records go with it); the pretend server says "gone" instead. This page sees the refusal.
+  function refusingDevice(uid: string, storage: ReturnType<typeof memoryStorage>) {
+    const store = createStore(storage, (fn) => fn());
+    const notices: string[] = [];
+    const real = server.backendFor(person(uid));
+    const watchShare: typeof real.watchShare = (id, onChange, onError) => {
+      if (server.shares.has(id)) return real.watchShare(id, onChange, onError);
+      const t = setTimeout(() => onError(Object.assign(new Error('refused'), { code: 'permission-denied' })));
+      return () => clearTimeout(t);
+    };
+    const sharing = startSharing(store, { ...real, watchShare }, { client: `${uid}-page-again`, storage, onNotice: (t) => notices.push(t) });
+    return { store, sharing, notices };
+  }
+
+  it('its owner isn’t told it is no longer shared with them; it goes to Trash and off the list, as for any delete', async () => {
+    const { alice, trip, shareId } = await aliceShares();
+    alice.sharing.stop();
+    alice.store.flush();
+    // The delete left waiting on the device goes once the page is closed; its list entry, taken off
+    // only after that write answers, stays.
+    server.shares.delete(shareId);
+    const again = refusingDevice('alice', alice.storage);
+    await settle();
+    expect(again.notices).toEqual([]);
+    expect(again.store.workspace().boards[trip]).toBeUndefined();
+    expect(again.store.workspace().trash?.[trip]).toBeDefined();
+    expect(shareInfo(again.store)).toEqual([]);
+    expect(again.sharing.shareOf(trip)).toBeNull();
+  });
+
+  it('someone it was shared with is still told it is no longer shared with them', async () => {
+    const { alice, bob, trip, shareId } = await together();
+    bob.sharing.stop();
+    bob.store.flush();
+    await alice.sharing.deleteShare(shareId);
+    await settle();
+    const again = refusingDevice('bob', bob.storage);
+    await settle();
+    expect(again.notices).toEqual(['“Trip” is no longer shared with you.']);
+    expect(again.store.workspace().boards[trip]).toBeUndefined();
+    expect(shareInfo(again.store)).toEqual([]);
+  });
+});

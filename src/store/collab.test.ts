@@ -41,3 +41,40 @@ describe('joining a shared board (owner decision, 2026-10-18)', () => {
     expect(await server.join(dan, 's1', 'key')).toBe(false);
   });
 });
+
+// A share already gone: the real app counts a second delete as done since #370 (job
+// share-delete-leftovers); the pretend server behind `npm run dev` matches it since job share-wording-leftovers.
+describe('deleting a share that is already gone', () => {
+  const dan = { uid: 'dan', name: 'Dan', photo: null };
+  const listOf = (server: ReturnType<typeof memoryServer>['server']) =>
+    new Promise<string[]>((done) => {
+      const stop = server.watchMyShares(dan, (ids) => (stop(), done(ids)), () => {});
+    });
+
+  it('a second delete counts as done', async () => {
+    const { server } = memoryServer();
+    await server.createShare(dan, 's1', 'n1', 'key', '{}', 'dan-page');
+    await server.deleteShare(dan, 's1');
+    await expect(server.deleteShare(dan, 's1')).resolves.toBeUndefined();
+    expect(await listOf(server)).toEqual([]);
+  });
+
+  it('takes it off the owner’s list when only the list entry is left (an earlier delete’s answer lost)', async () => {
+    const { server, shares } = memoryServer();
+    await server.createShare(dan, 's1', 'n1', 'key', '{}', 'dan-page');
+    shares.delete('s1');
+    expect(await listOf(server)).toEqual(['s1']);
+    await server.deleteShare(dan, 's1');
+    expect(await listOf(server)).toEqual([]);
+  });
+
+  it('still fails without a connection, and the list entry stays', async () => {
+    const { server, control, shares } = memoryServer();
+    await server.createShare(dan, 's1', 'n1', 'key', '{}', 'dan-page');
+    shares.delete('s1');
+    control.offline = true;
+    await expect(server.deleteShare(dan, 's1')).rejects.toThrow('offline');
+    control.offline = false;
+    expect(await listOf(server)).toEqual(['s1']);
+  });
+});

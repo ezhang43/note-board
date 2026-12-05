@@ -10,7 +10,8 @@ type Data = Record<string, unknown>;
 const fs = vi.hoisted(() => {
   const server = new Map<string, Data>();
   /** lostAt: that write is applied on the server but its answer never arrives (the connection drops). */
-  const state = { commits: 0, failAt: 0, lostAt: 0, sizes: [] as number[], offline: false, before: null as null | ((n: number) => void) };
+  /** heldAt: that write waits on the device (the connection lost) until `held` settles, then goes. */
+  const state = { commits: 0, failAt: 0, lostAt: 0, heldAt: 0, held: Promise.resolve(), sizes: [] as number[], offline: false, before: null as null | ((n: number) => void) };
   const kids = (path: string) => [...server.keys()].filter((k) => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'));
   /** Whether `me` may delete `path`, given the records before and after the whole write (as the rules see it). */
   const mayDelete = (path: string, me: string, before: Map<string, Data>, after: Map<string, Data>) => {
@@ -40,6 +41,8 @@ const fs = vi.hoisted(() => {
       state.commits = 0;
       state.failAt = 0;
       state.lostAt = 0;
+      state.heldAt = 0;
+      state.held = Promise.resolve();
       state.sizes.length = 0;
       state.offline = false;
       state.before = null;
@@ -50,6 +53,7 @@ const fs = vi.hoisted(() => {
       state.before?.(state.commits);
       state.sizes.push(writes.length);
       if (writes.length > 500) throw Object.assign(new Error('too many'), { code: 'invalid-argument' });
+      if (state.commits === state.heldAt) await state.held;
       if (state.commits === state.failAt) throw Object.assign(new Error('offline'), { code: 'unavailable' });
       const after = new Map(server);
       for (const [k, v] of writes) v ? after.set(k, v) : after.delete(k);
@@ -275,6 +279,24 @@ describe('deleting a shared board (Stop sharing)', () => {
     expect(sharedLeft()).toEqual([]);
     // Read again right before the last write, and gone with it: the share, its links, the owner's records.
     expect(fs.state.sizes.at(-1)).toBe(1 + 4);
+  });
+
+  it('a big share: a step left waiting by a lost connection goes once it is back, and the delete carries on to the end', async () => {
+    seed(250, 700);
+    let back = () => {};
+    // 1: links off; 2: the first of the others off waits until the connection is back.
+    fs.state.heldAt = 2;
+    fs.state.held = new Promise<void>((done) => (back = done));
+    let finished = false;
+    const deleting = owner.deleteShare('s1').then(() => (finished = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fs.state.commits).toBe(2);
+    expect(finished).toBe(false);
+    expect(count('comments')).toBe(700);
+    back();
+    await deleting;
+    expect(sharedLeft()).toEqual([]);
+    expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
   });
 
   it('a delete the server made but whose answer was lost: trying again takes it off the owner’s list and is done', async () => {

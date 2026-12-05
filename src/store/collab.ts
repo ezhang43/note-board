@@ -362,7 +362,9 @@ export function memoryServer(deliver: (fn: () => void) => void = (fn) => setTime
     },
     async deleteShare(who, id) {
       const s = shares.get(id);
-      check(Boolean(s && s.owner === who.uid));
+      // Already gone (an earlier delete whose answer was lost): done, and only the caller's list
+      // entry is left to go, as the real app does for a gone share (database.ts, stillThere).
+      check(!s || s.owner === who.uid);
       shares.delete(id); // its comments with it
       dropMine(who.uid, id);
       notify();

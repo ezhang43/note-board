@@ -204,8 +204,8 @@ test('4. a checklist tick box has a 44px wide tap area, and the Clean up button 
   const tick = page.locator('.todo-item .tick').nth(1);
   const r = await reach(tick);
   expect(r.w).toBeGreaterThanOrEqual(44);
-  // As tall as its row (a taller area would run into the next item's box).
-  expect(r.h).toBeGreaterThanOrEqual(30);
+  // As tall as its row, less the 1px the next top-level row tucks over it (owner request 2026-12-05; a taller area would run into the next item's box).
+  expect(r.h).toBeGreaterThanOrEqual(29);
   // The drawn box is unchanged.
   const drawn = await rect(page.locator('.todo-item input[type=checkbox]').nth(1));
   expect(drawn.width).toBe(16);

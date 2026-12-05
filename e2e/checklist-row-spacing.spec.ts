@@ -61,16 +61,18 @@ function check(layout: 'desktop' | 'phone') {
           continue;
         }
         if (i === 3) {
-          // Back to a top-level item after the sub-items: 8px * (bs - 1) in padding-bottom (28px * bs pitch, no dead gap).
-          expect(r.gap, `${size}, ${layout}, row 4 to 5`).toBeCloseTo(8 * (bs - 1), 1);
-          expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
+          // Back to a top-level item after the sub-items (owner request 2026-12-05, slightly tighter): 7px * bs - 8px
+          // between text boxes (27px * bs pitch, 7px * bs between checkboxes), tucked at Normal, padding above that.
+          const back = 7 * bs - 8;
+          expect(r.gap, `${size}, ${layout}, row 4 to 5`).toBeCloseTo(back, 1);
+          expect(r.rowGap, `${size}, ${layout}, rows overlap only when tucked`).toBeCloseTo(Math.min(0, back), 1);
           continue;
         }
-        // Top-level row pitch scales with --bs (28px * bs floor, 8px * bs between checkboxes).
-        const want = Math.max(8 * (bs - 1), 28 * bs - r.boxH);
+        // Top-level rows keep 28px * bs and tuck 1px * bs under the next one (27px * bs pitch, 7px * bs between checkboxes; owner request 2026-12-05).
+        const want = Math.max(8 * (bs - 1), 28 * bs - r.boxH) - bs;
         expect(Math.abs(r.gap - want), `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeLessThan(0.1);
-        // No dead gap between rows: the space belongs to a row (a drop there lands on the row above), so rows touch.
-        expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
+        // No dead gap between rows: the space belongs to a row (a drop there lands on the row above); rows overlap by the 1px * bs tuck.
+        expect(r.rowGap, `${size}, ${layout}, rows tuck`).toBeCloseTo(-bs, 1);
       }
     });
   }

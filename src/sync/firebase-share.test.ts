@@ -507,22 +507,21 @@ describe('links in a private record and joining through joins (job 161)', () => 
       'shared/s1/members/u2': { name: 'Ann', photo: null, role: 'edit', joinedAt: 0 },
       'shared/s1/joins/u2': { key: 'k' },
     });
-    await arrived(collabRemote(user).deleteShare('s1'));
+    await arrived(collabRemote(user).deleteShare('s1', 'u1'));
     expect([...fs.server.keys()].filter((k) => k.startsWith('shared/'))).toEqual([]);
   });
 
   // Code review (high): comments can be written online already, and two records per person
   // overflowed a batch (at most 500 writes) sooner than before.
   it('deleting a shared board takes its comments too, and never sends more than 500 writes at once', async () => {
-    // Its owner is on it too, as on every share (only the people on it may read it).
-    const docs: Record<string, Data> = { 'shared/s1': { ...oldShare, link: null }, 'shared/s1/private/links': { edit: 'k' }, 'shared/s1/members/u1': { name: 'Eric', photo: null, role: 'edit', joinedAt: 0 } };
+    const docs: Record<string, Data> = { 'shared/s1': { ...oldShare, link: null }, 'shared/s1/private/links': { edit: 'k' } };
     for (let i = 0; i < 300; i++) {
       docs[`shared/s1/members/m${i}`] = { name: 'M', photo: null, role: 'edit', joinedAt: 0 };
       docs[`shared/s1/joins/m${i}`] = { key: 'k' };
       docs[`shared/s1/comments/c${i}`] = { card: 'c_1', text: 'hi', author: 'm1', name: 'M', photo: null, at: 0, resolved: false };
     }
     put(docs);
-    await arrived(collabRemote(user).deleteShare('s1'));
+    await arrived(collabRemote(user).deleteShare('s1', 'u1'));
     expect([...fs.server.keys()].filter((k) => k.startsWith('shared/'))).toEqual([]);
     expect(Math.max(...fs.sizes)).toBeLessThanOrEqual(500);
   });

@@ -357,7 +357,7 @@ describe('deleting a shared board (G16)', () => {
     fs.docs.set('shared/s1/private/links', { edit: 'k' });
     fs.docs.set('shared/s1/joins/u2', { key: 'k' });
     fs.docs.set('shared/s1/comments/c1', { text: 'hi' });
-    await collabRemote(user).deleteShare('s1');
+    await collabRemote(user).deleteShare('s1', 'u1');
     // All in one batch (job share-delete-comments): a failure deletes nothing, never just the comments.
     expect(fs.state.commits).toHaveLength(1);
     expect(fs.state.commits[0].ops.map((o) => `${o.op} ${o.path}`).sort()).toEqual([
@@ -379,7 +379,7 @@ describe('deleting a shared board (G16)', () => {
     seedShare();
     fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
     fs.state.refuseDelete.add('boards/u1/shared/s1');
-    await expect(collabRemote(user).deleteShare('s1')).resolves.toBeUndefined();
+    await expect(collabRemote(user).deleteShare('s1', 'u1')).resolves.toBeUndefined();
     expect(fs.docs.has('shared/s1')).toBe(false);
   });
 });

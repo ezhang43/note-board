@@ -78,3 +78,22 @@ describe('deleting a share that is already gone', () => {
     expect(await listOf(server)).toEqual(['s1']);
   });
 });
+
+// Whether a share is still there, as the real app asks it (database.ts stillThere; job share-delete-notes).
+describe('asking whether a share is still there', () => {
+  const dan = { uid: 'dan', name: 'Dan', photo: null };
+  const carol = { uid: 'carol', name: 'Carol', photo: null };
+
+  it('yes for its owner while it is there; no once it is gone, or for anyone else; fails without a connection', async () => {
+    const { server, control } = memoryServer();
+    await server.createShare(dan, 's1', 'n1', 'key', '{}', 'dan-page');
+    await server.join(carol, 's1', 'key');
+    expect(await server.stillThere(dan, 's1')).toBe(true);
+    expect(await server.stillThere(carol, 's1')).toBe(false);
+    control.offline = true;
+    await expect(server.stillThere(dan, 's1')).rejects.toThrow('offline');
+    control.offline = false;
+    await server.deleteShare(dan, 's1');
+    expect(await server.stillThere(dan, 's1')).toBe(false);
+  });
+});

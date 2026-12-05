@@ -103,6 +103,7 @@ function demoBackends(person: Person): { collab: ReturnType<typeof serverBackend
     linksOff: async (_who, ...args) => void (await call('call', 'linksOff', ...args)),
     setRole: async (_who, ...args) => void (await call('call', 'setRole', ...args)),
     deleteShare: async (_who, ...args) => void (await call('call', 'deleteShare', ...args)),
+    stillThere: async (_who, ...args) => (await call('call', 'stillThere', ...args)) === true,
     watchComments: (_who, id, onChange, onError) => watchBoth(id, 'comments', onChange, onError),
     addComment: async (_who, ...args) => void (await call('call', 'addComment', ...args)),
     resolveComment: async (_who, ...args) => void (await call('call', 'resolveComment', ...args)),

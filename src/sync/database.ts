@@ -364,6 +364,7 @@ export function collabRemote(user: User): CollabBackend {
   }
   return {
     me,
+    stillThere,
     watchMyShares(onChange, onError) {
       // With metadata changes, so the list confirmed by the server arrives after the offline copy's.
       return onSnapshot(
@@ -559,7 +560,7 @@ export function collabRemote(user: User): CollabBackend {
         changeLinks(tx, id, now, above(role), keys, now.links.roles ? {} : { comment: null, view: null });
       });
     },
-    async deleteShare(id) {
+    async deleteShare(id, ownerUid) {
       // Its member, joins and links records go with it (security review fix), so if its id were ever
       // used again they wouldn't let anyone into the new one; so do its comments. The rules let the
       // owner delete comments, joins and others' member records only while the share is there (or
@@ -600,14 +601,8 @@ export function collabRemote(user: User): CollabBackend {
           some = true;
         }
       };
-      // Whether the share, read from the server, is this person's (undefined: it couldn't be read).
-      let owned: boolean | undefined;
       try {
-        const [members, comments, share] = await Promise.all([read('members'), read('comments'), getDocFromServer(shareRef(id))]);
-        owned = share.exists() ? share.data().owner === me.uid : undefined;
-        // Someone else's (this person is only on it): refused, as the rules would, and nothing goes
-        // (job share-delete-notes).
-        if (owned === false) throw Object.assign(new Error('Only the person who shared it can delete it.'), { code: 'permission-denied' });
+        const [members, comments] = await Promise.all([read('members'), read('comments')]);
         const all = [...refs(comments), ...othersOf(members), ...rest];
         if (all.length <= 500) {
           await deleteAll(all);
@@ -627,12 +622,10 @@ export function collabRemote(user: User): CollabBackend {
         // Refused, and the share is gone (asked of the server, stillThere): it was already deleted,
         // by a delete whose answer never came or one sent from a tab closed before it was (job
         // share-delete-leftovers). Only the owner's list entry is left.
-        // (Not known, offline say: counted as still there, and this failure stands.) Never for a share
-        // read as someone else's: stillThere is refused for them too (job share-delete-notes).
-        // simple: one this person can't read at all (not on it, or gone) is asked of stillThere alone,
-        // so for someone not on a share that is still there only their own list entry goes (they
-        // can't open it anyway). Upgrade (a rules change) if that list entry ever needs to stay.
-        const gone = (e as { code?: string }).code === 'permission-denied' && owned !== false && !(await stillThere(id).catch(() => true));
+        // (Not known, offline say: counted as still there, and this failure stands.) Only for a share
+        // the app knows is this person's (`ownerUid`, read from the share): stillThere is refused for
+        // anyone else too, so their refusal stands (job share-delete-notes).
+        const gone = (e as { code?: string }).code === 'permission-denied' && ownerUid === me.uid && !(await stillThere(id).catch(() => true));
         if (!gone) throw some ? Object.assign(e as object, { partial: true }) : e;
         await deleteDoc(mineRef(id));
         return;

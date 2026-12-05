@@ -344,11 +344,14 @@ export function collabRemote(user: User): CollabBackend {
     return batch.commit();
   }
   /**
-   * Whether share `id`, which this person owns, is still there, asked of the server (for a delete
-   * it may have made already): only members may read a share, but its owner may delete a joins
-   * record nobody has (which changes nothing) while it is there, and not once it is gone (job
-   * share-delete-leftovers; checked in rules/share-roles.test.ts). A transaction, so offline it
-   * fails rather than wait.
+   * Whether share `id` is still there, asked of the server (for a delete this person may have made
+   * already). Only members may read a share, so it isn't read: a transaction tries to delete
+   * `shared/{id}/joins/-`, a record that never exists (no uid is "-"), so the delete changes nothing.
+   * firestore.rules allow that delete only for the share's owner, and only while the share exists:
+   * allowed means still there (true); refused means gone, or not this person's to delete (false;
+   * the app asks only about shares it owns). Job share-delete-leftovers; both cases are checked on
+   * the emulator in rules/share-roles.test.ts. Any other failure
+   * (offline, say) is thrown: a transaction fails rather than wait for the connection.
    */
   async function stillThere(id: string) {
     try {
@@ -573,12 +576,17 @@ export function collabRemote(user: User): CollabBackend {
       // The lists are read from the server (code review): without a connection it fails at once
       // ("couldn't be deleted"), rather than deleting from an out-of-date offline copy that would
       // leave comments behind that nobody can delete once the share is gone. simple: a connection
-      // lost after the read, before a write is sent, leaves that write waiting on this device until
-      // it is back (then it goes as a whole); the note waits too.
+      // lost after a read, before a delete write is sent, leaves that write waiting on this device
+      // until it is back; it then goes (each write as a whole), and the big case carries on from there
+      // while the page is open. The note waits too. (A read, or the links-off step, that loses the
+      // connection fails instead, with the note.) Upgrade (a time limit, then stillThere to tell
+      // whether the write landed) if people report a delete left waiting.
       // simple: someone joining or commenting in the moment between the last read and the write
       // that deletes the share is left behind (unreadable once the share is gone). The big case reads
       // the people again once the links are off, and the comments again right before that last write,
       // which takes the ones still there with it (a comment the owner posts from another device, say).
+      // Upgrade (a "closing" mark on the share that the rules check before anyone joins or comments,
+      // a rules change) if comments or people left behind this way are ever reported.
       const read = (kind: 'members' | 'comments') => getDocsFromServer(collection(db, 'shared', id, kind)).then((s) => s.docs);
       const refs = (list: { ref: DocumentReference }[]) => list.map((d) => d.ref);
       const othersOf = (members: { id: string; ref: DocumentReference }[]) => members.filter((m) => m.id !== me.uid).flatMap((m) => [m.ref, joinRef(id, m.id)]);

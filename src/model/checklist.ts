@@ -505,6 +505,27 @@ export function setItemsDone(items: TodoItem[], ids: string[], done: boolean, to
 }
 
 /**
+ * The group an item belongs to (owner request, 2026-12-05, job 386): its top-level item and everything
+ * nested under that, at every depth, hidden in a fold or not. Null when the item isn't in the list.
+ */
+export function groupIds(items: TodoItem[], id: string): string[] | null {
+  const top = items.find((it) => subtreeIds(it).includes(id));
+  return top ? subtreeIds(top) : null;
+}
+
+/**
+ * Ctrl+Shift+Enter (job 386): when every item in the item's group is ticked, unticks them all; otherwise
+ * ticks them all (items already ticked keep their day). Ticks and days work as in `setItemsDone`. Null
+ * for an item that isn't there.
+ */
+export function toggleGroupDone(items: TodoItem[], id: string, today: string): TodoItem[] | null {
+  const group = groupIds(items, id);
+  if (!group) return null;
+  const allDone = group.every((g) => findItem(items, g)!.item.done);
+  return setItemsDone(items, group, !allDone, today);
+}
+
+/**
  * Copies of exactly the selected items, for the clipboard: each keeps only the sub-items that are
  * selected too (sub-items that weren't highlighted are left out).
  */

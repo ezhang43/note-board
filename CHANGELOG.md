@@ -1,5 +1,23 @@
 # Changelog
 
+## The Journal opens folded (2026-12-04)
+
+- The first time you open the Journal after loading the app, every general note and every earlier day is folded, and only today's page is open, with the cursor in it.
+- Close and open the Journal again and it keeps the folds you left (a general note you unfolded stays unfolded); today's page always opens. Reloading the page starts over folded.
+- Nothing is saved: the folds are kept in memory only, so your boards and backups are unchanged.
+
+## Publish a board as a public read-only page (2026-12-04)
+
+- A board's Share panel now has a **Public page** section for the board's owner. Pressing **Publish as a page** creates an unlisted read-only link that anyone can open without signing in.
+- The public page updates live as the owner edits the board, carries `noindex, nofollow` (and `X-Robots-Tag` where the server can set it), and has no sign-in prompt or analytics.
+- **Unpublish** turns the link off at once: anyone looking at it (or opening it later) sees "This page isn’t published." instead of the board, and the old link can never be reused.
+- Sub-boards stay private unless published themselves: an unpublished sub-board card shows "Private board" / "Not published" and leaks no name or contents. Deleting a published board or deleting the account unpublishes it too.
+- Paste the updated `firestore.rules` into the Firebase console so publishing and unpublishing work on the live site. Saved boards use the same format (no version bump).
+
+## Checklist groups a little tighter (2026-12-05)
+
+- On board checklists, top-level items, and a top-level item after a group of sub-items, now sit slightly closer together (7px between tick boxes instead of 8px at Normal, scaling with A+). Sub-items within a parent are unchanged.
+
 ## Checklist spacing, counts and the Main checklist (2026-12-04)
 
 - Sub-items sit closer together, and top-level items are slightly tighter as well, in the Main checklist and on every board's checklist alike.

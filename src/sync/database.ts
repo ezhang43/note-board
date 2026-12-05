@@ -569,7 +569,8 @@ export function collabRemote(user: User): CollabBackend {
       // - All of it in one batch when it fits (at most 500 writes): all or nothing.
       // - Otherwise (hundreds of comments or people) it is closed first: every link off, then everyone
       //   else taken off it, and only then do its comments go, the rest last. Failing part-way leaves
-      //   it seen by its owner alone, and Stop sharing again finishes it.
+      //   it still shared with every comment (before everyone else is off) or seen by its owner alone
+      //   (after), and Stop sharing again finishes it.
       // simple: in that big case the others see "no longer shared with you" rather than "was deleted
       // by the person who shared it". Upgrade (a "closing" mark on the share, a rules change) if
       // shares that big become common.

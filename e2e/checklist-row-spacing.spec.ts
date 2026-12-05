@@ -68,11 +68,11 @@ function check(layout: 'desktop' | 'phone') {
           expect(r.rowGap, `${size}, ${layout}, rows overlap only when tucked`).toBeCloseTo(Math.min(0, back), 1);
           continue;
         }
-        // Top-level row pitch scales with --bs (27px * bs floor, 7px * bs between checkboxes; owner request 2026-12-05).
-        const want = Math.max(Math.max(0, 7 * bs - 8), 27 * bs - r.boxH);
+        // Top-level rows keep 28px * bs and tuck 1px * bs under the next one (27px * bs pitch, 7px * bs between checkboxes; owner request 2026-12-05).
+        const want = Math.max(8 * (bs - 1), 28 * bs - r.boxH) - bs;
         expect(Math.abs(r.gap - want), `${size}, ${layout}, row ${i + 1} to ${i + 2}`).toBeLessThan(0.1);
-        // No dead gap between rows: the space belongs to a row (a drop there lands on the row above), so rows touch.
-        expect(Math.abs(r.rowGap), `${size}, ${layout}, rows touch`).toBeLessThan(0.05);
+        // No dead gap between rows: the space belongs to a row (a drop there lands on the row above); rows overlap by the 1px * bs tuck.
+        expect(r.rowGap, `${size}, ${layout}, rows tuck`).toBeCloseTo(-bs, 1);
       }
     });
   }

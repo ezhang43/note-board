@@ -152,10 +152,12 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       // Ctrl+Enter (⌘+Enter): tick or untick, like the Done box (owner request, 2026-10-15).
+      // Ctrl+Shift+Enter: the item's whole group (its top-level item and every sub-item), or all untick when all are ticked (owner request, 2026-12-05).
       e.preventDefault();
       const el = e.currentTarget;
       setPopped(!item.done);
-      storeOfCard(cardId).tickFromKeyboard(cardId, item.id, el.selectionStart);
+      if (e.shiftKey) storeOfCard(cardId).tickGroupFromKeyboard(cardId, item.id, el.selectionStart);
+      else storeOfCard(cardId).tickFromKeyboard(cardId, item.id, el.selectionStart);
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const el = e.currentTarget;

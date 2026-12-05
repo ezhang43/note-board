@@ -923,3 +923,67 @@ describe('children promoted to the top level lose a fold their one sub-item cann
     expect(out.items[0].children[0].folded).toBe(true);
   });
 });
+
+describe('ticking a whole group (Ctrl+Shift+Enter, job 386)', () => {
+  const TODAY = '2026-12-05';
+  /*
+    a
+      a1
+        a1x
+      a2
+    b
+  */
+  const tree = () => [item('a', [item('a1', [item('a1x')]), item('a2')]), item('b')];
+  const doneIds = (items: TodoItem[]) => C.flatIds(items).filter((id) => C.findItem(items, id)!.item.done);
+
+  it('the group is the top-level item and everything under it, whichever item in it is asked about', () => {
+    for (const id of ['a', 'a1', 'a1x', 'a2']) expect(C.groupIds(tree(), id)).toEqual(['a', 'a1', 'a1x', 'a2']);
+    expect(C.groupIds(tree(), 'b')).toEqual(['b']);
+    expect(C.groupIds(tree(), 'nope')).toBeNull();
+  });
+
+  it('ticks the whole group, at every depth, from a sub-item, and leaves other groups alone', () => {
+    const out = C.toggleGroupDone(tree(), 'a1x', TODAY)!;
+    expect(doneIds(out)).toEqual(['a', 'a1', 'a1x', 'a2']);
+    expect(C.findItem(out, 'a2')!.item.doneOn).toBe(TODAY);
+    expect(C.findItem(out, 'b')!.item.done).toBe(false);
+    expect(ids(out)).toBe(ids(tree())); // nothing moves
+  });
+
+  it('ticks the whole group from the top-level item too', () => {
+    expect(doneIds(C.toggleGroupDone(tree(), 'a', TODAY)!)).toEqual(['a', 'a1', 'a1x', 'a2']);
+  });
+
+  it('with some of the group ticked already, it ticks the rest and keeps their days', () => {
+    const some = C.setItemsDone(tree(), ['a2'], true, '2026-12-01');
+    const out = C.toggleGroupDone(some, 'a1', TODAY)!;
+    expect(doneIds(out)).toEqual(['a', 'a1', 'a1x', 'a2']);
+    expect(C.findItem(out, 'a2')!.item.doneOn).toBe('2026-12-01');
+    expect(C.findItem(out, 'a1')!.item.doneOn).toBe(TODAY);
+  });
+
+  it('with the whole group ticked, it unticks them all and drops their days', () => {
+    const all = C.toggleGroupDone(tree(), 'a1x', TODAY)!;
+    const out = C.toggleGroupDone(all, 'a2', TODAY)!;
+    expect(doneIds(out)).toEqual([]);
+    expect(JSON.stringify(out)).toBe(JSON.stringify(tree()));
+  });
+
+  it('on an item with no parent and no sub-items it ticks and unticks just that item', () => {
+    const on = C.toggleGroupDone(tree(), 'b', TODAY)!;
+    expect(doneIds(on)).toEqual(['b']);
+    expect(doneIds(C.toggleGroupDone(on, 'b', TODAY)!)).toEqual([]);
+  });
+
+  it('ticks sub-items hidden in a fold, and does not change what it is given', () => {
+    const folded = tree();
+    folded[0].folded = true;
+    const before = JSON.stringify(folded);
+    expect(doneIds(C.toggleGroupDone(folded, 'a', TODAY)!)).toEqual(['a', 'a1', 'a1x', 'a2']);
+    expect(JSON.stringify(folded)).toBe(before);
+  });
+
+  it('gives null for an item that is not there', () => {
+    expect(C.toggleGroupDone(tree(), 'nope', TODAY)).toBeNull();
+  });
+});

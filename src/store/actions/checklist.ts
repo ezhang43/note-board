@@ -359,6 +359,26 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       updateUi({ focusItem: itemId, focusOffset: caret });
     },
     /**
+     * Ctrl+Shift+Enter while typing in an item (owner request, 2026-12-05, job 386): ticks the item's whole
+     * group (its top-level item and every sub-item under it, folded away or not), or unticks them all when
+     * every one is already ticked. One undo step; the cursor stays at `caret` as for Ctrl+Enter. A group of
+     * one item is ticked like Ctrl+Enter does. Several items selected don't matter: only the typed-in item's group changes.
+     * Returns whether it ticked (true) or unticked (false) the group; null if nothing changed.
+     */
+    tickGroupFromKeyboard(cardId: string, itemId: string, caret: number): boolean | null {
+      const card = ctx.state.board.cards[cardId];
+      if (card?.kind !== 'todo') return null;
+      const group = C.groupIds(card.items, itemId);
+      if (!group) return null;
+      const ticking = !group.every((g) => C.findItem(card.items, g)!.item.done);
+      const changed = !!commit((b) => C.editItems(b, cardId, (items) => C.toggleGroupDone(items, itemId, dayKey(new Date()))));
+      if (!changed) return null; // refused (read-only, an old version): the cursor stays
+      if (group.length === 1) announce(`${ticking ? 'Ticked' : 'Unticked'}: ${C.findItem(card.items, itemId)!.item.text.trim() || 'item'}`);
+      else announce(`${ticking ? 'Ticked' : 'Unticked'}: ${count(ticking ? group.filter((g) => !C.findItem(card.items, g)!.item.done).length : group.length, 'item')}`);
+      updateUi({ focusItem: itemId, focusOffset: caret });
+      return ticking;
+    },
+    /**
      * Trash can: deletes the item and everything under it (or every selected item, if it is one of them).
      * Unless a text box that stays is being typed in, the cursor moves to the item above in its list (else
      * below), so the focus is never left nowhere, where the next Delete would delete the card (job 222); on a

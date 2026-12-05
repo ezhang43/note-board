@@ -605,9 +605,12 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
         id,
         (doc) => received(s, doc),
         (e) => {
-          // Refused: the server no longer lets this person read it. Its owner can't be taken off it,
-          // so for them it was deleted (a delete sent after its page was closed, say; job
+          // Refused: the server no longer lets this person read it. Nobody else can take its owner
+          // off it, so for them it was deleted (a delete sent after its page was closed, say; job
           // share-delete-notes): no "no longer shared with you", as for any delete of their own.
+          // simple: a device that never had it (no remembered entry, so not known as theirs) still
+          // shows the note; the server can't say whose a share it refuses was. Upgrade (keep the
+          // owner in the list entry) if owners report it.
           if ((e as { code?: string })?.code === 'permission-denied') gone(s, s.owner ? 'deleted' : 'removed');
         },
       ),

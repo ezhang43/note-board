@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { ZOOM_STEP } from '../model/constants';
 import { shownName } from '../model/board';
+import { checklistCardOf } from '../model/mainChecklist';
 import { stopsWhenLost } from '../model/hotkeys';
 import { shortcutKey } from '../model/keys';
 import { sizeKeyDir } from '../model/textStyle';
@@ -51,6 +52,15 @@ export function useShortcuts() {
       if (mod && (key === '=' || key === '+')) return run(e, () => appStore.zoomAtCentre(ZOOM_STEP));
       if (mod && (key === '-' || key === '_')) return run(e, () => appStore.zoomAtCentre(1 / ZOOM_STEP));
       if (mod && key === '0') return run(e, appStore.resetZoom);
+
+      // Ctrl+Shift+C: Clean up (owner request, 2026-12-05). Before every copy and typing rule below, so it never copies
+      // (also with items selected) and works while typing too, the keys typing nothing. Panels other than the Main checklist leave it alone.
+      if (mod && e.shiftKey && !e.altKey && key === 'c') {
+        if (panelCovers()) return;
+        if (inChecklist) return run(e, cleanUpChecklist);
+        if (e.composedPath().some((el) => el instanceof Element && el.matches(NOT_THE_BOARD))) return;
+        return run(e, () => appStore.cleanUp());
+      }
 
       // Keys pressed in a side panel never act on the board behind it (the Journal and Habits panels have their own
       // history above; undo, redo and zoom, handled above, work from every panel).
@@ -200,6 +210,13 @@ function inAnyPanelBut(e: KeyboardEvent, but: string): boolean {
 }
 
 const noop = () => {};
+
+/** The Checklist panel's own Clean up (the button in its header): its ticked items, on the Main checklist board. Not while an old version is shown. */
+function cleanUpChecklist() {
+  const id = appStore.checklistBoard();
+  const card = id && checklistCardOf(appStore.workspace().boards[id]);
+  if (id && card && appStore.getState().ui.preview === null) appStore.storeFor(id).cleanUpList(card.id);
+}
 
 /** Result of resolving an undo/redo chord: `null` (not undo/redo), `'browser'` (native text undo), or an action to run. */
 export type UndoResolution = 'browser' | (() => unknown) | null;

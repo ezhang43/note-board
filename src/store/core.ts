@@ -12,7 +12,7 @@ import { blockOf, createBoard, layoutSnapshot, type LayoutSnapshot } from '../mo
 import { caretAfterStep, cursorAfterStep, type TypingAt } from '../model/undoCursor';
 import { tick, type BoardMarks } from './undoClock';
 import { dropEmptyFolds } from '../model/checklist';
-import { FONT_KEY, startingFontSize } from '../model/font';
+import { CHECKLIST_FONT_KEY, FONT_KEY, startingFontSize } from '../model/font';
 import { THEME_KEY, startingTheme } from '../model/theme';
 import type { Board, Point, Size, View } from '../model/types';
 import { announce } from './announce';
@@ -223,7 +223,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
 
   let state: AppState = {
     ...split(got?.ws ?? parseWorkspace(null), read(OPEN_BOARD_KEY)),
-    view: { ...parseView(read(VIEW_KEY)), theme: startingTheme(read(THEME_KEY), prefersDark()), fontSize: startingFontSize(read(FONT_KEY)) },
+    view: { ...parseView(read(VIEW_KEY)), theme: startingTheme(read(THEME_KEY), prefersDark()), fontSize: startingFontSize(read(FONT_KEY)), checklistFontSize: startingFontSize(read(CHECKLIST_FONT_KEY)) },
     ui: emptyUi,
   };
   const listeners = new Set<() => void>();

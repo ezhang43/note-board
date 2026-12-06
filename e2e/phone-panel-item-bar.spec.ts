@@ -19,13 +19,12 @@ const typingIn = (page: Page) => page.evaluate(() => (document.activeElement ins
 const depth = (page: Page, n: number) => panel(page).locator('[data-item-id]').nth(n).evaluate((el) => parseFloat(getComputedStyle(el as HTMLElement).paddingLeft) || 0);
 
 async function openPanel(page: Page) {
-  await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-  await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Checklist', exact: true }).tap();
+  await page.locator('header.toolbar.phone').getByRole('button', { name: 'Checklist', exact: true }).tap();
   await expect(panel(page)).toBeVisible();
   await rows(page).first().tap();
 }
 
-/** Opens the panel from ⋯ and types the items (the cursor ends in the last one). */
+/** Opens the panel from the top bar and types the items (the cursor ends in the last one). */
 async function openWith(page: Page, list: string[]) {
   await openPanel(page);
   for (const [i, t] of list.entries()) {

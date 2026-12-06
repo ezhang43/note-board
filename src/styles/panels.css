@@ -122,7 +122,9 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
 .preview-error { color: var(--danger); }
 .app.phone .history-panel { top: 52px; left: 0; width: auto; border-left: none; box-shadow: none; z-index: 7; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 /* On a phone the Checklist panel fills the screen too, one panel at a time. */
-.app.phone .checklist-panel { top: 52px; right: 0; width: auto; border-right: none; box-shadow: none; z-index: 7; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.app.phone .checklist-panel { top: 52px; right: 0; width: auto; border-right: none; box-shadow: none; z-index: 7; padding-bottom: calc(16px + env(safe-area-inset-bottom) + var(--item-bar-clear, 0px)); }
+/* The item bar sits in front of the full-screen Checklist panel (z-index 7), so typing in its items gets the bar too. */
+.app.phone.checklist-open .item-bar { z-index: 8; }
 .app.phone.checklist-open .corner-controls { left: 12px; }
 .app.phone .history-row { padding: 12px; }
 .app.phone .preview-bar {

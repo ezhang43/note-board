@@ -284,8 +284,7 @@ test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   test('the toolbar fits the screen with finger-sized buttons, and lists work', async ({ page }) => {
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Journal', exact: true }).tap();
     await expect(tools(page)).toBeVisible();
     for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Bulleted list', 'Numbered list']) {
       const r = (await tool(page, name).boundingBox())!;

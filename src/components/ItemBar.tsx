@@ -8,10 +8,10 @@ import { leaveField } from './lostCursor';
 
 type Typing = { field: HTMLInputElement | HTMLTextAreaElement; item: { cardId: string; itemId: string } | null };
 
-/** The text box on the board being typed in, if any, and its checklist item if it is one. */
+/** The text box on the board (or in the Checklist panel) being typed in, if any, and its checklist item if it is one. */
 function typingIn(): Typing | null {
   const field = document.activeElement;
-  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) || !field.closest('.canvas')) return null;
+  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) || !field.closest('.canvas, .checklist-panel')) return null;
   const itemId = field.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
   const cardId = field.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
   return { field, item: itemId && cardId ? { cardId, itemId } : null };
@@ -43,10 +43,20 @@ export function ItemBar() {
     // The board is still sliding to a block's top (tapping into it): positions are not final, so look again next frame.
     if (isGliding()) return follow();
     const field = typingIn()?.field;
-    const canvas = canvasRect();
-    // The Checklist panel scrolls itself (the browser keeps its cursor in view): the board stays put.
-    if (!field || !canvas || field.closest('.checklist-panel')) return;
     const v = window.visualViewport;
+    // The Checklist panel scrolls itself and the board stays put, but the browser doesn't know this bar covers
+    // its bottom: scroll the panel just enough to keep the line being typed in above the bar and the keyboard.
+    const panel = field?.closest<HTMLElement>('.checklist-panel');
+    if (field && panel) {
+      if (v && v.scale > 1.01) return; // pinched in on purpose, as on the board
+      const p = panel.getBoundingClientRect();
+      const bottom = Math.min(p.bottom, bar.current?.getBoundingClientRect().top ?? Infinity, v ? v.offsetTop + v.height : Infinity);
+      const move = panToShow(caretLine(field), { left: p.left, right: p.right, top: Math.max(p.top, v?.offsetTop ?? 0), bottom }, 12);
+      if (move.y) panel.scrollTop -= Math.round(move.y);
+      return;
+    }
+    const canvas = canvasRect();
+    if (!field || !canvas) return;
     // The page is pinched in: the person is looking around on purpose, so leave the board alone.
     if (v && v.scale > 1.01) return;
     const area = {
@@ -99,6 +109,16 @@ export function ItemBar() {
     };
   }, []);
 
+  // While typing in the Checklist panel, its list gets room below the last item for this bar and the keyboard,
+  // so the last item can be scrolled up clear of them (the panel's bottom padding reads --item-bar-clear).
+  const inPanelNow = !!typing?.item && !!typing.field.closest('.checklist-panel');
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    if (inPanelNow) root.setProperty('--item-bar-clear', `${cover + (bar.current?.offsetHeight ?? 52)}px`);
+    return () => void root.removeProperty('--item-bar-clear');
+  }, [inPanelNow, cover]);
+
+  // After the room above is made, so the panel can scroll far enough.
   useLayoutEffect(() => {
     if (typing) keepCaretClear();
   }, [typing, cover]);

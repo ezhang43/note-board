@@ -612,34 +612,30 @@ test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   const tile = (page: Page, name: string) => page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name, exact: true });
+  const topButton = (page: Page, name: string) => page.locator('header.toolbar.phone').getByRole('button', { name, exact: true });
   const moreButton = (page: Page) => page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true });
 
-  test('⋯ → Checklist fills the screen; opening the Journal shows one panel at a time', async ({ page }) => {
-    await moreButton(page).tap();
-    await tile(page, 'Checklist').tap();
-    await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
+  test('the top bar’s Checklist button fills the screen; opening the Journal shows one panel at a time', async ({ page }) => {
+    await topButton(page, 'Checklist').tap();
     await expect(panel(page)).toBeVisible();
     expect((await box(panel(page))).width).toBeGreaterThanOrEqual(389);
     await expect(handle(page)).toHaveCount(0);
     // Like the Journal there, it covers the bottom bar: its × closes it.
     await panel(page).getByRole('button', { name: 'Close checklist' }).tap();
     await expect(panel(page)).toHaveCount(0);
-    await moreButton(page).tap();
-    await tile(page, 'Journal').tap();
+    await topButton(page, 'Journal').tap();
     await expect(journal(page)).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });
 
   test('the list sits inset from the screen edge, as on a computer', async ({ page }) => {
-    await moreButton(page).tap();
-    await tile(page, 'Checklist').tap();
+    await topButton(page, 'Checklist').tap();
     await items(panel(page)).tap();
     await expectInset(page);
   });
 
   test('typing in its empty list makes the list, without the keyboard being lost', async ({ page }) => {
-    await moreButton(page).tap();
-    await tile(page, 'Checklist').tap();
+    await topButton(page, 'Checklist').tap();
     const empty = items(panel(page));
     await expect(empty).not.toBeFocused(); // the keyboard doesn't cover the list before it has been seen
     await empty.tap();
@@ -649,8 +645,7 @@ test.describe('on a phone', () => {
   });
 
   test('the Completed tile shows the checklist’s cleaned-up items with the board’s, and unticking one sends it back', async ({ page }) => {
-    await moreButton(page).tap();
-    await tile(page, 'Checklist').tap();
+    await topButton(page, 'Checklist').tap();
     await items(panel(page)).tap();
     await page.keyboard.type('stamps');
     await panel(page).getByRole('checkbox', { name: 'Done: stamps' }).check();
@@ -663,8 +658,7 @@ test.describe('on a phone', () => {
     await done.getByRole('checkbox', { name: 'Send "stamps" back to Checklist' }).tap();
     await expect(done).not.toContainText('stamps');
     await done.getByRole('button', { name: /Close/ }).tap();
-    await moreButton(page).tap();
-    await tile(page, 'Checklist').tap();
+    await topButton(page, 'Checklist').tap();
     await expect.poll(() => texts(panel(page))).toContain('stamps');
   });
 });

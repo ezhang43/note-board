@@ -20,6 +20,9 @@ import { RoleBadge } from './ViewOnly';
 import { CompletedButton, useCompletedFindTarget } from './CompletedPanel';
 import { VisualizerButton } from './VisualizerButton';
 import { HistoryButton } from './HistoryPanel';
+import { CalendarButton } from './CalendarPanel';
+import { ChecklistButton } from './ChecklistPanel';
+import { JournalButton } from './JournalButton';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
 import { ai, useAiSettings } from '../store/ai';
 import { collab } from '../sync/collabSession';
@@ -650,7 +653,8 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
   const folded = useMedia('(max-width: 1179px)');
   // A board shared with this person to view or comment on only (job 161): a badge, and no buttons that change it.
   const viewOnly = useViewOnly();
-  // On a phone the top bar only holds the board name; everything else is in the bottom bar (PhoneBar).
+  // On a phone the top bar holds the board name and, at its right end, the Checklist, Calendar and Journal
+  // buttons; everything else is in the bottom bar (PhoneBar).
   if (usePhone())
     return (
       <header className="toolbar phone">
@@ -659,6 +663,9 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
         <BoardPath />
         <BoardName />
         <RoleBadge />
+        <ChecklistButton topBar />
+        <CalendarButton topBar />
+        <JournalButton topBar />
       </header>
     );
 

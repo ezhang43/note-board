@@ -185,8 +185,7 @@ test.describe('phone layout', () => {
 
   test('Repeat dropdown and Custom controls use 16px text and fit without overflow', async ({ page }) => {
     const errors = await openAs(page, false);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await dayRegion(page, 0).getByRole('button', { name: `Add event on ${label(PINNED)}` }).tap();
     const repeat = form(page).getByLabel('Repeat');
     await expect(repeat).toBeVisible();

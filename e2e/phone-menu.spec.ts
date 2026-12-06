@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fontsLoaded } from './helpers';
 
 // The phone ⋯ menu as tiles (owner approved job 74, option B, 2026-10-16): the things that open
-// (Search, Share, History, Completed, Focus timer, Calendar, Journal) are tiles three across; then a Board
+// (Search, Share, History, Completed, Focus timer, Habits) are tiles three across; then a Board
 // group (tool, text size, Snap to grid, Color, Collapse all · Same width · Clean up); then a More
 // group (File, Appearance, Feedback, About, Buy me a coffee, Sign out).
 
@@ -33,38 +33,36 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 /** The visible labels of the direct children, in order (accessible names for icon-only ones). */
 const names = (l: Locator) => l.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') || (e.textContent ?? '').trim()));
 
-test('signed in, the top is nine tiles in a 3 x 3 grid and a full-width Feedback row (no empty slot), each at least 44px', async ({ page }) => {
+test('signed in, the top is six tiles in a 3 x 2 grid and a full-width Feedback row (no empty slot), each at least 44px', async ({ page }) => {
   await openSignedIn(page);
   const t = tiles(page).locator('button');
-  expect(await names(t)).toEqual(['Search', 'Share', 'Version history', 'Completed', expect.stringMatching(/^Focus timer/), 'Checklist', 'Google Calendar', 'Journal', 'Habits', 'Feedback']);
+  // Checklist, Calendar and Journal moved to the top bar (job 389): they are not tiles any more.
+  expect(await names(t)).toEqual(['Search', 'Share', 'Version history', 'Completed', expect.stringMatching(/^Focus timer/), 'Habits', 'Feedback']);
   await expect(t.nth(2)).toHaveText('History');
   await expect(t.nth(4)).toHaveText('Timer');
-  await expect(t.nth(5)).toHaveText('Checklist');
-  await expect(t.nth(6)).toHaveText('Calendar');
-  await expect(t.nth(7)).toHaveText('Journal');
-  await expect(t.nth(8)).toHaveText('Habits');
-  const b = await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => box(t.nth(i))));
+  await expect(t.nth(5)).toHaveText('Habits');
+  for (const name of ['Checklist', 'Google Calendar', 'Calendar', 'Journal']) await expect(menu(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+  const b = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => box(t.nth(i))));
   for (const x of b) {
     expect(x.height).toBeGreaterThanOrEqual(44);
     expect(x.width).toBeGreaterThanOrEqual(44);
   }
-  // Three full rows of three.
-  for (const row of [0, 3, 6]) {
+  // Two full rows of three.
+  for (const row of [0, 3]) {
     for (const i of [1, 2]) expect(b[row + i].y).toBe(b[row].y);
     expect(b[row + 1].x).toBeGreaterThan(b[row].x);
     expect(b[row + 2].x).toBeGreaterThan(b[row + 1].x);
     expect(b[row].x).toBe(b[0].x);
   }
   expect(b[3].y).toBeGreaterThan(b[0].y + b[0].height - 1);
-  expect(b[6].y).toBeGreaterThan(b[3].y + b[3].height - 1);
   // The last tile ends where the sheet's inner edge is: no empty slot after it.
   const grid = await box(tiles(page));
-  expect(Math.abs(b[8].x + b[8].width - (grid.x + grid.width))).toBeLessThan(1.5);
+  expect(Math.abs(b[5].x + b[5].width - (grid.x + grid.width))).toBeLessThan(1.5);
   // Every tile has an icon and a label.
-  for (let i = 0; i < 9; i++) await expect(t.nth(i).locator('svg').first()).toBeVisible();
+  for (let i = 0; i < 6; i++) await expect(t.nth(i).locator('svg').first()).toBeVisible();
   // Feedback (swapped with Visualizer, 2026-11-13) sits alone on a third row, as wide as the grid.
-  const v = await box(t.nth(9));
-  expect(v.y).toBeGreaterThan(b[6].y + b[6].height - 1);
+  const v = await box(t.nth(6));
+  expect(v.y).toBeGreaterThan(b[3].y + b[3].height - 1);
   expect(v.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(v.x - grid.x)).toBeLessThan(1.5);
   expect(Math.abs(v.width - grid.width)).toBeLessThan(1.5);
@@ -81,22 +79,25 @@ test('the sheet has a grab handle, the group over the text size is "Board" (no H
   expect(await menu(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
-test('signed out and not published: no Share, Calendar, Feedback or Sign out', async ({ page }) => {
+test('signed out and not published: no Share, Calendar, Feedback or Sign out, and five tiles with no empty slot', async ({ page }) => {
   await openLocal(page);
   const t = tiles(page).locator('button');
-  expect(await names(t)).toEqual(['Search', 'Version history', 'Completed', expect.stringMatching(/^Focus timer/), 'Checklist', 'Journal', 'Habits']);
-  // Seven: four across, then three with the last two wide, so no row ends in an empty slot.
-  const b = await Promise.all([0, 3, 4, 6].map((i) => box(t.nth(i))));
+  expect(await names(t)).toEqual(['Search', 'Version history', 'Completed', expect.stringMatching(/^Focus timer/), 'Habits']);
+  // Five: three across (each two of six columns), then two wide ones (three columns each), so no row ends in an empty slot.
+  const b = await Promise.all([0, 1, 2, 3, 4].map((i) => box(t.nth(i))));
   const grid = await box(tiles(page));
-  expect(b[2].y).toBeGreaterThan(b[0].y);
-  expect(b[1].y).toBe(b[0].y);
-  expect(Math.abs(b[1].x + b[1].width - (grid.x + grid.width))).toBeLessThan(1.5);
-  expect(Math.abs(b[3].x + b[3].width - (grid.x + grid.width))).toBeLessThan(1.5);
-  expect(b[3].width).toBeGreaterThan(b[2].width * 1.5);
+  for (const i of [1, 2]) expect(b[i].y).toBe(b[0].y);
+  expect(b[3].y).toBeGreaterThan(b[0].y + b[0].height - 1);
+  expect(b[4].y).toBe(b[3].y);
+  expect(Math.abs(b[2].x + b[2].width - (grid.x + grid.width))).toBeLessThan(1.5);
+  expect(Math.abs(b[4].x + b[4].width - (grid.x + grid.width))).toBeLessThan(1.5);
+  expect(Math.abs(b[3].x - grid.x)).toBeLessThan(1.5);
+  expect(b[3].width).toBeGreaterThan(b[0].width * 1.3);
+  expect(Math.abs(b[3].width - b[4].width)).toBeLessThan(1.5);
+  for (const x of b) expect(x.height).toBeGreaterThanOrEqual(44);
   await expect(menu(page).getByRole('button', { name: 'Feedback' })).toHaveCount(0);
   await expect(menu(page).getByRole('button', { name: 'Sign out' })).toHaveCount(0);
   await expect(menu(page).getByRole('button', { name: 'Share' })).toHaveCount(0);
-  await expect(menu(page).getByRole('button', { name: 'Google Calendar' })).toHaveCount(0);
 });
 
 test('the Board group: text size, Snap to grid, Color, then Collapse all · Same width · Clean up in one row', async ({ page }) => {
@@ -174,8 +175,8 @@ test('the Share tile opens the share sheet inside the menu, below the tiles', as
   await expect(panel).toBeVisible();
   const p = await box(panel);
   const m = await box(menu(page));
-  const calendar = await box(tiles(page).getByRole('button', { name: 'Google Calendar' }));
-  expect(p.y).toBeGreaterThan(calendar.y);
+  const habits = await box(tiles(page).getByRole('button', { name: 'Habits' }));
+  expect(p.y).toBeGreaterThan(habits.y);
   expect(p.x).toBeGreaterThanOrEqual(m.x);
   expect(p.x + p.width).toBeLessThanOrEqual(m.x + m.width + 1);
   // The panel's own buttons (such as "Share this board" on a sub-board) keep their row look; the tile

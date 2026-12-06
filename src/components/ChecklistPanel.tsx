@@ -31,7 +31,7 @@ export function ChecklistPanel() {
   const close = () => appStore.openChecklist();
   // While Version history shows an old version nothing can be changed (as on the board), so the panel says so (PR 274 check).
   const previewing = useAppState((s) => s.ui.preview !== null);
-  // Its own text size (Ctrl + / − / 0 in the panel), apart from A− / A+ on the board's cards.
+  // Its own text size (Ctrl + / − / 0 in the panel), apart from A− / A+ on the board's cards; not on a phone, where rows keep their size.
   const fontSize = useAppState((s) => s.view.checklistFontSize);
   useEscapeLayer(
     true,
@@ -68,7 +68,7 @@ export function ChecklistPanel() {
     <aside
       ref={root}
       className="checklist-panel"
-      style={{ '--fs': FONT_SCALE[fontSize] } as CSSProperties}
+      style={phone ? undefined : ({ '--fs': FONT_SCALE[fontSize] } as CSSProperties)}
       aria-label="Checklist"
       tabIndex={-1}
       onFocusCapture={(e) => (typing.current = isTextField(e.target) ? e.target : null)}

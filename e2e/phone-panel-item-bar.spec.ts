@@ -129,3 +129,21 @@ test('on a phone the item being typed in stays above the bar in a long panel lis
   const g = (await rows(page).last().boundingBox())!;
   expect(g.y + g.height).toBeLessThanOrEqual(b.y + 1);
 });
+
+// Safari on an iPhone sends no click after a cancelled pointerdown, so the bar's buttons act on the touchend (as the
+// tick box does); a board checklist's bar is checked here too, as the same code serves both.
+test('on a phone a tap on a bar button works in a board checklist too, once', async ({ page }) => {
+  await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'Add', exact: true }).tap();
+  await page.getByRole('menuitem', { name: 'Checklist' }).tap();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  const card = page.locator('[data-card-id]').first();
+  await tap(page, 'Tick');
+  await expect(card.getByRole('checkbox', { name: 'Done: two' })).toBeChecked();
+  await tap(page, 'Tick');
+  await expect(card.getByRole('checkbox', { name: 'Done: two' })).not.toBeChecked();
+  await tap(page, 'Delete item');
+  await expect(card.getByLabel('Item text')).toHaveCount(1);
+});

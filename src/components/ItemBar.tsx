@@ -5,6 +5,8 @@ import { canvasRect, isGliding } from './canvasDom';
 import { caretLine } from './caret';
 import { ArrowIcon, CheckIcon, IndentIcon, TrashIcon, UndoIcon } from './icons';
 import { leaveField } from './lostCursor';
+import { pressKind, type Touch } from '../model/tapZoom';
+import { HOLD_MS } from './touchHold';
 
 type Typing = { field: HTMLInputElement | HTMLTextAreaElement; item: { cardId: string; itemId: string } | null };
 
@@ -33,6 +35,7 @@ export function ItemBar() {
   const [typing, setTyping] = useState<Typing | null>(null);
   const [cover, setCover] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
+  const press = useRef<Touch | null>(null); // where and when the finger on a button went down
   const canUndo = useAppState((s) => s.ui.canUndo);
   const viewOnly = useViewOnly();
 
@@ -130,6 +133,15 @@ export function ItemBar() {
   // An item in the Checklist panel is on its own board, with its own undo (owner request, 2026-11-12).
   const st = storeOfCard(cardId);
   const inPanel = st !== appStore;
+  const run = (act: () => void, disabled: boolean) => {
+    if (disabled) return;
+    act();
+    // The cursor can land in another item, or the one it is in can move: look again once it is drawn.
+    // simple: one look about a frame after the tap. A Tick with motion on closes the list up 280ms later, which only moves the items
+    // below it up into the ticked item's place (already in view), so the cursor item stays in view. Upgrade if a button ever moves
+    // the cursor to an item that a late reflow carries out of view: look again when that settles.
+    follow();
+  };
   const button = (label: string, icon: ReactNode, act: () => void, disabled = false) => (
     <button
       type="button"
@@ -137,17 +149,23 @@ export function ItemBar() {
       title={label}
       aria-disabled={disabled || undefined}
       // Pressing a button keeps the cursor (and the phone keyboard) in the item.
-      onPointerDown={(e) => e.preventDefault()}
-      onMouseDown={(e) => e.preventDefault()}
-      // The cursor can land in another item, or the one it is in can move: look again once it is drawn.
-      // simple: one look about a frame after the tap. A Tick with motion on closes the list up 280ms later, which only moves the items
-      // below it up into the ticked item's place (already in view), so the cursor item stays in view. Upgrade if a button ever moves
-      // the cursor to an item that a late reflow carries out of view: look again when that settles.
-      onClick={() => {
-        if (disabled) return;
-        act();
-        follow();
+      onPointerDown={(e) => {
+        e.preventDefault();
+        if (e.pointerType === 'touch') press.current = { x: e.clientX, y: e.clientY, t: performance.now() };
       }}
+      onMouseDown={(e) => e.preventDefault()}
+      // Safari on an iPhone sends no click after that cancelled pointerdown (as for the tick box, job 224), so a finger tap acts on
+      // its touchend, and cancelling that touchend stops any click of the browser's own (no second action). Only a real tap acts:
+      // one finger, quick, not moved. A mouse, a pen or the keyboard still go through the click below.
+      onTouchEnd={(e) => {
+        const down = press.current;
+        press.current = null;
+        if (!down) return;
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        if (e.touches.length === 0 && e.changedTouches.length === 1 && pressKind(down, { x: t.clientX, y: t.clientY, t: performance.now() }, false, HOLD_MS) === 'tap') run(act, disabled);
+      }}
+      onClick={() => run(act, disabled)}
     >
       {icon}
     </button>

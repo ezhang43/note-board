@@ -198,24 +198,23 @@ function ghostStyle({ at, lift }: ItemDrag): CSSProperties {
   return { width: lift.width, translate: `${x}px max(8px, calc(${at.y + 12}px - 100%))` };
 }
 
-/** Opens and closes the Checklist panel: in the bottom pill beside Journal and Habits, and a tile in the phone's ⋯ panel (`labelled`). */
-export function ChecklistButton({ labelled = false, onOpen }: { labelled?: boolean; onOpen?: () => void }) {
+/** Opens and closes the Checklist panel: in the bottom pill beside Journal and Habits, and an icon at the right of the phone's top bar (`topBar`). */
+export function ChecklistButton({ topBar = false }: { topBar?: boolean }) {
   const open = useAppState((s) => s.ui.checklistOpen);
   const phone = usePhone();
   return (
     <button
       type="button"
-      className={labelled ? 'tb-button' : 'help-button dock-tool'}
+      className={topBar ? 'tb-button quiet icon-only phone-top-button' : 'help-button dock-tool'}
       aria-label="Checklist"
-      title="Your main checklist"
+      title={topBar ? 'Checklist' : 'Your main checklist'}
       aria-pressed={open}
       onClick={() => {
         if (appStore.openChecklist(phone) === 'loading') collab.setNotice('Your shared boards are still loading. Try again in a moment.');
-        onOpen?.();
       }}
     >
       <ClipboardCheckIcon />
-      Checklist
+      {!topBar && 'Checklist'}
     </button>
   );
 }

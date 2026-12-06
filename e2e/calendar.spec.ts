@@ -1567,8 +1567,7 @@ test.describe('on a wide phone-layout screen (month cells 70px or wider)', () =>
 
   test('month cells show start times and up to three lines', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await panel(page).getByRole('button', { name: 'Month', exact: true }).tap();
     const now = nowDate();
     const todayCell = panel(page).getByRole('grid').getByRole('gridcell', { name: new RegExp(`^${label(now)}`) });
@@ -1588,27 +1587,23 @@ test.describe('on a wide phone-layout screen (month cells 70px or wider)', () =>
 test.describe('on a phone-sized screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
-  test('Google Calendar is in the ⋯ menu', async ({ page }) => {
+  test('Google Calendar opens from the top bar’s Calendar button', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await expect(panel(page)).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
     await expect(day(page, nowDate()).getByRole('button', { name: /Dentist/ })).toBeVisible();
   });
 
   test('the week list is a date column with the events to its right', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await expect(day(page, nowDate()).locator('.cal-event')).toHaveCount(2);
     await expectDateThenEvents(page);
   });
 
   test('an event opens its card as a sheet from the bottom', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await day(page, nowDate()).getByRole('button', { name: /Dentist/ }).tap();
     await expect(card(page).getByRole('heading', { name: 'Dentist' })).toBeVisible();
     const box = (await card(page).boundingBox())!;
@@ -1622,8 +1617,7 @@ test.describe('on a phone-sized screen', () => {
   // Owner decision 2026-11-17: an Undo that didn't get through offers Try again, tapped like any button; its words fit.
   test('an Undo that doesn’t get through says so in full, and Try again (a tap) brings the event back once online', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await day(page, nowDate()).getByRole('button', { name: /Dentist/ }).tap();
     await card(page).getByRole('button', { name: 'Delete event' }).tap();
     const toast = page.locator('.undo-toast');
@@ -1971,8 +1965,7 @@ test.describe('the overlay on a phone', () => {
 
   test('is a sheet from the bottom, with 16px fields so the page does not zoom', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     const today = nowDate();
     await plus(page, today).tap();
     await expect(form(page).getByRole('heading', { name: 'New event' })).toBeVisible();
@@ -2839,8 +2832,7 @@ test.describe('calendar search', () => {
 
     test('works on a phone-sized screen', async ({ page }) => {
       const errors = await openAs(page);
-      await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-      await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+      await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
       await expect(searchButton(page)).toBeVisible();
       await searchButton(page).tap();
       await box(page).fill('Lunch');

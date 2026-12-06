@@ -80,6 +80,10 @@
 .app.phone { grid-template-rows: 52px 1fr auto; }
 .toolbar.phone { padding: 0 8px; }
 .toolbar.phone .board-name { min-width: 0; max-width: none; flex: 1 1 auto; }
+/* Checklist, Calendar and Journal at the right end (job 389): quiet icons like the Boards button, 44px to press.
+   They never shrink; the board name and the path give way first (down to 320px wide). */
+.toolbar.phone .phone-top-button { width: 44px; height: 44px; }
+.toolbar.phone .phone-top-button.tb-button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .phone-bar-wrap { position: relative; z-index: 3; }
 .phone-bar {
   display: flex;
@@ -153,12 +157,12 @@
 .phone-grab { flex: none; align-self: center; width: 36px; height: 4px; margin: -2px 0 -2px; border-radius: 2px; background: var(--control-edge); }
 /* Tiles: icon over a short label, three across (Share's panel opens under them, full width). */
 .phone-tiles, .phone-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-/* Never an empty tile: nine sit three across (three full rows), eight four across (two full rows), and seven four
-   across with the last one two wide (signed out: no Share or Calendar). Feedback (signed in) is not counted: it is a
-   full-width last row of its own (icon beside the label). */
-.phone-tiles:has(> :nth-child(7 of :not(.tile-wide))) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.phone-tiles:has(> :nth-child(9 of :not(.tile-wide))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.phone-tiles > :nth-child(7 of :not(.tile-wide)):nth-last-child(1 of :not(.tile-wide)) { grid-column: span 2; }
+/* Never an empty tile (Checklist, Calendar and Journal live in the top bar, job 389): six sit three across in two full
+   rows (signed in, with Share); five (signed out: no Share) sit on six columns, three tiles two columns wide, then two
+   three columns wide. Feedback (signed in) is not counted: it is a full-width last row of its own (icon beside the label). */
+.phone-tiles:has(> :nth-child(5 of :not(.tile-wide))):not(:has(> :nth-child(6 of :not(.tile-wide)))) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.phone-tiles:has(> :nth-child(5 of :not(.tile-wide))):not(:has(> :nth-child(6 of :not(.tile-wide)))) > .tb-button:not(.tile-wide) { grid-column: span 2; }
+.phone-tiles:has(> :nth-child(5 of :not(.tile-wide))):not(:has(> :nth-child(6 of :not(.tile-wide)))) > :nth-child(n + 4 of :not(.tile-wide)) { grid-column: span 3; }
 .phone-tiles > .tb-button.tile-wide { grid-column: 1 / -1; flex-direction: row; min-height: 48px; gap: 8px; }
 .phone-trio { margin-top: 6px; }
 .phone-more .share-wrap.phone { display: contents; }

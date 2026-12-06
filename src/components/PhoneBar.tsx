@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { ShareButton } from './SharePanel';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
@@ -23,10 +23,7 @@ import { CompletedButton } from './CompletedPanel';
 import { VisualizerButton } from './VisualizerButton';
 import { HistoryButton } from './HistoryPanel';
 import { PomodoroButton } from './PomodoroPanel';
-import { CalendarButton } from './CalendarPanel';
-import { JournalButton } from './JournalButton';
 import { HabitsButton } from './HabitsPanel';
-import { ChecklistButton } from './ChecklistPanel';
 
 /**
  * Phone layout (owner request): a bar along the bottom, in reach of a thumb, with Undo, Redo,
@@ -39,6 +36,11 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const viewOnly = useViewOnly();
   const [open, setOpen] = useState<'add' | 'more' | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  // A panel opened from the top bar's buttons (also with the keyboard, which is no tap outside) closes the menus.
+  const panel = useAppState((s) => s.ui.sidePanel ?? (s.ui.checklistOpen ? 'checklist' : null));
+  useEffect(() => {
+    if (panel) setOpen(null);
+  }, [panel]);
 
   useOutsidePointerDown(open !== null, root, () => setOpen(null), (t) => Boolean(t?.closest('dialog.ask')));
   useEscapeLayer(open !== null, () => {
@@ -101,9 +103,6 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
             <HistoryButton label="History" onOpen={() => setOpen(null)} />
             <CompletedButton onOpen={() => setOpen(null)} />
             <PomodoroButton labelled onOpen={() => setOpen(null)} />
-            <ChecklistButton labelled onOpen={() => setOpen(null)} />
-            <CalendarButton labelled onOpen={() => setOpen(null)} />
-            <JournalButton labelled onOpen={() => setOpen(null)} />
             <HabitsButton labelled onOpen={() => setOpen(null)} />
             <FeedbackButton tile onOpen={() => setOpen(null)} />
           </div>

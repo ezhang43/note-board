@@ -61,3 +61,26 @@ describe('text size', () => {
     expect(createStore(storage).getState().view.fontSize).toBe('large');
   });
 });
+
+describe('Checklist panel text size', () => {
+  it('steps on its own, is remembered on this device, resets to Normal, and undo ignores it', () => {
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const s = createStore(storage, (fn) => fn());
+    expect(s.getState().view.checklistFontSize).toBe('normal');
+    s.changeChecklistFontSize(1);
+    s.changeChecklistFontSize(1);
+    expect(s.getState().view.checklistFontSize).toBe('larger');
+    expect(s.getState().view.fontSize).toBe('normal');
+    expect(s.getState().view.zoom).toBe(1);
+    expect(s.getState().ui.canUndo).toBe(false);
+    expect(createStore(storage).getState().view.checklistFontSize).toBe('larger');
+    s.resetChecklistFontSize();
+    expect(s.getState().view.checklistFontSize).toBe('normal');
+    expect(createStore(storage).getState().view.checklistFontSize).toBe('normal');
+  });
+  it('an unknown saved value loads as Normal', () => {
+    const storage = { getItem: (k: string) => (k === 'note-board:checklist-font' ? 'gigantic' : null), setItem: () => {} };
+    expect(createStore(storage).getState().view.checklistFontSize).toBe('normal');
+  });
+});

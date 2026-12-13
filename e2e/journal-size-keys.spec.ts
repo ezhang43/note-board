@@ -20,18 +20,18 @@ test('Ctrl+Shift+. / Ctrl+Shift+, step the selected words through the size list,
   await openJournal(page);
   await page.keyboard.type('a quiet day');
   await selectLetters(page, 2, 7);
-  // Normal Journal text is 14 (owner request 2026-11-11), so the first step up is 16.
+  // Normal Journal text is 14 (owner request 2026-11-11), so the first step up is 15.
   await page.keyboard.press('Control+Shift+Period');
-  await expect(quiet(page)).toHaveAttribute('data-size', '16');
+  await expect(quiet(page)).toHaveAttribute('data-size', '15');
   await expect(quiet(page)).toHaveText('quiet');
   await page.keyboard.press('Control+Shift+Period');
-  await expect(quiet(page)).toHaveAttribute('data-size', '18');
-  await page.keyboard.press('Control+Shift+Comma');
   await expect(quiet(page)).toHaveAttribute('data-size', '16');
+  await page.keyboard.press('Control+Shift+Comma');
+  await expect(quiet(page)).toHaveAttribute('data-size', '15');
   await page.keyboard.press('Control+Shift+Comma');
   await expect(quiet(page)).toHaveCount(0); // back to 14: no size mark
   await page.keyboard.press('Control+Shift+Comma');
-  await expect(quiet(page)).toHaveAttribute('data-size', '12');
+  await expect(quiet(page)).toHaveAttribute('data-size', '13');
   // The words stay selected and the cursor stays in the note.
   await expect(editor(page)).toBeFocused();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('quiet');
@@ -42,26 +42,26 @@ test('⌘+Shift+. / ⌘+Shift+, work too', async ({ page }) => {
   await page.keyboard.type('a quiet day');
   await selectLetters(page, 2, 7);
   await page.keyboard.press('Meta+Shift+Period');
-  await expect(quiet(page)).toHaveAttribute('data-size', '16');
+  await expect(quiet(page)).toHaveAttribute('data-size', '15');
   await page.keyboard.press('Meta+Shift+Comma');
   await page.keyboard.press('Meta+Shift+Comma');
-  await expect(quiet(page)).toHaveAttribute('data-size', '12');
+  await expect(quiet(page)).toHaveAttribute('data-size', '13');
 });
 
-test('nothing happens past 10 or 36, and each press is one Ctrl+Z step', async ({ page }) => {
+test('nothing happens past 8 or 72, and each press is one Ctrl+Z step', async ({ page }) => {
   await openJournal(page);
   await page.keyboard.type('a quiet day');
   await selectLetters(page, 2, 7);
-  for (let i = 0; i < 9; i++) await page.keyboard.press('Control+Shift+Period'); // 16, 18, 20, 24, 28, 32, 36, then two more
-  await expect(quiet(page)).toHaveAttribute('data-size', '36');
-  await page.keyboard.press('Control+z'); // the presses at the limit made no step: this goes back from 36 to 32
-  await expect(quiet(page)).toHaveAttribute('data-size', '32');
+  for (let i = 0; i < 13; i++) await page.keyboard.press('Control+Shift+Period'); // 15, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, then two more
+  await expect(quiet(page)).toHaveAttribute('data-size', '72');
+  await page.keyboard.press('Control+z'); // the presses at the limit made no step: this goes back from 72 to 60
+  await expect(quiet(page)).toHaveAttribute('data-size', '60');
   await page.keyboard.press('Control+z');
-  await expect(quiet(page)).toHaveAttribute('data-size', '28');
-  for (let i = 0; i < 9; i++) await page.keyboard.press('Control+Shift+Comma');
-  await expect(quiet(page)).toHaveAttribute('data-size', '10');
+  await expect(quiet(page)).toHaveAttribute('data-size', '48');
+  for (let i = 0; i < 17; i++) await page.keyboard.press('Control+Shift+Comma');
+  await expect(quiet(page)).toHaveAttribute('data-size', '8');
   await page.keyboard.press('Control+z');
-  await expect(quiet(page)).toHaveAttribute('data-size', '12');
+  await expect(quiet(page)).toHaveAttribute('data-size', '9');
 });
 
 test('with nothing selected, the keys set the size of what is typed next', async ({ page }) => {
@@ -69,7 +69,7 @@ test('with nothing selected, the keys set the size of what is typed next', async
   await page.keyboard.type('big ');
   await page.keyboard.press('Control+Shift+Period');
   await page.keyboard.type('words');
-  await expect(quiet(page)).toHaveAttribute('data-size', '16');
+  await expect(quiet(page)).toHaveAttribute('data-size', '15');
   await expect(quiet(page)).toHaveText('words');
 });
 
@@ -84,9 +84,9 @@ test('in the Journal the keys leave the selected board card alone', async ({ pag
   await page.keyboard.type('a quiet day');
   await selectLetters(page, 2, 7);
   await page.keyboard.press('Control+Shift+Period');
-  await expect(quiet(page)).toHaveAttribute('data-size', '16');
+  await expect(quiet(page)).toHaveAttribute('data-size', '15');
   await page.keyboard.press('Meta+Shift+Period');
-  await expect(quiet(page)).toHaveAttribute('data-size', '18');
+  await expect(quiet(page)).toHaveAttribute('data-size', '16');
   await page.getByRole('complementary', { name: 'Journal' }).getByRole('button', { name: 'Close journal' }).click();
   await expect(panel(page)).toHaveCount(0);
   await expect(title).toHaveValue('Groceries');

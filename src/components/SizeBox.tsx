@@ -19,7 +19,7 @@ export function SizeBox({ px, open, onToggle, onStep, onPick }: Props) {
   const canDown = mixed || px > MIN_SIZE;
   const canUp = mixed || px < MAX_SIZE;
   return (
-    // aria-disabled, not disabled, at 10 and 36: a press on a disabled button may not reach the bar's keep in every
+    // aria-disabled, not disabled, at 8 and 72: a press on a disabled button may not reach the bar's keep in every
     // browser, and would take the cursor out of the text.
     <div className="jt-size" role="group" aria-label="Text size">
       <button type="button" aria-label="Smaller" title="Smaller" aria-disabled={!canDown} onClick={() => canDown && onStep(-1)}>

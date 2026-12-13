@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { add, clickEmpty, fontsLoaded, freshBoardEachTest } from './helpers';
 
 // The size box on whole-box formatting (owner request 2026-11-19: "in journal there are many different font sizes
-// that you can go up and down to, can you add that into the main checklist as well"). The small format bar's
-// Small / Normal / Large became the Journal's number box: − and + step through 10 … 36, clicking the number opens
-// the list, Ctrl+Shift+. / Ctrl+Shift+, step one size, and the size covers the whole box, on boards and in the
+// that you can go up and down to, can you add that into the main checklist as well"; widened 2026-12-13). The small
+// format bar's Small / Normal / Large became the Journal's number box: − and + step through 8 … 72, clicking the number
+// opens the list, Ctrl+Shift+. / Ctrl+Shift+, step one size, and the size covers the whole box, on boards and in the
 // Checklist panel.
 
 freshBoardEachTest();
@@ -27,31 +27,31 @@ test('on a board note: the box shows 14, − / + step, the list picks a size, an
   expect(await px(note)).toBe('14px');
 
   await bar(page).getByRole('button', { name: 'Larger' }).click();
-  await expect(sizeBox(page)).toHaveText('16');
-  await expect.poll(() => px(note)).toBe('16px');
-  for (let i = 0; i < 3; i++) await bar(page).getByRole('button', { name: 'Smaller' }).click();
-  await expect(sizeBox(page)).toHaveText('10');
-  await expect.poll(() => px(note)).toBe('10px');
-  await expect(bar(page).getByRole('button', { name: 'Smaller' })).toHaveAttribute('aria-disabled', 'true'); // fades at 10
+  await expect(sizeBox(page)).toHaveText('15');
+  await expect.poll(() => px(note)).toBe('15px');
+  for (let i = 0; i < 7; i++) await bar(page).getByRole('button', { name: 'Smaller' }).click();
+  await expect(sizeBox(page)).toHaveText('8');
+  await expect.poll(() => px(note)).toBe('8px');
+  await expect(bar(page).getByRole('button', { name: 'Smaller' })).toHaveAttribute('aria-disabled', 'true'); // fades at 8
   await bar(page).getByRole('button', { name: 'Smaller' }).click({ force: true }); // nothing happens
-  await expect(sizeBox(page)).toHaveText('10');
+  await expect(sizeBox(page)).toHaveText('8');
 
   // The list: the current size pressed; picking one closes it.
   await sizeBox(page).click();
   const list = bar(page).getByRole('group', { name: 'Sizes' });
-  await expect(list.getByRole('button')).toHaveText(['10', '12', '14', '16', '18', '20', '24', '28', '32', '36']);
-  await expect(list.getByRole('button', { name: '10', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await list.getByRole('button', { name: '36', exact: true }).click();
+  await expect(list.getByRole('button')).toHaveText(['8', '9', '10', '11', '12', '13', '14', '15', '16', '18', '20', '24', '28', '32', '36', '48', '60', '72']);
+  await expect(list.getByRole('button', { name: '8', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await list.getByRole('button', { name: '72', exact: true }).click();
   await expect(list).toHaveCount(0);
-  await expect(sizeBox(page)).toHaveText('36');
-  await expect.poll(() => px(note)).toBe('36px');
-  await expect(bar(page).getByRole('button', { name: 'Larger' })).toHaveAttribute('aria-disabled', 'true'); // fades at 36
+  await expect(sizeBox(page)).toHaveText('72');
+  await expect.poll(() => px(note)).toBe('72px');
+  await expect(bar(page).getByRole('button', { name: 'Larger' })).toHaveAttribute('aria-disabled', 'true'); // fades at 72
   await expect(note).toBeFocused(); // the bar never takes the cursor away
 
   await page.waitForTimeout(400); // saving waits a moment
   await page.reload();
   await fontsLoaded(page);
-  await expect.poll(() => px(page.getByLabel('Note text'))).toBe('36px');
+  await expect.poll(() => px(page.getByLabel('Note text'))).toBe('72px');
 });
 
 test('in the Checklist panel: Ctrl+Shift+. / Ctrl+Shift+, step one size a press, items of different sizes step from their own, and it is saved', async ({ page }) => {
@@ -64,33 +64,33 @@ test('in the Checklist panel: Ctrl+Shift+. / Ctrl+Shift+, step one size a press,
 
   await first.click();
   await page.keyboard.press('Control+Shift+Period');
-  await expect.poll(() => px(first)).toBe('16px');
+  await expect.poll(() => px(first)).toBe('15px');
   await page.keyboard.press('Control+Shift+Period');
-  await expect.poll(() => px(first)).toBe('18px');
-  await page.keyboard.press('Control+Shift+Comma');
   await expect.poll(() => px(first)).toBe('16px');
+  await page.keyboard.press('Control+Shift+Comma');
+  await expect.poll(() => px(first)).toBe('15px');
   expect(await px(second)).toBe('14px'); // only the item the cursor is in
 
   // Highlighting words in the item shows the bar with its size.
   await first.selectText();
-  await expect(sizeBox(page)).toHaveText('16');
+  await expect(sizeBox(page)).toHaveText('15');
 
-  // Both items selected (16 and 14): the box is empty, and + steps each from its own size.
+  // Both items selected (15 and 14): the box is empty, and + steps each from its own size.
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+a');
   await expect(panel(page).locator('.todo-item.picked')).toHaveCount(2);
   await expect(sizeBox(page)).toHaveText('');
   await expect(sizeBox(page)).toHaveAttribute('aria-label', 'Size: mixed');
   await bar(page).getByRole('button', { name: 'Larger' }).click();
-  await expect.poll(() => px(first)).toBe('18px');
-  await expect.poll(() => px(second)).toBe('16px');
+  await expect.poll(() => px(first)).toBe('16px');
+  await expect.poll(() => px(second)).toBe('15px');
 
   await page.waitForTimeout(400); // saving waits a moment
   await page.reload();
   await fontsLoaded(page);
   await page.locator('.corner-controls').getByRole('button', { name: 'Checklist', exact: true }).click();
-  await expect.poll(() => px(items(panel(page)).first())).toBe('18px');
-  await expect.poll(() => px(items(panel(page)).nth(1))).toBe('16px');
+  await expect.poll(() => px(items(panel(page)).first())).toBe('16px');
+  await expect.poll(() => px(items(panel(page)).nth(1))).toBe('15px');
 });
 
 test('a checklist title starts at 15 and steps to 16; an item made Large before shows 18 and looks as it did', async ({ page }) => {

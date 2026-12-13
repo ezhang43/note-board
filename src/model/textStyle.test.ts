@@ -93,17 +93,17 @@ describe('the size box', () => {
     expect(shownPx({ size: 'large' }, 15)).toBe(20); // 19.5px
   });
 
-  it('− and + step through 10 … 36, each box from its own size, and stop at the ends', () => {
+  it('− and + step through 8 … 72, each box from its own size, and stop at the ends', () => {
     let b = applyStyle(board(), [Bx], { size: 20 });
     b = applyStyle(b, [A, Bx], { sizeStep: 1 });
-    expect(styleOf(b, A)).toEqual({ size: 16 });
+    expect(styleOf(b, A)).toEqual({ size: 15 });
     expect(styleOf(b, Bx)).toEqual({ size: 24 });
     b = applyStyle(b, [A], { sizeStep: -1 });
     expect(styleOf(b, A)).toBeUndefined(); // back on 14, the usual size: nothing saved
-    b = applyStyle(applyStyle(b, [A], { size: 36 }), [A], { sizeStep: 1 });
-    expect(styleOf(b, A)).toEqual({ size: 36 });
-    b = applyStyle(applyStyle(b, [A], { size: 10 }), [A], { sizeStep: -1 });
-    expect(styleOf(b, A)).toEqual({ size: 10 });
+    b = applyStyle(applyStyle(b, [A], { size: 72 }), [A], { sizeStep: 1 });
+    expect(styleOf(b, A)).toEqual({ size: 72 });
+    b = applyStyle(applyStyle(b, [A], { size: 8 }), [A], { sizeStep: -1 });
+    expect(styleOf(b, A)).toEqual({ size: 8 });
   });
 
   it('a title steps from its usual 15 to 16 or 14', () => {
@@ -114,7 +114,7 @@ describe('the size box', () => {
 
   it('the old Small and Large step from the number they show, and are kept as they are until changed', () => {
     const b = oldWords();
-    expect(styleOf(applyStyle(b, [A], { sizeStep: 1 }), A)).toBeUndefined(); // 12 → 14, the usual size
+    expect(styleOf(applyStyle(b, [A], { sizeStep: 1 }), A)).toEqual({ size: 13 }); // 12 → 13
     expect(styleOf(applyStyle(b, [Bx], { sizeStep: -1 }), Bx)).toEqual({ size: 16 }); // 18 → 16
     expect(styleOf(applyStyle(b, [A], { bold: true }), A)).toEqual({ size: 'small', bold: true });
     expect(sizesOf(b, [A])).toBe(12);
@@ -131,23 +131,24 @@ describe('the size box', () => {
 });
 
 describe('a saved size', () => {
-  it('reads numbers from 10 to 36 and the old words, and drops anything else', () => {
+  it('reads numbers from 8 to 72 and the old words, and drops anything else', () => {
     expect(parseStyle({ size: 20 })).toEqual({ size: 20 });
-    expect(parseStyle({ size: 10 })).toEqual({ size: 10 });
-    expect(parseStyle({ size: 36, bold: true })).toEqual({ size: 36, bold: true });
+    expect(parseStyle({ size: 8 })).toEqual({ size: 8 });
+    expect(parseStyle({ size: 15 })).toEqual({ size: 15 });
+    expect(parseStyle({ size: 72, bold: true })).toEqual({ size: 72, bold: true });
     expect(parseStyle({ size: 'small' })).toEqual({ size: 'small' });
     expect(parseStyle({ size: 'large' })).toEqual({ size: 'large' });
-    for (const bad of [9, 37, 0, -14, Number.NaN, Infinity, '20', 'huge', null, true]) expect(parseStyle({ size: bad, italic: true }), String(bad)).toEqual({ italic: true });
+    for (const bad of [7, 73, 0, -14, Number.NaN, Infinity, '20', 'huge', null, true]) expect(parseStyle({ size: bad, italic: true }), String(bad)).toEqual({ italic: true });
   });
 
   it('a number survives save and load', () => {
-    let b = applyStyle(board(), [A], { size: 28 });
-    b = applyStyle(b, [{ cardId: 'L' }], { size: 12 });
-    b = applyStyle(b, [{ columnId: 'col' }], { size: 36 });
+    let b = applyStyle(board(), [A], { size: 48 });
+    b = applyStyle(b, [{ cardId: 'L' }], { size: 9 });
+    b = applyStyle(b, [{ columnId: 'col' }], { size: 72 });
     const back = parseBoard(serializeBoard(b));
-    expect(styleOf(back, A)).toEqual({ size: 28 });
-    expect(styleOf(back, { cardId: 'L' })).toEqual({ size: 12 });
-    expect(styleOf(back, { columnId: 'col' })).toEqual({ size: 36 });
+    expect(styleOf(back, A)).toEqual({ size: 48 });
+    expect(styleOf(back, { cardId: 'L' })).toEqual({ size: 9 });
+    expect(styleOf(back, { columnId: 'col' })).toEqual({ size: 72 });
   });
 
   it('boards saved before keep their words, unchanged', () => {

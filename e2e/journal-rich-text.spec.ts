@@ -367,19 +367,19 @@ test('the size box shows the selection’s size; − and + step it, the list pic
   await choice(page, 'Text size', 'Larger').click();
   const quiet = editor(page).locator('[data-size]');
   await expect(quiet).toHaveText('quiet');
+  await expect(quiet).toHaveAttribute('data-size', '15');
+  await expect(quiet).toHaveCSS('font-size', '15px');
+  await choice(page, 'Text size', 'Larger').click();
   await expect(quiet).toHaveAttribute('data-size', '16');
   await expect(quiet).toHaveCSS('font-size', '16px');
-  await choice(page, 'Text size', 'Larger').click();
-  await expect(quiet).toHaveAttribute('data-size', '18');
-  await expect(quiet).toHaveCSS('font-size', '18px');
-  await expect(sizeBox(page)).toHaveText('18');
+  await expect(sizeBox(page)).toHaveText('16');
   await expect(editor(page)).toBeFocused();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('quiet');
-  // The list: 10 to 36; picking one closes it.
+  // The list: 8 to 72 (including odd sizes); picking one closes it.
   await sizeBox(page).click();
   await expect(sizeBox(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(sizeList(page).getByRole('button')).toHaveText(['10', '12', '14', '16', '18', '20', '24', '28', '32', '36']);
-  await expect(sizeList(page).getByRole('button', { name: '18', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sizeList(page).getByRole('button')).toHaveText(['8', '9', '10', '11', '12', '13', '14', '15', '16', '18', '20', '24', '28', '32', '36', '48', '60', '72']);
+  await expect(sizeList(page).getByRole('button', { name: '16', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await sizeList(page).getByRole('button', { name: '28', exact: true }).click();
   await expect(sizeList(page)).toHaveCount(0);
   await expect(quiet).toHaveCSS('font-size', '28px');
@@ -388,14 +388,14 @@ test('the size box shows the selection’s size; − and + step it, the list pic
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('quiet');
   await choice(page, 'Text size', 'Smaller').click();
   await expect(quiet).toHaveAttribute('data-size', '24');
-  // Stops at 36 and at 10.
+  // Stops at 72 and at 8.
   await sizeBox(page).click();
-  await sizeList(page).getByRole('button', { name: '36', exact: true }).click();
+  await sizeList(page).getByRole('button', { name: '72', exact: true }).click();
   await expect(choice(page, 'Text size', 'Larger')).toBeDisabled();
   await sizeBox(page).click();
-  await sizeList(page).getByRole('button', { name: '10', exact: true }).click();
+  await sizeList(page).getByRole('button', { name: '8', exact: true }).click();
   await expect(choice(page, 'Text size', 'Smaller')).toBeDisabled();
-  await expect(quiet).toHaveCSS('font-size', '10px');
+  await expect(quiet).toHaveCSS('font-size', '8px');
   // 14 is normal: the size comes off.
   await sizeBox(page).click();
   await sizeList(page).getByRole('button', { name: '14', exact: true }).click();
@@ -406,8 +406,8 @@ test('the size box shows the selection’s size; − and + step it, the list pic
   await expect(sizeBox(page)).toHaveText('');
   await expect(sizeBox(page)).toHaveAccessibleName('Size: mixed');
   await choice(page, 'Text size', 'Larger').click();
-  await expect(editor(page).locator('[data-size="18"]')).toHaveText('quiet');
-  await expect(editor(page).locator('[data-size="16"]')).toHaveText(['a ', ' day']);
+  await expect(editor(page).locator('[data-size="16"]')).toHaveText('quiet');
+  await expect(editor(page).locator('[data-size="15"]')).toHaveText(['a ', ' day']);
 });
 
 test('a size before typing applies to what is typed next, and sizes are saved as numbers and kept after a reload', async ({ page }) => {
@@ -482,7 +482,7 @@ test('words made Small or Large before the size box keep their look, and show as
   await tool(page, 'Text style').click();
   await expect(sizeBox(page)).toHaveText('21');
   await sizeBox(page).click();
-  await expect(sizeList(page).getByRole('button')).toHaveCount(10);
+  await expect(sizeList(page).getByRole('button')).toHaveCount(18);
   await expect(sizeList(page).locator('[aria-pressed="true"]')).toHaveCount(0);
   await sizeBox(page).click();
   await choice(page, 'Text size', 'Larger').click();
@@ -547,12 +547,12 @@ test('normal Journal text is 14px, also in notes saved before; sized words and h
 });
 
 // Follow-up from the check of #224 (owner, 2026-10-31).
-test('pressing the greyed − at 10 or + at 36 keeps the words selected in the note', async ({ page }) => {
+test('pressing the greyed − at 8 or + at 72 keeps the words selected in the note', async ({ page }) => {
   await openJournal(page);
   await page.keyboard.type('a quiet day');
   await selectLetters(page, 2, 7);
   await tool(page, 'Text style').click();
-  for (const [size, name] of [['36', 'Larger'], ['10', 'Smaller']] as const) {
+  for (const [size, name] of [['72', 'Larger'], ['8', 'Smaller']] as const) {
     await sizeBox(page).click();
     await sizeList(page).getByRole('button', { name: size, exact: true }).click();
     const button = choice(page, 'Text size', name);

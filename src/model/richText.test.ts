@@ -258,10 +258,10 @@ describe('formatting', () => {
   });
 });
 
-// The size picker (owner pick, 2026-10-30): a number of px like Google Docs, 10 to 36, with − and +.
+// The size picker (owner pick, 2026-10-30; widened 2026-12-13): a number of px like Google Docs, 8 to 72, with − and +.
 describe('text size as a number', () => {
-  it('offers 10 to 36; normal text is 14 (owner request 2026-11-11), a heading’s own size still 16', () => {
-    expect(SIZE_STEPS).toEqual([10, 12, 14, 16, 18, 20, 24, 28, 32, 36]);
+  it('offers 8 to 72 (including odd sizes); normal text is 14 (owner request 2026-11-11), a heading’s own size still 16', () => {
+    expect(SIZE_STEPS).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72]);
     expect(sizePx(undefined)).toBe(14);
     expect(sizePx(undefined, 'bullet')).toBe(14);
     expect(sizePx(undefined, 'h1')).toBe(16);
@@ -298,24 +298,26 @@ describe('text size as a number', () => {
     expect(sizeEm('large', 'h2')).toBeCloseTo(1.3);
   });
 
-  it('− and + step through the list from the number shown and stop at 10 and 36', () => {
-    expect(stepSize(undefined, 1)).toBe(16);
-    expect(stepSize(undefined, -1)).toBe(12);
+  it('− and + step through the list from the number shown and stop at 8 and 72', () => {
+    expect(stepSize(undefined, 1)).toBe(15);
+    expect(stepSize(undefined, -1)).toBe(13);
     expect(stepSize(undefined, 1, 'h1')).toBe(18);
-    expect(stepSize(undefined, -1, 'h1')).toBe(14);
-    expect(stepSize(36, 1)).toBe(36);
-    expect(stepSize(10, -1)).toBe(10);
-    expect(stepSize('small', 1)).toBe(16);
-    expect(stepSize('small', -1)).toBe(12);
+    expect(stepSize(undefined, -1, 'h1')).toBe(15);
+    expect(stepSize(36, 1)).toBe(48);
+    expect(stepSize(72, 1)).toBe(72);
+    expect(stepSize(10, -1)).toBe(9);
+    expect(stepSize(8, -1)).toBe(8);
+    expect(stepSize('small', 1)).toBe(15);
+    expect(stepSize('small', -1)).toBe(13);
     expect(stepSize('large', 1)).toBe(24);
     expect(stepSize('large', -1)).toBe(20);
   });
 
-  it('steps each part of a mixed selection on its own; 14 is left plain, 16 is saved', () => {
+  it('steps each part of a mixed selection on its own; 14 is left plain, 15 is saved', () => {
     const rich: Rich = [{ type: 'p', runs: [{ text: 'a' }, { text: 'b', size: 20 }, { text: 'c', size: 'small' }] }];
-    expect(stepSizes(rich, sel(0, 0, 0, 3), 1)).toEqual([{ type: 'p', runs: [{ text: 'a', size: 16 }, { text: 'b', size: 24 }, { text: 'c', size: 16 }] }]);
-    expect(stepSizes(rich, sel(0, 0, 0, 3), -1)).toEqual([{ type: 'p', runs: [{ text: 'a', size: 12 }, { text: 'b', size: 18 }, { text: 'c', size: 12 }] }]);
-    expect(stepSizes([{ type: 'p', runs: [{ text: 'a', size: 16 }] }], sel(0, 0, 0, 1), -1)).toEqual([p('a')]);
+    expect(stepSizes(rich, sel(0, 0, 0, 3), 1)).toEqual([{ type: 'p', runs: [{ text: 'a', size: 15 }, { text: 'b', size: 24 }, { text: 'c', size: 15 }] }]);
+    expect(stepSizes(rich, sel(0, 0, 0, 3), -1)).toEqual([{ type: 'p', runs: [{ text: 'a', size: 13 }, { text: 'b', size: 18 }, { text: 'c', size: 13 }] }]);
+    expect(stepSizes([{ type: 'p', runs: [{ text: 'a', size: 15 }] }], sel(0, 0, 0, 1), -1)).toEqual([p('a')]);
   });
 
   it('steps in a heading from its own 16, and back to plain at 16', () => {
@@ -418,10 +420,10 @@ describe('text size as a number', () => {
     expect(r.look).toBeUndefined();
   });
 
-  it('loading keeps sizes from 10 to 36 (16 and 14 too, since 2026-11-11) and the old Small and Large, and drops anything else', () => {
-    const sizes = [10, 13.6, 36, 16, 14, 'small', 'large', 9, 37, -16, Number.NaN, Infinity, '20', '16px', null, true, 'huge'];
+  it('loading keeps sizes from 8 to 72 (16 and 14 too, since 2026-11-11) and the old Small and Large, and drops anything else', () => {
+    const sizes = [8, 9, 13.6, 15, 72, 16, 14, 'small', 'large', 7, 73, -16, Number.NaN, Infinity, '20', '16px', null, true, 'huge'];
     const got = sizes.map((size) => parseRich([{ type: 'p', runs: [{ text: 'a', size }] }])![0].runs[0].size);
-    expect(got).toEqual([10, 13.6, 36, 16, 14, 'small', 'large', ...Array(10).fill(undefined)]);
+    expect(got).toEqual([8, 9, 13.6, 15, 72, 16, 14, 'small', 'large', ...Array(10).fill(undefined)]);
   });
 });
 

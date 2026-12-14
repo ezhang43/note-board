@@ -25,7 +25,10 @@ export function checklistPanelActions(ctx: StoreContext) {
     openChecklist(phone = false): 'loading' | null {
       const { ui } = ctx.state;
       if (ui.checklistOpen) {
-        ctx.updateUi({ checklistOpen: false });
+        // Items selected in the panel go with it, so keys (Ctrl + / −, Delete) never act on a list no longer shown.
+        // On the Main checklist board itself the list is the board's own, and its selection stays.
+        const panelSel = !!ui.itemSel && !ctx.state.board.cards[ui.itemSel.cardId];
+        ctx.updateUi(panelSel ? { checklistOpen: false, itemSel: null } : { checklistOpen: false });
         return null;
       }
       if (!ui.sharesKnown) return 'loading';

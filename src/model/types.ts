@@ -175,6 +175,8 @@ export interface View {
   colorTheme: ColorTheme;
   /** Text size on cards and columns: per device, like the theme. */
   fontSize: FontSize;
+  /** Text size in the Checklist panel (Ctrl + / − / 0 there): per device, like the theme. */
+  checklistFontSize: FontSize;
 }
 
 export interface Point {

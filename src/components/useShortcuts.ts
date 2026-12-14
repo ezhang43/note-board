@@ -48,7 +48,11 @@ export function useShortcuts() {
       const undoAction = resolveUndoAction(e, inChecklist);
       if (undoAction !== null) return undoAction === 'browser' ? undefined : run(e, undoAction);
 
-      // Zoom keys work everywhere, so the browser never zooms the whole page instead.
+      // In the Checklist panel the zoom keys size its text instead of zooming the board (owner request, 2026-12-06).
+      if (inChecklist && mod && (key === '=' || key === '+')) return run(e, () => appStore.changeChecklistFontSize(1));
+      if (inChecklist && mod && (key === '-' || key === '_')) return run(e, () => appStore.changeChecklistFontSize(-1));
+      if (inChecklist && mod && key === '0') return run(e, appStore.resetChecklistFontSize);
+      // Zoom keys work everywhere else, so the browser never zooms the whole page instead.
       if (mod && (key === '=' || key === '+')) return run(e, () => appStore.zoomAtCentre(ZOOM_STEP));
       if (mod && (key === '-' || key === '_')) return run(e, () => appStore.zoomAtCentre(1 / ZOOM_STEP));
       if (mod && key === '0') return run(e, appStore.resetZoom);

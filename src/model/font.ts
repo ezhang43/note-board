@@ -11,6 +11,9 @@ export const FONT_SCALE: Record<FontSize, number> = { small: 0.9, normal: 1, lar
 /** Where this device remembers the text size. */
 export const FONT_KEY = 'note-board:font';
 
+/** Where this device remembers the Checklist panel's own text size (Ctrl + / − / 0 in the panel). */
+export const CHECKLIST_FONT_KEY = 'note-board:checklist-font';
+
 /** One step bigger (+1) or smaller (−1), stopping at the ends. */
 export function nextFontSize(current: FontSize, step: 1 | -1): FontSize {
   const i = FONT_SIZES.indexOf(current) + step;

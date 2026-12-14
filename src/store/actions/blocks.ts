@@ -12,7 +12,7 @@ import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
 import { returnPushes } from '../../model/placement';
 import { boardRights, restorable, VIEW_ONLY_NOTE } from '../../model/sharing';
-import { FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
+import { CHECKLIST_FONT_KEY, FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
 import { COLOR_THEME_KEY, THEME_KEY, type ColorTheme } from '../../model/theme';
 import type { Board, Card, CardKind, Point, View } from '../../model/types';
 import type { VersionMeta } from '../../model/versions';
@@ -169,6 +169,17 @@ export function blockActions(ctx: StoreContext) {
       const fontSize = nextFontSize(ctx.state.view.fontSize, step);
       updateView((v) => (v.fontSize === fontSize ? v : { ...v, fontSize }));
       ctx.write(FONT_KEY, fontSize);
+    },
+    /** Ctrl + / Ctrl − in the Checklist panel: its own text one size bigger or smaller, remembered on this device. */
+    changeChecklistFontSize(step: 1 | -1) {
+      const checklistFontSize = nextFontSize(ctx.state.view.checklistFontSize, step);
+      updateView((v) => (v.checklistFontSize === checklistFontSize ? v : { ...v, checklistFontSize }));
+      ctx.write(CHECKLIST_FONT_KEY, checklistFontSize);
+    },
+    /** Ctrl+0 in the Checklist panel: its text back to Normal. */
+    resetChecklistFontSize() {
+      updateView((v) => (v.checklistFontSize === 'normal' ? v : { ...v, checklistFontSize: 'normal' }));
+      ctx.write(CHECKLIST_FONT_KEY, 'normal');
     },
     panBy: (dx: number, dy: number) => updateView((v) => panBy(v, dx, dy)),
     zoomAt: (at: Point, factor: number) => updateView((v) => zoomBy(v, at, factor)),

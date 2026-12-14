@@ -5,6 +5,9 @@ import * as C from '../../model/checklist';
 import { dayKey, deleteTicked, tickedCount } from '../../model/completed';
 import { boardLists, columnLists, deleteAcross, multiAsText, rangeAcross, setDoneAcross, visibleItems, type ListSelection } from '../../model/multiSelect';
 import { setEstimate } from '../../model/estimate';
+import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
+import { spotForNewBlock } from '../../model/layout';
+import { CHECKLIST_TITLE, LATER_TITLE } from '../../model/mainChecklist';
 import { snapIf } from '../../model/geometry';
 import type { Point, TodoItem } from '../../model/types';
 import type { StoreContext } from '../core';
@@ -545,6 +548,20 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       if (!d) return;
       const h = d.hint;
       if (!h) return updateUi({ itemDrag: null });
+      if ('panelSection' in h) {
+        const id = newId('k');
+        const title = h.panelSection === 'later' ? LATER_TITLE : CHECKLIST_TITLE;
+        commit((b) => {
+          const spot = spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined);
+          const board = C.moveItems(b, d.cardId, d.roots, { newList: { id, x: spot.x, y: spot.y, title } });
+          const dst = board.cards[id];
+          const shown = new Set(dst?.kind === 'todo' ? C.shownIds(dst.items) : []);
+          const keep = d.roots.length > 1 ? d.allIds.filter((x) => shown.has(x)) : null;
+          const ui = { itemDrag: null, itemSel: keep ? { cardId: id, anchor: d.roots[0], ids: keep } : null };
+          return { board, ui: board.cards[d.cardId] ? ui : { ...ui, selection: [id] } };
+        });
+        return;
+      }
       if ('newList' in h) {
         const id = newId('k');
         const snap = (v: number) => snapIf(ctx.state.board.snap, v);

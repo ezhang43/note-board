@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { completedCardOf } from '../model/completed';
 import { CARD_W, GRID, NEW_BLOCK_H } from '../model/constants';
-import { CHECKLIST_NAME, checklistCardOf } from '../model/mainChecklist';
+import { CHECKLIST_NAME, LATER_TITLE, checklistCardOf, laterCardOf } from '../model/mainChecklist';
 import type { StorageLike } from '../model/persist';
 import type { TodoCard } from '../model/types';
 import { createBoard } from '../model/board';
@@ -254,6 +254,96 @@ describe('Checklist panel', () => {
     s.previewVersion({ id: 'v1', at: 0, size: 0, label: 'Earlier' } as never, createBoard());
     expect(s.startChecklist('lost?')).toBeNull();
     expect(s.checklistBoard()).toBeNull();
+  });
+
+  it('Later starts lazily on first typing, stays hidden, collapses/expands, and undoes on the checklist history', () => {
+    const s = setup();
+    s.openChecklist();
+    expect(s.checklistBoard()).toBeNull();
+    // Typing into Later before the main list creates the board with only Later.
+    const made = s.startLater('someday')!;
+    expect(made).not.toBeNull();
+    const id = s.checklistBoard()!;
+    expect(id).toBe(made.board);
+    expect(checklistCardOf(s.workspace().boards[id])).toBeNull();
+    expect(laterCardOf(s.workspace().boards[id])?.title).toBe(LATER_TITLE);
+    expect(laterCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['someday']);
+    expect(laterCardOf(s.workspace().boards[id])?.collapsed).toBe(false);
+    expect(s.hiddenBoards()).toContain(id);
+    // Starting Later again returns null.
+    expect(s.startLater('again')).toBeNull();
+    // Starting the main list afterwards places it clear of Later and keeps both hidden.
+    const main = s.startChecklist('today')!;
+    expect(main).not.toBeNull();
+    expect(checklistCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['today']);
+    expect(laterCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['someday']);
+    expect(s.hiddenBoards()).toContain(id);
+    // Collapsing Later saves on the Later card, clears selection in Later, and is undoable.
+    const p = s.storeFor(id);
+    p.selectItemRange(made.card, made.item, made.item);
+    expect(s.getState().ui.itemSel?.cardId).toBe(made.card);
+    s.toggleLater();
+    expect(laterCardOf(s.workspace().boards[id])?.collapsed).toBe(true);
+    expect(s.getState().ui.itemSel).toBeNull();
+    s.undoChecklist();
+    expect(laterCardOf(s.workspace().boards[id])?.collapsed).toBe(false);
+  });
+
+  it('startLater does nothing while viewing an old version', () => {
+    const s = setup();
+    s.openChecklist();
+    s.previewVersion({ id: 'v1', at: 0, size: 0, label: 'Earlier' } as never, createBoard());
+    expect(s.startLater('lost?')).toBeNull();
+    expect(s.checklistBoard()).toBeNull();
+  });
+
+  it('cleanUpChecklist clears ticked items from both main and Later in one undo step, and unticking sends each back', () => {
+    const s = setup();
+    s.openChecklist();
+    const main = s.startChecklist('today task')!;
+    const later = s.startLater('later task')!;
+    const id = main.board;
+    const p = s.storeFor(id);
+    p.toggleItem(main.card, main.item);
+    p.toggleItem(later.card, later.item);
+    expect(s.cleanUpChecklist()).toBe(2);
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['']);
+    expect(laterCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['']);
+    const entries = completedCardOf(s.workspace().boards[id])!.groups[0].entries;
+    expect(entries.map((e) => [e.fromTitle, e.item.text])).toEqual([
+      ['Checklist', 'today task'],
+      ['Later', 'later task'],
+    ]);
+    // One undo brings both back.
+    s.undoChecklist();
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['today task']);
+    expect(laterCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['later task']);
+    // Redo, then untick the Later item from Completed: it goes back into Later.
+    s.redoChecklist();
+    p.restoreCompleted(later.item);
+    expect(laterCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toContain('later task');
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['']);
+  });
+
+  it('dragging an item from the main checklist onto empty Later creates Later and moves the item in one undo step', () => {
+    const s = setup();
+    s.openChecklist();
+    const main = s.startChecklist('first')!;
+    const id = main.board;
+    const p = s.storeFor(id);
+    p.itemEnter(main.card, main.item);
+    const second = s.getState().ui.focusItem!;
+    p.setItemText(main.card, second, 'move to later');
+    p.startItemDrag(main.card, second, { x: 10, y: 10 }, undefined, true);
+    p.moveItemDrag({ x: 10, y: 120 }, { panelSection: 'later' });
+    p.dropItems();
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['first']);
+    expect(laterCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['move to later']);
+    expect(s.hiddenBoards()).toContain(id);
+    // One undo puts it back in the main list and removes the newly created Later card.
+    s.undoChecklist();
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['first', 'move to later']);
+    expect(laterCardOf(s.workspace().boards[id])).toBeNull();
   });
 });
 

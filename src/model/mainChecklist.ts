@@ -10,6 +10,8 @@ import { boardTree, type Workspace } from './workspace';
 export const CHECKLIST_NAME = 'Main checklist';
 /** The title of the checklist card on it (the panel doesn't show it). */
 export const CHECKLIST_TITLE = 'Checklist';
+/** The title of the "Later" divider section's checklist card on the same board. */
+export const LATER_TITLE = 'Later';
 
 /** The first board named exactly "Main checklist" among the person's own boards (not one a share holds), or null. */
 export function findChecklistBoard(ws: Workspace, shared: string[]): string | null {
@@ -17,24 +19,32 @@ export function findChecklistBoard(ws: Workspace, shared: string[]): string | nu
   return boardTree(ws).find(({ id }) => ws.boards[id].name === CHECKLIST_NAME && !shared.includes(id))?.id ?? null;
 }
 
-/** The checklist the panel shows: the one with the lowest id, so every device picks the same one. */
+/** The main checklist the panel shows: the non-Later checklist with the lowest id, so every device picks the same one. */
 export function checklistCardOf(board: Board): TodoCard | null {
-  const lists = Object.values(board.cards).filter((c): c is TodoCard => c.kind === 'todo');
+  const lists = Object.values(board.cards).filter((c): c is TodoCard => c.kind === 'todo' && c.title !== LATER_TITLE);
+  return lists.sort((a, b) => (a.id < b.id ? -1 : 1))[0] ?? null;
+}
+
+/** The "Later" section's checklist on the Main checklist board: the "Later" checklist with the lowest id, or null. */
+export function laterCardOf(board: Board): TodoCard | null {
+  const lists = Object.values(board.cards).filter((c): c is TodoCard => c.kind === 'todo' && c.title === LATER_TITLE);
   return lists.sort((a, b) => (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
 /**
  * The Main checklist board, left out of the Boards menu: only while it holds nothing the panel doesn't
- * show (one checklist and the Completed record), isn't home, and no board card opens it. Otherwise it
- * is listed, so nothing on it is out of sight.
+ * show (at most one main checklist, at most one "Later" checklist, and the Completed record), isn't home,
+ * and no board card opens it. Otherwise it is listed, so nothing on it is out of sight.
  */
 export function hiddenChecklist(ws: Workspace, shared: string[]): string | null {
   const id = findChecklistBoard(ws, shared);
   if (!id || id === ws.home) return null;
   const board = ws.boards[id];
   const cards = Object.values(board.cards);
-  const lists = cards.filter((c) => c.kind === 'todo').length;
-  if (Object.keys(board.columns).length || lists > 1 || !cards.every((c) => c.kind === 'todo' || c.kind === 'completed')) return null;
+  const todos = cards.filter((c): c is TodoCard => c.kind === 'todo');
+  const mainLists = todos.filter((c) => c.title !== LATER_TITLE).length;
+  const laterLists = todos.length - mainLists;
+  if (Object.keys(board.columns).length || mainLists > 1 || laterLists > 1 || !cards.every((c) => c.kind === 'todo' || c.kind === 'completed')) return null;
   const opened = Object.values(ws.boards).some((b) => Object.values(b.cards).some((c) => c.kind === 'board' && c.boardId === id));
   return opened ? null : id;
 }

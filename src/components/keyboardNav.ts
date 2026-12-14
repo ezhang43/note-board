@@ -68,13 +68,16 @@ function arrowThroughFields(el: Field, step: -1 | 1): boolean {
     focusField(next, step === -1);
     return true;
   }
-  const column = card.closest('[data-col-id]');
-  if (!column) return false;
-  const cards = Array.from(column.querySelectorAll<HTMLElement>('[data-card-id]'));
+  const container = card.closest('[data-col-id], .checklist-panel');
+  if (!container) return false;
+  const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-card-id]'));
+  const inPanel = container.matches('.checklist-panel');
   for (let i = cards.indexOf(card) + step; i >= 0 && i < cards.length; i += step) {
     const f = fieldsOf(cards[i]);
     if (!f.length) continue;
-    goToCard(cards[i], step === 1 ? f[0] : f[f.length - 1], step === -1);
+    const target = step === 1 ? f[0] : f[f.length - 1];
+    if (inPanel) focusField(target, step === -1);
+    else goToCard(cards[i], target, step === -1);
     return true;
   }
   return false;

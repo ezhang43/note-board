@@ -151,11 +151,12 @@ export function cleanUp(
   day: string,
   place: Placement,
   makeId: MakeId = newId,
-  onlyCardId?: string,
+  onlyCardId?: string | string[],
 ): { board: Board; count: number; cardId: string | null } {
   const entries: CompletedEntry[] = [];
   let b = oneRecord(board);
-  for (const id of onlyCardId ? [onlyCardId] : listsInOrder(board)) {
+  const ids = onlyCardId ? (Array.isArray(onlyCardId) ? onlyCardId : [onlyCardId]) : listsInOrder(board);
+  for (const id of ids) {
     const card = board.cards[id];
     if (card?.kind !== 'todo') continue;
     const { rest, taken } = takeTicked(card.items, null);

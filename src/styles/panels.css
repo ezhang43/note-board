@@ -69,6 +69,44 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
 /* No time estimates in the Main checklist (owner request 2026-12-04): no pill, no clock, and no strip kept free for the clock. Estimates already saved on its items stay in the data, unseen. */
 .checklist-sheet .estimate-chip { display: none; }
 .checklist-sheet .todo-item { --clock: 0px; }
+/* Collapsible "Later" divider section at the bottom of the Main checklist. */
+.checklist-later {
+  margin-top: 4px;
+  border-radius: 8px;
+}
+.checklist-later.drop-over, .checklist-sheet.drop-over {
+  background: var(--accent-soft);
+  border-radius: 8px;
+}
+.checklist-later-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 4px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.checklist-later-head:disabled { cursor: default; opacity: 0.7; }
+@media (hover: hover) {
+  .checklist-later-head:not(:disabled):hover { background: var(--hover); color: var(--ink); }
+}
+.checklist-later-head svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .checklist-later-head svg { transition: transform 150ms ease-out; }
+}
+.checklist-later-title { flex: none; }
+.checklist-later-count { margin-left: 0; font-size: 12px; top: 0; }
+.checklist-later-rule { flex: 1; height: 1px; margin-left: 4px; background: var(--line); }
+.checklist-later-sheet.card { padding-top: 2px; }
+.app.phone .checklist-later-head { min-height: 44px; font-size: 14px; }
 /* Its drag ghost is drawn on the page, above the panel. */
 .item-ghost.panel-ghost { position: fixed; z-index: 45; }
 .history-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 8px; }

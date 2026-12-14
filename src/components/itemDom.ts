@@ -145,6 +145,10 @@ function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace
     if (row && !d.slide) return hintOnRow(row, row.getBoundingClientRect(), clientX, clientY, d, at);
     const list = el.closest<HTMLElement>('[data-todo-of]');
     if (list) return board.cards[list.dataset.todoOf!] ? { cardId: list.dataset.todoOf!, drop: { mode: 'append' }, markId: null, markMode: null } : null;
+    if (at.panel) {
+      const section = el.closest<HTMLElement>('[data-panel-section]')?.dataset.panelSection;
+      if (section === 'main' || section === 'later') return { panelSection: section };
+    }
     // Anywhere else inside a list's box (the empty space under its items too), or on a collapsed list, the items go in at its end
     // (owner requests); a collapsed column gets a new list at its end.
     const block = el.closest<HTMLElement>('[data-card-id], [data-col-id]');

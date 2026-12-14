@@ -1,17 +1,40 @@
 import * as B from '../../model/board';
 import { createCard, newId } from '../../model/cards';
+import { cleanUp, dayKey } from '../../model/completed';
 import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
-import { CHECKLIST_NAME, CHECKLIST_TITLE, checklistCardOf, findChecklistBoard } from '../../model/mainChecklist';
+import { CHECKLIST_NAME, CHECKLIST_TITLE, LATER_TITLE, checklistCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { spotForNewBlock } from '../../model/layout';
 import type { TodoCard } from '../../model/types';
+import { announce, count } from '../announce';
 import type { StoreContext } from '../core';
 
 // The Main checklist side panel (owner request, 2026-11-12): one checklist kept on the person's own
 // hidden "Main checklist" board, each change on that board's own undo history.
+// Also holds a collapsible "Later" divider section at the bottom as a second checklist ("Later") on that same board.
 
 export function checklistPanelActions(ctx: StoreContext) {
   const sharedIds = () => ctx.state.ui.shares.flatMap((s) => s.boards);
   const checklistId = () => findChecklistBoard(ctx.workspace(), sharedIds());
+
+  function startSection(section: 'main' | 'later', text: string): { board: string; card: string; item: string } | null {
+    if (ctx.state.ui.preview) return null;
+    const find = section === 'later' ? laterCardOf : checklistCardOf;
+    let id = checklistId();
+    if (id && find(ctx.workspace().boards[id])) return null;
+    if (!id) {
+      const made = newId('b');
+      ctx.setOthers((o) => ({ ...o, [made]: { ...B.createBoard(), name: CHECKLIST_NAME } }));
+      id = made;
+    }
+    const blank = createCard('todo') as TodoCard;
+    const item = { ...blank.items[0], text };
+    const card: TodoCard = { ...blank, title: section === 'later' ? LATER_TITLE : CHECKLIST_TITLE, items: [item] };
+    // Placed with guessed heights (the board isn't drawn), and tidied if that board is ever opened.
+    ctx.commitTo(id, (b) => B.addCard(b, card, { type: 'loose', ...spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined) }));
+    if (find(ctx.workspace().boards[id])?.id !== card.id) return null;
+    ctx.updateUi({ focusItem: item.id, focusOffset: text.length, itemSel: null });
+    return { board: id, card: card.id, item: item.id };
+  }
 
   return {
     /** The board the Checklist panel shows and changes, or null before it first opens. */
@@ -42,28 +65,44 @@ export function checklistPanelActions(ctx: StoreContext) {
       return null;
     },
     /**
-     * The first change in the panel's empty list (typing `text` into it). Makes the "Main checklist" board if there
-     * is none (not an undo step, as with Habits) and its one checklist holding `text`, as one change on that board's
+     * The first change in the panel's empty main list (typing `text` into it). Makes the "Main checklist" board if there
+     * is none (not an undo step, as with Habits) and its main checklist holding `text`, as one change on that board's
      * undo, in a free spot so it covers nothing already there. The cursor goes to the end of the text. Nothing (null)
      * while an old version is shown, or when the list already exists.
      */
-    startChecklist(text: string): { board: string; card: string; item: string } | null {
-      if (ctx.state.ui.preview) return null;
-      let id = checklistId();
-      if (id && checklistCardOf(ctx.workspace().boards[id])) return null;
-      if (!id) {
-        const made = newId('b');
-        ctx.setOthers((o) => ({ ...o, [made]: { ...B.createBoard(), name: CHECKLIST_NAME } }));
-        id = made;
+    startChecklist: (text: string) => startSection('main', text),
+    /** The first change in the panel's empty "Later" section: makes the board if needed and its "Later" checklist. */
+    startLater: (text: string) => startSection('later', text),
+    /** Collapse or expand the "Later" section on the Main checklist board (saved and undoable). */
+    toggleLater() {
+      if (ctx.state.ui.preview) return;
+      const id = checklistId();
+      const later = id ? laterCardOf(ctx.workspace().boards[id]) : null;
+      if (!id || !later) return;
+      ctx.commitTo(id, (b) => B.toggleCollapsed(b, later.id));
+      const sel = ctx.state.ui.itemSel;
+      if (sel && (sel.cardId === later.id || sel.lists?.some((l) => l.cardId === later.id))) ctx.updateUi({ itemSel: null });
+    },
+    /** Clean up ticked items from both the main checklist and Later in one undo step on the Main checklist board. */
+    cleanUpChecklist(now: Date = new Date()): number {
+      if (ctx.state.ui.preview) return 0;
+      const id = checklistId();
+      const board = id ? ctx.workspace().boards[id] : null;
+      if (!id || !board) return 0;
+      const ids = [checklistCardOf(board)?.id, laterCardOf(board)?.id].filter((c): c is string => !!c);
+      if (!ids.length) return 0;
+      let moved = 0;
+      ctx.commitTo(id, (b) => {
+        const result = cleanUp(b, dayKey(now), { type: 'loose', x: 0, y: 0 }, undefined, ids);
+        if (!result.count) return b;
+        moved = result.count;
+        return result.board;
+      });
+      if (moved) {
+        ctx.updateUi({ itemSel: null, confirm: null });
+        announce(`${count(moved, 'item')} moved to the Completed panel`);
       }
-      const blank = createCard('todo') as TodoCard;
-      const item = { ...blank.items[0], text };
-      const card: TodoCard = { ...blank, title: CHECKLIST_TITLE, items: [item] };
-      // Placed with guessed heights (the board isn't drawn), and tidied if that board is ever opened.
-      ctx.commitTo(id, (b) => B.addCard(b, card, { type: 'loose', ...spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined) }));
-      if (checklistCardOf(ctx.workspace().boards[id])?.id !== card.id) return null;
-      ctx.updateUi({ focusItem: item.id, focusOffset: text.length, itemSel: null });
-      return { board: id, card: card.id, item: item.id };
+      return moved;
     },
     /**
      * The Main checklist board whose cleaned-up items the Completed panel shows with the open board's (owner,

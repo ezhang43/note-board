@@ -10,6 +10,7 @@ import {
   journalRich,
   marksAt,
   parseRich,
+  parseTypedSize,
   plainOf,
   plainOfSel,
   setBlockType,
@@ -332,6 +333,23 @@ describe('text size as a number', () => {
     expect(setSize(rich, sel(0, 0, 1, 5), 16)).toEqual([{ type: 'h1', runs: [{ text: 'Plans' }] }, { type: 'p', runs: [{ text: 'today', size: 16 }] }]);
     expect(setSize(rich, sel(0, 0, 1, 5), 14)).toEqual([{ type: 'h1', runs: [{ text: 'Plans', size: 14 }] }, p('today')]);
     expect(setSize(rich, sel(0, 0, 1, 5), 24)).toEqual([{ type: 'h1', runs: [{ text: 'Plans', size: 24 }] }, { type: 'p', runs: [{ text: 'today', size: 24 }] }]);
+  });
+
+  it('parseTypedSize reads whole px clamped to 8..72 and rejects non-numbers', () => {
+    expect(parseTypedSize('22')).toBe(22);
+    expect(parseTypedSize(' 17 ')).toBe(17);
+    expect(parseTypedSize('8')).toBe(8);
+    expect(parseTypedSize('72')).toBe(72);
+    expect(parseTypedSize('15.6')).toBe(16);
+    expect(parseTypedSize('15.4')).toBe(15);
+    expect(parseTypedSize('4')).toBe(8);
+    expect(parseTypedSize('-5')).toBe(8);
+    expect(parseTypedSize('100')).toBe(72);
+    expect(parseTypedSize('')).toBeNull();
+    expect(parseTypedSize('   ')).toBeNull();
+    expect(parseTypedSize('abc')).toBeNull();
+    expect(parseTypedSize('12px')).toBeNull();
+    expect(parseTypedSize('1e2')).toBeNull();
   });
 
   it('the size box shows the size on screen: a saved 14 and plain text are both 14, not mixed', () => {

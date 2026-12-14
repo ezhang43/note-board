@@ -601,6 +601,15 @@ export function nextSize(px: number, dir: 1 | -1): number {
   return next ?? (dir > 0 ? MAX_SIZE : MIN_SIZE);
 }
 
+/** Parses a size typed into the size box: whole px clamped to MIN_SIZE..MAX_SIZE, or null when not a valid number. */
+export function parseTypedSize(raw: string): number | null {
+  const s = raw.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(n)));
+}
+
 /** − and + on a selection: each part steps from its own size, as in Google Docs. */
 export function stepSizes(rich: Rich, sel: Sel, dir: 1 | -1): Rich {
   return mapSel(rich, sel, (r, type) => withSize(r, sizeMark(stepSize(r.size, dir, type), type)));

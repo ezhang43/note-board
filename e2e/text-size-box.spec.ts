@@ -23,18 +23,18 @@ test('on a board note: the box shows 14, − / + step, the list picks a size, an
   const note = page.getByLabel('Note text');
   await note.selectText();
   await expect(bar(page)).toBeVisible();
-  await expect(sizeBox(page)).toHaveText('14');
+  await expect(sizeBox(page)).toHaveValue('14');
   expect(await px(note)).toBe('14px');
 
   await bar(page).getByRole('button', { name: 'Larger' }).click();
-  await expect(sizeBox(page)).toHaveText('15');
+  await expect(sizeBox(page)).toHaveValue('15');
   await expect.poll(() => px(note)).toBe('15px');
   for (let i = 0; i < 7; i++) await bar(page).getByRole('button', { name: 'Smaller' }).click();
-  await expect(sizeBox(page)).toHaveText('8');
+  await expect(sizeBox(page)).toHaveValue('8');
   await expect.poll(() => px(note)).toBe('8px');
   await expect(bar(page).getByRole('button', { name: 'Smaller' })).toHaveAttribute('aria-disabled', 'true'); // fades at 8
   await bar(page).getByRole('button', { name: 'Smaller' }).click({ force: true }); // nothing happens
-  await expect(sizeBox(page)).toHaveText('8');
+  await expect(sizeBox(page)).toHaveValue('8');
 
   // The list: the current size pressed; picking one closes it.
   await sizeBox(page).click();
@@ -43,7 +43,7 @@ test('on a board note: the box shows 14, − / + step, the list picks a size, an
   await expect(list.getByRole('button', { name: '8', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await list.getByRole('button', { name: '72', exact: true }).click();
   await expect(list).toHaveCount(0);
-  await expect(sizeBox(page)).toHaveText('72');
+  await expect(sizeBox(page)).toHaveValue('72');
   await expect.poll(() => px(note)).toBe('72px');
   await expect(bar(page).getByRole('button', { name: 'Larger' })).toHaveAttribute('aria-disabled', 'true'); // fades at 72
   await expect(note).toBeFocused(); // the bar never takes the cursor away
@@ -73,13 +73,13 @@ test('in the Checklist panel: Ctrl+Shift+. / Ctrl+Shift+, step one size a press,
 
   // Highlighting words in the item shows the bar with its size.
   await first.selectText();
-  await expect(sizeBox(page)).toHaveText('15');
+  await expect(sizeBox(page)).toHaveValue('15');
 
   // Both items selected (15 and 14): the box is empty, and + steps each from its own size.
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Control+a');
   await expect(panel(page).locator('.todo-item.picked')).toHaveCount(2);
-  await expect(sizeBox(page)).toHaveText('');
+  await expect(sizeBox(page)).toHaveValue('');
   await expect(sizeBox(page)).toHaveAttribute('aria-label', 'Size: mixed');
   await bar(page).getByRole('button', { name: 'Larger' }).click();
   await expect.poll(() => px(first)).toBe('16px');
@@ -106,13 +106,13 @@ test('a checklist title starts at 15 and steps to 16; an item made Large before 
   const item = items(list).first();
   expect(parseFloat(await px(item))).toBeCloseTo(18.2, 1); // 1.3 × 14, as before
   await item.selectText();
-  await expect(sizeBox(page)).toHaveText('18');
+  await expect(sizeBox(page)).toHaveValue('18');
   await bar(page).getByRole('button', { name: 'Larger' }).click();
   await expect.poll(() => px(item)).toBe('20px');
 
   const title = list.getByLabel('List title');
   await title.selectText();
-  await expect(sizeBox(page)).toHaveText('15');
+  await expect(sizeBox(page)).toHaveValue('15');
   expect(await px(title)).toBe('15px');
   await bar(page).getByRole('button', { name: 'Larger' }).click();
   await expect.poll(() => px(title)).toBe('16px');
@@ -149,4 +149,60 @@ test('from the keyboard: Alt+F10, Enter on the number opens the list; picking a 
   await page.keyboard.press('Escape'); // back to the text, highlight kept
   await expect(note).toBeFocused();
   expect(await px(note)).toBe('20px');
+});
+
+test('typing a size in the format bar applies custom sizes, clamps out-of-range values, and Escape or invalid input reverts', async ({ page }) => {
+  await clickEmpty(page);
+  await add(page, 'Note');
+  await page.keyboard.type('hello');
+  const note = page.getByLabel('Note text');
+  await note.selectText();
+  await expect(bar(page)).toBeVisible();
+
+  // Click the size box, type a custom size not in the list (22), press Enter: applies 22px, closes list, returns focus to note.
+  await sizeBox(page).click();
+  await expect(sizeBox(page)).toBeFocused();
+  await page.keyboard.type('22');
+  await page.keyboard.press('Enter');
+  await expect(bar(page).getByRole('group', { name: 'Sizes' })).toHaveCount(0);
+  await expect.poll(() => px(note)).toBe('22px');
+  await expect(sizeBox(page)).toHaveValue('22');
+  await expect(note).toBeFocused();
+
+  // Out-of-range values clamp to 8 and 72.
+  await sizeBox(page).click();
+  await page.keyboard.type('120');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => px(note)).toBe('72px');
+  await expect(sizeBox(page)).toHaveValue('72');
+
+  await sizeBox(page).click();
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => px(note)).toBe('8px');
+  await expect(sizeBox(page)).toHaveValue('8');
+
+  // Invalid text reverts without changing the note's size.
+  await sizeBox(page).click();
+  await page.keyboard.type('abc');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => px(note)).toBe('8px');
+  await expect(sizeBox(page)).toHaveValue('8');
+
+  // Escape cancels an uncommitted edit.
+  await sizeBox(page).click();
+  await page.keyboard.type('40');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => px(note)).toBe('8px');
+  await expect(sizeBox(page)).toHaveValue('8');
+
+  // Typing a size and clicking away (blur) commits it, and it persists after reload.
+  await sizeBox(page).click();
+  await page.keyboard.type('17');
+  await clickEmpty(page);
+  await expect.poll(() => px(note)).toBe('17px');
+  await page.waitForTimeout(400);
+  await page.reload();
+  await fontsLoaded(page);
+  await expect.poll(() => px(page.getByLabel('Note text'))).toBe('17px');
 });

@@ -124,8 +124,9 @@ test('Main checklist: top-level with 1 sub-item folds; nested needs 2', async ({
   await page.keyboard.type('Stamps');
 
   // Top-level "Errands" has 1 sub-item -> has arrow; nested "Post office" has 1 sub-item -> no arrow.
-  const rows = panel.locator('.todo-item');
-  await expect(panel.locator('.todo-items')).toHaveClass(/has-fold/);
+  const main = panel.locator('.checklist-sheet').first();
+  const rows = main.locator('.todo-item');
+  await expect(main.locator('.todo-items')).toHaveClass(/has-fold/);
   await expect(rows.nth(0).locator('.item-fold')).toHaveCount(1);
   await expect(rows.nth(1).locator('.item-fold')).toHaveCount(0);
 

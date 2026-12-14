@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { ZOOM_STEP } from '../model/constants';
 import { shownName } from '../model/board';
-import { checklistCardOf } from '../model/mainChecklist';
 import { stopsWhenLost } from '../model/hotkeys';
 import { shortcutKey } from '../model/keys';
 import { sizeKeyDir } from '../model/textStyle';
@@ -211,11 +210,9 @@ function inAnyPanelBut(e: KeyboardEvent, but: string): boolean {
 
 const noop = () => {};
 
-/** The Checklist panel's own Clean up (the button in its header): its ticked items, on the Main checklist board. Not while an old version is shown. */
+/** The Checklist panel's own Clean up (the button in its header): its ticked items (main and Later), on the Main checklist board. Not while an old version is shown. */
 function cleanUpChecklist() {
-  const id = appStore.checklistBoard();
-  const card = id && checklistCardOf(appStore.workspace().boards[id]);
-  if (id && card && appStore.getState().ui.preview === null) appStore.storeFor(id).cleanUpList(card.id);
+  appStore.cleanUpChecklist();
 }
 
 /** Result of resolving an undo/redo chord: `null` (not undo/redo), `'browser'` (native text undo), or an action to run. */

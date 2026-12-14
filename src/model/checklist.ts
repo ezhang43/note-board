@@ -765,7 +765,7 @@ export function editItems(board: Board, cardId: string, change: (items: TodoItem
  * Where dragged items are dropped: into a list, or as a new list: loose on the board, or at the end
  * of a column (items dropped on a collapsed column).
  */
-export type ItemDestination = { cardId: string; drop: ItemDrop } | { newList: { id: string; x: number; y: number; columnId?: string } };
+export type ItemDestination = { cardId: string; drop: ItemDrop } | { newList: { id: string; x: number; y: number; columnId?: string; title?: string } };
 
 /**
  * Moves items (with their sub-items) from one list to a drop position, possibly in another list,
@@ -796,7 +796,7 @@ export function moveItems(board: Board, fromCardId: string, rootIds: string[], t
     // A list in a column has no width of its own (the column sets it), so then, and into a column, the default.
     // simple: the default stands in for a column's width; upgrade if the owner wants that carried over too.
     const w = columnId || !board.order.includes(fromCardId) ? null : src.w;
-    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: '', items: settle(moving), completedOpen: true };
+    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: to.newList.title ?? '', items: settle(moving), completedOpen: true };
     // Into a column: at its end (addCard opens a collapsed column, as dropping a card into one does).
     const place = columnId ? { type: 'column' as const, columnId, index: Infinity } : { type: 'loose' as const, x, y };
     return addCard(leftBehind(board), card, place);

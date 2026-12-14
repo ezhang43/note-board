@@ -191,7 +191,9 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   // A press outside the bar, or Escape, shuts the menu.
   useOutsidePointerDown(styleOpen, tools, () => setStyleOpen(false));
   useEscapeLayer(styleOpen, () => {
+    const inTools = !!tools.current?.contains(document.activeElement);
     setStyleOpen(false);
+    if (inTools) act((h) => h.el?.focus({ preventScroll: true }));
     return true;
   });
 
@@ -199,8 +201,10 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     const h = active.current?.el?.isConnected ? active.current : first.current;
     if (h) fn(h);
   };
-  // Pressing a button must not take the cursor (or the highlighted words) away from the note.
-  const keep = (e: React.SyntheticEvent) => e.preventDefault();
+  // Pressing a button must not take the cursor (or the highlighted words) away from the note; the size input can take focus to type a size.
+  const keep = (e: React.SyntheticEvent) => {
+    if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+  };
   /** Whether a menu's choice is the selection's (none is when the selection has more than one: Mixed). */
   const is = (key: 'font' | 'hl', value: string) => !look.mixed?.includes(key) && (look[key] ?? '') === value;
   // The size box: the selection's size in px as shown (the old Small and Large show as 14 and 21), empty when it has more than one.
@@ -650,6 +654,10 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
                   onPick={(n) => {
                     act((h) => h.setSize(n));
                     setSizesOpen(false);
+                  }}
+                  onDone={() => {
+                    setSizesOpen(false);
+                    act((h) => h.el?.focus({ preventScroll: true }));
                   }}
                 />
               </div>

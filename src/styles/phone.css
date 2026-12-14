@@ -14,6 +14,7 @@
   .item-text { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
   .column-title { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
   .pomodoro-length input { font-size: 16px; }
+  .jt-size-box { font-size: 16px; }
 
   /* A pinch on the bars would zoom the whole page (it got stuck at 5x): they take no page gestures. */
   .toolbar.phone, .phone-bar, .item-bar { touch-action: none; }

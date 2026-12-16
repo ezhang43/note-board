@@ -62,6 +62,8 @@ export default defineConfig(({ command, isPreview, mode }) => ({
     },
   },
   server: { port: 5173, strictPort: true },
+  // Each checkout keeps its own cache: worktrees share node_modules through a link (scripts/deps.mjs).
+  cacheDir: '.vite',
   // pdf.js is only imported when a PDF is picked; prepared up front so `npm run dev` doesn't
   // reload the page the first time that happens.
   optimizeDeps: { include: ['pdfjs-dist'] },

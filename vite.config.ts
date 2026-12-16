@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
-import { loadEnv } from 'vite';
+import { loadEnv, searchForWorkspaceRoot } from 'vite';
+import { existsSync, realpathSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { devCollabPlugin } from './src/sync/devServer.ts';
 import { devCalendarPlugin } from './src/calendar/devServer.ts';
@@ -61,7 +62,15 @@ export default defineConfig(({ command, isPreview, mode }) => ({
       input: ['index.html', 'p/index.html', 'about/index.html', 'faq/index.html', 'terms/index.html', 'privacy/index.html', 'delete-account/index.html'],
     },
   },
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    // A worktree's node_modules can be a link to the main folder's (scripts/deps.mjs); Vite only
+    // serves files inside the checkout, so files fetched by URL (the PDF worker) need its real place too.
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), ...(existsSync('node_modules') ? [realpathSync('node_modules')] : [])] },
+  },
+  // Each checkout keeps its own cache: worktrees share node_modules through a link (scripts/deps.mjs).
+  cacheDir: '.vite',
   // pdf.js is only imported when a PDF is picked; prepared up front so `npm run dev` doesn't
   // reload the page the first time that happens.
   optimizeDeps: { include: ['pdfjs-dist'] },

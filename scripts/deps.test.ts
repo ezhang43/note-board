@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ensureDeps } from './deps.mjs';
+import { ensureDeps, locksMatch, checkoutRoot } from './deps.mjs';
 
 // Worktrees Claude Code makes get node_modules as a link to the main folder's
 // (.claude/settings.json worktree.symlinkDirectories). Installing through that link would
@@ -53,5 +53,27 @@ describe('ensureDeps', () => {
     mkdirSync(nm);
     expect(ensureDeps({ dir: worktree, packagesMatch: () => true, install })).toBe('installed');
     expect(install).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('locksMatch: the shared packages are the versions this checkout locks', () => {
+  const lock = { packages: { '': { name: 'note-board' }, 'node_modules/vite': { version: '8.3.1' }, 'node_modules/@esbuild/win32-x64': { version: '0.25.0', optional: true } } };
+  it('same versions match; a platform-only optional package may be missing', () => {
+    expect(locksMatch(lock, { packages: { 'node_modules/vite': { version: '8.3.1' } } })).toBe(true);
+  });
+  it('a version bumped only in the lockfile does not match', () => {
+    expect(locksMatch(lock, { packages: { 'node_modules/vite': { version: '8.3.4' } } })).toBe(false);
+  });
+  it('a missing package, an installed optional one at another version, or no lock at all does not match', () => {
+    expect(locksMatch(lock, { packages: {} })).toBe(false);
+    expect(locksMatch(lock, { packages: { 'node_modules/vite': { version: '8.3.1' }, 'node_modules/@esbuild/win32-x64': { version: '0.24.0' } } })).toBe(false);
+    expect(locksMatch(lock, undefined)).toBe(false);
+    expect(locksMatch(undefined, { packages: {} })).toBe(false);
+  });
+});
+
+describe('checkoutRoot', () => {
+  it('is the folder above scripts/, wherever the script is started from', () => {
+    expect(checkoutRoot()).toBe(join(import.meta.dirname, '..'));
   });
 });

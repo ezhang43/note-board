@@ -174,10 +174,7 @@ export function parseJoin(search: string): { id: string; key: string } | null {
 
 /** A new random id or link key. */
 export function randomKey(length = 20): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  // Bytes 252 to 255 are skipped (252 = 7 × 36), so every character is equally likely.
-  let out = '';
-  while (out.length < length)
-    for (const b of crypto.getRandomValues(new Uint8Array(length))) if (b < 252 && out.length < length) out += chars[b % chars.length];
-  return out;
+  // 32 characters (no 0, o, 1 or l), so each byte's last 5 bits pick one, all equally likely.
+  const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => chars[b & 31]).join('');
 }

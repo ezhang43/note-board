@@ -234,32 +234,22 @@ describe('which boards a restore may put back (owner, 2026-10-06)', () => {
     expect(keptNotice('loading', () => 'Trip')).toBe('Your shared boards are still loading, so nothing was restored. Try again in a moment.');
   });
 });
+
 describe('randomKey', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  /** Pretend random bytes: each call to getRandomValues takes the next batch (repeating the last). */
-  const fakeBytes = (...batches: number[][]) => {
-    let call = 0;
+  it('is the asked length, from 32 lowercase letters and digits, never 0, o, 1 or l', () => {
+    for (const n of [1, 12, 20, 24]) expect(randomKey(n)).toMatch(new RegExp(`^[a-km-np-z2-9]{${n}}$`));
+  });
+
+  it('gives every character equally often: each of the 256 byte values picks one of 32, eight times each', () => {
     vi.spyOn(crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(arr: T): T => {
-      const batch = batches[Math.min(call++, batches.length - 1)];
-      const view = arr as unknown as Uint8Array;
-      for (let i = 0; i < view.length; i++) view[i] = batch[i % batch.length];
+      new Uint8Array(arr!.buffer).forEach((_, i, view) => (view[i] = i));
       return arr;
     });
-  };
-
-  it('is the asked length, made of lowercase letters and digits only', () => {
-    for (const n of [1, 12, 20, 24]) expect(randomKey(n)).toMatch(new RegExp(`^[a-z0-9]{${n}}$`));
-  });
-
-  it('skips bytes 252 and up, so every character is equally likely', () => {
-    // 255 % 36 would be "d": a byte that high is thrown away and a fresh one taken instead.
-    fakeBytes([255, 252], [0, 35]);
-    expect(randomKey(4)).toBe('a9a9');
-  });
-
-  it('keeps bytes below 252 as they are', () => {
-    fakeBytes([0, 35, 36, 251]);
-    expect(randomKey(4)).toBe('a9a9');
+    const counts = new Map<string, number>();
+    for (const c of randomKey(256)) counts.set(c, (counts.get(c) ?? 0) + 1);
+    expect(counts.size).toBe(32);
+    expect([...counts.values()].every((n) => n === 8)).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as B from './board';
 import { createBoardCard } from './cards';
-import { boardRights, boardsToShare, clashingBoards, groupBoardIds, joinLink, keptNotice, parseJoin, readShare, restorable, savedByNewer, serializeShare } from './sharing';
+import { boardRights, boardsToShare, clashingBoards, groupBoardIds, joinLink, keptNotice, parseJoin, randomKey, readShare, restorable, savedByNewer, serializeShare } from './sharing';
 import type { Board } from './types';
 import { SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
 
@@ -232,5 +232,34 @@ describe('which boards a restore may put back (owner, 2026-10-06)', () => {
     // Nothing kept: nothing to say. The shared boards not known yet (job #33): nothing was restored.
     expect(keptNotice([], () => 'Trip')).toBe('');
     expect(keptNotice('loading', () => 'Trip')).toBe('Your shared boards are still loading, so nothing was restored. Try again in a moment.');
+  });
+});
+describe('randomKey', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Pretend random bytes: each call to getRandomValues takes the next batch (repeating the last). */
+  const fakeBytes = (...batches: number[][]) => {
+    let call = 0;
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(arr: T): T => {
+      const batch = batches[Math.min(call++, batches.length - 1)];
+      const view = arr as unknown as Uint8Array;
+      for (let i = 0; i < view.length; i++) view[i] = batch[i % batch.length];
+      return arr;
+    });
+  };
+
+  it('is the asked length, made of lowercase letters and digits only', () => {
+    for (const n of [1, 12, 20, 24]) expect(randomKey(n)).toMatch(new RegExp(`^[a-z0-9]{${n}}$`));
+  });
+
+  it('skips bytes 252 and up, so every character is equally likely', () => {
+    // 255 % 36 would be "d": a byte that high is thrown away and a fresh one taken instead.
+    fakeBytes([255, 252], [0, 35]);
+    expect(randomKey(4)).toBe('a9a9');
+  });
+
+  it('keeps bytes below 252 as they are', () => {
+    fakeBytes([0, 35, 36, 251]);
+    expect(randomKey(4)).toBe('a9a9');
   });
 });

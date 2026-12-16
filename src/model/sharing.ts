@@ -174,7 +174,7 @@ export function parseJoin(search: string): { id: string; key: string } | null {
 
 /** A new random id or link key. */
 export function randomKey(length = 20): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+  // 32 characters (no 0, o, 1 or l), so each byte's last 5 bits pick one, all equally likely.
+  const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => chars[b & 31]).join('');
 }

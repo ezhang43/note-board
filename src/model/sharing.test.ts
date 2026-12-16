@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as B from './board';
 import { createBoardCard } from './cards';
-import { boardRights, boardsToShare, clashingBoards, groupBoardIds, joinLink, keptNotice, parseJoin, readShare, restorable, savedByNewer, serializeShare } from './sharing';
+import { boardRights, boardsToShare, clashingBoards, groupBoardIds, joinLink, keptNotice, parseJoin, randomKey, readShare, restorable, savedByNewer, serializeShare } from './sharing';
 import type { Board } from './types';
 import { SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
 
@@ -232,5 +232,24 @@ describe('which boards a restore may put back (owner, 2026-10-06)', () => {
     // Nothing kept: nothing to say. The shared boards not known yet (job #33): nothing was restored.
     expect(keptNotice([], () => 'Trip')).toBe('');
     expect(keptNotice('loading', () => 'Trip')).toBe('Your shared boards are still loading, so nothing was restored. Try again in a moment.');
+  });
+});
+
+describe('randomKey', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is the asked length, from 32 lowercase letters and digits, never 0, o, 1 or l', () => {
+    for (const n of [1, 12, 20, 24]) expect(randomKey(n)).toMatch(new RegExp(`^[a-km-np-z2-9]{${n}}$`));
+  });
+
+  it('gives every character equally often: each of the 256 byte values picks one of 32, eight times each', () => {
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(arr: T): T => {
+      new Uint8Array(arr!.buffer).forEach((_, i, view) => (view[i] = i));
+      return arr;
+    });
+    const counts = new Map<string, number>();
+    for (const c of randomKey(256)) counts.set(c, (counts.get(c) ?? 0) + 1);
+    expect(counts.size).toBe(32);
+    expect([...counts.values()].every((n) => n === 8)).toBe(true);
   });
 });

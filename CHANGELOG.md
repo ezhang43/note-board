@@ -1,5 +1,69 @@
 # Changelog
 
+## Main checklist "Later" section (2026-12-14)
+
+- The Main checklist now has a separate collapsible **Later** divider section directly below the last bullet (open by default, with a fold arrow, its own done count, and a divider rule).
+- Items can be typed directly into **Later** or dragged freely between the main checklist and **Later** (including into an empty or collapsed **Later** section), and Up/Down arrows move across both sections.
+- The header done count stays for the main checklist only; **Clean up** (and Ctrl+Shift+C) clears ticked items from both the main checklist and **Later** in one undo step, and the Completed panel labels them `"Checklist"` and `"Later"` so unticking sends each back to its own section.
+
+## Faster worker setup, review rules and a shorter CLAUDE.md (2026-12-16)
+
+- New crew workers skip the full package install: worktrees Claude Code makes now link `node_modules` from the main folder, and `node scripts/deps.mjs` (in place of `npm ci`) keeps the link only while the packages match. Otherwise it removes just the link and installs the worktree's own copy, so one worker can never rewrite another's packages.
+- Vite's cache now lives in a `.vite` folder in each checkout instead of inside `node_modules`, so linked worktrees don't share it.
+- New `REVIEW.md` tells `/code-review` what matters most here: anything that could lose a saved board, data loaded from outside, security, and which files to skip. It takes effect once it is on `main`.
+- `CLAUDE.md` rules 9 and 10 are shorter: the how-to detail moved into the `crew` and `finish-step` skills. Every owner decision is still there, with its date.
+
+## Share and public-page links evenly random (2026-12-16)
+
+- New share links, public-page links and share ids now use 32 lowercase letters and digits, each equally likely. Before, the letters a to d came up a little more often (a code review finding; not something anyone could have used to guess a link).
+- The new keys leave out 0, o, 1 and l, which are easy to mix up. Links already made keep working exactly as before.
+
+## Ctrl+Shift+C cleans up (2026-12-05)
+
+- Pressing Ctrl+Shift+C (⌘+Shift+C on a Mac) now does what Arrange > Clean up does: every ticked checklist item on the open board moves into Completed, as one undo step. With nothing ticked, nothing happens.
+- It works while you are typing in a checklist item or a note too, and your cursor stays where it was. It never copies; Ctrl+C is unchanged.
+- With the Checklist panel in use, it cleans up that panel's list instead (the same as its Clean up button). The keyboard shortcuts list shows the new key.
+
+## More font sizes (2026-12-13)
+
+- Expanded the text size picker (in both the Journal and board/checklist text boxes) to a Google Docs-style range that includes odd sizes: 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 48, 60, and 72 px.
+- The `−` / `+` buttons and `Ctrl+Shift+,` / `Ctrl+Shift+.` shortcuts step through the expanded list and disable at 8 and 72.
+
+## The Main checklist gets the phone item bar (2026-12-06)
+
+- On a phone, typing in the Main checklist panel now shows the same row of buttons above the keyboard as a checklist on a board: Undo, Outdent, Indent, Move up, Move down, Tick, Delete and Done. Before, it never appeared there.
+- Each button acts on the Main checklist's own list (Undo is its own undo), and the cursor and keyboard stay in the item. The panel scrolls so the line you are typing in stays above the row and the keyboard.
+- Boards already saved are not touched; nothing about saving changed.
+- The row's buttons now also work for a finger tap in Safari's engine on an iPhone, which sent no click after the press that keeps the keyboard up, so the buttons did nothing there on any list.
+
+## Checklist, Calendar and Journal in the phone's top bar (2026-12-06)
+
+- On a phone, the Checklist, Calendar and Journal now open from icon buttons at the right end of the top bar, in that order, instead of from tiles in the ⋯ panel. Calendar shows only when you are signed in.
+- The button of the open panel looks pressed, and tapping it again closes the panel. The board name and the path shrink first, so the buttons are never pushed off, down to the smallest phone width.
+- The three tiles are gone from ⋯; the tiles that remain (Search, Share, History, Completed, Timer, Habits) re-flow with no empty slot. The computer layout does not change.
+
+## Deleting a shared board: the right note afterwards (2026-12-05)
+
+- If you deleted a board you shared and closed the page before the delete had finished, the next time you open the app the board now simply goes into your Trash and off your list of shared boards. Before, you were wrongly told "“Trip” is no longer shared with you." (the note meant for people taken off a board). People it was shared with still see that note. If the server refuses you for another reason while the board is still there, nothing happens to it on your device.
+- Behind the scenes, deleting a shared board online now counts an "already deleted" answer only for a board you own. Someone who is only on a shared board can't make it vanish from their own list by trying to delete it; they get the usual "couldn't be deleted" refusal and nothing changes. (The app only offers deleting for boards you shared, so nobody could reach this before.)
+
+## Deleting a shared board: wording and the demo server (2026-12-05)
+
+- The local demo server (`npm run dev` with `?demo-user=`) now does what the real app does when a shared board is deleted a second time after it is already gone: the second delete counts as done and takes the board off the owner's list, instead of failing.
+- The spec now says exactly what happens when the connection drops while a very big shared board is being deleted: a step already being sent waits and then the delete carries on; a lost connection while it reads or turns the links off stops it with the "couldn't be deleted" note once the device notices; if the page is closed first, the waiting step still goes next time the app is open with a connection: when that was the last step, the board is gone and the owner sees "is no longer shared with you", otherwise it stays part-closed until it is deleted again.
+- Code comments in the shared-board delete now say when each known shortcut should be upgraded, and the comment on the "is it still there?" check says how it really works.
+
+## Tick a whole checklist group with one key (2026-12-05)
+
+- Ctrl+Shift+Enter (⌘+Shift+Enter on a Mac) while typing in a checklist item now ticks that item's whole group: its top-level item and every sub-item under it, at every depth, even sub-items folded away.
+- Press it again when everything in the group is ticked and it unticks them all. It is one undo step, and works on board checklists and in the Checklist panel.
+- Ctrl+Enter alone still ticks just the one item. The keyboard shortcuts list shows the new key.
+
+## Type font sizes (2026-12-14)
+
+- The text size box (in both the Journal's **Aa** menu and the board/checklist format bar) now lets you type any whole font size directly on the keyboard in addition to picking from the dropdown.
+- Pressing **Enter** or clicking away applies the typed size (clamped to 8–72 px); **Escape** or invalid text reverts without changing the text.
+
 ## The Journal opens folded (2026-12-04)
 
 - The first time you open the Journal after loading the app, every general note and every earlier day is folded, and only today's page is open, with the cursor in it.

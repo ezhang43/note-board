@@ -138,6 +138,8 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     const twin = document.querySelectorAll(`[data-item-id="${CSS.escape(item.id)}"]`).length > 1;
     if (twin && typing instanceof HTMLElement && (typing.closest('[data-item-id] :is(input, textarea)') || typing.matches('.checklist-panel')) && !!typing.closest('.checklist-panel') !== !!el.closest('.checklist-panel')) return;
     el.focus({ preventScroll: true });
+    // In the Checklist panel, which scrolls, the panel follows the cursor to an item below or above what it shows (a new item from Enter at the bottom, owner 2026-12-20). The board pans by itself, so only the panel does this.
+    if (el.closest('.checklist-panel')) el.scrollIntoView({ block: 'nearest' });
     const [from, to] = Array.isArray(focusOffset) ? focusOffset : [focusOffset ?? el.value.length, focusOffset ?? el.value.length];
     el.setSelectionRange(from, to);
     storeOfCard(cardId).focusTaken(item.id);

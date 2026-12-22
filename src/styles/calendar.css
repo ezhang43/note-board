@@ -327,7 +327,7 @@ a.cal-open { align-self: flex-start; }
 .cal-error { margin: 0 2px; color: var(--danger); font-size: 13px; }
 .cal-actions { display: flex; gap: 6px; }
 .tb-button.cal-save, .tb-button.cal-connect { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.tb-button.cal-delete { margin-left: auto; color: var(--danger); }
+.tb-button.cal-delete { margin-right: auto; color: var(--danger); }
 .confirm.cal-confirm { margin: 4px 0 0; }
 /* A series' delete question holds the keyboard itself (job #209); like the side panel, no ring on the box, its buttons keep theirs. */
 .cal-confirm:focus { outline: none; }

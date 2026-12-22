@@ -271,6 +271,11 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
           </p>
         )}
         <div className="cal-actions">
+          {event && (
+            <button type="button" className="tb-button cal-delete" disabled={busy} onClick={() => next('delete', draft, {}, 'start')}>
+              Delete
+            </button>
+          )}
           <button type="submit" className="tb-button cal-save" disabled={busy}>
             {saving ? 'Saving…' : 'Save'}
           </button>
@@ -288,11 +293,6 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
               }}
             >
               More options
-            </button>
-          )}
-          {event && (
-            <button type="button" className="tb-button cal-delete" disabled={busy} onClick={() => next('delete', draft, {}, 'start')}>
-              Delete
             </button>
           )}
         </div>

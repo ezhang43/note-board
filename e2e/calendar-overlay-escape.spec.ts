@@ -82,7 +82,7 @@ test('Escape typed in the calendar search closes the search, even with a Month h
 });
 
 for (const [name, size] of [['computer', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
-  test(`changing an event: Delete is at the left, Save and Cancel at the right (${name} width)`, async ({ page }) => {
+  test(`changing an event: Delete is at the left, Save alone at the right, no Cancel (${name} width)`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const errors = await openAs(page);
     await dayRegion(page, 0).getByRole('button', { name: '10 – 11am Dentist' }).click();
@@ -91,13 +91,13 @@ for (const [name, size] of [['computer', { width: 1440, height: 900 }], ['phone'
     const form = panel(page).getByRole('form');
     const row = form.locator('.cal-actions');
     // Reading (and Tab) order matches what is seen.
-    await expect(row.getByRole('button')).toHaveText(['Delete', 'Save', 'Cancel']);
+    await expect(row.getByRole('button')).toHaveText(['Delete', 'Save']);
     // Polled: the overlay grows as it opens.
     await expect(async () => {
       const box = async (n: string) => (await row.getByRole('button', { name: n }).boundingBox())!;
-      const [r, del, save, cancel] = [(await row.boundingBox())!, await box('Delete'), await box('Save'), await box('Cancel')];
+      const [r, del, save] = [(await row.boundingBox())!, await box('Delete'), await box('Save')];
       expect(Math.abs(del.x - r.x)).toBeLessThan(1);
-      expect(Math.abs(cancel.x + cancel.width - (r.x + r.width))).toBeLessThan(1);
+      expect(Math.abs(save.x + save.width - (r.x + r.width))).toBeLessThan(1);
       expect(save.x - (del.x + del.width)).toBeGreaterThan(20);
     }).toPass({ timeout: 5000 });
     expect(errors).toEqual([]);

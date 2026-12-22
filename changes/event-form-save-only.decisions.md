@@ -1,0 +1,1 @@
+- 2026-12-22 (owner request: "no need for the cancel button actually, only the save button in the bottom right", "for changes, that is"): the Change event form has no Cancel button; ×, Escape and a click outside still close it without saving. The New event form keeps its buttons, Cancel included, and so do the questions about repeating events.

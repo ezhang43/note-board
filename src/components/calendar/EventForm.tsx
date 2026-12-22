@@ -279,11 +279,13 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
           <button type="submit" className="tb-button cal-save" disabled={busy}>
             {saving ? 'Saving…' : 'Save'}
           </button>
-          {more ? (
+          {/* A change has no Cancel (owner request 2026-12-22): the ×, Escape or a click outside closes it. */}
+          {!event && more && (
             <button type="button" className="tb-button" onClick={finish}>
               Cancel
             </button>
-          ) : (
+          )}
+          {!more && (
             <button
               type="button"
               className="tb-button"

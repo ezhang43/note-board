@@ -267,7 +267,7 @@ test('a repeating event: “Only this event” changes just that one, “All eve
   await expect(asked(page, WHICH).getByRole('button', { name: 'All events in the series' })).toHaveCount(0);
   await asked(page, WHICH).getByRole('button', { name: 'Cancel' }).click();
   await expect(form(page)).toBeVisible();
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // Deleting: two buttons of the same width, no Keep (job #209); Escape keeps the event; only this one, then the whole series.
   await edit(page, standUp(5));
@@ -393,7 +393,7 @@ test('guests can be added and removed; “Send update emails to guests?” is as
   expect(sent.at(-1)).toContain('sendUpdates=all');
   await edit(page, lunch);
   await expect(form(page).getByRole('listitem')).toHaveCount(0);
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // Escape on the question goes back to the form without saving.
   await edit(page, today.getByRole('button', { name: /Dentist visit/ }));
@@ -967,7 +967,7 @@ test('when Google refuses a change, the usual note shows and the form stays open
   await asked(page, WHICH).getByRole('button', { name: 'All events in the series' }).click();
   await expect(form(page).getByText('That change didn’t reach Google Calendar. Try again later.')).toBeVisible();
   await expect(form(page).getByLabel('Title')).toHaveValue('Daily sync');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   await expect(day(page, daysFromToday(1)).getByRole('button', { name: /Team stand-up/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1044,11 +1044,11 @@ test('the month grid shows each day’s event names; clicking one opens it; “+
   // Clicking a name opens that event: Dentist's change form, then back to the month.
   await edit(page, todayCell.getByRole('button', { name: /Dentist/ }));
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // A repeating event opens its change form too (job #85).
   await edit(page, todayCell.getByRole('button', { name: /Team stand-up/ }));
   await expect(form(page).getByLabel('Title')).toHaveValue('Team stand-up');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // The wide Month panel has room for four lines; a fifth event today makes the last say "+2 more".
   for (const [title, start, end] of [['Swim', '07:00', '07:45'], ['Run', '06:00', '06:30'], ['Stretch', '05:00', '05:30']]) {
@@ -1186,7 +1186,7 @@ test('clicking an event whose card is already open opens its edit form; a read-o
   await dentist.click();
   await expect(card(page)).toHaveCount(0);
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // Someone else's event: the second click does nothing new, the card stays.
   const club = day(page, daysFromToday(2)).getByRole('button', { name: /Book club/ });
   await club.click();
@@ -1206,13 +1206,13 @@ test('clicking an event whose card is already open opens its edit form; a read-o
   await expect(card(page)).toBeVisible();
   await chip.click();
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   const listed = day(page, now).getByRole('button', { name: /Dentist/ });
   await listed.click();
   await expect(card(page)).toBeVisible();
   await listed.click();
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // The same event shown twice (its chip in the grid, its line in the day's list) counts as the same event.
   await chip.click();
   await expect(card(page)).toBeVisible();
@@ -2643,12 +2643,12 @@ test.describe('calendar keys', () => {
     await expect(card(page)).toBeVisible();
     await page.keyboard.press('e');
     await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-    await form(page).getByRole('button', { name: 'Cancel' }).click();
+    await form(page).getByRole('button', { name: 'Close' }).click();
     await today.getByRole('button', { name: /Dentist/ }).click();
     await card(page).focus();
     await page.keyboard.press('Enter');
     await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-    await form(page).getByRole('button', { name: 'Cancel' }).click();
+    await form(page).getByRole('button', { name: 'Close' }).click();
     await today.getByRole('button', { name: /Dentist/ }).click();
     await page.keyboard.press('Control+d');
     await expect(card(page)).toHaveCount(0);

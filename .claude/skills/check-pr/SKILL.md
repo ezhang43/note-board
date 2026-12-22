@@ -40,6 +40,8 @@ If the merge stops on a conflict, note which files and what clashes, `git merge 
 
 ## 3. Run everything
 
+On the owner's Windows computer, don't run the full suites (rule 3): use GitHub's "All tests", which tests the pull request combined with `build/v1` as it was when the run started. If `build/v1` has moved since, update the pull request's branch from it and wait for a fresh "All tests". Locally run only `npm ci`, `npm run typecheck` and any single test file needed to confirm a finding. In a cloud session:
+
 ```
 npm ci
 npm run typecheck

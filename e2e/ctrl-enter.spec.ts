@@ -78,3 +78,19 @@ test('ticking the last open item keeps the cursor in it; Delete then removes onl
   await page.keyboard.press('?');
   await expect(page.getByText('Tick the item (or untick it); the cursor stays in it')).toBeVisible();
 });
+
+test('with items selected (Ctrl+A twice), Ctrl+Enter completes them all; Ctrl+Z brings them back in one step', async ({ page }) => {
+  const list = await checklist(page, ['bread', 'milk', 'eggs']);
+  const ticked = list.getByRole('checkbox', { name: 'Done', checked: true });
+  await list.getByRole('checkbox', { name: 'Done' }).first().click(); // bread is already done
+  await list.getByLabel('Item text').nth(1).click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+a');
+  await expect(list.locator('.todo-item.picked')).toHaveCount(3);
+  await page.keyboard.press('Control+Enter');
+  await expect(ticked).toHaveCount(3);
+  await expect(list.locator('.todo-item.picked')).toHaveCount(3); // still selected
+  expect(await texts(list)).toEqual(['bread', 'milk', 'eggs']);
+  await page.keyboard.press('Control+z');
+  await expect(ticked).toHaveCount(1);
+});

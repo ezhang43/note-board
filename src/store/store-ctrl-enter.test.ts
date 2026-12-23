@@ -96,3 +96,51 @@ describe('Ctrl+Enter in a checklist item', () => {
     expect(s.getState().ui.focusOffset).toBe(1);
   });
 });
+
+describe('Ctrl+Enter with items selected, not typing (owner request, 2026-12-23)', () => {
+  it('ticks every selected item in one undo step and keeps them selected; again unticks them', () => {
+    const { s, cardId, id, texts } = setup(['a', 'b', 'c', 'd']);
+    s.selectItemRange(cardId, id('a'), id('c'));
+    s.tickSelectedItems();
+    expect(texts()).toBe('+a +b +c d');
+    expect(s.getState().ui.itemSel?.ids).toHaveLength(3);
+    s.undo();
+    expect(texts()).toBe('a b c d');
+    s.selectItemRange(cardId, id('a'), id('c'));
+    s.tickSelectedItems();
+    s.tickSelectedItems();
+    expect(texts()).toBe('a b c d');
+  });
+
+  it('with some already ticked, the first one included, it completes the rest', () => {
+    const { s, cardId, id, texts } = setup(['a', 'b', 'c']);
+    s.toggleItem(cardId, id('a'));
+    s.selectWholeList(cardId);
+    s.tickSelectedItems();
+    expect(texts()).toBe('+a +b +c');
+  });
+
+  it('works on one selected item, and across several lists', () => {
+    const { s, cardId, id, texts } = setup(['a', 'b']);
+    s.selectItemRange(cardId, id('b'), id('b'));
+    s.tickSelectedItems();
+    expect(texts()).toBe('a +b');
+    s.clearSelection();
+    s.addCard('todo');
+    const other = s.getState().ui.selection[0];
+    const items = () => (s.getState().board.cards[other] as TodoCard).items;
+    s.setItemText(other, items()[0].id, 'x');
+    s.selectWholeList(other);
+    s.selectAllStep(); // every list on the board
+    s.tickSelectedItems();
+    expect(texts()).toBe('+a +b');
+    expect(items()[0].done).toBe(true);
+  });
+
+  it('does nothing with nothing selected', () => {
+    const { s, texts } = setup(['a']);
+    s.clearItemSelection();
+    s.tickSelectedItems();
+    expect(texts()).toBe('a');
+  });
+});

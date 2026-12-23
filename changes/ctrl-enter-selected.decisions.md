@@ -1,0 +1,1 @@
+- 2026-12-23 (owner request: "whenever a set of items is selected, and ctrl enter is hit, it should be able to complete all of the selected items"): Ctrl+Enter ticks every selected item. Calls (recommended): a mixed selection is completed; when every one is already ticked it unticks them all, like Ctrl+Enter in one item; the items stay selected; holding the key does it once.

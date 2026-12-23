@@ -19,7 +19,7 @@ test('the sign-in card has the logo, the pitch, the Google button, a note and th
   await open(page);
   await expect(card(page).getByRole('heading', { level: 1, name: 'BusyAnts' })).toBeVisible();
   await expect(card(page).locator('img[src$="busyants-icon.svg"]')).toBeVisible();
-  await expect(card(page).getByText('Free, with no limits. Your notes stay safe.')).toBeVisible();
+  await expect(card(page).getByText('Plan your week, trip or project on one calm board.')).toBeVisible();
   await expect(card(page).getByText(/Only you can see it/)).toBeVisible();
   const links = page.getByRole('navigation', { name: 'About BusyAnts' });
   for (const [name, path] of [['About', 'about/'], ['Privacy', 'privacy/'], ['Terms', 'terms/']]) {

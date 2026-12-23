@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // about/, faq/, terms/ and privacy/ beside it.
 
 const PAGES = [
-  { path: '/about/', title: 'BusyAnts: a free board with no limits', h1: 'Free, with no limits. Your notes stay safe.' },
+  { path: '/about/', title: 'BusyAnts: plan your week, trip or project on one board', h1: 'Plan your week, trip or project on one calm board.' },
   { path: '/faq/', title: 'BusyAnts: questions and answers', h1: 'Questions and answers' },
   { path: '/terms/', title: 'BusyAnts: terms of use', h1: 'Terms of use' },
   { path: '/privacy/', title: 'BusyAnts: privacy policy', h1: 'Privacy policy' },
@@ -106,7 +106,7 @@ test('the About page ends with a honey block: a headline, one line and the start
   await expect(page.locator('.close')).toHaveCount(0);
   const block = page.locator('section.closing');
   await expect(block.getByRole('heading', { level: 2, name: 'Ready to clear your head?' })).toBeVisible();
-  await expect(block).toContainText('Free, no card, no limits. Works offline and on your phone.');
+  await expect(block).toContainText('Free, no payment card needed. Works offline and on your phone.');
   const start = block.getByRole('link', { name: 'Start your board, free' });
   await expect(start).toHaveAttribute('href', '../');
   // Honey (#FFCF3F, as at the top; light mode here), and the last thing in the page before the footer.
@@ -170,12 +170,12 @@ test('"Try it: tick one off" folds as a whole section: starts open, folds and un
 });
 
 // Job #164 (owner, 2026-10-22): the page leads with the four things the market research found people care about.
-test('the About page leads with four points: free with no limits, boards are safe, no AI pushed on you, works well on a phone', async ({ page }) => {
+test('the About page leads with four points: no card or board limits, boards are safe, no AI pushed on you, works well on a phone', async ({ page }) => {
   await page.goto('/about/');
   const highlights = page.locator('ul.highlights > li');
   await expect(highlights).toHaveCount(4);
-  await expect(highlights.locator('h3')).toHaveText(['Free, with no limits', 'Your boards are safe', 'No AI pushed on you', 'Works well on a phone']);
-  await expect(highlights.nth(0)).toContainText('no limit on cards, containers or boards, and no ads');
+  await expect(highlights.locator('h3')).toHaveText(['No card or board limits', 'Your boards are safe', 'No AI pushed on you', 'Works well on a phone']);
+  await expect(highlights.nth(0)).toContainText('no limit on the number of cards, containers or boards, and no ads');
   await expect(highlights.nth(0)).toContainText('100 notes, images or links');
   await expect(highlights.nth(1)).toContainText('newest 100 versions');
   await expect(highlights.nth(1)).toContainText('download a backup');
@@ -271,7 +271,7 @@ test('the four points are a small to-do list you can really tick: ticked ones st
   await page.goto('/about/');
   await expect(page.getByRole('heading', { level: 2, name: 'Try it: tick one off' })).toBeVisible();
   const box = (name: string) => page.getByRole('checkbox', { name });
-  const free = box('Free, with no limits');
+  const free = box('No card or board limits');
   const safe = box('Your boards are safe');
   const ai = box('No AI pushed on you');
   await expect(free).toBeChecked();
@@ -333,7 +333,7 @@ test('the About page compares BusyAnts with Milanote, Notion, Miro and Trello in
   for (const c of await cells.all()) await expect(c.locator('.sr-only, .word')).toHaveCount(1);
   await expect(table.locator('tbody tr td:nth-of-type(1) .sr-only')).toHaveText(Array(await rows.count()).fill('Yes'));
   await expect(page.locator('.compare-note')).toContainText('Compared with each app\'s free plan and public feature pages, October 2026.');
-  await expect(page.locator('.compare-note').getByRole('link', { name: 'ezhang43@gmail.com' })).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
+  await expect(page.locator('.compare-note').getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');
   // No competitor logos.
   await expect(table.locator('img, svg')).toHaveCount(0);
 });
@@ -501,17 +501,19 @@ test('the legal pages name BusyAnts, the date, the law and a way to get in touch
   await expect(terms).toContainText('Effective from October 16, 2026');
   await expect(terms).toContainText('deleting in the app leaves feedback you sent, which is deleted when you ask by email');
   await expect(terms).toContainText('State of Maryland, United States');
-  await expect(terms.getByRole('link', { name: 'ezhang43@gmail.com' })).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
+  await expect(terms.getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');
 
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from November 20, 2026');
+  await expect(privacy).toContainText('Effective from December 23, 2026');
   await expect(privacy).toContainText('australia-southeast1 (Sydney, Australia)');
   await expect(privacy).toContainText('may be processed outside your own country');
   await expect(privacy).not.toContainText('us-central');
   await expect(privacy).toContainText('within 30 days');
   await expect(privacy).toContainText('Some US states give their residents extra privacy rights');
   // Sections fold shut (job #79), so the email link may sit in a closed one.
+  await expect(privacy.getByRole('link', { name: 'support@busyants.work', includeHidden: true })).toHaveAttribute('href', 'mailto:support@busyants.work');
+  await expect(privacy).toContainText('any weights you enter with their dates');
   await expect(privacy.getByRole('link', { name: 'ezhang43@gmail.com', includeHidden: true }).first()).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
   // The Google Calendar panel asks for calendar access, so the policy says what it does with it.
   await expect(privacy.getByRole('heading', { name: 'Google Calendar' })).toBeVisible();
@@ -559,7 +561,7 @@ test('the Privacy policy has a short, true section about the optional Claude con
 test('the Privacy policy says what an AI button sends, to whom, and with whose key', async ({ page }) => {
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from November 20, 2026');
+  await expect(privacy).toContainText('Effective from December 23, 2026');
   const section = privacy.locator('details:has(h2:text("An AI key you enter"))');
   await section.locator('summary').click();
   await expect(section).toContainText('used only when you press an AI button or Test key, or when the Visualizer sorts your finished items by itself');
@@ -731,8 +733,8 @@ test('the steps, tiles and trust band make only claims the app and the Privacy p
   }
   const trust = page.locator('#trust');
   await expect(trust.locator('ul > li')).toHaveCount(4);
-  await expect(trust.locator('ul > li strong')).toHaveText(['Free', 'Private by default', 'Works offline', 'Yours to keep or delete']);
-  await expect(trust).toContainText('no limit on cards, containers or boards');
+  await expect(trust.locator('ul > li strong')).toHaveText(['Free to use', 'Private by default', 'Works offline', 'Yours to keep or delete']);
+  await expect(trust).toContainText('No limit on the number of cards, containers or boards');
   await expect(trust).toContainText('no ads');
   await expect(trust.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '../privacy/');
   // Sharing is by Google sign-in, so the steps say so.

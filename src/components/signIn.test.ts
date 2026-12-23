@@ -36,7 +36,7 @@ describe('who can use BusyAnts', () => {
   it('the sign-in screen is a card: logo, the About page’s pitch, Google’s own button, a note, and About, Privacy and Terms links (job #165b)', () => {
     const html = screen('signed-out');
     expect(html).toContain('busyants-icon.svg');
-    expect(html).toContain('Free, with no limits. Your notes stay safe.');
+    expect(html).toContain('Plan your week, trip or project on one calm board.');
     // Google's standard button: the unmodified four-color G, then "Sign in with Google" (Google's branding guidelines).
     expect(html).toMatch(/<button[^>]*class="google-button"[^>]*>.*#EA4335.*#4285F4.*#FBBC05.*#34A853.*<span>Sign in with Google<\/span><\/button>/);
     expect(html).toMatch(/only you can see it/i);
@@ -47,7 +47,7 @@ describe('who can use BusyAnts', () => {
     const checking = renderToStaticMarkup(createElement(SignInScreen, { status: 'checking', error: '', onSignIn: () => {}, onSignOut: () => {} }));
     expect(checking).toContain('Opening your board');
     for (const html of [checking, screen('no-access')]) {
-      expect(html).not.toContain('Free, with no limits');
+      expect(html).not.toContain('Plan your week');
       expect(html).not.toContain('google-button');
     }
     expect(screen('no-access')).toContain('Sign out');

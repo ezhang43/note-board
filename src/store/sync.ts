@@ -6,6 +6,9 @@ import { isGestureBusy } from './gestureBusy';
 import type { Saves } from '../model/saves';
 import { landed, type Tried, type Unsent, type UnsentStore } from './ownUnsent';
 import type { Store } from './store';
+import { overLimit, SYNC_DELAY } from './syncLimits';
+
+export { ONLINE_LIMIT, overLimit, SYNC_DELAY } from './syncLimits';
 
 /**
  * Sync lifecycle phase:
@@ -93,8 +96,6 @@ export interface Remote {
  */
 export type SaveState = 'saving' | 'saved' | 'failed' | 'held';
 
-/** Wait this long after the last board change before uploading, so typing isn't sent on every key. */
-export const SYNC_DELAY = 800;
 /** A save that didn't get through (no connection) is tried again after this long. */
 export const SYNC_RETRY_MS = 5000;
 /** A save not answered by then is taken for one that didn't get through: Firestore may never answer when the sign-in can't be renewed (no connection). */
@@ -103,16 +104,6 @@ export const SAVE_WAIT_MS = 45_000;
 const PASSING = ['unavailable', 'deadline-exceeded', 'aborted', 'cancelled', 'internal', 'unknown', 'resource-exhausted', 'failed-precondition', 'unauthenticated'];
 /** The version the held-back-changes note is always written as (keep it: notes already on devices are; review 181-A H1). */
 const HELD_NOTE_VERSION = 3;
-
-/**
- * The most characters the online rules accept for the saved boards.
- * simple: copied from `boardText` in firestore.rules (900000), and must match it; change both together
- * (a unit test checks). Firestore's own 1 MiB per document (counted in bytes) isn't checked here.
- */
-export const ONLINE_LIMIT = 900_000;
-
-/** Whether `data` is longer than `limit` counted as the rules count it: in characters, so an emoji is one (`.length` is never below that count, so most text skips the count). */
-export const overLimit = (data: string, limit = ONLINE_LIMIT) => data.length > limit && [...data].length > limit;
 
 /**
  * How long another page's 'started' marker holds this page's uploads back: after it, that page is

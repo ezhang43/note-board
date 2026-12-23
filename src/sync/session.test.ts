@@ -81,6 +81,7 @@ async function openPage() {
       accountRemote: m.accountRemote,
       clearOfflineCopy: vi.fn(),
       sendFeedback: vi.fn(),
+      startSync: m.startSync,
     };
   });
   const { session } = await import('./session');

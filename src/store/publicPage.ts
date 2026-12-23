@@ -10,7 +10,7 @@ import { randomKey } from '../model/sharing';
 import type { Workspace } from '../model/workspace';
 import type { PublicPageBackend } from './publicServer';
 import type { Store } from './store';
-import { SYNC_DELAY } from './sync';
+import { SYNC_DELAY } from './syncLimits';
 
 export {
   memoryPublicServer,

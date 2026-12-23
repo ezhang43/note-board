@@ -38,7 +38,10 @@ import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBac
 export { startPublishing } from '../store/publicPage';
 import type { PublicPageBackend } from '../store/publicPage';
 import { clientText, readClient } from '../model/saves';
-import { ONLINE_LIMIT, type Remote } from '../store/sync';
+// Sync of the person's own boards comes with it: the sign-in screen has no use for it.
+export { startSync } from '../store/sync';
+import type { Remote } from '../store/sync';
+import { ONLINE_LIMIT } from '../store/syncLimits';
 import type { VersionStore } from '../store/versions';
 import { app } from './firebase';
 

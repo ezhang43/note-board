@@ -2,7 +2,7 @@ import { appStore } from '../store/appStore';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
 import type { Publishing } from '../store/publicPage';
 import { markOpen, openPages, unsentStore } from '../store/ownUnsent';
-import { startSync, type SaveState } from '../store/sync';
+import type { startSync, SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
 import { claimDevice, deleteAccountData, heldKey, OWNER_KEY } from '../store/account';
 import { account, finishDeletion, takeDeletedNote } from './account';
@@ -127,7 +127,7 @@ async function start(user: User, quiet = false) {
   }
   // Signed out, or someone else signed in, while it was on its way: that start is the one that counts.
   if (mine !== turn) return;
-  const { boardRemote, collabRemote, publicPageRemote, startPublishing, versionsRemote } = db;
+  const { boardRemote, collabRemote, publicPageRemote, startPublishing, startSync, versionsRemote } = db;
   // Boards another account left on this device are kept aside, never shown or uploaded (job #145).
   try {
     claimDevice(appStore, localStorage, user.uid, held);

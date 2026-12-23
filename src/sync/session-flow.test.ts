@@ -59,12 +59,14 @@ vi.mock('./firebase', () => ({
 // The database code (./database) is loaded once someone signs in (job 169); here it arrives at once.
 vi.mock('./database', async () => {
   const { localVersionStore } = await import('../store/versions');
+  const { startSync } = await import('../store/sync');
   const versionsStore = localVersionStore(memory());
   return {
     clearOfflineCopy: vi.fn(async () => {
       h.calls.push('clearOfflineCopy');
     }),
     sendFeedback: vi.fn(async () => {}),
+    startSync,
     accountRemote: () => h.account,
     collabRemote: (u: { uid: string }) => {
       const backend = h.server.backendFor({ uid: u.uid, name: u.uid, photo: null });
@@ -152,6 +154,7 @@ async function load() {
   h.silentShares = false;
   h.user = null;
   h.account = null;
+  await import('../store/sync'); // here already, so the database code (which brings it) arrives at once
   const session = (await import('./session')).session;
   const versions = await import('../store/versions');
   const appStore = (await import('../store/appStore')).appStore;

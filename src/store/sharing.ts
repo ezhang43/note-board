@@ -9,7 +9,8 @@ import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
 import { noteOwn, readBase, readOwn, readRemembered, saveBase, saveRemembered } from './shareStorage';
 import type { Store } from './store';
-import { SYNC_DELAY, type Remote, type SaveState } from './sync';
+import type { Remote, SaveState } from './sync';
+import { SYNC_DELAY } from './syncLimits';
 import type { ShareInfo } from './types';
 import { saveSafetyVersion, type VersionStore } from './versions';
 

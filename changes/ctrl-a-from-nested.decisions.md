@@ -1,0 +1,1 @@
+- 2026-12-23 (owner said yes to "the second press from a nested row picks its parent and everything under it"): this replaces the earlier call that step 2 from a sub-item with nothing under it is the whole list. Calls (recommended): a sub-item with its own sub-items showing still takes its own group first; a folded sub-item counts as having none showing.

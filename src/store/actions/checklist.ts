@@ -210,12 +210,14 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
     // ---------- selecting items in one list or several (Ctrl+A ladder, owner request) ----------
     /**
      * Ctrl+A in an item whose text is all selected: the item and every sub-item shown under it (owner request,
-     * 2026-12-23), or the whole list when none show (it has none, or is folded).
+     * 2026-12-23). When none show (it has none, or is folded): its parent with everything shown under that, or
+     * the whole list for a top-level item.
      */
     selectItemGroup(cardId: string, itemId: string) {
       const card = ctx.state.board.cards[cardId];
       const at = card?.kind === 'todo' ? C.findItem(card.items, itemId) : null;
-      const ids = at ? C.shownIds([at.item], at.depth) : [];
+      let ids = at ? C.shownIds([at.item], at.depth) : [];
+      if (at?.parent && ids.length === 1) ids = C.shownIds([at.parent], at.depth - 1);
       if (ids.length > 1) selectLists([{ cardId, ids }]);
       else actions.selectWholeList(cardId);
     },

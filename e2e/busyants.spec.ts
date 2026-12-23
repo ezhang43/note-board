@@ -281,6 +281,13 @@ test('Ctrl+A in an item with sub-items: its text, then it and its sub-items, the
   await expect(picked).toHaveCount(3);
   await page.keyboard.press('Control+a'); // and milk
   await expect(picked).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Item text').nth(1).click(); // "pack", a sub-item: its parent's group
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+a');
+  await expect(picked).toHaveCount(3);
+  await page.keyboard.press('Control+a');
+  await expect(picked).toHaveCount(4);
 });
 
 test('press and drag from an item into the next card of the column selects across both', async ({ page }) => {

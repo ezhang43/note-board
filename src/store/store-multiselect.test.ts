@@ -230,9 +230,19 @@ describe('Ctrl+A in an item with sub-items (owner request, 2026-12-23)', () => {
     expect(sel()).toEqual([pack, socks]);
   });
 
-  it('takes the whole list when nothing shows under the item: no sub-items, or folded', () => {
-    const { s, loose, trip, socks, milk, sel } = nested();
+  it('from a sub-item with nothing under it takes its parent and everything under that, then the whole list', () => {
+    const { s, loose, trip, pack, socks, tickets, sel } = nested();
     s.selectItemGroup(loose, socks);
+    expect(sel()).toEqual([pack, socks]);
+    s.selectItemGroup(loose, tickets);
+    expect(sel()).toEqual([trip, pack, socks, tickets]);
+    s.selectAllStep();
+    expect(sel()).toHaveLength(5);
+  });
+
+  it('takes the whole list from a top-level item with nothing showing under it: no sub-items, or folded', () => {
+    const { s, loose, trip, milk, sel } = nested();
+    s.selectItemGroup(loose, milk);
     expect(sel()).toHaveLength(5);
     s.clearItemSelection();
     s.toggleFold(loose, trip);

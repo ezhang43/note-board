@@ -188,3 +188,55 @@ describe('Ctrl+A from some of a list\'s items', () => {
     expect(picked(s)).toEqual([2, 1]);
   });
 });
+
+describe('Ctrl+A in an item with sub-items (owner request, 2026-12-23)', () => {
+  /** One loose list: "trip" with "pack" ("socks" under it) and "tickets" under it, then "milk". */
+  function nested() {
+    const { s, loose, items } = setup();
+    s.itemEnter(loose, items(loose)[0].id);
+    const texts = ['trip', 'pack', 'socks', 'tickets', 'milk'];
+    s.setItemText(loose, items(loose)[0].id, texts[0]);
+    const ids = [items(loose)[0].id, items(loose)[1].id];
+    while (ids.length < 5) {
+      s.itemEnter(loose, ids[ids.length - 1]);
+      ids.push(s.getState().ui.focusItem!);
+    }
+    ids.forEach((id, i) => s.setItemText(loose, id, texts[i]));
+    s.selectItemRange(loose, ids[1], ids[3]);
+    s.tabSelectedItems(false); // pack, socks, tickets under trip
+    s.selectItemRange(loose, ids[2], ids[2]);
+    s.tabSelectedItems(false); // socks under pack
+    s.clearItemSelection();
+    const [trip, pack, socks, tickets, milk] = ids;
+    expect(items(loose).map((i) => i.id)).toEqual([trip, milk]);
+    expect(items(loose)[0].children.map((i) => i.id)).toEqual([pack, tickets]);
+    expect(items(loose)[0].children[0].children.map((i) => i.id)).toEqual([socks]);
+    return { s, loose, trip, pack, socks, tickets, milk, sel: () => s.getState().ui.itemSel?.ids };
+  }
+
+  it('takes the item and every level under it, then the whole list, then the board', () => {
+    const { s, loose, trip, pack, socks, tickets, milk, sel } = nested();
+    s.selectItemGroup(loose, trip);
+    expect(sel()).toEqual([trip, pack, socks, tickets]);
+    s.selectAllStep();
+    expect(sel()).toEqual([trip, pack, socks, tickets, milk]);
+    s.selectAllStep();
+    expect(picked(s)).toEqual([2, 1, 5]);
+  });
+
+  it('from a nested parent takes only its own sub-items', () => {
+    const { s, loose, pack, socks, sel } = nested();
+    s.selectItemGroup(loose, pack);
+    expect(sel()).toEqual([pack, socks]);
+  });
+
+  it('takes the whole list when nothing shows under the item: no sub-items, or folded', () => {
+    const { s, loose, trip, socks, milk, sel } = nested();
+    s.selectItemGroup(loose, socks);
+    expect(sel()).toHaveLength(5);
+    s.clearItemSelection();
+    s.toggleFold(loose, trip);
+    s.selectItemGroup(loose, trip);
+    expect(sel()).toEqual([trip, milk]);
+  });
+});

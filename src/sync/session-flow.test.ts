@@ -307,6 +307,8 @@ describe('session: signing out and an account deleted elsewhere', () => {
     s.appStore.renameBoard('Last words');
     s.session.signOut();
     expect(remote('alice').writes).toHaveLength(writes + 1);
+    expect(h.calls).toEqual([]); // once that save got through
+    await settle();
     expect(h.calls).toEqual(['signOutUser']);
     h.userCb!(null);
     expect(s.session.getStatus()).toBe('signed-out');

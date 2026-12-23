@@ -1,6 +1,7 @@
 import { appStore } from '../store/appStore';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
 import type { Publishing } from '../store/publicPage';
+import { markOpen, openPages, unsentStore } from '../store/ownUnsent';
 import { startSync, type SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
 import { claimDevice, deleteAccountData, heldKey, OWNER_KEY } from '../store/account';
@@ -39,6 +40,9 @@ let publishing: Publishing | null = null;
 const SHARED_WAIT_MS = 5000;
 /** Identifies this open page, so it can ignore its own uploads when they come back. */
 const client = crypto.randomUUID();
+markOpen(client);
+/** On signing out, a save on its way gets this long to finish (it is kept on this device otherwise). */
+const SIGN_OUT_WAIT_MS = 2000;
 /** This page opened just after the person deleted their account: the sign-in screen says so. */
 let deleted = takeDeletedNote();
 /** Deleting the account is under way: signing out part-way shows nothing till the page reloads. */
@@ -109,11 +113,14 @@ watchUser((user) => {
 async function start(user: User, quiet = false) {
   if (!quiet) update('loading');
   const mine = turn;
-  const db = await database().catch((e: unknown) => {
-    // Couldn't be downloaded (offline, and not kept from an earlier visit), or didn't start: nothing starts.
-    console.error(e);
-    return null;
-  });
+  const [db, pages] = await Promise.all([
+    database().catch((e: unknown) => {
+      // Couldn't be downloaded (offline, and not kept from an earlier visit), or didn't start: nothing starts.
+      console.error(e);
+      return null;
+    }),
+    openPages(),
+  ]);
   if (!db) {
     if (mine === turn) update('error');
     return;
@@ -143,6 +150,8 @@ async function start(user: User, quiet = false) {
     sync = startSync(appStore, guard.remote, {
       client,
       isShared: guard.isShared,
+      unsent: unsentStore(localStorage, user.uid, client),
+      openPages: pages,
       heldBase: localStorage.getItem(heldKey(user.uid)),
       onHeld: (base) => {
         try {
@@ -265,12 +274,20 @@ for (const event of ['online', 'offline'] as const) {
   window.addEventListener(event, () => {
     online = navigator.onLine;
     if (online) {
+      sync?.retry();
       sharing?.retry();
       publishing?.retry();
     }
     listeners.forEach((l) => l());
   });
 }
+
+// Another tab may have closed with changes it hadn't sent: this one sends them.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !sync) return;
+  const mine = sync;
+  void openPages().then((pages) => mine === sync && mine.pickUp(pages));
+});
 
 /** The small note by the zoom control (null while the "couldn't save" banner shows instead). */
 function saveNote(): string | null {
@@ -308,6 +325,8 @@ export const session = {
     sync?.flush();
     sharing?.flush();
     publishing?.flush();
-    void signOutUser();
+    const sending = sync?.sending();
+    if (!sending) return void signOutUser();
+    void Promise.race([sending, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]).then(() => signOutUser());
   },
 };

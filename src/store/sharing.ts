@@ -41,7 +41,7 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   /** Every board id in an online version seen here, or uploaded from here on first load. */
   const seen = new Set<string>();
   const remote: Remote = {
-    write: (doc) => online.write(doc),
+    write: (doc, combine) => online.write(doc, combine),
     watch: (onChange, onError) =>
       online.watch((doc) => {
         const ws = doc && (!known || !loaded) ? readWorkspace(doc.data)?.ws : null;

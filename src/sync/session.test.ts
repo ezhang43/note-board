@@ -61,7 +61,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void m.storage.delete(k),
 });
 vi.stubGlobal('window', { addEventListener: () => {} });
-vi.stubGlobal('document', {});
+vi.stubGlobal('document', { addEventListener: () => {} });
 vi.stubGlobal('navigator', { onLine: true });
 
 /** A fresh copy of session.ts, as on a page just opened, with the database code held back. */

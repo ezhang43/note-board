@@ -9,7 +9,8 @@ import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
 import { noteOwn, readBase, readOwn, readRemembered, saveBase, saveRemembered } from './shareStorage';
 import type { Store } from './store';
-import { SYNC_DELAY, type Remote, type SaveState } from './sync';
+import type { Remote, SaveState } from './sync';
+import { SYNC_DELAY } from './syncLimits';
 import type { ShareInfo } from './types';
 import { saveSafetyVersion, type VersionStore } from './versions';
 
@@ -41,7 +42,12 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   /** Every board id in an online version seen here, or uploaded from here on first load. */
   const seen = new Set<string>();
   const remote: Remote = {
-    write: (doc) => online.write(doc),
+    // Boards first met in the copy a save goes over are the person's own too (code review 2026-12-23).
+    write: (doc, combine) =>
+      online.write(doc, (latest) => {
+        if (!known && latest) Object.keys(readWorkspace(latest.data)?.ws.boards ?? {}).forEach((id) => seen.add(id));
+        return combine(latest);
+      }),
     watch: (onChange, onError) =>
       online.watch((doc) => {
         const ws = doc && (!known || !loaded) ? readWorkspace(doc.data)?.ws : null;
@@ -61,6 +67,8 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   };
   return {
     remote,
+    /** Boards known to be the person's own (from changes a closed page left here). */
+    own: (ids: string[]) => ids.forEach((id) => seen.add(id)),
     isShared: (id: string) => shared(id) || (!known && (kept.has(id) || (loaded && !seen.has(id)))),
     known() {
       known = true;

@@ -114,23 +114,23 @@ describe('board sync', () => {
     expect(store.getState().board.name).toBe('Mine, newer');
   });
 
-  it('a change from another device starts undo afresh', () => {
+  it('a change from another device starts undo afresh', async () => {
     const { store, fake } = setup();
     fake.send({ data: boardJson('Start'), client: 'laptop' });
     store.renameBoard('Local edit');
     expect(store.getState().ui.canUndo).toBe(true);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     fake.send({ data: boardJson('From phone'), client: 'phone' });
     expect(store.getState().ui.canUndo).toBe(false);
     store.undo();
     expect(store.getState().board.name).toBe('From phone');
   });
 
-  it('waits until a drag is over before showing a change from another device', () => {
+  it('waits until a drag is over before showing a change from another device', async () => {
     const { store, fake } = setup();
     fake.send({ data: boardJson('Start'), client: 'laptop' });
     store.addCard('note');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const id = store.getState().board.order[0];
     const card = store.getState().board.cards[id];
     store.startDrag('card', id, card.x, card.y);
@@ -163,23 +163,26 @@ describe('board sync', () => {
     expect(fake.writes).toEqual([]);
   });
 
-  it('a drop made after another device saved wins over that change, and is uploaded', () => {
+  it('a drop made after another device saved is combined with that change, and is uploaded', async () => {
     const { store, fake } = setup();
     fake.send({ data: boardJson('Start'), client: 'laptop' });
     store.addCard('note');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const writesBefore = fake.writes.length;
     const id = store.getState().board.order[0];
     const card = store.getState().board.cards[id];
     store.startDrag('card', id, card.x, card.y);
     store.moveDrag(card.x + 400, card.y + 400, null);
-    fake.send({ data: boardJson('From phone'), client: 'phone' });
+    fake.send({ data: serializeBoard({ ...store.getState().board, name: 'From phone' }), client: 'phone' });
     store.dropDrag(null);
+    expect(store.getState().board.name).toBe('From phone');
     const moved = store.getState().board.cards[id];
     expect(moved.x).toBeGreaterThan(card.x + 300);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes.length).toBe(writesBefore + 1);
-    expect(JSON.parse(fake.writes.at(-1)!.data).boards.home.cards[id].x).toBe(moved.x);
+    const last = JSON.parse(fake.writes.at(-1)!.data).boards.home;
+    expect(last.cards[id].x).toBe(moved.x);
+    expect(last.name).toBe('From phone');
   });
 
   it('a change not yet uploaded is kept and sent when another device saves meanwhile', () => {
@@ -270,43 +273,43 @@ describe('board sync', () => {
 });
 
 describe('syncing several boards (owner request)', () => {
-  it('uploads every board together, and opening another board uploads nothing', () => {
+  it('uploads every board together, and opening another board uploads nothing', async () => {
     const { store, fake, onSaveState } = setup();
     fake.send(null);
     const home = store.getState().boards.open;
     const id = store.newBoard();
     store.renameBoard('Second');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const sent = JSON.parse(fake.writes[fake.writes.length - 1].data);
     expect(sent.version).toBe(WORKSPACE_VERSION);
     expect(Object.keys(sent.boards).sort()).toEqual([home, id].sort());
     const writes = fake.writes.length;
     onSaveState.mockClear();
     store.openBoard(home);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes).toHaveLength(writes);
     expect(onSaveState).not.toHaveBeenCalledWith('saving');
   });
 
-  it('boards from another device replace these, keeping the open board open', () => {
+  it('boards from another device replace these, keeping the open board open', async () => {
     const { store, fake } = setup();
     fake.send(null);
     const home = store.getState().boards.open;
     const id = store.newBoard();
     store.renameBoard('Mine');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     fake.send({ data: serializeWorkspace({ home, boards: { [home]: createBoard(), [id]: { ...createBoard(), name: 'Renamed on the phone' } } }), client: 'phone' });
     expect(store.getState().boards.open).toBe(id);
     expect(store.getState().board.name).toBe('Renamed on the phone');
   });
 
-  it('a single board from an older version of the app only replaces the home board; other boards are kept', () => {
+  it('a single board from an older version of the app only replaces the home board; other boards are kept', async () => {
     const { store, fake } = setup();
     fake.send(null);
     const home = store.getState().boards.open;
     const id = store.newBoard();
     store.renameBoard('Kept');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     fake.send({ data: boardJson('Old app'), client: 'old phone' });
     expect(store.boardName(home)).toBe('Old app');
     expect(store.boardName(id)).toBe('Kept');
@@ -335,26 +338,26 @@ describe('shared boards (owner request: editing together)', () => {
     return { store, fake, shared };
   }
 
-  it('a shared board is not uploaded with the person’s own boards', () => {
+  it('a shared board is not uploaded with the person’s own boards', async () => {
     const { store, fake, shared } = sharedSetup();
     const trip = store.newBoard();
     store.renameBoard('Trip');
     shared.add(trip);
     store.newBoard();
     store.renameBoard('Diary');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const sent = JSON.parse(fake.writes.at(-1)!.data);
     expect(Object.keys(sent.boards)).not.toContain(trip);
     expect(Object.values(sent.boards).map((b) => (b as { name: string }).name)).toContain('Diary');
   });
 
-  it('the person’s boards arriving from another device leave the shared boards as they are', () => {
+  it('the person’s boards arriving from another device leave the shared boards as they are', async () => {
     const { store, fake, shared } = sharedSetup();
     const home = store.getState().boards.open;
     const trip = store.newBoard();
     store.renameBoard('Trip');
     shared.add(trip);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     // The other device still has an old copy of Trip among its own boards: it is ignored.
     fake.send({ data: serializeWorkspace({ home, boards: { [home]: { ...createBoard(), name: 'Home on phone' }, [trip]: { ...createBoard(), name: 'Old trip' } } }), client: 'phone' });
     expect(store.boardName(home)).toBe('Home on phone');
@@ -364,7 +367,7 @@ describe('shared boards (owner request: editing together)', () => {
 });
 
 describe('review fixes: shared boards (2026-10-05)', () => {
-  it('a board just shared is taken out of the person’s own online copy straight away', () => {
+  it('a board just shared is taken out of the person’s own online copy straight away', async () => {
     const store = createStore(null, (fn) => fn());
     const fake = fakeRemote();
     const shared = new Set<string>();
@@ -372,32 +375,32 @@ describe('review fixes: shared boards (2026-10-05)', () => {
     fake.send(null);
     const trip = store.newBoard();
     store.renameBoard('Trip');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(Object.keys(JSON.parse(fake.writes.at(-1)!.data).boards)).toContain(trip);
     // Shared now: nothing else changes on the person's boards.
     shared.add(trip);
     store.setShares([{ id: 's1', root: trip, boards: [trip], owner: true, ownerUid: 'me', people: [], links: { edit: 'k', comment: null, view: null, roles: false } }], true);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(Object.keys(JSON.parse(fake.writes.at(-1)!.data).boards)).not.toContain(trip);
   });
 });
 
 describe('code review fixes: shared boards and a drag (2026-10-06)', () => {
-  it('a change in which boards are shared, mid-drag, doesn’t send this device’s older boards over a newer version', () => {
+  it('a change in which boards are shared, mid-drag, doesn’t send this device’s older boards over a newer version', async () => {
     const { store, fake } = setup();
     fake.send({ data: boardJson('Start'), client: 'laptop' });
     store.addCard('note');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const sent = fake.writes.length;
     const id = store.getState().board.order[0];
     const card = store.getState().board.cards[id];
     store.startDrag('card', id, card.x, card.y);
     fake.send({ data: boardJson('From phone'), client: 'phone' });
     store.setShares([{ id: 's1', root: 'x', boards: [], owner: true, ownerUid: 'me', people: [], links: { edit: 'k', comment: null, view: null, roles: false } }], true);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes.length).toBe(sent);
     store.cancelDrag();
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(store.getState().board.name).toBe('From phone');
     expect(fake.writes.slice(sent).every((w) => w.data.includes('From phone'))).toBe(true);
   });
@@ -491,11 +494,11 @@ describe('main session check fixes (2026-10-06)', () => {
       expect(fake.writes.length ? sentIds(fake) : []).not.toContain(fresh);
     });
 
-    it('once known: uploaded if it is the person’s own, kept apart if shared', () => {
+    it('once known: uploaded if it is the person’s own, kept apart if shared', async () => {
       const a = unknownSetup();
       a.fake.send(null);
       a.sync.sharesKnown();
-      vi.advanceTimersByTime(SYNC_DELAY);
+      await vi.advanceTimersByTimeAsync(SYNC_DELAY);
       expect(sentIds(a.fake)).toContain(a.local);
 
       const b = unknownSetup();
@@ -503,7 +506,7 @@ describe('main session check fixes (2026-10-06)', () => {
       b.shared.add(b.local);
       b.sync.sharesKnown();
       b.store.renameBoard('Home edited');
-      vi.advanceTimersByTime(SYNC_DELAY);
+      await vi.advanceTimersByTimeAsync(SYNC_DELAY);
       expect(sentIds(b.fake)).not.toContain(b.local);
       expect(b.store.boardName(b.local)).toBe('Maybe shared');
     });
@@ -948,10 +951,14 @@ describe('opening from saves a closed page never sent (job 92)', () => {
     sync.stop();
   });
 
-  it('edits made after opening are sent as usual', () => {
+  it('edits made after opening wait until those are on the server, then are sent on top of them', async () => {
     const { store, fake, sync } = opened();
+    const first = serializeWorkspace(store.workspace());
     store.renameBoard('Edited offline');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY * 3);
+    expect(fake.writes).toEqual([]);
+    fake.send({ data: first, client: 'old-page' });
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes).toHaveLength(1);
     expect(fake.writes[0].data).toContain('Edited offline');
     sync.stop();
@@ -1014,21 +1021,21 @@ describe('opening from saves a closed page never sent (job 92)', () => {
 
   it('over the limit: the next change tries again, even one undone back to the same boards', async () => {
     const { store, fake, onSaveState, sync } = openedWith(boardOfSize(900_001));
-    vi.advanceTimersByTime(SYNC_DELAY * 2);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY * 2);
     const name = store.getState().board.name;
     store.renameBoard('Smaller');
     store.renameBoard(name);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes).toHaveLength(1);
     fake.control.fail = true;
     store.renameBoard('Smaller');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     await settled();
     expect(fake.writes).toHaveLength(2);
     expect(onSaveState).toHaveBeenLastCalledWith('failed');
     fake.control.fail = false;
     store.renameBoard('Smaller still');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     await settled();
     expect(onSaveState).toHaveBeenLastCalledWith('saved');
     sync.stop();
@@ -1074,7 +1081,7 @@ describe('opening from saves a closed page never sent (job 92)', () => {
 describe('Journal formatting edited on two devices at once (job 119)', () => {
   // The person's own boards sync whole, the latest save winning: a Journal note's text and its
   // formatting always travel together, so the formatting is never separated from its words.
-  it('the note that wins keeps the formatting it was saved with, on both devices', () => {
+  it('the note that wins keeps the formatting it was saved with, on both devices', async () => {
     vi.setSystemTime(new Date(2026, 9, 19, 9));
     const device = (client: string) => {
       const store = createStore(null, (fn) => fn());
@@ -1091,7 +1098,7 @@ describe('Journal formatting edited on two devices at once (job 119)', () => {
     a.fake.send(null);
     a.store.openJournal();
     a.store.setJournal(note(a.store).id, bold('hello'), false);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     const b = device('phone');
     b.fake.send(a.fake.writes.at(-1)!);
     b.store.openJournal();
@@ -1101,7 +1108,7 @@ describe('Journal formatting edited on two devices at once (job 119)', () => {
     // the phone's save lands last, so it is the one both devices end up with.
     a.store.setJournal(note(a.store).id, bold('hello there'));
     b.store.setJournal(note(b.store).id, [{ type: 'h1', runs: [{ text: 'hello' }] }], false);
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     a.fake.send(b.fake.writes.at(-1)!);
     for (const s of [a.store, b.store]) {
       const n = note(s);
@@ -1501,17 +1508,17 @@ describe('automatic tidying never overwrites a newer online copy (job #148)', ()
     expect(fake.writes).toEqual([]);
   });
 
-  it('a tidy-up after an edit was uploaded doesn’t win over a newer copy either', () => {
+  it('a tidy-up after an edit was uploaded doesn’t win over a newer copy either', async () => {
     const { store, fake } = setup();
     const { old, newer } = copies();
     fake.send({ data: old, client: 'laptop' });
     store.addCard('note');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(fake.writes).toHaveLength(1);
     store.setMeasuredHeight('a', 400);
-    vi.advanceTimersByTime(SYNC_DELAY / 2);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY / 2);
     fake.send({ data: newer, client: 'laptop' });
-    vi.advanceTimersByTime(SYNC_DELAY * 4);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY * 4);
     expect(store.getState().board.cards.c).toBeDefined();
     expect(fake.writes).toHaveLength(1);
   });

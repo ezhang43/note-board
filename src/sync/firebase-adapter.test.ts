@@ -98,6 +98,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 const { collabRemote, boardRemote, versionsRemote } = await import('./database');
+const { clientText, readClient } = await import('../model/saves');
 const user = { uid: 'u1', displayName: 'Eric', photoURL: null } as unknown as Parameters<typeof collabRemote>[0];
 
 beforeEach(() => {
@@ -601,5 +602,62 @@ describe('comments on cards (job 161, PR 4)', () => {
     expect(list[0]).toEqual({ id: 'm1', card: 'k_1', text: 'hi', author: 'u2', name: 'Sam', photo: 'https://lh3.googleusercontent.com/a/p', at: 5, resolved: true, resolvedAt: 9 });
     expect(list[1]).toMatchObject({ id: 'm2', photo: null, resolved: false, resolvedAt: null });
     expect(list[1].at).toEqual(expect.any(Number));
+  });
+});
+
+describe('saving a person’s own boards over the newest online copy (launch review, 2026-12-23)', () => {
+  const at = (ms: number) => ({ toMillis: () => ms });
+  const mine = { data: 'mine', client: 'me', save: 5 };
+
+  it('reads and saves in one transaction, on top of what is there, and says when that was saved', async () => {
+    fs.docs.set('boards/u1', { data: 'theirs', client: 'phone:3 old:1', updatedAt: at(70) });
+    const seen: unknown[] = [];
+    const out = await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'both'));
+    expect(seen).toEqual([{ data: 'theirs', saves: { phone: 3, old: 1 } }]);
+    expect(out).toEqual({ data: 'both', readAt: 70 });
+    expect(fs.state.commits).toEqual([{ kind: 'transaction', ops: [{ op: 'set', path: 'boards/u1', value: { data: 'both', client: 'me:5 phone:3 old:1', updatedAt: 'SERVER_TIME' } }] }]);
+  });
+
+  it('saves nothing when the online boards already hold it all, or can’t be read', async () => {
+    fs.docs.set('boards/u1', { data: 'same', client: 'phone', updatedAt: at(70) });
+    expect(await boardRemote('u1').write(mine, () => 'same')).toEqual({ data: 'same', readAt: 70 });
+    await expect(boardRemote('u1').write(mine, () => null)).rejects.toMatchObject({ code: 'unreadable' });
+    expect(fs.state.commits).toEqual([]);
+  });
+
+  it('names the closed pages whose changes it carries too', async () => {
+    fs.docs.set('boards/u1', { data: 'theirs', client: 'phone:3 old:1', updatedAt: at(70) });
+    await boardRemote('u1').write({ ...mine, also: { old: 7 } }, () => 'both');
+    expect(fs.docs.get('boards/u1')).toMatchObject({ client: 'me:5 old:7 phone:3' });
+  });
+
+  it('with none online yet, saves this page’s', async () => {
+    const seen: unknown[] = [];
+    await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'mine'));
+    expect(seen).toEqual([null]);
+    expect(fs.docs.get('boards/u1')).toMatchObject({ data: 'mine', client: 'me:5' });
+  });
+
+  it('a deleting marker is replaced even by the same boards, under the page’s plain name (the rules want it)', async () => {
+    fs.docs.set('boards/u1', { data: 'same', client: 'me', deleting: 'started', updatedAt: at(70) });
+    const seen: unknown[] = [];
+    await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'same'));
+    expect(seen).toEqual([{ data: 'same', deleting: 'started' }]);
+    expect(fs.docs.get('boards/u1')).toEqual({ data: 'same', client: 'me', updatedAt: 'SERVER_TIME' });
+  });
+
+  it('a version arriving says when it was saved, by which page, and which saves it holds', () => {
+    const got: unknown[] = [];
+    boardRemote('u1').watch((d) => got.push(d), () => {});
+    listener('boards/u1').next(docSnap({ data: 'x', client: 'phone:3 me:2', updatedAt: at(9) }, false));
+    expect(got).toEqual([{ data: 'x', client: 'phone', saves: { phone: 3, me: 2 }, at: 9 }]);
+  });
+
+  it('remembers the latest save of the last 40 pages, and reads a plain name as it is', () => {
+    let text = '';
+    for (let i = 0; i < 60; i++) text = clientText(`p${i}`, i, readClient(text).saves);
+    expect(Object.keys(readClient(text).saves!)).toHaveLength(40);
+    expect(readClient(clientText('p59', 99, readClient(text).saves)).saves!.p59).toBe(99);
+    expect(readClient('Claude connector')).toEqual({ client: 'Claude connector' });
   });
 });

@@ -199,7 +199,8 @@ function richWithText(n: NoteCard, m: NoteCard, t: NoteCard): NoteCard {
   if (m.text === t.text) return n;
   // simple: a formatting change made on words the other side changed at the same time is dropped
   // (keeping it needs a three-way merge of the formatting); the words are always kept. Upgrade if
-  // the Journal panel ever edits shared boards, or own boards ever sync through this merge.
+  // it is missed: own boards sync through this merge too since 2026-12-23, so it takes the same day's
+  // page being typed on one device and only reformatted on another before either has saved.
   const { rich: _picked, ...rest } = n;
   const rich = (n.text === m.text ? m : t).rich;
   return rich ? { ...rest, rich } : rest;

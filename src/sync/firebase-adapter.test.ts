@@ -625,6 +625,12 @@ describe('saving a person’s own boards over the newest online copy (launch rev
     expect(fs.state.commits).toEqual([]);
   });
 
+  it('names the closed pages whose changes it carries too', async () => {
+    fs.docs.set('boards/u1', { data: 'theirs', client: 'phone:3 old:1', updatedAt: at(70) });
+    await boardRemote('u1').write({ ...mine, also: { old: 7 } }, () => 'both');
+    expect(fs.docs.get('boards/u1')).toMatchObject({ client: 'me:5 old:7 phone:3' });
+  });
+
   it('with none online yet, saves this page’s', async () => {
     const seen: unknown[] = [];
     await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'mine'));

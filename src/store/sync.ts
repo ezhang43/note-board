@@ -81,10 +81,10 @@ export interface Remote {
    * Saves in one go on the server: `combine` is given the newest version there (null: none) and
    * returns what to save, or null when it can't be read (nothing is saved, and this rejects with
    * code 'unreadable'). It may be asked more than once. `doc` holds this page's boards alone, and
-   * `save` the number of this save. Rejects if refused, or without a connection (then the caller
+   * `save` the number of this save (`also`: those of closed pages whose changes it carries). Rejects if refused, or without a connection (then the caller
    * tries again). Resolving with nothing means `doc` was saved as it is.
    */
-  write(doc: RemoteDoc & { save: number }, combine: (latest: Latest | null) => string | null): Promise<Written | void>;
+  write(doc: RemoteDoc & { save: number; also?: Saves }, combine: (latest: Latest | null) => string | null): Promise<Written | void>;
 }
 
 /**
@@ -97,6 +97,8 @@ export type SaveState = 'saving' | 'saved' | 'failed' | 'held';
 export const SYNC_DELAY = 800;
 /** A save that didn't get through (no connection) is tried again after this long. */
 export const SYNC_RETRY_MS = 5000;
+/** A save not answered by then is taken for one that didn't get through: Firestore may never answer when the sign-in can't be renewed (no connection). */
+export const SAVE_WAIT_MS = 45_000;
 /** What Firestore says when a save may work later as it is; anything else is a refusal, told to the person. */
 const PASSING = ['unavailable', 'deadline-exceeded', 'aborted', 'cancelled', 'internal', 'unknown', 'resource-exhausted', 'failed-precondition', 'unauthenticated'];
 /** The version the held-back-changes note is always written as (keep it: notes already on devices are; review 181-A H1). */
@@ -171,6 +173,8 @@ export function startSync(
     /** Where changes not online yet are kept on the device, and the pages open as this one started. */
     unsent?: UnsentStore;
     openPages?: ReadonlySet<string>;
+    /** Told which boards such changes hold: they are the person's own (see ownBoardsGuard). */
+    onOwn?: (boardIds: string[]) => void;
   },
 ) {
   const isShared = opts.isShared ?? (() => false);
@@ -426,10 +430,17 @@ export function startSync(
 
   /** The device had no room for the last note of unsent changes. */
   let noRoom = false;
+  /** Everything here is online: nothing is kept for later, of this page or those closed. */
+  function allOnline() {
+    opts.unsent?.sent();
+    opts.unsent?.drop(adopted.map((u) => u.key));
+    adopted = [];
+  }
   /** Keeps on the device what isn't online yet, as save `n` (nothing left: takes it away). */
   function noteUnsent(n = nextSave()) {
     if (!opts.unsent) return;
     noRoom = false;
+    if (fresh && !flight && deepEqual(own(store.workspace()), online && own(online.ws))) return allOnline();
     if (!madeHere && !flight?.made) return opts.unsent.sent();
     // Changes left by closed pages stay noted as they are until they are online (they may have got
     // in already, which only their own save numbers tell): this page's count from those.
@@ -439,9 +450,11 @@ export function startSync(
     // simple: with others between those (no answer several times in a row) only these two are known.
     const tried = maybe.filter((t, i) => (i === 0 || i === maybe.length - 1) && !deepEqual(t.ws, mine));
     if (deepEqual(from, mine) && !tried.length) return opts.unsent.sent();
-    const parts = changesOnly(...(from === NOTHING ? [] : [from]), mine, ...tried.map((t) => t.ws));
-    const base = from === NOTHING ? null : parts.shift()!;
-    noRoom = !opts.unsent.keep(n, base, parts[0], tried.map((t, i) => ({ n: t.n, ws: parts[i + 1] })));
+    // The very boards of a save on its way are that save.
+    const as = maybe.filter((t) => deepEqual(t.ws, mine)).at(-1)?.n ?? n;
+    const all = [from, mine, ...tried.map((t) => t.ws)];
+    const [base, now, ...sent] = from === NOTHING ? all : changesOnly(...all);
+    noRoom = !opts.unsent.keep(as, from === NOTHING ? null : base, now, tried.map((t, i) => ({ n: t.n, ws: sent[i] })));
   }
 
   /** Changes left on this device by pages since closed: put into the boards here, or dropped when `saves` has them. */
@@ -451,7 +464,8 @@ export function startSync(
     opts.unsent?.drop(left.filter((u) => landed(saves, u)).map((u) => u.key));
     const taken = left.filter((u) => !landed(saves, u));
     if (!taken.length) return into;
-    adopted = [...adopted, ...taken];
+    opts.onOwn?.(taken.flatMap((u) => Object.keys(u.mine.boards)));
+    adopted = [...adopted, ...taken.map((u) => ({ ...u, base: countsFrom(u, saves) ?? u.base }))];
     madeHere = true;
     return withUnsent(into, taken, saves);
   }
@@ -475,6 +489,8 @@ export function startSync(
   function combine(latest: Latest | null, sent: NonNullable<typeof flight>): string | null {
     // Sent just before this page began deleting the account: its marker must stay.
     if (latest?.deleting && phase === PHASE_STOPPED) return null;
+    // Given up on (SAVE_WAIT_MS): what it counted from may have moved on.
+    if (flight !== sent) return null;
     const got = latest?.data ? parse(latest.data) : null;
     if (latest?.data && !got) return null;
     if (!got) return (sent.data = serializeWorkspace(sent.ws));
@@ -482,7 +498,7 @@ export function startSync(
     const from = replaceOnline ? theirs : agreed(latest!.saves);
     // Tidying alone (job #148) never goes over a newer version.
     const next = sent.made || deepEqual(theirs, from) ? own(mergeWorkspaces(from, sent.ws, theirs)) : theirs;
-    return (sent.data = deepEqual(next, got) ? latest!.data : serializeWorkspace(next));
+    return (sent.data = deepEqual(next, got) && !readWorkspace(latest!.data)!.legacy ? latest!.data : serializeWorkspace(next));
   }
 
   function upload() {
@@ -492,8 +508,9 @@ export function startSync(
     const key = ownKey(ws);
     if (key === lastSynced) {
       madeHere = false;
+      if (flight) noteUnsent();
       if (!isFailed() && !unconfirmed && !flight) {
-        opts.unsent?.sent();
+        if (fresh) allOnline();
         opts.onSaveState?.('saved');
       }
       return;
@@ -509,10 +526,15 @@ export function startSync(
     if (!deepEqual(maybe.at(-1)?.ws, mine)) maybe.push({ n, ws: mine });
     synced(key);
     editedHere.clear();
-    onItsWay = remote.write({ data: sent.data, client: opts.client, save: n }, (latest) => combine(latest, sent)).then(
-      (res) => saved(sent, res ?? { data: '' }),
-      (e: { code?: string }) => notSaved(sent, e),
-    );
+    const also = Object.fromEntries([...adopted].sort((a, b) => a.n - b.n).map((u) => [u.client, u.n]));
+    const giveUp = setTimeout(() => flight === sent && notSaved(sent, { code: 'unavailable' }), SAVE_WAIT_MS);
+    onItsWay = remote
+      .write({ data: sent.data, client: opts.client, save: n, ...(adopted.length ? { also } : {}) }, (latest) => combine(latest, sent))
+      .then(
+        (res) => flight === sent && saved(sent, res ?? { data: '' }),
+        (e: { code?: string }) => flight === sent && notSaved(sent, e),
+      )
+      .then(() => clearTimeout(giveUp));
   }
 
   function saved(sent: NonNullable<typeof flight>, res: Written) {
@@ -539,8 +561,10 @@ export function startSync(
     }
     if (isHeld()) return;
     if (owed && !isGestureBusy(store)) queueMicrotask(takeOwed);
-    if (ownKey(store.workspace()) === lastSynced) madeHere = false;
-    else {
+    if (ownKey(store.workspace()) === lastSynced) {
+      madeHere = false;
+      opts.unsent?.sent();
+    } else {
       noteUnsent();
       if (!timer) return schedule();
     }
@@ -653,7 +677,7 @@ export function startSync(
   function parse(data: string): Workspace | null {
     const got = readWorkspace(data);
     if (!got || !got.legacy || isLoading()) return got?.ws ?? null;
-    const ws = store.workspace();
+    const ws = online?.ws ?? store.workspace();
     return { ...ws, boards: { ...ws.boards, [ws.home]: got.ws.boards[HOME_ID] } };
   }
   function unreadable() {
@@ -766,7 +790,12 @@ export function startSync(
   function showFirst(ws: Workspace, saves?: Saves) {
     const next = takeUnsent(own(ws), opts.openPages, saves);
     show(next);
-    if (madeHere) schedule();
+    if (!madeHere) return;
+    if (!overLimit(serializeWorkspace(own(store.workspace())))) return schedule();
+    // Too big to go online: said straight away (job 94), and the next change tries.
+    lastTooBig = true;
+    setFailed(true);
+    opts.onSaveState?.('failed');
   }
 
   /** First snapshot from the online copy: hydrates the store, handles heldBase and pending/overLimit checks, and fires onReady. */
@@ -890,6 +919,8 @@ export function startSync(
       if (ownKey(store.workspace()) !== lastSynced) schedule();
     },
     stop() {
+      // Typed since the last save: kept for the next time this account opens here.
+      if (isReady() && !isHeld()) noteUnsent();
       enterStopped();
       unsubscribe();
       stopWatching();

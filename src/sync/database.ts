@@ -200,7 +200,7 @@ export function boardRemote(uid: string): Remote {
         onError,
       );
     },
-    write({ client, save }, combine) {
+    write({ client, save, also }, combine) {
       // A transaction: the newest boards online are read and saved over in one go, and it runs again
       // if another device saved in between. It fails without a connection, rather than being kept and
       // sent later over newer boards, as a plain save is (launch review, 2026-12-23).
@@ -212,7 +212,7 @@ export function boardRemote(uid: string): Remote {
         if (data === null) throw Object.assign(new Error('Not saved: the online boards can’t be read.'), { code: 'unreadable' });
         const readAt = savedAt(d);
         // Over a deleting marker, the rules want the page's plain name (firestore.rules), and it is always replaced.
-        if (data !== latest || d?.deleting) tx.set(ref, { data, client: d?.deleting ? client : clientText(client, save, saves), updatedAt: serverTimestamp() });
+        if (data !== latest || d?.deleting) tx.set(ref, { data, client: d?.deleting ? client : clientText(client, save, { ...also, ...Object.fromEntries(Object.entries(saves ?? {}).map(([page, n]) => [page, Math.max(n, also?.[page] ?? 0)])) }), updatedAt: serverTimestamp() });
         return { data, ...(readAt === undefined ? {} : { readAt }) };
       });
     },

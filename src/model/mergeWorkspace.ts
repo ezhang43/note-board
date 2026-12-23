@@ -1,5 +1,5 @@
 import { deleteBlocks } from './board';
-import { JOURNAL_NAME, journalBody, readsAsDay, withJournalBody } from './journal';
+import { JOURNAL_NAME, readsAsDay, withJournalBody } from './journal';
 import { deepEqual, mergeBoardSets } from './merge';
 import { hasFormatting, journalRich, plainOf } from './richText';
 import { restoreFromTrash, type TrashMap } from './trash';
@@ -41,21 +41,29 @@ function joinDays(base: Board | undefined, mine: Board | undefined, theirs: Boar
   if (merged.name !== JOURNAL_NAME || !mine || !theirs) return merged;
   const day = (id: string, here: Board, there: Board) => {
     const c = merged.cards[id];
-    return c?.kind === 'note' && c.general === undefined && here.cards[id] && !there.cards[id] && !base?.cards[id] && readsAsDay(c.text) ? [c] : [];
+    return c?.kind === 'note' && c.general === undefined && here.cards[id] && !there.cards[id] && readsAsDay(c.text) ? [c] : [];
   };
   const ids = Object.keys(merged.cards);
-  const online = ids.flatMap((id) => day(id, theirs, mine));
+  const online = ids.flatMap((id) => day(id, theirs, mine)).filter((t) => !base?.cards[t.id]);
   let out = merged;
   for (const m of ids.flatMap((id) => day(id, mine, theirs))) {
     const at = online.findIndex((t) => dayOf(t) === dayOf(m));
     if (at < 0) continue;
-    const [t] = online.splice(at, 1);
-    const [tb, mb] = [journalBody(t.text), journalBody(m.text)];
+    const t = online[at];
+    let before = journalRich(t.text, t.rich);
+    const was = base?.cards[m.id];
+    if (was) {
+      // Already joined online as it was when sent, and typed in since: that part is replaced.
+      const part = was.kind === 'note' ? journalRich(was.text, was.rich) : [];
+      const words = (r: typeof part) => plainOf(r);
+      if (!part.length || words(before.slice(-part.length)) !== words(part)) continue;
+      before = before.slice(0, -part.length);
+    }
+    online.splice(at, 1);
     const { rich: _old, ...plain } = t;
     // A title after the date is kept too: the online one's, else this device's.
     const heading = t.text.split('\n')[0].trimEnd() === dayOf(t) ? m.text : t.text;
-    const parts = [...(tb.trim() ? [t] : []), ...(mb.trim() ? [m] : [])];
-    const rich = parts.flatMap((n) => journalRich(n.text, n.rich));
+    const rich = [before, journalRich(m.text, m.rich)].flatMap((r) => (plainOf(r).trim() ? r : []));
     // The words as they read, so the formatting still matches them.
     const body = rich.length ? plainOf(rich) : '';
     const joined: NoteCard = { ...plain, text: withJournalBody(heading, body), ...(hasFormatting(rich) ? { rich } : {}) };
@@ -82,8 +90,8 @@ export function mergeWorkspaces(base: Workspace, mine: Workspace, theirs: Worksp
   if (Object.keys(trash).length) out.trash = trash;
   // Deleted on one side, edited on the other: the edited board stays, out of Trash, with the board
   // cards that opened it put back where they were.
-  for (const id of Object.keys(trash)) {
-    const board = boards[id];
+  for (const id of Object.keys(trash).sort()) {
+    const board = out.boards[id];
     if (!board || base.trash?.[id]) continue;
     const { [id]: _live, ...others } = out.boards;
     if (!trash[id].cards.length) {

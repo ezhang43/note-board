@@ -82,6 +82,18 @@ describe('combining a person’s own boards from two devices', () => {
   });
 });
 
+it('boards opening each other, each deleted on one side and edited on the other, both keep their cards', () => {
+  const b2 = addCard({ ...createBoard(), name: 'B' }, createBoardCard('a', 'toA'), { type: 'loose', x: 0, y: 0 });
+  const all: Workspace = { home: 'home', boards: { home: addCard(createBoard(), createBoardCard('b', 'toB'), { type: 'loose', x: 0, y: 0 }), b: b2, a: createBoard() } };
+  const mine = on(withoutBoard(all, 'a', now), 'b', (b) => add(b, 'late'));
+  const theirs = on(withoutBoard(all, 'b', now), 'a', (b) => add(b, 'late2'));
+  for (const out of [mergeWorkspaces(all, mine, theirs), mergeWorkspaces(all, theirs, mine)]) {
+    expect(boardLinks(out.boards.home)).toEqual(['b']);
+    expect(boardLinks(out.boards.b)).toEqual(['a']);
+    expect(out.boards.b.cards.late).toBeDefined();
+  }
+});
+
 describe('today’s Journal page begun on two devices', () => {
   const day = 'Wed 23 Dec 2026';
   const journal = (...notes: [string, string, NoteCard['rich']?][]): Workspace => ({
@@ -105,6 +117,12 @@ describe('today’s Journal page begun on two devices', () => {
     const bold: NoteCard['rich'] = [{ type: 'p', runs: [{ text: 'phone', b: true }] }];
     const out = mergeWorkspaces(before, journal(['m', `${day}\n\nphone`, bold]), journal(['t', `${day}\n\nlaptop`]));
     expect((out.boards.j.cards.t as NoteCard).rich).toEqual([{ type: 'p', runs: [{ text: 'laptop' }] }, ...bold!]);
+  });
+
+  it('typing on while the first save was joined goes into the joined page', () => {
+    const sent = journal(['m', `${day}\n\nabc`]);
+    const out = mergeWorkspaces(sent, journal(['m', `${day}\n\nabcd`]), journal(['t', `${day}\n\nlaptop\nabc`]));
+    expect(notes(out)).toEqual([['t', `${day}\n\nlaptop\nabcd`]]);
   });
 
   it('two notes with one day’s date on one device stay two', () => {

@@ -152,6 +152,7 @@ async function start(user: User, quiet = false) {
       isShared: guard.isShared,
       unsent: unsentStore(localStorage, user.uid, client),
       openPages: pages,
+      onOwn: guard.own,
       heldBase: localStorage.getItem(heldKey(user.uid)),
       onHeld: (base) => {
         try {

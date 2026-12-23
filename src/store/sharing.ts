@@ -66,6 +66,8 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   };
   return {
     remote,
+    /** Boards known to be the person's own (from changes a closed page left here). */
+    own: (ids: string[]) => ids.forEach((id) => seen.add(id)),
     isShared: (id: string) => shared(id) || (!known && (kept.has(id) || (loaded && !seen.has(id)))),
     known() {
       known = true;

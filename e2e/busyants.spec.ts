@@ -261,6 +261,28 @@ test('Ctrl+A again and again: the item text, the list, the column\'s lists, the 
   await expect(picked).toHaveCount(0);
 });
 
+test('Ctrl+A in an item with sub-items: its text, then it and its sub-items, then the whole list', async ({ page }) => {
+  await clickEmpty(page);
+  await add(page, 'Checklist');
+  await page.keyboard.type('trip');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('pack');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('tickets');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.type('milk');
+  const picked = page.locator('.todo-item.picked');
+  await page.getByLabel('Item text').first().click(); // "trip"
+  await page.keyboard.press('Control+a'); // the text
+  await expect(picked).toHaveCount(0);
+  await page.keyboard.press('Control+a'); // trip, pack, tickets
+  await expect(picked).toHaveCount(3);
+  await page.keyboard.press('Control+a'); // and milk
+  await expect(picked).toHaveCount(4);
+});
+
 test('press and drag from an item into the next card of the column selects across both', async ({ page }) => {
   const col = await columnWithLists(page);
   await clickEmpty(page);

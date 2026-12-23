@@ -27,6 +27,11 @@ describe('combining a person’s own boards from two devices', () => {
     expect(out.boards.home.name).toBe('Mine');
   });
 
+  it('with nothing agreed before, the cards of both home boards are kept', () => {
+    const at = (id: string): Workspace => ({ home: 'home', boards: { home: add(createBoard(), id) } });
+    expect(Object.keys(mergeWorkspaces(NOTHING, at('mine'), at('theirs')).boards.home.cards).sort()).toEqual(['mine', 'theirs']);
+  });
+
   it('boards put in Trash on each side are both in Trash', () => {
     const two: Workspace = { ...base, boards: { ...base.boards, work: { ...trip, name: 'Work' } } };
     const out = mergeWorkspaces(two, withoutBoard(two, 'trip', now), withoutBoard(two, 'work', now));
@@ -57,12 +62,53 @@ describe('combining a person’s own boards from two devices', () => {
       expect(boardLinks(out.boards.home)).toEqual(['trip']);
     });
 
+  it('a board no card opened, deleted on one side and edited on the other, stays without a new card, the same each time', () => {
+    const alone: Workspace = { home: 'home', boards: { home: createBoard(), trip } };
+    const edited = on(alone, 'trip', (b) => add(b, 'late'));
+    const run = () => mergeWorkspaces(alone, edited, withoutBoard(alone, 'trip', now));
+    expect(run().boards.trip.cards.late).toBeDefined();
+    expect(run().boards.home.cards).toEqual({});
+    expect(run().trash).toBeUndefined();
+    expect(run()).toEqual(run());
+  });
+
   it('the changes alone combine to the same as the whole boards', () => {
     const big: Workspace = { ...base, boards: { ...base.boards, still: { ...trip, name: 'Still' } } };
     const mine = withoutBoard(on(big, 'home', (b) => add(b, 'x')), 'trip', now);
     const theirs = on(big, 'still', (b) => add(b, 'y'));
-    const part = changesOnly(big, mine);
-    expect(part.base.boards.still).toBeUndefined();
-    expect(deepEqual(mergeWorkspaces(part.base, part.mine, theirs), mergeWorkspaces(big, mine, theirs))).toBe(true);
+    const [partBase, partMine] = changesOnly(big, mine);
+    expect(partBase.boards.still).toBeUndefined();
+    expect(deepEqual(mergeWorkspaces(partBase, partMine, theirs), mergeWorkspaces(big, mine, theirs))).toBe(true);
+  });
+});
+
+describe('today’s Journal page begun on two devices', () => {
+  const day = 'Wed 23 Dec 2026';
+  const journal = (...notes: [string, string, NoteCard['rich']?][]): Workspace => ({
+    home: 'home',
+    boards: { home: createBoard(), j: notes.reduce((b, [id, text, rich]) => addCard(b, { ...(createCard('note', id) as NoteCard), text, ...(rich ? { rich } : {}) }, { type: 'loose', x: 0, y: 0 }), { ...createBoard(), name: 'Journal' }) },
+  });
+  const notes = (ws: Workspace) => Object.values(ws.boards.j.cards).map((c) => [c.id, (c as NoteCard).text]);
+  const before = journal(['old', 'Tue 22 Dec 2026\n\nyesterday']);
+
+  it('becomes one page with the words of both, the one online first', () => {
+    const out = mergeWorkspaces(before, journal(['old', 'Tue 22 Dec 2026\n\nyesterday'], ['m', `${day}\n\nphone`]), journal(['old', 'Tue 22 Dec 2026\n\nyesterday'], ['t', `${day}\n\nlaptop`]));
+    expect(notes(out)).toEqual([['old', 'Tue 22 Dec 2026\n\nyesterday'], ['t', `${day}\n\nlaptop\nphone`]]);
+  });
+
+  it('a page only opened on one of them adds nothing', () => {
+    expect(notes(mergeWorkspaces(before, journal(['old', 'x'], ['m', `${day}\n\n`]), journal(['t', `${day}\n\nlaptop`])))).toContainEqual(['t', `${day}\n\nlaptop`]);
+    expect(notes(mergeWorkspaces(before, journal(['m', `${day}\n\nphone`]), journal(['t', `${day}\n\n`])))).toEqual([['t', `${day}\n\nphone`]]);
+  });
+
+  it('keeps the formatting of both', () => {
+    const bold: NoteCard['rich'] = [{ type: 'p', runs: [{ text: 'phone', b: true }] }];
+    const out = mergeWorkspaces(before, journal(['m', `${day}\n\nphone`, bold]), journal(['t', `${day}\n\nlaptop`]));
+    expect((out.boards.j.cards.t as NoteCard).rich).toEqual([{ type: 'p', runs: [{ text: 'laptop' }] }, ...bold!]);
+  });
+
+  it('two notes with one day’s date on one device stay two', () => {
+    const mine = journal(['a', `${day}\n\n1`], ['b', `${day}\n\n2`]);
+    expect(notes(mergeWorkspaces(before, mine, journal(['old', 'changed'])))).toHaveLength(3);
   });
 });

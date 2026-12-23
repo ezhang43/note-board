@@ -1,3 +1,4 @@
+import type { Saves } from '../model/saves';
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 
 // Changes to a person's own boards that aren't online yet, kept on the device (launch review, owner
@@ -13,8 +14,11 @@ export interface SaveId {
   client: string;
   n: number;
 }
-/** The latest save of each page known to be in a version online. */
-export type Saves = Record<string, number>;
+/** Boards sent as save `n`, whose answer never came. */
+export interface Tried {
+  n: number;
+  ws: Workspace;
+}
 export const landed = (saves: Saves | undefined, save: SaveId) => (saves?.[save.client] ?? 0) >= save.n;
 
 export interface Unsent extends SaveId {
@@ -24,13 +28,15 @@ export interface Unsent extends SaveId {
   /** Null: nothing was online yet. */
   base: Workspace | null;
   mine: Workspace;
+  /** Saves on their way when this was kept: if one got in, that is what `mine` counts from. */
+  tried: Tried[];
 }
 
 export interface UnsentStore {
   /** Left by pages since closed, oldest first (a page still open, in `live`, sends its own). */
   left(live?: ReadonlySet<string>): Unsent[];
   /** Keeps this page's; false when the device's storage is full or blocked. */
-  keep(n: number, base: Workspace | null, mine: Workspace): boolean;
+  keep(n: number, base: Workspace | null, mine: Workspace, tried?: Tried[]): boolean;
   /** This page's are online up to save `n` (or all of them, left out). */
   sent(n?: number): void;
   drop(keys: string[]): void;
@@ -55,19 +61,23 @@ export function unsentStore(storage: Place, uid: string, client: string): Unsent
         const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '').filter((k) => k.startsWith(unsentKey(uid)) && k !== own);
         return keys
           .flatMap((key): Unsent[] => {
-            const raw = safely(() => JSON.parse(storage.getItem(key) ?? 'null') as { client?: unknown; n?: unknown; at?: unknown; base?: unknown; mine?: unknown } | null, null);
+            const raw = safely(() => JSON.parse(storage.getItem(key) ?? 'null') as { client?: unknown; n?: unknown; at?: unknown; base?: unknown; mine?: unknown; tried?: unknown } | null, null);
             if (!raw || typeof raw.client !== 'string' || typeof raw.n !== 'number' || typeof raw.mine !== 'string') return [];
             if (raw.client !== client && live.has(raw.client)) return [];
             // Saved by a newer version of the app: left for it.
             const mine = readWorkspace(raw.mine)?.ws;
-            const base = typeof raw.base === 'string' ? readWorkspace(raw.base)?.ws : null;
-            return mine && base !== undefined ? [{ key, client: raw.client, n: raw.n, at: Number(raw.at) || 0, base, mine }] : [];
+            const base = raw.base === null ? null : typeof raw.base === 'string' ? readWorkspace(raw.base)?.ws : undefined;
+            const tried = (Array.isArray(raw.tried) ? raw.tried : []).flatMap((t: { n?: unknown; ws?: unknown } | null): Tried[] => {
+              const ws = typeof t?.ws === 'string' ? readWorkspace(t.ws)?.ws : null;
+              return ws && typeof t?.n === 'number' ? [{ n: t.n, ws }] : [];
+            });
+            return mine && base !== undefined ? [{ key, client: raw.client, n: raw.n, at: Number(raw.at) || 0, base, mine, tried }] : [];
           })
           .sort((a, b) => a.at - b.at);
       }, []),
-    keep: (n, base, mine) =>
+    keep: (n, base, mine, tried = []) =>
       safely(() => {
-        storage.setItem(own, JSON.stringify({ client, n, at: Date.now(), base: base && serializeWorkspace(base), mine: serializeWorkspace(mine) }));
+        storage.setItem(own, JSON.stringify({ client, n, at: Date.now(), base: base && serializeWorkspace(base), mine: serializeWorkspace(mine), tried: tried.map((t) => ({ n: t.n, ws: serializeWorkspace(t.ws) })) }));
         ownN = n;
         return true;
       }, false),

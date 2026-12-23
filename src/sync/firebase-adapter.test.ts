@@ -97,7 +97,8 @@ vi.mock('firebase/firestore', () => ({
   },
 }));
 
-const { clientText, collabRemote, boardRemote, readClient, versionsRemote } = await import('./database');
+const { collabRemote, boardRemote, versionsRemote } = await import('./database');
+const { clientText, readClient } = await import('../model/saves');
 const user = { uid: 'u1', displayName: 'Eric', photoURL: null } as unknown as Parameters<typeof collabRemote>[0];
 
 beforeEach(() => {

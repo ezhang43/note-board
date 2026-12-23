@@ -5,7 +5,8 @@ import type { Board, NoteCard } from '../model/types';
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import { unsentStore } from './ownUnsent';
 import { createStore } from './store';
-import { startSync, SYNC_DELAY, SYNC_RETRY_MS, type Remote, type RemoteDoc } from './sync';
+import { ownBoardsGuard } from './sharing';
+import { ONLINE_LIMIT, startSync, SYNC_DELAY, SYNC_RETRY_MS, type Remote, type RemoteDoc, type SaveState } from './sync';
 
 // Launch review item 1 (owner yes 2026-12-23): work done on two devices is combined, never replaced.
 // A pretend server with several devices, each online or not. A save reads the newest copy and
@@ -27,6 +28,8 @@ function memory() {
 const note = (id: string, text: string): NoteCard => ({ ...(createCard('note', id) as NoteCard), text });
 const withNote = (b: Board, id: string, text: string) => addCard(b, note(id, text), { type: 'loose', x: Object.keys(b.cards).length * 400, y: 0 });
 
+const setNote = (b: Board, id: string, text: string): Board => ({ ...b, cards: { ...b.cards, [id]: { ...b.cards[id], text } as NoteCard } });
+
 function start(): Workspace {
   return { home: 'home', boards: { home: withNote(createBoard(), 'n1', 'one'), trip: withNote({ ...createBoard(), name: 'Trip' }, 't1', 'trip') } };
 }
@@ -39,6 +42,9 @@ function server(first: Workspace) {
   let lose = false;
   return {
     boards: () => readWorkspace(doc.data)!.ws,
+    put(ws: Workspace, saves: Record<string, number>) {
+      doc = { data: serializeWorkspace(ws), client: 'laptop', at: ++at, saves };
+    },
     texts: () => Object.values(readWorkspace(doc.data)!.ws.boards).flatMap((b) => Object.values(b.cards).map((c) => (c as NoteCard).text)).sort(),
     holdSaves(p: Promise<void> | null) {
       hold = p;
@@ -398,4 +404,225 @@ it('a version that waited for a drag when the account’s deleting began and fai
   send({ data: serializeWorkspace(first), client: 'z' });
   await settle();
   expect(writes.at(-1)).toContain('mine');
+});
+
+/** One page with a remote the test answers by hand. */
+function page(opts: Partial<Parameters<typeof startSync>[2]> = {}, storage: ReturnType<typeof memory> | null = null) {
+  const store = createStore(storage, (fn) => fn());
+  const states: SaveState[] = [];
+  const saves: { data: string; ok: (latest?: RemoteDoc) => string | null; fail: (code: string) => void }[] = [];
+  let send: (d: RemoteDoc | null) => void = () => {};
+  const remote: Remote = {
+    watch: (fn) => ((send = fn), () => {}),
+    write: (mine, combine) =>
+      new Promise((done, no) =>
+        saves.push({
+          data: mine.data,
+          ok: (latest) => {
+            const data = combine(latest ?? null);
+            done({ data: data!, ...(latest?.at ? { readAt: latest.at } : {}) });
+            return data;
+          },
+          fail: (code) => no(Object.assign(new Error(code), { code })),
+        }),
+      ),
+  };
+  const sync = startSync(store, remote, { client: 'me', onReady: () => {}, onError: () => {}, onSaveState: (x) => states.push(x), ...opts });
+  return { store, states, saves, sync, send: (d: RemoteDoc | null) => send(d) };
+}
+const online = (ws: Workspace, more: Partial<RemoteDoc> = {}): RemoteDoc => ({ data: serializeWorkspace(ws), client: 'other', ...more });
+const noteOf = (ws: Workspace, id: string) => (ws.boards.home.cards[id] as NoteCard | undefined)?.text;
+
+describe('review findings', () => {
+  it('a save that got in is remembered however many tries fail after it', async () => {
+    const s = server(start());
+    const phone = s.device().open();
+    s.loseNextAnswer();
+    phone.type('home', 'n1', 'phone words');
+    await settle();
+    phone.goOffline();
+    const laptop = s.device().open();
+    laptop.type('home', 'n1', 'newer laptop words');
+    for (let i = 0; i < 30; i++) {
+      phone.type('home', 'n1', `phone words${i % 2 ? '' : '.'}`);
+      await settle(SYNC_RETRY_MS);
+    }
+    phone.type('home', 'n1', 'phone words');
+    phone.goOnline();
+    await settle(SYNC_RETRY_MS);
+    expect(s.texts()).toEqual(['newer laptop words', 'trip']);
+  });
+
+  it('a board another device just made, first seen while saving, is never taken for a shared one', async () => {
+    const store = createStore(null, (fn) => fn());
+    const first = start();
+    const added: Workspace = { ...first, boards: { ...first.boards, fresh: withNote({ ...createBoard(), name: 'Fresh' }, 'f', 'fresh') } };
+    let send: (d: RemoteDoc | null) => void = () => {};
+    const out: string[] = [];
+    const guard = ownBoardsGuard(store, {
+      watch: (fn) => ((send = fn), () => {}),
+      write: async (_mine, combine) => {
+        const data = combine(online(added))!;
+        out.push(data);
+        return { data };
+      },
+    }, () => false, new Set());
+    startSync(store, guard.remote, { client: 'me', onReady: () => {}, onError: () => {}, isShared: guard.isShared });
+    send(online(first));
+    store.storeFor('home').setNoteText('n1', 'edited');
+    await settle();
+    expect(Object.keys(readWorkspace(out[0])!.ws.boards).sort()).toEqual(['fresh', 'home', 'trip']);
+    expect(store.workspace().boards.fresh).toBeDefined();
+  });
+
+  it('signing out and in on the same page shows this page’s own last save when the offline copy is older', async () => {
+    const first = start();
+    const a = page();
+    a.send(online(first, { at: 1 }));
+    a.store.storeFor('home').setNoteText('n1', 'last words');
+    await settle();
+    const data = a.saves[0].ok(online(first, { at: 1 }))!;
+    await settle();
+    a.sync.stop();
+    const b = page();
+    b.send(online(first, { at: 1, cached: true }));
+    b.send({ data, client: 'me', saves: { me: 1 }, at: 2 });
+    expect(noteOf(b.store.workspace(), 'n1')).toBe('last words');
+  });
+
+  it('a card added, on its way online, then deleted just before the page closes doesn’t come back', async () => {
+    const s = server(start());
+    const device = s.device();
+    const first = device.open();
+    let answer = () => {};
+    s.holdSaves(new Promise<void>((done) => (answer = done)));
+    const x = first.add('home', 'brief');
+    await settle();
+    first.remove(x);
+    first.add('home', 'kept');
+    first.close();
+    const left = new Map(Array.from({ length: device.storage.length }, (_, i) => device.storage.key(i)!).map((k) => [k, device.storage.getItem(k)!]));
+    s.holdSaves(null);
+    answer();
+    await settle();
+    left.forEach((v, k) => device.storage.setItem(k, v));
+    expect(s.texts()).toEqual(['brief', 'one', 'trip']);
+    device.open();
+    await settle();
+    expect(s.texts()).toEqual(['kept', 'one', 'trip']);
+  });
+
+  it('and neither when that leaves the boards as they were before', async () => {
+    const s = server(start());
+    const device = s.device();
+    const first = device.open();
+    let answer = () => {};
+    s.holdSaves(new Promise<void>((done) => (answer = done)));
+    const x = first.add('home', 'brief');
+    await settle();
+    first.remove(x);
+    first.close();
+    const left = new Map(Array.from({ length: device.storage.length }, (_, i) => device.storage.key(i)!).map((k) => [k, device.storage.getItem(k)!]));
+    s.holdSaves(null);
+    answer();
+    await settle();
+    left.forEach((v, k) => device.storage.setItem(k, v));
+    device.open();
+    await settle();
+    expect(s.texts()).toEqual(['one', 'trip']);
+  });
+
+  it('with no room on the device to keep them, says unsent changes are only on this page', async () => {
+    const p = page({ unsent: { left: () => [], keep: () => false, sent: () => {}, drop: () => {} } });
+    p.send(online(start()));
+    p.store.storeFor('home').setNoteText('n1', 'x');
+    await settle();
+    p.saves[0].fail('unavailable');
+    await settle(0);
+    expect(p.states.at(-1)).toBe('failed');
+    await settle(SYNC_RETRY_MS); // tried again by itself all the same
+    p.saves[1].ok(online(start()));
+    await settle();
+    expect(p.states.at(-1)).toBe('saved');
+  });
+
+  it('a board made while the shares are loading is kept when another device saves as they come', async () => {
+    const shared = new Set<string>();
+    const p = page({ isShared: (id) => shared.has(id) });
+    const first = start();
+    p.send(online(first));
+    shared.add('maybe'); // not known yet
+    p.store.replaceBoards({ maybe: { ...createBoard(), name: 'Maybe' } });
+    shared.delete('maybe');
+    p.sync.sharedChanged();
+    p.send(online({ ...first, boards: { ...first.boards, home: { ...first.boards.home, name: 'From phone' } } }));
+    expect(p.store.workspace().boards.maybe).toBeDefined();
+    expect(p.store.workspace().boards.home.name).toBe('From phone');
+    await settle();
+    expect(p.saves.at(-1)!.data).toContain('Maybe');
+  });
+
+  it('changes of a tab that closed while this one was saving are taken once it is done', async () => {
+    const storage = memory();
+    const first = start();
+    const p = page({ unsent: unsentStore(storage, 'u1', 'me') });
+    p.send(online(first));
+    p.store.storeFor('home').setNoteText('n1', 'mine');
+    await settle();
+    unsentStore(storage, 'u1', 'tab-a').keep(1, first, { ...first, boards: { ...first.boards, home: withNote(first.boards.home, 'a', 'tab a') } });
+    p.sync.pickUp(new Set());
+    expect(noteOf(p.store.workspace(), 'a')).toBeUndefined();
+    p.saves[0].ok(online(first));
+    await settle();
+    expect(noteOf(p.store.workspace(), 'a')).toBe('tab a');
+    expect(p.saves.at(-1)!.data).toContain('tab a');
+  });
+
+  it('boards over the limit are not sent again just because another device saved', async () => {
+    const p = page();
+    const first = start();
+    p.send(online(first));
+    p.store.renameBoard('x'.repeat(ONLINE_LIMIT + 1));
+    await settle();
+    p.saves[0].fail('invalid-argument');
+    await settle();
+    p.send(online({ ...first, boards: { ...first.boards, trip: { ...first.boards.trip, name: 'Renamed there' } } }));
+    await settle(SYNC_DELAY * 4);
+    expect(p.store.workspace().boards.trip.name).toBe('Renamed there');
+    expect(p.saves).toHaveLength(1);
+    expect(p.states.at(-1)).toBe('failed');
+  });
+
+  it('unsent boards refused as too big: one deleted to make room doesn’t come back', async () => {
+    const first = start();
+    const big = { ...createBoard(), name: 'x'.repeat(ONLINE_LIMIT) };
+    const p = page();
+    p.send(online({ ...first, boards: { ...first.boards, huge: big } }, { pending: true, cached: true }));
+    expect(p.states.at(-1)).toBe('failed');
+    p.send(online(first)); // refused: the server's own copy again
+    expect(p.store.workspace().boards.huge).toBeDefined();
+    p.store.deleteBoard('trip');
+    p.store.deleteBoard('huge');
+    p.store.deleteTrashedBoard('huge');
+    await settle();
+    const ws = readWorkspace(p.saves.at(-1)!.ok(online(first))!)!.ws;
+    expect(Object.keys(ws.boards)).toEqual(['home']);
+  });
+
+  it('changes taken from a closed tab that had got in are not sent again, even if this tab closes too', async () => {
+    const s = server(start());
+    const device = s.device();
+    const b = device.open();
+    const before = start();
+    b.goOffline();
+    unsentStore(device.storage, 'u1', 'tab-a').keep(1, before, { ...before, boards: { ...before.boards, home: setNote(before.boards.home, 'n1', 'A') } });
+    s.put({ ...before, boards: { ...before.boards, home: setNote(before.boards.home, 'n1', 'L') } }, { laptop: 2, 'tab-a': 1 });
+    b.pickUp(new Set());
+    b.add('home', 'tab b');
+    await settle();
+    b.close();
+    device.open();
+    await settle(SYNC_RETRY_MS);
+    expect(s.texts()).toEqual(['L', 'tab b', 'trip']);
+  });
 });

@@ -275,6 +275,7 @@ for (const event of ['online', 'offline'] as const) {
     online = navigator.onLine;
     if (online) {
       sync?.retry();
+      pickUp();
       sharing?.retry();
       publishing?.retry();
     }
@@ -283,10 +284,15 @@ for (const event of ['online', 'offline'] as const) {
 }
 
 // Another tab may have closed with changes it hadn't sent: this one sends them.
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !sync) return;
+function pickUp() {
   const mine = sync;
-  void openPages().then((pages) => mine === sync && mine.pickUp(pages));
+  if (mine) void openPages().then((pages) => mine === sync && mine.pickUp(pages));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  pickUp();
+  // The tab that just closed may still count as open for a moment.
+  setTimeout(pickUp, 2000);
 });
 
 /** The small note by the zoom control (null while the "couldn't save" banner shows instead). */

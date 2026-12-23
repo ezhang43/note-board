@@ -41,7 +41,12 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   /** Every board id in an online version seen here, or uploaded from here on first load. */
   const seen = new Set<string>();
   const remote: Remote = {
-    write: (doc, combine) => online.write(doc, combine),
+    // Boards first met in the copy a save goes over are the person's own too (code review 2026-12-23).
+    write: (doc, combine) =>
+      online.write(doc, (latest) => {
+        if (!known && latest) Object.keys(readWorkspace(latest.data)?.ws.boards ?? {}).forEach((id) => seen.add(id));
+        return combine(latest);
+      }),
     watch: (onChange, onError) =>
       online.watch((doc) => {
         const ws = doc && (!known || !loaded) ? readWorkspace(doc.data)?.ws : null;

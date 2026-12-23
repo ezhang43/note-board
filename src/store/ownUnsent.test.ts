@@ -55,3 +55,13 @@ describe('changes not online yet, kept on the device', () => {
     expect(accountKeys(keys, 'u', [], null)).toEqual([keys[0]]);
   });
 });
+
+it('damaged ones are skipped, not taken for “nothing was online”', () => {
+  const storage = memory();
+  const good = { client: 'x', n: 1, mine: '' };
+  unsentStore(storage, 'u', 'x').keep(1, null, ws('now'));
+  const raw = JSON.parse(storage.getItem(storage.key(0)!)!);
+  storage.setItem(`${unsentKey('u')}y:1`, JSON.stringify({ ...raw, ...{ base: 123 } }));
+  storage.setItem(`${unsentKey('u')}z:1`, JSON.stringify(good));
+  expect(unsentStore(storage, 'u', 'b').left().map((u) => u.base)).toEqual([null]);
+});

@@ -37,7 +37,7 @@ import type { AccountBackend } from '../store/account';
 import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBackend, type Links, type NewKeys, type Role, type ShareDoc } from '../store/collab';
 export { startPublishing } from '../store/publicPage';
 import type { PublicPageBackend } from '../store/publicPage';
-import type { Saves } from '../store/ownUnsent';
+import { clientText, readClient } from '../model/saves';
 import { ONLINE_LIMIT, type Remote } from '../store/sync';
 import type { VersionStore } from '../store/versions';
 import { app } from './firebase';
@@ -162,26 +162,6 @@ export async function clearOfflineCopy() {
 }
 
 /** The signed-in person's board, stored as one Firestore document: boards/{uid}. */
-/** How many pages' latest saves are remembered with the boards. */
-const SAVES_KEPT = 40;
-
-/**
- * The `client` field of a person's boards: the page that saved them and the number of that save, then
- * the latest save of the pages before it ("page:12 other:7"), so a page can tell whether a save of
- * its own got in (see Saves). A field of its own would need new rules. A plain name (the app from
- * before this, the Claude connector, a deleting marker) is read as just that page.
- */
-export function readClient(text: string): { client: string; saves?: Saves } {
-  if (!/^\S+:\d+( \S+:\d+)*$/.test(text)) return { client: text };
-  const saves: Saves = {};
-  const pages = text.split(' ').map((t) => t.split(/:(?=\d+$)/));
-  for (const [page, n] of pages) saves[page] ??= Number(n);
-  return { client: pages[0][0], saves };
-}
-export function clientText(client: string, save: number, before: Saves = {}): string {
-  const others = Object.entries(before).filter(([page]) => page !== client);
-  return [[client, save], ...others].slice(0, SAVES_KEPT).map(([page, n]) => `${page}:${n}`).join(' ');
-}
 const savedAt = (d: DocumentData | undefined) => (typeof d?.updatedAt?.toMillis === 'function' ? (d.updatedAt.toMillis() as number) : undefined);
 
 export function boardRemote(uid: string): Remote {

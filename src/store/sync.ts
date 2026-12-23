@@ -3,7 +3,8 @@ import { changesOnly, mergeWorkspaces, NOTHING } from '../model/mergeWorkspace';
 import { contentHash } from '../model/versions';
 import { HOME_ID, asVersion, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import { isGestureBusy } from './gestureBusy';
-import { landed, type SaveId, type Saves, type Unsent, type UnsentStore } from './ownUnsent';
+import type { Saves } from '../model/saves';
+import { landed, type Tried, type Unsent, type UnsentStore } from './ownUnsent';
 import type { Store } from './store';
 
 /**
@@ -55,7 +56,7 @@ export interface RemoteDoc {
   deleting?: 'started' | 'done';
   /** When the server saved it: a version from before the one a save of this page went over is old. */
   at?: number;
-  /** The latest save of each page known to be in it (see SaveId). */
+  /** The latest save of each page known to be in it (see Saves). */
   saves?: Saves;
 }
 
@@ -119,6 +120,10 @@ export const overLimit = (data: string, limit = ONLINE_LIMIT) => data.length > l
  * simple: a page opened on a marker left behind long ago still waits this long.
  */
 export const DELETING_WAIT_MS = 10.5 * 60_000;
+
+/** Counts the saves of this page, from the clock, on through every start of the sync here. */
+let saveNumber = 0;
+const nextSave = () => (saveNumber = Math.max(saveNumber + 1, Date.now()));
 
 /**
  * Keeps the store's board and the online copy the same. The first online version wins over
@@ -241,19 +246,23 @@ export function startSync(
   /** The save on its way, with the boards it sent. */
   let flight: { n: number; ws: Workspace; key: string; made: boolean; edited: string[]; adopted: Unsent[]; data: string; again: boolean } | null = null;
   let onItsWay: Promise<void> | null = null;
-  /** Counts this page's saves; from the clock, so it goes on up when syncing starts again here. */
-  let saveNumber = 0;
-  const nextSave = () => (saveNumber = Math.max(saveNumber + 1, Date.now()));
+  /** Saves from this number on were made by this start of the sync. */
+  const firstSave = nextSave();
+  let savedHere = false;
   /**
-   * Saves that may have got in without this page hearing (the connection went, or the page that made
-   * them closed), and the boards agreed if they did. A version online says which saves it holds, so
-   * a change already there is never sent again over newer work.
+   * This start's saves whose answer hasn't come, or never did (the connection went): each may have got
+   * in. A version online says which saves it holds, so a change already there is never sent again
+   * over newer work. All are kept until one is answered; one tried again unchanged is there once.
    */
-  let maybe: (SaveId & { agreed: (from: Workspace) => Workspace })[] = [];
+  let maybe: Tried[] = [];
   /** Changes left on this device by pages since closed, now in this page's boards, until they are online. */
   let adopted: Unsent[] = [];
   /** The newest version a save of this page went over: any up to it is old news. */
   let wentOver = -Infinity;
+  /** Pages open now, when a pick-up (see pickUp) came while it had to wait. */
+  let owed: ReadonlySet<string> | null = null;
+  /** Unsent boards this device opened from were refused: this page's replace the online ones once, as they were never agreed. */
+  let replaceOnline = false;
   /** What the last version seen held. */
   let lastSaves: Saves | undefined;
   let lastBoards = store.workspace().boards;
@@ -400,32 +409,39 @@ export function startSync(
   /** The last refused upload was over the online limit (job 376: the note then points at Trash). */
   let lastTooBig = false;
 
+  /** What `u`'s changes count from: the last of its saves on their way that got in, else its base. */
+  const countsFrom = (u: Unsent, saves?: Saves) => u.tried.filter((t) => landed(saves, { client: u.client, n: t.n })).at(-1)?.ws;
   /** The person's own boards online that this page's changes are counted from, given the saves a version holds. */
   const agreed = (saves?: Saves): Workspace => {
+    const mine = maybe.filter((t) => landed(saves, { client: opts.client, n: t.n })).at(-1);
+    if (mine) return own(mine.ws);
     let from = online ? own(online.ws) : NOTHING;
-    for (const m of maybe) if (landed(saves, m)) from = own(m.agreed(from));
+    for (const u of adopted) {
+      const got = landed(saves, u) ? u.mine : countsFrom(u, saves);
+      if (got) from = own(mergeWorkspaces(u.base ?? NOTHING, got, from));
+    }
     return from;
   };
-  const withUnsent = (from: Workspace, left: Unsent[]) => left.reduce((ws, u) => mergeWorkspaces(u.base ?? NOTHING, u.mine, ws), from);
+  const withUnsent = (from: Workspace, left: Unsent[], saves?: Saves) => left.reduce((ws, u) => mergeWorkspaces(countsFrom(u, saves) ?? u.base ?? NOTHING, u.mine, ws), from);
 
+  /** The device had no room for the last note of unsent changes. */
+  let noRoom = false;
   /** Keeps on the device what isn't online yet, as save `n` (nothing left: takes it away). */
   function noteUnsent(n = nextSave()) {
     if (!opts.unsent) return;
-    // Until the server's own copy has come, changes left by closed pages stay noted as they are:
-    // it may already hold them.
-    const from = fresh || !adopted.length ? agreed() : withUnsent(agreed(), adopted);
-    const mine = own(store.workspace());
+    noRoom = false;
     if (!madeHere && !flight?.made) return opts.unsent.sent();
-    if (deepEqual(from, mine)) opts.unsent.sent();
-    else {
-      const part = from === NOTHING ? { base: null, mine } : changesOnly(from, mine);
-      // simple: with the device's storage full they are only in this open page until they are online.
-      if (!opts.unsent.keep(n, part.base, part.mine)) return;
-    }
-    if (fresh && adopted.length) {
-      opts.unsent.drop(adopted.map((u) => u.key));
-      adopted = [];
-    }
+    // Changes left by closed pages stay noted as they are until they are online (they may have got
+    // in already, which only their own save numbers tell): this page's count from those.
+    const from = adopted.length ? withUnsent(agreed(), adopted) : agreed();
+    const mine = own(store.workspace());
+    // The first and the last unanswered saves: something undone since must stay undone if one got in.
+    // simple: with others between those (no answer several times in a row) only these two are known.
+    const tried = maybe.filter((t, i) => (i === 0 || i === maybe.length - 1) && !deepEqual(t.ws, mine));
+    if (deepEqual(from, mine) && !tried.length) return opts.unsent.sent();
+    const parts = changesOnly(...(from === NOTHING ? [] : [from]), mine, ...tried.map((t) => t.ws));
+    const base = from === NOTHING ? null : parts.shift()!;
+    noRoom = !opts.unsent.keep(n, base, parts[0], tried.map((t, i) => ({ n: t.n, ws: parts[i + 1] })));
   }
 
   /** Changes left on this device by pages since closed: put into the boards here, or dropped when `saves` has them. */
@@ -436,10 +452,24 @@ export function startSync(
     const taken = left.filter((u) => !landed(saves, u));
     if (!taken.length) return into;
     adopted = [...adopted, ...taken];
-    maybe.push(...taken.map((u) => ({ client: u.client, n: u.n, agreed: (from: Workspace) => mergeWorkspaces(u.base ?? NOTHING, u.mine, from) })));
     madeHere = true;
-    return withUnsent(into, taken);
+    return withUnsent(into, taken, saves);
   }
+  /** Changes of closed pages that couldn't be taken when asked (see pickUp), now that nothing is in the way. */
+  function takeOwed() {
+    if (!owed || !isReady() || isHeld() || checkHeld || flight || waiting || unconfirmed || isGestureBusy(store)) return;
+    const pages = owed;
+    owed = null;
+    const now = own(store.workspace());
+    const next = takeUnsent(now, pages, lastSaves);
+    if (next === now) return;
+    if (!deepEqual(next, now)) show(next);
+    schedule();
+  }
+  /** Boards that became this person's own here (made while it wasn't known which are shared) are changes of theirs. */
+  const newlyOwn = () => {
+    if (online && Object.keys(own(store.workspace()).boards).some((id) => !online!.ws.boards[id])) madeHere = true;
+  };
 
   /** What to save over `latest`: this page's changes on top of it. */
   function combine(latest: Latest | null, sent: NonNullable<typeof flight>): string | null {
@@ -448,7 +478,8 @@ export function startSync(
     const got = latest?.data ? parse(latest.data) : null;
     if (latest?.data && !got) return null;
     if (!got) return (sent.data = serializeWorkspace(sent.ws));
-    const [from, theirs] = [agreed(latest!.saves), own(got)];
+    const theirs = own(got);
+    const from = replaceOnline ? theirs : agreed(latest!.saves);
     // Tidying alone (job #148) never goes over a newer version.
     const next = sent.made || deepEqual(theirs, from) ? own(mergeWorkspaces(from, sent.ws, theirs)) : theirs;
     return (sent.data = deepEqual(next, got) ? latest!.data : serializeWorkspace(next));
@@ -475,8 +506,7 @@ export function startSync(
     if (flight || waiting || unconfirmed) return;
     const mine = own(ws);
     const sent = (flight = { n, ws: mine, key, made: madeHere, edited: [...editedHere], adopted, data: serializeWorkspace(mine), again: false });
-    // simple: the last few only; one lost answer is rare, dozens in a row mean no connection at all.
-    maybe = [...maybe.slice(-20), { client: opts.client, n, agreed: () => mine }];
+    if (!deepEqual(maybe.at(-1)?.ws, mine)) maybe.push({ n, ws: mine });
     synced(key);
     editedHere.clear();
     onItsWay = remote.write({ data: sent.data, client: opts.client, save: n }, (latest) => combine(latest, sent)).then(
@@ -490,8 +520,10 @@ export function startSync(
     opts.unsent?.drop(sent.adopted.map((u) => u.key));
     flight = null;
     if (phase === PHASE_STOPPED) return;
+    savedHere = true;
+    replaceOnline = false;
     adopted = adopted.filter((u) => !sent.adopted.includes(u));
-    maybe = maybe.filter((m) => adopted.some((u) => u.client === m.client && u.n === m.n));
+    maybe = [];
     setFailed(false);
     lastTooBig = false;
     noteHeld(null);
@@ -506,6 +538,7 @@ export function startSync(
       return;
     }
     if (isHeld()) return;
+    if (owed && !isGestureBusy(store)) queueMicrotask(takeOwed);
     if (ownKey(store.workspace()) === lastSynced) madeHere = false;
     else {
       noteUnsent();
@@ -522,15 +555,21 @@ export function startSync(
     sent.edited.forEach((id) => editedHere.add(id));
     if (e?.code === 'unreadable') return unreadable();
     const passing = PASSING.includes(e?.code ?? '');
+    // Nowhere to keep them (the device's storage is full): said so, though it goes on trying.
+    if (passing && noRoom) {
+      setFailed(true);
+      opts.onSaveState?.('failed');
+    }
     if (!passing) {
       // Not saved online: the next change tries again.
-      maybe = maybe.filter((m) => m.client !== opts.client || m.n !== sent.n);
+      maybe = maybe.filter((t) => t.n !== sent.n);
       lastTooBig = overLimit(sent.data);
       setFailed(true);
       opts.onSaveState?.('failed');
     }
     if (isHeld()) return;
     if (waiting && !isGestureBusy(store)) return takeWaiting();
+    if (owed) queueMicrotask(takeOwed);
     // No connection: again by itself (the note goes on saying "Saving…" or "Offline").
     if (passing && !timer) timer = setTimeout(upload, SYNC_RETRY_MS);
     else if (sent.again && !timer) schedule();
@@ -541,17 +580,22 @@ export function startSync(
     if (!waiting) return;
     const { ws, saves } = waiting;
     waiting = null;
-    const [from, theirs, now] = [agreed(saves), own(ws), own(store.workspace())];
+    newlyOwn();
+    const [theirs, now] = [own(ws), own(store.workspace())];
+    const from = replaceOnline ? theirs : agreed(saves);
+    replaceOnline = false;
     // Only what the person changed counts; tidying alone (job #148) is dropped for a newer version.
     const next = madeHere || deepEqual(theirs, from) ? own(mergeWorkspaces(from, now, theirs)) : theirs;
     const landedNow = adopted.filter((u) => landed(saves, u));
     opts.unsent?.drop(landedNow.map((u) => u.key));
-    adopted = adopted.filter((u) => !landedNow.includes(u));
-    maybe = maybe.filter((m) => !landed(saves, m));
+    adopted = adopted.filter((u) => !landedNow.includes(u)).map((u) => ({ ...u, base: countsFrom(u, saves) ?? u.base }));
+    maybe = maybe.filter((t) => !landed(saves, { client: opts.client, n: t.n }));
     const edited = [...editedHere];
     sawOnline(ws, ownKey(ws));
     if (!deepEqual(next, now)) show(next);
-    if (deepEqual(next, theirs)) {
+    if (owed) queueMicrotask(takeOwed);
+    // (Unless showing it made the app tidy blocks: that goes up like any tidying.)
+    if (deepEqual(own(store.workspace()), theirs)) {
       clearUploadTimer();
       synced(ownKey(store.workspace()));
       setFailed(false);
@@ -588,7 +632,11 @@ export function startSync(
     if (changed === 'own' && !tidied && !applying) madeHere = true;
     // The drag a newer version waited for is over: its drop is combined with that version.
     if (waiting && !flight && !applying && !isGestureBusy(store) && !isHeld()) return takeWaiting();
-    if (changed) schedule();
+    if (changed && !applying) {
+      if (changed === 'other' && isReady()) newlyOwn();
+      schedule();
+    }
+    if (owed) takeOwed();
   });
 
   /**
@@ -764,6 +812,7 @@ export function startSync(
       // The server never had them, so this page's changes count from nothing: all of its boards go.
       synced(null);
       online = null;
+      replaceOnline = true;
       madeHere = true;
       unconfirmed = false;
       lastTooBig = true;
@@ -788,7 +837,9 @@ export function startSync(
       if (nowFresh && ownKey(store.workspace()) !== lastSynced) schedule();
     };
     // Ignore our own saves coming back, and versions a save of this page already went over.
-    if (!doc || doc.client === opts.client || (doc.at !== undefined && doc.at <= wentOver)) return sendTidying();
+    // One from before syncing started again on this page (signed out and in) is news like any other.
+    const ours = doc?.client === opts.client && (doc.saves ? doc.saves[opts.client] >= firstSave : savedHere || !!flight);
+    if (!doc || ours || (doc.at !== undefined && doc.at <= wentOver)) return sendTidying();
     const ws = read(doc.data);
     if (!ws) return;
     waiting = { ws, at: doc.at, saves: doc.saves };
@@ -829,16 +880,13 @@ export function startSync(
     },
     /** Takes in changes left on this device by pages closed since (`pages`: those still open). */
     pickUp(pages: ReadonlySet<string>) {
-      if (!isReady() || isHeld() || checkHeld || flight || waiting || isGestureBusy(store)) return;
-      const now = own(store.workspace());
-      const next = takeUnsent(now, pages, lastSaves);
-      if (next === now) return;
-      if (!deepEqual(next, now)) show(next);
-      schedule();
+      owed = pages;
+      takeOwed();
     },
     /** Which boards are shared changed without the store showing it: upload the person's own boards if they now differ. */
     sharedChanged() {
       if (!isReady() || takeOnline()) return;
+      newlyOwn();
       if (ownKey(store.workspace()) !== lastSynced) schedule();
     },
     stop() {

@@ -358,6 +358,20 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       return done;
     },
     /**
+     * Ctrl+Enter with items selected, not typing (owner request, 2026-12-23): ticks them all, or unticks them all
+     * when every one is already ticked. One undo step; they stay selected.
+     */
+    tickSelectedItems() {
+      const sel = ctx.state.ui.itemSel;
+      if (!sel) return;
+      const all = (sel.lists ?? [sel]).flatMap(({ cardId, ids }) => {
+        const card = ctx.state.board.cards[cardId];
+        return card?.kind === 'todo' ? ids.map((id) => ({ cardId, id, done: C.findItem(card.items, id)?.item.done })) : [];
+      });
+      const from = all.find((i) => i.done === false) ?? all[0]; // an open one, so a mixed selection is completed
+      if (from) actions.toggleItem(from.cardId, from.id, true);
+    },
+    /**
      * Sets (or with null clears) how long a note (`itemId` null) or a checklist item should take, in
      * whole minutes: one undo step; nothing for the same estimate or one out of range (job saved-estimate-doneon).
      */

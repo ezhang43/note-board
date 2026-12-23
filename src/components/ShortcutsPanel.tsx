@@ -60,6 +60,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
       ['Ctrl+Up / Down', 'Hide / show the sub-items of the item being typed in'],
       ['Shift+click, or press and drag', 'Select several items (drag on into the next cards of a container)'],
       ['Ctrl+A again and again', "Select the item text, the parent item with its sub-items, the list, the container's lists, then the whole board"],
+      ['Ctrl+Enter with items selected', 'Complete them all; again to untick them'],
       ['Ctrl+C / Ctrl+X / Ctrl+V', 'Copy / cut / paste selected items'],
       ['Ctrl+Shift+C', 'Clean up: move every ticked item into Completed (also while typing; with the Checklist panel in use, that list only)'],
       ['Ctrl+Shift+Backspace', 'Delete every ticked item on this board (asks first; Control on a Mac too)'],

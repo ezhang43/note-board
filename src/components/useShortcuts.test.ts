@@ -31,6 +31,7 @@ function makeFakePanelStore() {
     deleteSelectedItems: vi.fn(),
     clearItemSelection: vi.fn(),
     tabSelectedItems: vi.fn(),
+    tickSelectedItems: vi.fn(),
     copyItems: vi.fn(),
     cutItems: vi.fn(),
     pasteItems: vi.fn(() => false),
@@ -473,5 +474,31 @@ describe('handleChecklistKeys', () => {
     handleChecklistKeys(makeKeyEvent(canvas, 'Delete'), 'delete', false, 'board', 'items');
     expect(panelStore.deleteSelectedItems).not.toHaveBeenCalled();
     expect(boardDelete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Ctrl+Enter with checklist items selected (owner request, 2026-12-23)', () => {
+  const press = (target: HTMLElement, scope: 'board' | 'panel', init: KeyboardEventInit = {}) =>
+    handleChecklistKeys(makeKeyEvent(target, 'Enter', { ctrlKey: true, ...init }), 'enter', true, scope, 'items');
+
+  it('ticks them through the store they are in; a held key ticks once; a button keeps its own Enter', () => {
+    const panelStore = makeFakePanelStore();
+    vi.spyOn(appStore, 'storeFor').mockReturnValue(panelStore as unknown as FakeStore);
+    const board = vi.spyOn(appStore, 'tickSelectedItems').mockImplementation(() => {});
+    const div = document.createElement('div');
+    const button = document.createElement('button');
+    document.body.append(div, button);
+
+    mockAppState({ itemSel: { cardId: 'board-card', anchor: 'i1', ids: ['i1', 'i2'] } });
+    expect(press(div, 'board')).toBe(true);
+    expect(board).toHaveBeenCalledTimes(1);
+    press(div, 'board', { repeat: true });
+    press(button, 'board');
+    expect(board).toHaveBeenCalledTimes(1);
+
+    mockAppState({ itemSel: { cardId: 'cl-card', anchor: 'i1', ids: ['i1', 'i2'] } });
+    expect(press(div, 'panel')).toBe(true);
+    expect(panelStore.tickSelectedItems).toHaveBeenCalledTimes(1);
+    expect(board).toHaveBeenCalledTimes(1);
   });
 });

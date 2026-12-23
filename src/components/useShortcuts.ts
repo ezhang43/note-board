@@ -33,7 +33,12 @@ const PAN_STEP = 80;
 function typesOverWords(e: KeyboardEvent): boolean {
   const { itemSel, confirm, deleteCompleted } = appStore.getState().ui;
   return !!itemSel?.words && !itemSel.lists && !e.isComposing && !(e.ctrlKey || e.metaKey) && !confirm && deleteCompleted !== 'ask'
-    && !(e.target instanceof Element && e.target.closest('button, a, summary, select, [role="button"]'));
+    && !onControl(e);
+}
+
+/** The key was pressed on a focused button, link, menu summary or drop-down list, which it belongs to. */
+function onControl(e: KeyboardEvent): boolean {
+  return e.target instanceof Element && !!e.target.closest('button, a, summary, select, [role="button"]');
 }
 
 /** Board-wide keyboard shortcuts (⌘ works in place of Ctrl on a Mac). */
@@ -390,6 +395,11 @@ export function handleChecklistKeys(
     // Ctrl+A again: every item in the list (panel holds one list) or every list in the column, then every item on the board.
     if (mod && key === 'a') {
       run(e, scope === 'panel' ? () => selStore.selectWholeList(sel.cardId) : appStore.selectAllStep);
+      return true;
+    }
+    // Ctrl+Enter: complete all of them (owner request, 2026-12-23). A held key does it once.
+    if (mod && key === 'enter' && !e.shiftKey && !e.altKey && !state.ui.confirm && !onControl(e)) {
+      run(e, () => !e.repeat && selStore.tickSelectedItems());
       return true;
     }
     if (key === 'tab' && !state.ui.confirm) {

@@ -344,8 +344,8 @@ export function handleChecklistKeys(
       return true;
     }
 
-    // Ctrl+A in a checklist item whose text is already all selected: it and its sub-items, or the
-    // whole list if it has none (step 2 of the Ctrl+A ladder; step 1 is the browser selecting the text).
+    // Ctrl+A in a checklist item whose text is already all selected: it and its sub-items, its
+    // parent's group, or the whole list (step 2 of the Ctrl+A ladder; step 1 is the browser selecting the text).
     if (mod && key === 'a' && e.target instanceof HTMLTextAreaElement) {
       const field = e.target;
       const itemId = field.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;

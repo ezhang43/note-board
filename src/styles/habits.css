@@ -42,8 +42,7 @@
 /* Week | Month | Year and the arrows: a bar that stays at the top while the habits scroll. */
 .habit-viewbar { position: sticky; top: -8px; z-index: 2; display: flex; flex-direction: column; gap: 10px; margin: 0 -10px; padding: 8px 10px; background: var(--surface); }
 .habit-seg { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: 10px; background: var(--hover); }
-.habit-seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 8px; background: var(--raised); box-shadow: 0 1px 2px rgba(31, 29, 26, 0.12), 0 0 0 0.5px rgba(31, 29, 26, 0.06); }
-:root[data-theme='dark'] .habit-seg-thumb { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+.habit-seg-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow-card), 0 0 0 0.5px rgba(31, 29, 26, 0.06); }
 .habit-seg button { position: relative; height: 30px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .habit-seg button[aria-pressed='true'] { color: var(--ink); }
 .habit-nav { display: flex; align-items: center; gap: 8px; }
@@ -67,7 +66,7 @@
 
 /* The Weight card above the habits ("weight B", owner pick 2026-10-22): the latest weight big and how it changed, a chart,
    one input strip (day, weight, Save), then a read-only History list. */
-.weight { padding: 12px 14px 8px; background: var(--card-bg); border: 1px solid var(--card-edge); border-radius: 12px; box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06); }
+.weight { padding: 12px 14px 8px; background: var(--card-bg); border: 1px solid var(--card-edge); border-radius: 12px; box-shadow: var(--shadow-card); }
 .weight-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .weight-title { font-size: 13px; font-weight: 600; }
 .weight-change { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -144,7 +143,7 @@
 .app.phone .weight-row { height: 46px; font-size: 15px; }
 
 /* The sheet: the weekdays once, then a row for each habit, then a quiet "New habit" row. */
-.habit-sheet { background: var(--card-bg); border: 1px solid var(--card-edge); border-radius: 12px; box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06); }
+.habit-sheet { background: var(--card-bg); border: 1px solid var(--card-edge); border-radius: 12px; box-shadow: var(--shadow-card); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .habit-days-head { position: sticky; top: var(--bar-h, 0px); z-index: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 4px 12px 0; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: var(--card-bg); }
 .habit-dh { display: flex; flex-direction: column; align-items: center; padding: 6px 0 7px; border-radius: 8px 8px 0 0; line-height: 17px; }
@@ -166,8 +165,8 @@
 .habit:focus-within .habit-more, .habit-more[aria-expanded='true'] { opacity: 1; }
 @media (hover: hover) { .habit:hover .habit-more { opacity: 1; } }
 @media (hover: none) { .habit-more { opacity: 0.7; } }
-.habit-menu { position: absolute; z-index: 6; right: 0; top: 32px; width: 232px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14), 0 0 0 1px rgba(31, 29, 26, 0.06); }
-:root[data-theme='dark'] .habit-menu { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.habit-menu { position: absolute; z-index: 6; right: 0; top: 32px; width: 232px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-pop), 0 0 0 1px rgba(31, 29, 26, 0.06); }
+:root[data-theme='dark'] .habit-menu { box-shadow: var(--shadow-pop), 0 0 0 1px rgba(255, 255, 255, 0.07); }
 .habit-menu-item { display: flex; align-items: center; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .habit-menu-delete { color: var(--danger); }
 .habit-menu-label { padding: 6px 10px 0; font-size: 11px; font-weight: 500; color: var(--ink-soft); }

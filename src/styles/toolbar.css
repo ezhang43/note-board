@@ -28,7 +28,6 @@
   .toolbar { gap: 3px; padding: 0 10px; }
   /* (.toolbar raises it above the plain .tb-button rule further down; icon-only buttons stay square.) */
   .toolbar .tb-button:not(.icon-only) { padding: 0 6px; font-size: 13px; }
-  .toolbar-label { display: none; }
   /* Room for Share beside Sign out (owner request: editing together). */
   .toolbar .toolbar-divider { margin: 0 1px; }
 }
@@ -54,8 +53,8 @@
   padding: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
   transform-origin: top right;
 }
 /* (More specific than the phone sheet's 48px rows, which this menu borrows.) */
@@ -129,7 +128,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.18);
+  box-shadow: var(--shadow-pop);
   overscroll-behavior: contain; /* a sheet that scrolls keeps its scroll to itself (the page already has none) */
 }
 .phone-add > button {
@@ -219,7 +218,7 @@
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
   background: var(--toolbar-bg);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -4px 12px rgba(31, 29, 26, 0.06);
+  box-shadow: 0 -4px 12px rgb(var(--shadow-ink) / 0.06);
 }
 .item-bar > button {
   /* Eight buttons share the width, so they fit a 320px phone (about 39px each at the narrowest). */
@@ -246,8 +245,6 @@
 .app.phone .corner-controls { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
 
 .toolbar-divider { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
-
-.toolbar-label { font-size: 13px; color: var(--ink-soft); margin-right: 2px; }
 
 /* Text box that is exactly as wide as its text: an invisible copy of the text sets the width. */
 .autosize {
@@ -290,7 +287,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--control-edge);
   background: var(--surface);
   color: var(--ink);
@@ -323,7 +320,42 @@
 }
 
 .tb-button.add-column { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-/* In the toolbar the three Add buttons look alike, outlined with an icon; Share is the one solid honey button. */
-/* (Only the toolbar's own button: the Share panel's "Share this board" also uses .add-column.) */
-.toolbar > .tb-button.add-column { background: var(--surface); border-color: var(--control-edge); color: var(--ink); }
-.toolbar .share-wrap:not(.phone) > .tb-button { background: var(--honey); border-color: var(--honey); color: var(--honey-ink); }
+
+/*
+ * The computer toolbar (owner request 2026-12-26): no box round every button. Tools are plain, in the soft ink, and
+ * take a tint when pointed at or open; what adds to the board sits together in one raised group, in full ink; Share is
+ * the one filled button. Child selectors, so the buttons inside the menus that open from here keep their own look.
+ */
+.toolbar:not(.phone) > .tb-button,
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button {
+  height: 36px;
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-soft);
+}
+.toolbar:not(.phone) > .tb-button.icon-only,
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .share-wrap) > .tb-button.icon-only { width: 36px; height: 36px; }
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent-ink); }
+.add-group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--control-edge);
+  border-radius: calc(var(--radius-control) + 3px); /* the buttons' corner, plus the 2px gap and the 1px border */
+  background: var(--card-bg);
+  box-shadow: var(--shadow-control);
+}
+.add-group > .tb-button { height: 34px; border-color: transparent; border-radius: var(--radius-control); background: transparent; color: var(--ink); }
+.add-group > .tb-button.icon-only { width: 34px; }
+.add-group > .tb-button svg { color: var(--accent); }
+.toolbar .share-wrap:not(.phone) > .tb-button { border-color: transparent; border-radius: var(--radius-control); background: var(--honey); color: var(--honey-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), var(--shadow-control); }
+@media (hover: hover) {
+  .toolbar:not(.phone) > .tb-button:hover:not([aria-disabled='true']),
+  .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true']),
+  .add-group > .tb-button:hover { border-color: transparent; background: var(--hover); color: var(--ink); filter: none; }
+  /* The board's name can be typed over: it says so when pointed at. */
+  .board-name > input:hover:not(:focus, :read-only) { background: var(--hover); }
+}

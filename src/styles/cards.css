@@ -39,6 +39,7 @@
 .ci-clock { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13.5' r='7.5'/%3E%3Cpath d='M12 9.5v4l2.5 2M10 3h4M12 3v3'/%3E%3C/svg%3E"); }
 .ci-chevron { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E"); }
 .ci-resize { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3L3 9M9 6.5L6.5 9'/%3E%3C/svg%3E"); }
+.ci-broom { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 3.5l-7 7M10.6 8.4l5 5c-.6 3.6-2.6 6-6.1 7.1l-6-6c1.1-3.5 3.5-5.5 7.1-6.1zM8.2 19.2l2.1-3M4.8 15.8l3-2.1'/%3E%3C/svg%3E"); }
 /* As the SVGs were: the grip and the resize corner in the placeholder color, the collapse arrow in the faint ink. */
 .ci-grip::after, .ci-resize::after { background: var(--placeholder); }
 .ci-chevron::after { background: var(--ink-faint); }
@@ -119,8 +120,8 @@
   --edge: var(--card-edge);
   background: var(--card-bg);
   border: 1px solid var(--edge);
-  border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.06);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   color: var(--ink);
   font-size: calc(14px * var(--fs, 1));
 }
@@ -136,11 +137,11 @@
   margin: 0 -12px;
   padding: 0 6px 0 12px;
   background: var(--tint);
-  border-radius: 9px 9px 0 0;
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0; /* inside the card's 1px border */
 }
 /* A collapsed card is all header: its color fills the whole card, whatever its height, into the rounded corners (owner request, 2026-10-21). */
 .card.tinted.collapsed { background: var(--tint); }
-.card.tinted.collapsed .card-header { border-radius: 9px; }
+.card.tinted.collapsed .card-header { border-radius: calc(var(--radius-card) - 1px); }
 /* A bold tint is too deep for the soft greys: its icons and title placeholder use the colour's own text colour. */
 .card.bold-tint .card-header {
   --ink-soft: var(--tint-text);
@@ -162,21 +163,36 @@
   padding-top: 2px;
   padding-bottom: 2px;
 }
-.card.in-column { width: auto; margin: 0 16px 10px; }
+.card.in-column { width: auto; margin: 0 12px 10px; }
 .card.collapsed { padding-bottom: 0; }
 /* A collapsed loose card is as tall as a collapsed column (owner request); made taller, it keeps its header in the middle. */
 .card.loose.collapsed { justify-content: center; min-height: 60px; }
 
 .card.selected, .column.selected { outline: 2px solid var(--accent); }
-.card.selected { outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 28%, transparent); }
-:root[data-theme='dark'] .card.selected { box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 38%, transparent); }
+.card.selected { outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 28%, transparent), var(--shadow-card); }
+:root[data-theme='dark'] .card.selected { box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 38%, transparent), var(--shadow-card); }
 .column.selected { outline-offset: 3px; }
 
-.card.dragging, .column.dragging {
-  outline: 2.5px solid var(--accent);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent), 0 14px 30px rgba(31, 29, 26, 0.16);
-  z-index: 10;
+/*
+ * Being dragged, a block lifts off the board: a deep shadow under it, drawn as its own layer so it can fade in (opacity
+ * only, see Motion), and a slim amber edge in place of the selection's ring and glow.
+ */
+.card.dragging, .column.dragging { outline: 2px solid var(--accent); outline-offset: 0; box-shadow: none; z-index: 10; }
+.card.in-column.dragging { position: relative; }
+:is(.card, .column).dragging::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-lift);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.card, .column).dragging::before { transition: opacity 160ms var(--ease-out); }
+  @starting-style {
+    :is(.card, .column).dragging::before { opacity: 0; }
+  }
 }
 
 .card, .column {
@@ -212,20 +228,33 @@
 .canvas[data-big-text] .card-header > .card-title { max-width: max(2.5em, calc(100% - 2 * var(--btn) - 12px)); }
 .canvas[data-big-text] .card-header > .title-cell { min-width: calc(2.5 * 15px * var(--fs, 1)); }
 /*
- * A list's Clean up button (job 200): in the title row while something in the list is ticked. It grows with
- * the other header buttons (up to 250%) and has a set width; where it sits is set by the title cell below.
+ * A list's Clean up button (job 200), while something in the list is ticked: a line under the last item (owner request
+ * 2026-12-26; it was in the title row, where it made a gap and pushed every item down at the first tick). It reads as
+ * the list's next line: its icon in the tick boxes' column, its word in the texts'. It grows with the header buttons (up to 250%).
  */
+.list-foot { display: flex; }
+/* A list with a fold arrow at the top level sits further in (see .todo-items.has-fold): so does this. */
+.todo-body:has(> .todo-items.has-fold) + .list-foot { padding-left: calc(12.78px * min(var(--bs), 1.9) - 10px + var(--fold-extra-gap)); }
+.list-foot > .list-clean-up {
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--hb)); /* the tick box's gap and the text box's own 4px */
+  height: calc(26px * var(--hb));
+  margin: 3px 0 -5px;
+  padding: 0 calc(8px * var(--hb)) 0 0;
+  font-size: calc(13px * var(--hb));
+}
+.list-foot > .list-clean-up::after { order: -1; width: calc(16px * var(--hb)); height: calc(16px * var(--hb)); margin: 0 calc(2px * var(--hb)); }
+/* From 225% up the icon would leave a 200px card no room for the words. */
+.canvas[data-big-text] .list-foot > .list-clean-up::after { display: none; }
 .list-clean-up {
   position: relative;
   flex-shrink: 0;
-  width: calc(60px * var(--hb));
-  height: var(--btn);
   padding: 0;
   border: none;
   border-radius: 6px;
   background: transparent;
   color: var(--ink-soft);
-  font-size: calc(12px * var(--hb));
   font-weight: 500;
   /* No overflow clipping: it would clip the touch press area (::before). The label fits its width at every text step. */
   white-space: nowrap;
@@ -236,17 +265,15 @@
 }
 .card-header > .card-title { order: -1; flex: 0 1 auto; min-width: 0; align-self: center; }
 /*
- * A list's title and its Clean up share a cell (owner request 2026-10-24, job 208: Clean up never squeezes the title). The cell
- * wraps: when the title and Clean up fit beside the arrow and trash can they sit on one line; when they don't, Clean up drops to
- * a short line of its own under the title, at the right, and the title keeps the width it has without Clean up. The arrow and
- * trash can stay on the title's line (a row of the header's height, so they line up with the title, not with the whole cell).
+ * A list's title and its count share a cell that wraps: side by side when they fit beside the arrow and trash can, else the count
+ * drops to a line under the title. The arrow and trash can stay on the title's line (a row of the header's height, so they line up
+ * with the title, not with the whole cell).
  */
 .card-header > .title-cell { order: -1; flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
-/* Above Clean up's touch press area, which reaches up 12px: when Clean up is on its own line the title's lower edge keeps its taps. */
-.title-cell > .card-title { align-self: center; position: relative; z-index: 1; }
+.title-cell > .card-title { align-self: center; }
 /*
  * A list's "3/5" count (owner request 2026-11-03) sits right after the title in the title cell. The title keeps its whole width (job 208): when
- * title and count don't fit side by side, the count drops to the line under it, ahead of Clean up. Quiet gray; the calm tick green once everything
+ * title and count don't fit side by side, the count drops to the line under it. Quiet gray; the calm tick green once everything
  * is ticked; not selectable.
  */
 .title-count {
@@ -268,15 +295,12 @@
 /* The counts' digits sit with their middle on the middle of the lowercase letters of the text (owner requests 2026-11-10 and 2026-11-11: first on the capitals, then lowered); relative, in em of their own size, so it holds at every text step and moves nothing else. */
 /* A bold tint is too deep for the green: the count keeps the color's own text color, a little heavier. */
 .card.bold-tint .title-count.all-done { color: var(--tint-text); font-weight: 600; }
-.title-cell > .list-clean-up { margin-left: auto; }
 /* Empty on an open card: it would only take a few pixels of the title's room. */
 .card-header:has(> .title-cell) > .card-meta { display: none; }
-.card-header:has(> .title-cell > :is(.list-clean-up, .title-count)) { align-items: flex-start; --row: max(36px, calc(var(--btn) + 4px)); flex-wrap: wrap; justify-content: flex-end; }
-/* The cell is never narrower than Clean up, so the arrow and trash can drop to a line of their own, at the right, when the two won't fit side by side (as they did before). */
-.card .card-header > .title-cell:has(> .list-clean-up) { min-width: calc(60px * var(--hb)); }
-.card-header:has(> .title-cell > :is(.list-clean-up, .title-count)) > .icon-button { margin-top: calc((var(--row) - var(--btn)) / 2); }
-.card-header:has(> .title-cell > :is(.list-clean-up, .title-count)) > .comment-slot { height: var(--row); align-items: center; }
-.card-header:has(> .title-cell > :is(.list-clean-up, .title-count)) .title-cell > .card-title { min-height: var(--row); align-content: center; }
+.card-header:has(> .title-cell > .title-count) { align-items: flex-start; --row: max(36px, calc(var(--btn) + 4px)); flex-wrap: wrap; justify-content: flex-end; }
+.card-header:has(> .title-cell > .title-count) > .icon-button { margin-top: calc((var(--row) - var(--btn)) / 2); }
+.card-header:has(> .title-cell > .title-count) > .comment-slot { height: var(--row); align-items: center; }
+.card-header:has(> .title-cell > .title-count) .title-cell > .card-title { min-height: var(--row); align-content: center; }
 /* A little air under the button row, as the band under the old title gave (and so the first item's grip, whose press area reaches up 10px on a touch screen, stays off the header's buttons). */
 .card-header + :is(.todo-body, .link-body, .board-body) { padding-top: calc(8px * min(var(--bs), 1.75)); }
 /* A board card's name is plain text, so it wraps (a long board name) rather than being cut off. */
@@ -520,11 +544,14 @@
 .column {
   position: absolute;
   min-height: 220px;
-  padding-bottom: 6px;
+  padding-bottom: 2px; /* with the last card's 10px, the same 12px as at the sides */
   background: var(--bg);
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-container);
 }
+/* In light mode the edge is a shade of the fill, not a line around it (dark mode needs the full edge to show on the dark board). */
+:root:not([data-theme='dark']) .column:not(.drop-target) { border-color: color-mix(in srgb, var(--edge) 65%, var(--bg)); }
 :root[data-theme='dark'] .column { border-width: 1.5px; }
 .column.collapsed { min-height: 0; }
 /* On a bold column the soft greys would be too faint: the count, hints, icons and placeholder use the colour's own dark (or, in dark mode, light) text. */
@@ -538,7 +565,7 @@
 
 .column-header {
   height: max(52px, calc(var(--btn) + 20px));
-  padding: 8px 8px 6px;
+  padding: 10px 8px 4px; /* the title and buttons share one middle line, the buttons clear of the top-right corner's resize grip */
   display: grid;
   /* Title and count on the left, the two buttons on the right. */
   grid-template-columns: minmax(0, 1fr) auto;
@@ -546,26 +573,27 @@
   align-items: center;
 }
 .column-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.column-actions { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; /* clear of the top-right corner's resize grip */ }
+.column-actions { display: flex; justify-content: flex-end; gap: 4px; }
 .column-title { --pad: 4px 6px; font-weight: 600; font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); max-width: 100%; flex-shrink: 1; min-width: 32px; }
 .column-count {
   flex-shrink: 0;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--hover);
+  background: color-mix(in srgb, var(--col-text) 9%, transparent); /* a shade of the container's own color, not gray over it */
   font-size: calc(12px * var(--fs, 1));
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-soft);
 }
 
 .column-empty {
-  margin: 2px 16px 10px;
+  margin: 2px 12px 10px;
   height: 120px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 1.5px dashed var(--grid-dot);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   font-size: calc(13px * var(--fs, 1));
   color: var(--ink-soft);
 }
@@ -578,8 +606,8 @@
   gap: 10px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 8px 22px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
 }
 .confirm-title { font-size: 14px; font-weight: 600; }
 .confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
@@ -625,8 +653,8 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   padding: 20px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
 }
 .ask-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
@@ -656,7 +684,7 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   background: var(--ink);
   color: var(--canvas);
   border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.24);
+  box-shadow: var(--shadow-pop);
   font-size: 14px;
   font-weight: 500;
 }

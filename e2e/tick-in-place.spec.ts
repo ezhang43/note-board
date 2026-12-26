@@ -33,7 +33,7 @@ async function seed(page: Page, items: [string, boolean][], completedOpen = true
 const list = (page: Page) => page.locator('[data-card-id="t1"]');
 const texts = (page: Page) => list(page).getByLabel('Item text').evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
 const row = (page: Page, text: string) => list(page).locator('[data-item-id]').filter({ has: page.locator(`textarea:text-is("${text}")`) });
-const cleanUp = (page: Page) => list(page).locator('.card-header').getByRole('button', { name: 'Clean up', exact: true });
+const cleanUp = (page: Page) => list(page).locator('.list-foot').getByRole('button', { name: 'Clean up', exact: true });
 
 test('ticking an item in the middle leaves it where it is, struck through and faded', async ({ page }) => {
   await seed(page, [['Milk', false], ['Bread', false], ['Eggs', false]]);
@@ -52,15 +52,15 @@ test('ticking an item in the middle leaves it where it is, struck through and fa
   expect(await texts(page)).toEqual(['Milk', 'Bread', 'Eggs']);
 });
 
-test('the title row shows Clean up only while something is ticked; it sends the ticked items to the Completed panel', async ({ page }) => {
+test('a list shows Clean up only while something is ticked; it sends the ticked items to the Completed panel', async ({ page }) => {
   await seed(page, [['Milk', false], ['Bread', false], ['Eggs', false]]);
   await expect(cleanUp(page)).toHaveCount(0);
   await row(page, 'Bread').getByLabel('Done').click();
   await expect(cleanUp(page)).toBeVisible();
-  // Left of the collapse arrow and the trash can.
+  // Under the last item.
   const cu = (await cleanUp(page).boundingBox())!;
-  const collapse = (await list(page).getByRole('button', { name: 'Collapse card' }).boundingBox())!;
-  expect(cu.x + cu.width).toBeLessThanOrEqual(collapse.x + 0.5);
+  const last = (await list(page).locator('[data-item-id]').last().boundingBox())!;
+  expect(cu.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
   await cleanUp(page).click();
   expect(await texts(page)).toEqual(['Milk', 'Eggs']);
   await expect(cleanUp(page)).toHaveCount(0);

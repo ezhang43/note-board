@@ -59,3 +59,25 @@ test('the find highlight rules use color variables, not literal colors', () => {
   expect(bad).toEqual([]);
 });
 
+
+// One scale of depth (owner request, 2026-12-26): a drop shadow written by hand in a rule, instead of taken from the
+// --shadow-* variables in tokens.css, is how the app came to have some fifteen slightly different ones.
+test('every drop shadow comes from the shadow variables', () => {
+  const bad: string[] = [];
+  let checked = 0;
+  for (const { file, css } of loadStylesheets()) {
+    if (file.endsWith('tokens.css') || file.endsWith('visualizer.css')) continue; // the Visualizer has its own dark stage
+    postcss.parse(css).walkDecls('box-shadow', (decl) => {
+      checked++;
+      // Each shadow in the list, without the commas inside color functions. A ring or a line (no blur) is not a drop shadow.
+      const parts = decl.value.replace(/\([^()]*(?:\([^()]*\)[^()]*)*\)/g, (m) => m.replaceAll(',', ' ')).split(',');
+      for (const part of parts) {
+        const [, , blur] = part.replace(/\binset\b/, '').trim().split(/\s+/);
+        const drops = !part.includes('inset') && /^[\d.]+px$/.test(blur ?? '') && parseFloat(blur) > 0;
+        if (drops && !part.includes('var(--shadow-ink)')) bad.push(`${file}:${decl.source?.start?.line}: ${part.trim()}`);
+      }
+    });
+  }
+  expect(checked).toBeGreaterThan(20);
+  expect(bad).toEqual([]);
+});

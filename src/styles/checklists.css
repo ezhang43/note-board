@@ -20,6 +20,16 @@
   justify-content: center;
 }
 .column .resize-corner { right: 2px; bottom: 2px; }
+/*
+ * The mark shows like a card's header buttons do (owner request 2026-12-26): while pointing at the block, while it is
+ * selected or with keyboard focus. It can be pressed all the same. Like theirs, its icon isn't painted while it is faded out.
+ */
+@media (hover: hover) {
+  .resize-corner { opacity: 0; transition: opacity 120ms; }
+  .resize-corner::after { visibility: hidden; transition: visibility 120ms; }
+  :is(.card, .column):is(:hover, .selected) > .resize-corner, .resize-corner:focus-visible { opacity: 1; }
+  :is(.card, .column):is(:hover, .selected) > .resize-corner::after, .resize-corner:focus-visible::after { visibility: inherit; }
+}
 @media (hover: hover) {
   .resize-corner:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 }
@@ -87,7 +97,7 @@
 .landing-spot {
   position: absolute;
   border: 2px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   pointer-events: none;
 }
@@ -214,7 +224,7 @@
   .todo-items > .todo-item:first-child .item-arrows { bottom: auto; top: calc(100% - 2px); }
   .todo-item:hover .item-arrows,
   .item-arrows:focus-within {
-    box-shadow: 0 0 0 1px var(--control-edge), 0 4px 12px rgba(31, 29, 26, 0.12);
+    box-shadow: 0 0 0 1px var(--control-edge), var(--shadow-control);
     opacity: 1;
     pointer-events: auto;
     transition: opacity 120ms;
@@ -278,7 +288,7 @@
   background: var(--surface);
   border: 2px solid var(--accent);
   border-radius: 8px;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 10px 24px rgba(31, 29, 26, 0.16);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow-lift);
   font-size: calc(13px * var(--fs, 1));
   pointer-events: none;
 }
@@ -286,7 +296,7 @@
 .item-ghost.lifted {
   max-width: none;
   scale: 1.02;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 14px 28px rgba(31, 29, 26, 0.28), 0 3px 8px rgba(31, 29, 26, 0.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow-lift);
 }
 @media (prefers-reduced-motion: no-preference) {
   .todo-item.lifting { transition: transform 200ms var(--ease-out); }

@@ -16,7 +16,7 @@
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(31, 29, 26, 0.3);
+  box-shadow: var(--shadow-modal);
 }
 .tour-head { display: flex; align-items: center; justify-content: space-between; }
 .tour-step { font-size: 12px; font-weight: 600; color: var(--accent-ink); }

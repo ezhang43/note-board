@@ -261,7 +261,9 @@ test('the demo video is big, under the start button, framed so it stands out in 
     const b = await box(shot);
     expect(b.width).toBeGreaterThan(340);
     expect(b.x).toBeGreaterThanOrEqual(16);
-    expect(await shot.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0);
+    // In light mode the clip's honey toolbar is the page's own honey, so its thin line is black there (owner yes, 2026-12-27).
+    const line = await shot.evaluate((el) => { const c = getComputedStyle(el); return [c.borderTopWidth, c.borderTopColor]; });
+    expect(line, scheme).toEqual(['1px', scheme === 'light' ? 'rgb(28, 27, 25)' : 'rgb(90, 82, 70)']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
   }

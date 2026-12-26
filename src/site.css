@@ -11,7 +11,7 @@
   --ink: #1c1b19;
   --ink2: #615c54;
   --hair: #e9e3d6;
-  --frame: #ddd5c4;
+  --frame: #1c1b19; /* black: the demo clip's honey toolbar lies on the honey block */
   --soft: #fff3d1;
   --link: #8f5b00;
   --honey: #f0b429;

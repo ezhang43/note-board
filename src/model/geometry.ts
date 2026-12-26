@@ -96,7 +96,7 @@ const EDGE_SLACK = 2;
 /**
  * The block nearest to `from` in a direction (for Alt+arrow keys). A candidate must lie wholly past
  * `from`'s edge in that direction (a card mostly below is "down", never "right"). Blocks straight
- * ahead (sharing some of `from`'s height for left / right, or width for up / down) come first; then
+ * ahead (sharing some of `from`'s height for left / right, or width for up / down; a sliver, under a tenth of the smaller one, doesn't count) come first; then
  * closest wins, where sideways distance counts double; then the one sharing more.
  */
 export function nearestInDirection(from: Rect, candidates: { id: string; rect: Rect }[], dir: Direction): string | null {
@@ -117,7 +117,8 @@ export function nearestInDirection(from: Rect, candidates: { id: string; rect: R
     const overlap = vertical ? shared(from.x, from.x + from.w, r.x, r.x + r.w) : shared(from.y, from.y + from.h, r.y, r.y + r.h);
     const score = Math.max(0, ahead) + 2 * side;
     const d = Math.hypot(r.x + r.w / 2 - midX, r.y + r.h / 2 - midY);
-    const key = [overlap > 0 ? 0 : 1, score, -overlap, d];
+    const sliver = 0.1 * (vertical ? Math.min(from.w, r.w) : Math.min(from.h, r.h));
+    const key = [overlap > sliver ? 0 : 1, score, -overlap, d];
     if (!best || comesFirst(key, best.key)) best = { id, key };
   }
   return best?.id ?? null;

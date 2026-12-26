@@ -157,6 +157,7 @@
 /* A title row counts the bar in, so it is as tall as in light mode and as a container's. */
 :root[data-theme='dark'] .card.tinted:not(.collapsed) .card-header:has(+ :is(.todo-body, .link-body, .board-body)) {
   --row: calc(var(--title-row) - 3px);
+  min-height: calc(var(--row) + 3px);
   padding-top: 0;
   padding-bottom: 0;
 }

@@ -103,6 +103,13 @@ test('the window’s own bar is the board’s color, not the toolbar’s, so the
       expect(await css(bar(page), 'background-color')).not.toBe(board);
     }
   }
+  // A computer's window made as narrow as a phone still has its strip.
+  await page.setViewportSize({ width: 560, height: 800 });
+  await page.reload();
+  await fontsLoaded(page);
+  await expect.poll(() => frame(page)).toBe(await css(page.locator('body'), 'background-color'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
   // Switching while it is open changes it at once.
   await toggleDark(page);
   expect(await frame(page)).toBe(await css(page.locator('body'), 'background-color'));
@@ -247,17 +254,22 @@ for (const theme of ['light', 'dark'] as const) {
       await openBoard(
         page,
         {
-          cards: { a: list('a', 'Packing'), p: list('p', 'Plain', { x: 440, w: 300 }), t: list('t', 'Mint', { x: 780, w: 300, titleColor: 'mint' }) },
+          cards: {
+            a: list('a', 'Packing'), p: list('p', 'Plain', { x: 440, w: 300 }), t: list('t', 'Mint', { x: 780, w: 300, titleColor: 'mint' }),
+            k: { id: 'k', kind: 'link', color: null, collapsed: false, h: null, x: 1120, y: 100, w: 300, title: 'Link', url: 'https://example.com', titleColor: 'sky' },
+          },
           columns: { c: container('c', 'Trip', ['a']) },
-          order: ['c', 'p', 't'],
+          order: ['c', 'p', 't', 'k'],
         },
         theme,
       );
       const top = async (sel: string) => (await box(page.locator(sel))).y;
       const row = (await top('[data-card-id="a"]')) - (await top('[data-col-id="c"]'));
       // The colored row ends where the color does; a plain one where its items start.
-      const colored = await box(page.locator('[data-card-id="t"] .card-header'));
-      expect(colored.y + colored.height - (await top('[data-card-id="t"]')), `${size}: colored`).toBeCloseTo(row, 1);
+      for (const id of ['t', 'k']) {
+        const colored = await box(page.locator(`[data-card-id="${id}"] .card-header`));
+        expect(colored.y + colored.height - (await top(`[data-card-id="${id}"]`)), `${size}: colored ${id}`).toBeCloseTo(row, 1);
+      }
       expect((await top('[data-card-id="p"] .todo-body')) - (await top('[data-card-id="p"]')), `${size}: plain`).toBeCloseTo(row, 1);
       expect(row, size).toBeGreaterThanOrEqual(42);
     }
@@ -400,6 +412,30 @@ test('the template tiles stand out from their dialog', async ({ page }) => {
   expect(await css(tile, 'background-color')).not.toBe(await css(page.locator('.templates-panel'), 'background-color'));
 });
 
+test.describe('on a tablet', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1280, height: 900 } });
+
+  test('a press anywhere on a header button does that button, never the one of the card under it', async ({ page }) => {
+    await openBoard(page, {
+      cards: { a: list('a', 'Packing'), b: note('b', 'Ideas'), n: note('n', 'Ideas'), l: list('l', 'Later') },
+      columns: { c: container('c', 'Trip', ['a', 'b']), d: container('d', 'Notes', ['n', 'l'], { x: 500 }) },
+      order: ['c', 'd'],
+    });
+    const wrong = await page.evaluate(() => {
+      const bad: string[] = [];
+      for (const b of document.querySelectorAll('.column-actions > button, .card-header > .icon-button')) {
+        const r = b.getBoundingClientRect();
+        for (let y = r.top + 0.5; y < r.bottom; y += 0.5) {
+          const hit = document.elementFromPoint(r.left + r.width / 2, y)?.closest('button');
+          if (hit !== b) bad.push(`${b.getAttribute('aria-label')} at ${(y - r.top).toFixed(1)}: ${hit?.getAttribute('aria-label') ?? 'nothing'}`);
+        }
+      }
+      return bad;
+    });
+    expect(wrong).toEqual([]);
+  });
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -429,5 +465,14 @@ test.describe('on a phone', () => {
     await expect(keys).toHaveCSS('background-color', INK);
     for (const name of ['Done typing', 'Delete item']) expect(await contrast(keys.getByRole('button', { name })), name).toBeGreaterThanOrEqual(4.5);
     await clickEmpty(page);
+  });
+
+  test('the status bar runs on from the top bar, and follows when the phone is turned', async ({ page }) => {
+    await openBoard(page, { cards: {}, columns: {}, order: [] });
+    await expect.poll(() => frame(page)).toBe(await css(bar(page), 'background-color'));
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(() => frame(page)).toBe(await css(page.locator('body'), 'background-color'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => frame(page)).toBe(await css(bar(page), 'background-color'));
   });
 });

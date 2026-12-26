@@ -125,8 +125,8 @@
   :root { --toolbar-height: 64px; }
 }
 
-/* A phone has no window to drag: its status bar runs on from the top bar. */
-@media (max-width: 599px) {
+/* A phone has no window to drag: its status bar runs on from the top bar. (A narrow window on a computer still needs its strip.) */
+@media (max-width: 599px) and (pointer: coarse) {
   :root { --frame-bg: var(--toolbar-bg); }
 }
 

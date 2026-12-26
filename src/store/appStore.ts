@@ -47,6 +47,7 @@ if (typeof document !== 'undefined') {
   showTheme();
   appStore.subscribe(showTheme);
   window.addEventListener('load', tintFrame); // the stylesheet may come in after this code
+  window.matchMedia('(max-width: 599px)').addEventListener('change', tintFrame); // a phone turned on its side (tokens.css: --frame-bg)
 }
 
 /**

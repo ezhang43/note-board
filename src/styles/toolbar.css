@@ -334,7 +334,7 @@
 /* Rarely used buttons (Auto-colour, Collapse all, Import, Clean up): no border until hovered. */
 .tb-button.quiet { border-color: transparent; background: transparent; }
 @media (hover: hover) {
-  .tb-button.quiet:hover:not([aria-disabled='true']) { border-color: var(--control-edge); background: var(--surface); filter: none; }
+  .tb-button.quiet:hover:not([aria-disabled='true'], .toolbar > *, .toolbar > * > *) { border-color: var(--control-edge); background: var(--surface); filter: none; }
 }
 
 .tb-button.add-column { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -345,7 +345,7 @@
  * white one. Child selectors, so the buttons inside the menus that open from here keep their own look.
  */
 .toolbar:not(.phone) > .tb-button,
-.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button {
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control, .public-toolbar-right) > .tb-button {
   height: 36px;
   border-color: transparent;
   border-radius: var(--radius-control);
@@ -355,7 +355,8 @@
 }
 .toolbar:not(.phone) > .tb-button.icon-only,
 .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap) > .tb-button.icon-only { width: 36px; height: 36px; }
-.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button[aria-expanded='true'] { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); }
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button[aria-expanded='true'],
+.toolbar .public-toolbar-right > .tb-button[aria-pressed='true'] { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); }
 .add-group {
   display: flex;
   align-items: center;
@@ -384,7 +385,8 @@
 }
 @media (hover: hover) {
   .toolbar:not(.phone) > .tb-button:hover:not([aria-disabled='true']),
-  .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true']) { background: color-mix(in srgb, var(--bar-ink) 10%, transparent); filter: none; }
+  .toolbar > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control, .public-toolbar-right) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true'], [aria-pressed='true']),
+  .toolbar.phone > .tb-button:hover:not([aria-pressed='true']) { border-color: transparent; background: color-mix(in srgb, var(--bar-ink) 10%, transparent); filter: none; }
   .toolbar .add-group > .tb-button:hover { background: rgb(255 255 255 / 0.16); filter: none; }
   /* The board's name can be typed over: it says so when pointed at. */
   .board-name > input:hover:not(:focus, :read-only) { background: color-mix(in srgb, var(--bar-ink) 8%, transparent); }

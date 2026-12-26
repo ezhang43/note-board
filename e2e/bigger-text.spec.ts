@@ -133,6 +133,6 @@ test("the gap from a tick box to its text grows with A+ (6px times the item butt
   expect(big.fs).toBe(2);
   expect(big.gap).toBeCloseTo(6 * 1.9, 0);
   expect(big.gap).toBeGreaterThan(normal.gap + 4);
-  expect(big.border).toBeCloseTo(3, 1); // 1.5px at Normal (drawn as 1px on a 1x screen), twice that at 200%
+  expect(big.border).toBeCloseTo(4, 1); // 2px at Normal, twice that at 200%
   expect(big.radius).toBeCloseTo(12, 1);
 });

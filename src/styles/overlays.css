@@ -146,6 +146,7 @@
 .empty-start .tpl-grid { width: 100%; margin-top: 18px; }
 .empty-start .tpl-example { margin-top: 12px; }
 .empty-start .tpl-hint { max-width: 440px; margin-top: 16px; }
+.templates-panel .tpl-tile { background: var(--canvas); } /* the dialog is as white as a card: its tiles are the board's color */
 .tpl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: left; }
 .tpl-tile {
   display: flex;

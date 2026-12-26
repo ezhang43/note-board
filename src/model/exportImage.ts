@@ -16,7 +16,8 @@ export function exportArea(blocks: Rect[], margin = EXPORT_MARGIN): Rect | null 
   if (!blocks.length) return null;
   const x = Math.min(...blocks.map((b) => b.x)) - margin;
   const y = Math.min(...blocks.map((b) => b.y)) - margin;
-  return { x, y, w: Math.max(...blocks.map((b) => b.x + b.w)) + margin - x, h: Math.max(...blocks.map((b) => b.y + b.h)) + margin - y };
+  // Whole pixels: sizes measured on a zoomed board come back as 373.99998, which would cut a pixel off the picture.
+  return { x, y, w: Math.round(Math.max(...blocks.map((b) => b.x + b.w)) + margin - x), h: Math.round(Math.max(...blocks.map((b) => b.y + b.h)) + margin - y) };
 }
 
 /** 2x (sharp on a high-resolution screen), less for a board too big to draw at that size. */

@@ -322,6 +322,28 @@ test('a time estimate is a black tag with honey words (honey with black words in
   await expect(tag).toHaveCSS('color', INK);
 });
 
+test('pointing at a tool on the bar only darkens it: no box, and its picture stays black, in dark mode and a narrow window too', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('note-board:theme', 'dark'));
+  for (const width of [1440, 560]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    await fontsLoaded(page);
+    const boards = bar(page).locator('.boards-menu-wrap > .tb-button');
+    await boards.hover();
+    await expect(boards).toHaveCSS('color', INK);
+    await expect(boards).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    expect(await boards.evaluate((el) => getComputedStyle(el).backgroundColor), `${width}px`).toContain('/ 0.1');
+  }
+});
+
+test('the template tiles stand out from their dialog', async ({ page }) => {
+  await page.getByRole('button', { name: 'Boards', exact: true }).click();
+  await page.getByRole('menuitem', { name: /template/ }).click();
+  const tile = page.locator('.templates-panel .tpl-tile').first();
+  await expect(tile).toBeVisible();
+  expect(await css(tile, 'background-color')).not.toBe(await css(page.locator('.templates-panel'), 'background-color'));
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 

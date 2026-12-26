@@ -50,10 +50,10 @@ test('picking Ocean tints the board and changes the accent, but cards stay white
   await expect(themes(page).getByRole('button', { name: 'Ocean' })).toHaveAttribute('aria-pressed', 'true');
   await expect(themes(page).getByRole('button', { name: 'Honey' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 246, 249)');
-  // The toolbar takes the theme's own color (it was honey), and the window's bar with it.
+  // The toolbar takes the theme's own color (it was honey), and the window's bar the board's.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#62b6e8');
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#62B6E8$/i);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#F1F6F9$/i);
 });
 
 test('every theme has its own tint, in light and in dark', async ({ page }) => {
@@ -107,10 +107,10 @@ test('Dark mode still works from the menu, and a theme has its own dark version;
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
-  // Back to Honey: dark mode's own dark board, under the same honey toolbar.
+  // Back to Honey: dark mode's own dark board, under its deep toolbar.
   await (await appearance(page)).getByRole('button', { name: 'Honey' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 13)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 207, 63)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(58, 52, 36)');
 });
 
 test('the menu opens fully on screen at 1280px and the toolbar still fits', async ({ page }) => {

@@ -35,9 +35,10 @@ test('the toggle switches the whole app to dark and back, and is remembered afte
   await isDark(page, true);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect.poll(async () => brightness(await bodyBg(page))).toBeLessThan(50);
-  // The toolbar keeps its honey (Honey Block, 2026-12-26).
+  // The toolbar goes dark too, a step above the board (owner request 2026-12-27).
   const toolbarBg = await page.locator('header.toolbar').evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(brightness(toolbarBg)).toBeGreaterThan(180);
+  expect(brightness(toolbarBg)).toBeLessThan(90);
+  expect(brightness(toolbarBg)).toBeGreaterThan(brightness(await bodyBg(page)));
 
   await page.reload();
   await isDark(page, true);

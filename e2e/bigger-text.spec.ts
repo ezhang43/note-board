@@ -43,7 +43,7 @@ test('A+ goes up to 400% and the Clean up button grows with it, like the other h
   test.slow();
   await seed(page);
   const card = page.locator('[data-card-id="t1"]');
-  const clean = card.locator('.card-header').getByRole('button', { name: 'Clean up' });
+  const clean = card.locator('.list-foot').getByRole('button', { name: 'Clean up' });
   const measure = async () => ({
     cleanFont: await px(clean, 'font-size'),
     cleanH: (await box(clean)).height,

@@ -58,12 +58,12 @@ test('a button in the Arrange menu lights up when pointed at', async ({ page }) 
   await expect.poll(() => collapseAll.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before);
 });
 
-test('a list shows Clean up in its title row only while something in it is ticked (job 200); there is no Uncheck all', async ({ page }) => {
+test('a list shows Clean up under its items only while something in it is ticked (job 200); there is no Uncheck all', async ({ page }) => {
   await clickEmpty(page);
   await add(page, 'Checklist');
   await page.keyboard.type('Pack');
   const list = page.locator('.card.selected');
-  const clean = list.locator('.card-header').getByRole('button', { name: 'Clean up' });
+  const clean = list.locator('.list-foot').getByRole('button', { name: 'Clean up' });
   await expect(clean).toHaveCount(0);
   await list.getByRole('checkbox').first().check();
   await expect(clean).toBeVisible();

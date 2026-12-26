@@ -55,6 +55,24 @@
   --fold-extra-gap: 5px;
   /* The smallest area a fold arrow can be pressed from on a computer (WCAG 2.5.8 target size; owner, 2026-11-21: "hard to click precisely"). */
   --fold-hit: 24px;
+  /*
+   * Corners and depth (owner request 2026-12-26: "it feels a bit clunky and cheap"): one scale each, used everywhere.
+   * What sits inside something takes the outer corner less the gap between them, so the curves run side by side.
+   */
+  --radius-control: 9px;
+  --radius-card: 12px;
+  --radius-pop: 14px;
+  --radius-container: 16px;
+  /* Shadows are warm (the ink of the board, not black) and come in two parts: a tight one where the thing touches the board and a soft one below it. */
+  --shadow-ink: 52 40 14;
+  --shadow-card: 0 1px 1px rgb(var(--shadow-ink) / 0.05), 0 3px 8px -3px rgb(var(--shadow-ink) / 0.12);
+  --shadow-container: 0 1px 2px rgb(var(--shadow-ink) / 0.05);
+  --shadow-control: 0 1px 2px rgb(var(--shadow-ink) / 0.07), 0 6px 14px -6px rgb(var(--shadow-ink) / 0.14);
+  --shadow-pop: 0 2px 6px -2px rgb(var(--shadow-ink) / 0.1), 0 16px 36px -10px rgb(var(--shadow-ink) / 0.24);
+  --shadow-modal: 0 4px 10px -4px rgb(var(--shadow-ink) / 0.12), 0 28px 64px -16px rgb(var(--shadow-ink) / 0.34);
+  --shadow-lift: 0 6px 12px -6px rgb(var(--shadow-ink) / 0.2), 0 24px 44px -14px rgb(var(--shadow-ink) / 0.36);
+  /* The toolbar's menus hang 6px under its bottom line, from any button in it: a button sits on the toolbar's middle line. */
+  --menu-top: calc(50% + var(--toolbar-height) / 2 + 6px);
   /* Layers, lowest first: a side panel, then the toolbar with its menus (File, Appearance, Boards, ⋯) and the Share panel, which open over it. */
   --z-side-panel: 5;
   --z-toolbar: 8;
@@ -123,6 +141,14 @@
   --hl-green: #1d7334;
   --hl-blue: #18589c;
   --hl-pink: #91205b;
+  /* On a dark board a shadow has to be black and deeper to show; cards and controls also catch a hairline of light on their top edge. */
+  --shadow-ink: 0 0 0;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 4px 10px -4px rgb(var(--shadow-ink) / 0.5);
+  --shadow-container: 0 1px 2px rgb(var(--shadow-ink) / 0.35);
+  --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 8px 16px -8px rgb(var(--shadow-ink) / 0.55);
+  --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 6px -2px rgb(var(--shadow-ink) / 0.5), 0 18px 40px -10px rgb(var(--shadow-ink) / 0.7);
+  --shadow-modal: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 10px -4px rgb(var(--shadow-ink) / 0.5), 0 32px 70px -16px rgb(var(--shadow-ink) / 0.8);
+  --shadow-lift: 0 6px 12px -6px rgb(var(--shadow-ink) / 0.6), 0 26px 48px -14px rgb(var(--shadow-ink) / 0.85);
 }
 
 /*

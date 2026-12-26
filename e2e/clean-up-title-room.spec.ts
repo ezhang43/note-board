@@ -4,9 +4,8 @@ import { FONT_KEY, type FontSize } from '../src/model/font';
 import { THEME_KEY } from '../src/model/theme';
 
 // A list's Clean up button never squeezes its title (owner request, 2026-10-24, job 208: "fix the squeezed list titles").
-// When the title, Clean up and the collapse arrow and trash can all fit on one line, they share it (Clean up left of the
-// arrow). When they don't, Clean up drops onto its own short line under the title, at the right, and the title keeps the
-// width it has without Clean up; the arrow and trash can stay on the title line.
+// It sits on a line of its own under the last item (owner request, 2026-12-26), so the title row is the same with and
+// without it, at every width and text size, and ticking an item never pushes the items down.
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -14,11 +13,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** One list with the given title and width; its first item is ticked (so Clean up shows) or not. */
-async function seed(page: Page, o: { w: number; title: string; ticked: boolean; collapsed?: boolean; size?: FontSize; theme?: 'light' | 'dark' }) {
+async function seed(page: Page, o: { w: number; title: string; ticked: boolean; collapsed?: boolean; size?: FontSize; theme?: 'light' | 'dark'; fold?: boolean; inColumn?: boolean }) {
   await page.evaluate(
     ({ o, fk, tk }) => {
-      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
-      const board = { name: 'T', snap: true, cards: { t1: { id: 't1', kind: 'todo', color: null, collapsed: o.collapsed ?? false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items } }, columns: {}, order: ['t1'] };
+      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: o.fold ? [{ id: 'i3', text: 'Wool', done: false, children: [] }] : [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
+      const board = { name: 'T', snap: true, cards: { t1: { id: 't1', kind: 'todo', color: null, collapsed: o.collapsed ?? false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items } }, columns: o.inColumn ? { c1: { id: 'c1', title: 'Trip', x: 100, y: 100, w: o.w, h: null, color: null, collapsed: false, cardIds: ['t1'] } } : {}, order: [o.inColumn ? 'c1' : 't1'] };
       localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
       localStorage.setItem(fk, o.size ?? 'normal');
       localStorage.setItem(tk, o.theme ?? 'light');
@@ -30,7 +29,7 @@ async function seed(page: Page, o: { w: number; title: string; ticked: boolean; 
 }
 
 const card = (page: Page) => page.locator('[data-card-id="t1"]');
-const cleanUp = (page: Page) => card(page).locator('.card-header').getByRole('button', { name: 'Clean up', exact: true });
+const cleanUp = (page: Page) => card(page).locator('.list-foot').getByRole('button', { name: 'Clean up', exact: true });
 
 /** Where the title row's parts are, in screen pixels, and whether the title's text is cut off. */
 async function rects(page: Page) {
@@ -46,6 +45,7 @@ async function rects(page: Page) {
       clean: r(c.querySelector('.list-clean-up')),
       collapse: r(c.querySelector('button[aria-label="Collapse card"]'))!,
       trash: r(c.querySelector('button[aria-label^="Delete card"]'))!,
+      last: r([...c.querySelectorAll('[data-item-id]')].at(-1)!)!,
       card: r(c)!,
     };
   });
@@ -57,24 +57,23 @@ test('a 240px list titled "Packing list" shows the whole title, and Clean up is 
   await expect(cleanUp(page)).toBeVisible();
   const r = await rects(page);
   expect(r.titleCut, 'the title text is cut off').toBe(false);
-  // Clean up has its own line under the title, at the right; the arrow and trash can stay on the title's line.
-  expect(r.clean!.top).toBeGreaterThanOrEqual(r.title.bottom - 1);
+  // Clean up has its own line under the last item; the arrow and trash can stay on the title's line.
+  expect(r.clean!.top).toBeGreaterThanOrEqual(r.last.bottom - 1);
   expect(Math.abs(midY(r.collapse) - midY(r.title))).toBeLessThan(6);
   expect(Math.abs(midY(r.trash) - midY(r.title))).toBeLessThan(6);
   expect(r.clean!.right).toBeLessThanOrEqual(r.card.right);
-  expect(r.clean!.right).toBeGreaterThan(r.card.left + r.card.width / 2);
+  expect(r.clean!.bottom).toBeLessThanOrEqual(r.card.bottom);
   await cleanUp(page).click();
   await expect(cleanUp(page)).toHaveCount(0);
   await expect(card(page).getByLabel('Item text')).toHaveCount(1);
 });
 
-test('a wide list keeps Clean up on the title line, between the title and the collapse arrow', async ({ page }) => {
+test('a wide list has Clean up in the same place, under the last item', async ({ page }) => {
   await seed(page, { w: 420, title: 'Packing list', ticked: true });
   const r = await rects(page);
   expect(r.titleCut).toBe(false);
-  for (const part of [r.clean!, r.collapse, r.trash]) expect(Math.abs(midY(part) - midY(r.title))).toBeLessThan(6);
-  expect(r.clean!.left).toBeGreaterThanOrEqual(r.title.right - 1);
-  expect(r.clean!.right).toBeLessThanOrEqual(r.collapse.left + 0.5);
+  for (const part of [r.collapse, r.trash]) expect(Math.abs(midY(part) - midY(r.title))).toBeLessThan(6);
+  expect(r.clean!.top).toBeGreaterThanOrEqual(r.last.bottom - 1);
   expect(r.collapse.right).toBeLessThanOrEqual(r.trash.left + 0.5);
 });
 
@@ -107,6 +106,20 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+test('Clean up stays inside a 200px list, or a list in a 240px container, at every big text size, with and without a fold arrow', async ({ page }) => {
+  const over: string[] = [];
+  for (const size of ['huge', 'largest', 'enormous', 'giant', 'maximum', 'ultimate'] as const) {
+    for (const [fold, inColumn] of [[false, false], [true, false], [false, true], [true, true]]) {
+      await seed(page, { w: inColumn ? 240 : 200, title: 'Trip', ticked: true, size, fold, inColumn });
+      await expect(cleanUp(page)).toBeVisible();
+      const r = await rects(page);
+      const past = ((r.clean!.right - r.card.right) / r.card.width) * (inColumn ? 214 : 200); // in the card's own pixels
+      if (past > 0) over.push(`${size}${fold ? ', fold arrow' : ''}${inColumn ? ', in a container' : ''}: ${past.toFixed(1)}px past the edge`);
+    }
+  }
+  expect(over).toEqual([]);
+});
+
 /** How far down the card a part's middle is, in the card's own pixels (the board may be zoomed differently). */
 const fromTop = (r: Awaited<ReturnType<typeof rects>>, part: 'collapse' | 'trash' | 'title', w: number) => (((r[part].top + r[part].height / 2) - r.card.top) / r.card.width) * w;
 
@@ -119,7 +132,7 @@ test('ticking an item does not move the collapse arrow or trash can, and nothing
     expect(Math.abs(fromTop(withIt, 'collapse', w) - fromTop(without, 'collapse', w)), `${w}px: the arrow jumped`).toBeLessThan(1.5);
     expect(Math.abs(fromTop(withIt, 'trash', w) - fromTop(without, 'trash', w)), `${w}px: the trash can jumped`).toBeLessThan(1.5);
     expect(Math.abs(fromTop(withIt, 'title', w) - fromTop(without, 'title', w)), `${w}px: the title jumped`).toBeLessThan(1.5);
-    // Right at Clean up's edges, a press lands on Clean up (the arrow and comment chip beside it don't reach over it).
+    // Right at Clean up's edges, a press lands on Clean up (no resize grip or row reaches over it).
     const c = withIt.clean!;
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [c.right - 1, midY(c)]);
     expect(hit, `${w}px: a press at Clean up's right edge`).toBe('Clean up');

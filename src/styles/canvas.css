@@ -33,7 +33,7 @@
   padding: 8px 14px;
   background: var(--surface);
   border: 1px solid var(--danger);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   color: var(--danger);
   font-size: 14px;
 }
@@ -69,11 +69,14 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  box-shadow: var(--shadow-control);
 }
 @media (hover: hover) {
   .help-button:hover { color: var(--ink); }
 }
+
+/* ? and the coffee cup match the pills beside them: the same height and corners. */
+.corner-controls > .help-button { width: 40px; height: 40px; border-radius: var(--radius-card); box-shadow: var(--shadow-control); }
 
 /* Search, Completed, History, Timer and Calendar: labelled, in one pill. */
 .dock-tools {
@@ -83,8 +86,8 @@
   padding: 3px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-control);
 }
 .corner-controls .dock-tools .help-button.dock-tool {
   width: auto;
@@ -92,7 +95,7 @@
   gap: 6px;
   padding: 0 10px;
   border-color: transparent;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-card) - 4px); /* the pill's corner less its 3px padding and 1px border */
   box-shadow: none;
   font-size: 13px;
   font-weight: 500;
@@ -120,8 +123,8 @@
   padding: 3px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-control);
 }
 
 .zoom-control button {
@@ -130,7 +133,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-card) - 4px);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -150,7 +153,7 @@
 
 .colour-menu {
   position: absolute;
-  top: 48px;
+  top: var(--menu-top);
   left: 0;
   z-index: 3;
   display: grid;
@@ -159,8 +162,8 @@
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
 }
 
 .swatch {
@@ -178,7 +181,7 @@
   grid-column: 1 / -1;
   height: 28px;
   border: 1px solid var(--control-edge);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   font-size: 13px;
   cursor: pointer;

@@ -33,7 +33,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -514,7 +514,7 @@ export function AppearanceMenu({ labelled = false }: { labelled?: boolean }) {
 }
 
 /** Clean up: moves every ticked item into the Completed panel. Faded when nothing is ticked. */
-export function CleanUpButton({ labelled = false }: { labelled?: boolean }) {
+export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
@@ -524,7 +524,7 @@ export function CleanUpButton({ labelled = false }: { labelled?: boolean }) {
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
     >
-      {labelled && <ArrangeIcon />}
+      <BroomIcon />
       Clean up
     </button>
   );
@@ -704,15 +704,14 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
             <RedoIcon />
           </button>
 
-          <div className="toolbar-divider" aria-hidden="true" />
-          <span className="toolbar-label">Add</span>
+          {/* What adds to the board, together in one raised group (owner request 2026-12-26). */}
+          <div className="add-group" role="group" aria-label="Add">
+            <AddCardButton kind="note" label="Note" />
+            <AddCardButton kind="todo" label="Checklist" />
+            <NewColumnButton />
+            {!folded && <BrainDumpButton />}
+          </div>
 
-          <AddCardButton kind="note" label="Note" />
-          <AddCardButton kind="todo" label="Checklist" />
-          <NewColumnButton />
-          {!folded && <BrainDumpButton />}
-
-          <div className="toolbar-divider" aria-hidden="true" />
           <ColourControl />
           {!folded && <TidyButton />}
         </>

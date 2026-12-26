@@ -171,8 +171,9 @@ for (const dark of [false, true]) {
     for (const [name, px, py] of [
       ['top edge', x, b.y + 2],
       ['bottom edge', x, b.y + b.height - 3],
-      ['top left corner', b.x + 4, b.y + 4],
-      ['bottom left corner', b.x + 4, b.y + b.height - 5],
+      // (5px in: with 12px corners, 4px in is still on the curve's edge.)
+      ['top left corner', b.x + 5, b.y + 5],
+      ['bottom left corner', b.x + 5, b.y + b.height - 6],
     ] as const) {
       expect(await pixel(page, px, py), name).toEqual(mid);
     }

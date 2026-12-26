@@ -215,8 +215,8 @@ test('4. a checklist tick box has a 44px wide tap area, and the Clean up button 
   // It stays in its place, ticked (job 200).
   await expect(page.locator('.todo-item input[type=checkbox]').nth(1)).toBeChecked();
   await expect(page.locator('.todo-item').nth(1)).toHaveClass(/done/);
-  // The Clean up button in the title row can be pressed from 44px each way.
-  const clean = page.locator('.card-header .list-clean-up');
+  // The Clean up button under the items can be pressed from 44px each way.
+  const clean = page.locator('.list-foot .list-clean-up');
   await expect(clean).toBeVisible();
   const c = await reach(clean);
   expect(c.w).toBeGreaterThanOrEqual(44);

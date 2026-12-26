@@ -209,6 +209,15 @@ export function CheckIcon() {
   );
 }
 
+/** Clean up, in the menus; a list's own Clean up draws the same broom in CSS (.ci-broom, cards.css). */
+export function BroomIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" {...common}>
+      <path d="M20.5 3.5l-7 7M10.6 8.4l5 5c-.6 3.6-2.6 6-6.1 7.1l-6-6c1.1-3.5 3.5-5.5 7.1-6.1zM8.2 19.2l2.1-3M4.8 15.8l3-2.1" />
+    </svg>
+  );
+}
+
 /** Completed panel: a ticked box. */
 export function CompletedIcon() {
   return (

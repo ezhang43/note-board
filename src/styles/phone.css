@@ -38,7 +38,7 @@
    */
   .canvas .card:not(.selected, :focus-within) > .card-header > .icon-button,
   .canvas .card:not(.selected, :focus-within) > .card-header > .estimate-chip.add,
-  .canvas .card:not(.selected, :focus-within) > .card-header > .title-cell > .list-clean-up,
+  .canvas .card:not(.selected, :focus-within) > .list-foot > .list-clean-up,
   .canvas .column:not(.selected) .column-header:not(:focus-within) .column-actions > .icon-button { visibility: hidden; }
 
   /* The welcome tour. */

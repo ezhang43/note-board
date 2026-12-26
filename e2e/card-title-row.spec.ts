@@ -118,7 +118,7 @@ test('a colored list is tinted across its title row, into the corners, and no fu
   const t = await box(card.getByLabel('List title'));
   expect(t.y).toBeGreaterThanOrEqual(h.y);
   expect(t.y + t.height).toBeLessThanOrEqual(h.y + h.height);
-  await expect(header).toHaveCSS('border-top-left-radius', '9px');
+  await expect(header).toHaveCSS('border-top-left-radius', '11px');
 });
 
 test('a note has no title, so it keeps its button row', async ({ page }) => {

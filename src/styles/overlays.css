@@ -12,7 +12,7 @@
   max-width: 400px;
   margin: auto;
   padding: 36px 32px 16px;
-  background: var(--toolbar-bg);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-card);
@@ -23,7 +23,7 @@
   text-align: center;
 }
 .sign-in-logo { margin-bottom: 4px; border-radius: 14px; }
-.sign-in-title { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.sign-in-title { margin: 0; font-family: var(--display); font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
 .sign-in-pitch { margin: 0 0 8px; max-width: 280px; font-size: 15px; line-height: 1.45; color: var(--ink-soft); }
 .sign-in-text { margin: 0; font-size: 14px; color: var(--ink-soft); }
 .sign-in-note { margin: 4px 0 0; max-width: 300px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
@@ -98,7 +98,7 @@
 .shortcuts-panel:focus { outline: none; }
 .shortcuts-header { display: flex; align-items: center; gap: 8px; }
 .shortcuts-hint { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
-.shortcuts-header h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 600; }
+.shortcuts-header h2 { flex: 1; margin: 0; font-size: 20px; }
 .shortcuts-group h3 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .shortcuts-group dl { margin: 0; }
 .shortcuts-site { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
@@ -141,7 +141,7 @@
   cursor: default;
 }
 .empty-start svg { width: 24px; height: 24px; color: var(--ink-soft); }
-.empty-start h2 { margin: 8px 0 2px; font-size: 17px; font-weight: 600; }
+.empty-start h2 { margin: 8px 0 2px; font-size: 20px; }
 .empty-start p { margin: 0; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
 .empty-start .tpl-grid { width: 100%; margin-top: 18px; }
 .empty-start .tpl-example { margin-top: 12px; }

@@ -182,7 +182,7 @@
 .confirm-send { border: none; background: var(--accent); color: var(--on-accent); }
 
 /* Web addresses in a note, as links under its text (owner request). */
-.note-links { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.note-links { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .note-link {
   display: flex;
   align-items: center;
@@ -249,19 +249,20 @@
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--ink-faint);
+  color: var(--bar-ink);
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.board-path-link:focus-visible { background: var(--hover); color: var(--ink); }
+.board-path-link:focus-visible { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); outline-color: var(--bar-ink); }
 @media (hover: hover) {
-  .board-path-link:hover { background: var(--hover); color: var(--ink); }
+  .board-path-link:hover { background: color-mix(in srgb, var(--bar-ink) 10%, transparent); }
 }
-.board-path-sep { color: var(--ink-faint); padding: 0 2px; }
+.board-path-sep { color: var(--bar-ink); padding: 0 2px; }
 /* A board card: its name is the title on the button row (.board-title); the count and Open board sit under it, in line with the title's text. */
 .board-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 4px; }
 .board-card-count { color: var(--ink-faint); font-size: calc(13px * var(--fs, 1)); }
@@ -289,7 +290,7 @@
 }
 .share-wrap.phone .share-panel { position: static; width: auto; box-shadow: none; margin-top: 6px; }
 .share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.share-head h2 { margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-head h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-panel h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .share-text { margin: 0; line-height: 1.45; color: var(--ink-soft); }
 .share-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
@@ -379,7 +380,7 @@
 .share-wrap.phone .role-button, .share-wrap.phone .role-option, .share-wrap.phone .share-link .tb-button { min-height: 44px; }
 .share-wrap.phone .share-link input { height: 44px; font-size: 16px; }
 .share-error { margin: 0; color: var(--danger); }
-/* Read-only boards (job 161): the badge beside the board's name, in the accent tint (follows every theme and dark mode). */
+/* Read-only boards (job 161): the badge beside the board's name, black on the toolbar's color. */
 .role-badge {
   display: inline-flex;
   align-items: center;
@@ -388,8 +389,8 @@
   height: 28px;
   padding: 0 11px 0 9px;
   border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--bar-ink);
+  color: #fff;
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -402,10 +403,10 @@
 .boards-menu .boards-trash { display: flex; align-items: center; gap: 8px; }
 .boards-trash-count { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 /* Public read-only page section in SharePanel & public page header (job 378). */
-.share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .public-toolbar { gap: 10px; }
 .public-toolbar-logo { flex-shrink: 0; border-radius: 6px; }
-.public-board-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-board-title { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--bar-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-.public-state-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--ink); }
+.public-state-title { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--ink); }
 .board-open { text-decoration: none; display: inline-flex; align-items: center; }

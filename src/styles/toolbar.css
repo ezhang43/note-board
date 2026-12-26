@@ -5,29 +5,30 @@
   z-index: var(--z-toolbar);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 16px;
+  gap: 4px;
+  padding: 0 22px;
   background: var(--toolbar-bg);
-  border-bottom: 1px solid var(--toolbar-edge);
   /* Never wider than the window: the board name and the path to it shrink instead. */
   min-width: 0;
 }
 /* The BusyAnts ant, as on the app icon. */
-.toolbar-logo { width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px; }
+.toolbar-logo { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; }
 /* The ant opens the website (job #53): a subtle hover like the toolbar buttons, and a keyboard focus ring (rule 6). */
-.toolbar-logo-link { display: flex; flex-shrink: 0; border-radius: 8px; }
+.toolbar-logo-link { display: flex; flex-shrink: 0; border-radius: 10px; }
 @media (hover: hover) {
   .toolbar-logo-link:hover { filter: brightness(0.96); }
 }
-.toolbar-logo-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toolbar-logo-link:focus-visible { outline: 2px solid var(--bar-ink); outline-offset: 2px; }
 
 .toolbar-spacer { flex-grow: 1; }
 
-/* Narrower windows: tighter still, so every button (Sign out too) fits. */
-@media (max-width: 1500px) {
+/* Narrower windows: tighter still, so every button (Sign out too) fits. Share keeps its picture only. */
+@media (max-width: 1400px) {
   .toolbar { gap: 3px; padding: 0 10px; }
+  .toolbar-logo { width: 34px; height: 34px; }
   /* (.toolbar raises it above the plain .tb-button rule further down; icon-only buttons stay square.) */
   .toolbar .tb-button:not(.icon-only) { padding: 0 6px; font-size: 13px; }
+  .toolbar .share-wrap .tb-label { display: none; }
   /* Room for Share beside Sign out (owner request: editing together). */
   .toolbar .toolbar-divider { margin: 0 1px; }
 }
@@ -91,7 +92,9 @@
 /* Checklist, Calendar and Journal at the right end (job 389): quiet icons like the Boards button, 44px to press.
    They never shrink; the board name and the path give way first (down to 320px wide). */
 .toolbar.phone .phone-top-button { width: 44px; height: 44px; }
-.toolbar.phone .phone-top-button.tb-button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.toolbar.phone .tb-button { border-color: transparent; background: transparent; color: var(--bar-ink); }
+.toolbar.phone .tb-button[aria-expanded='true'] { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); }
+.toolbar.phone .phone-top-button.tb-button[aria-pressed='true'] { background: var(--bar-ink); color: var(--honey); }
 .phone-bar-wrap { position: relative; z-index: 3; }
 .phone-bar {
   display: flex;
@@ -100,17 +103,18 @@
   height: 60px;
   padding: 0 8px env(safe-area-inset-bottom);
   box-sizing: content-box;
-  background: var(--toolbar-bg);
-  border-top: 1px solid var(--line);
+  background: var(--bar-ink);
 }
+/* In dark mode the bar along the bottom stands a step above the dark board. */
+:root[data-theme='dark'] :is(.phone-bar, .item-bar) { background: var(--pill); }
 .phone-bar > button {
   width: 52px;
   height: 48px;
   padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 14px;
   background: transparent;
-  color: var(--ink);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -118,10 +122,10 @@
 }
 .phone-bar > button[aria-disabled='true'] { opacity: 0.4; }
 /* Pressed: shows the moment a finger lands (the shrink is in the motion block at the end). */
-.phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true']) { background: var(--hover); }
-.phone-bar > button[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent-ink); }
-.phone-bar > .phone-add-button { background: var(--accent); color: var(--on-accent); }
-.phone-bar > .phone-add-button[aria-expanded='true'] { background: var(--accent-ink); color: var(--on-accent); }
+.phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true']) { background: rgb(255 255 255 / 0.14); }
+.phone-bar > button[aria-expanded='true'] { background: rgb(255 255 255 / 0.2); }
+.phone-bar > .phone-add-button { background: var(--honey); color: var(--honey-ink); }
+.phone-bar > .phone-add-button[aria-expanded='true'] { background: #fff; }
 .phone-sheet {
   position: absolute;
   left: 8px;
@@ -158,7 +162,7 @@
 .phone-more { gap: 10px; }
 .phone-label { margin: 0 0 6px 2px; font-size: 12px; font-weight: 600; color: var(--ink-faint); }
 .phone-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-.phone-more .zoom-control { border-radius: var(--radius-control); box-shadow: none; } /* flat, like the tiles and rows around it */
+.phone-more .zoom-control { border: 1px solid var(--control-edge); border-radius: var(--radius-control); background: transparent; } /* flat, like the tiles and rows around it */
 .phone-more .zoom-control button { min-width: 44px; height: 44px; font-size: 15px; }
 /* Text size is the only thing on its row: two even halves, like the row of three below. */
 .phone-row > .zoom-control, .phone-row > .zoom-control button { flex: 1; }
@@ -229,9 +233,7 @@
   display: flex;
   justify-content: space-around;
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-  background: var(--toolbar-bg);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -4px 12px rgb(var(--shadow-ink) / 0.06);
+  background: var(--bar-ink);
 }
 .item-bar > button {
   /* Eight buttons share the width, so they fit a 320px phone (about 39px each at the narrowest). */
@@ -243,21 +245,21 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--ink);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.item-bar > button:active { background: var(--hover); }
+.item-bar > button:active { background: rgb(255 255 255 / 0.14); }
 .item-bar > button[aria-disabled='true'] { opacity: 0.35; }
 /* Done is a word, not a picture: it puts the keyboard away. */
-.item-bar > button[aria-label='Done typing'] { font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-ink); }
-.item-bar > button[aria-label='Delete item'] { color: var(--danger); }
+.item-bar > button[aria-label='Done typing'] { font: inherit; font-size: 14px; font-weight: 600; color: var(--honey); }
+.item-bar > button[aria-label='Delete item'] { color: #ff8fa5; } /* the red that reads on black */
 .app.phone ~ .save-banner, .app.phone .save-banner { bottom: calc(76px + env(safe-area-inset-bottom)); }
 .app.phone .corner-controls { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
 
-.toolbar-divider { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.toolbar-divider { width: 1px; height: 24px; background: color-mix(in srgb, var(--bar-ink) 22%, transparent); margin: 0 4px; }
 
 /* Text box that is exactly as wide as its text: an invisible copy of the text sets the width. */
 .autosize {
@@ -279,18 +281,20 @@
   white-space: pre;
   overflow: hidden;
 }
-.autosize > input { background: transparent; border-radius: 6px; }
+.autosize > input { background: transparent; border-radius: 6px; letter-spacing: inherit; } /* (a text box doesn't take it by itself; the hidden copy does) */
 
 .board-name {
-  font-weight: 600;
-  font-size: 17px;
+  font-size: clamp(20px, 1.9vw, 27px);
+  color: var(--bar-ink);
   /* Shrinks before any button does (down to 140px), ending in … when the name doesn't fit. */
   min-width: 140px;
   max-width: 460px;
   flex-shrink: 1;
   overflow: hidden;
 }
-.board-name > input { text-overflow: ellipsis; }
+.board-name > input { text-overflow: ellipsis; caret-color: var(--bar-ink); }
+.board-name > input::placeholder { color: color-mix(in srgb, var(--bar-ink) 72%, transparent); }
+.board-name > input::selection { background: color-mix(in srgb, var(--bar-ink) 22%, transparent); }
 .toolbar > :not(.board-name):not(.board-path):not(.toolbar-spacer) { flex-shrink: 0; }
 
 
@@ -317,14 +321,15 @@
 .tb-button[aria-disabled='true'] { cursor: default; }
 .tb-button.faded-undo[aria-disabled='true'] { opacity: 0.4; }
 .tb-button.faded-colour[aria-disabled='true'] { opacity: 0.45; }
-/* Faded buttons are harder to see on the dark toolbar, so they fade a little less there. */
-:root[data-theme='dark'] .tb-button.faded-undo[aria-disabled='true'] { opacity: 0.5; }
+/* Faded buttons are harder to see on a dark menu, so they fade a little less there. */
 :root[data-theme='dark'] .tb-button.faded-colour[aria-disabled='true'] { opacity: 0.55; }
 
 /* On / off buttons (Snap to grid, Dark mode) look pressed while on. */
 .tb-button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 
 .colour-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--colour-dot); border: 1.5px solid var(--grid-dot); }
+.toolbar > .colour-control > .tb-button > .colour-dot { border-color: var(--bar-ink); }
+.toolbar:not(.phone) > * > .tb-button > svg { --ink-faint: var(--bar-ink); --ink-soft: var(--bar-ink); }
 
 /* Rarely used buttons (Auto-colour, Collapse all, Import, Clean up): no border until hovered. */
 .tb-button.quiet { border-color: transparent; background: transparent; }
@@ -335,9 +340,9 @@
 .tb-button.add-column { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /*
- * The computer toolbar (owner request 2026-12-26): no box round every button. Tools are plain, in the soft ink, and
- * take a tint when pointed at or open; what adds to the board sits together in one raised group, in full ink; Share is
- * the one filled button. Child selectors, so the buttons inside the menus that open from here keep their own look.
+ * The computer toolbar (owner request 2026-12-26; Honey Block the same day): no box round every button. Tools are plain, in
+ * the bar's ink, and darken when pointed at or open; what adds to the board sits together in one black pill; Share is a
+ * white one. Child selectors, so the buttons inside the menus that open from here keep their own look.
  */
 .toolbar:not(.phone) > .tb-button,
 .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button {
@@ -345,30 +350,42 @@
   border-color: transparent;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ink-soft);
+  color: var(--bar-ink);
+  font-weight: 600;
 }
 .toolbar:not(.phone) > .tb-button.icon-only,
-.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .share-wrap) > .tb-button.icon-only { width: 36px; height: 36px; }
-.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent-ink); }
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap) > .tb-button.icon-only { width: 36px; height: 36px; }
+.toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button[aria-expanded='true'] { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); }
 .add-group {
   display: flex;
   align-items: center;
-  gap: 1px;
-  height: 40px;
-  padding: 2px;
-  border: 1px solid var(--control-edge);
-  border-radius: calc(var(--radius-control) + 3px); /* the buttons' corner, plus the 2px gap and the 1px border */
-  background: var(--card-bg);
-  box-shadow: var(--shadow-control);
+  height: 48px;
+  margin: 0 8px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bar-ink);
 }
-.add-group > .tb-button { height: 34px; border-color: transparent; border-radius: var(--radius-control); background: transparent; color: var(--ink); }
-.add-group > .tb-button.icon-only { width: 34px; }
-.add-group > .tb-button svg { color: var(--accent); }
-.toolbar .share-wrap:not(.phone) > .tb-button { border-color: transparent; border-radius: var(--radius-control); background: var(--honey); color: var(--honey-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), var(--shadow-control); }
+.toolbar .add-group > .tb-button { height: 40px; border-color: transparent; border-radius: var(--radius-pill); background: transparent; color: #fff; font-weight: 600; }
+.toolbar .add-group > .tb-button:not(.icon-only) { padding: 0 15px; }
+.toolbar .add-group > .tb-button.icon-only { width: 46px; }
+.add-group > .tb-button svg { flex: none; color: var(--honey); }
+.toolbar .share-wrap:not(.phone) > .tb-button { height: 44px; margin: 0 6px; padding: 0 20px 0 16px; border-color: transparent; border-radius: var(--radius-pill); background: #fff; color: var(--bar-ink); font-weight: 600; }
+/* A lower bar, or a narrower one: smaller pills, with the same room round them. */
+@media (max-width: 1179px), (max-height: 760px) {
+  .add-group { height: 42px; padding: 3px; }
+  .toolbar .add-group > .tb-button { height: 36px; }
+  .toolbar .share-wrap:not(.phone) > .tb-button { height: 40px; }
+}
+@media (max-width: 1400px) {
+  .add-group { margin: 0 4px; }
+  .toolbar .add-group > .tb-button:not(.icon-only) { padding: 0 9px; }
+  .toolbar .add-group > .tb-button.icon-only { width: 38px; }
+  .toolbar .share-wrap:not(.phone) > .tb-button { width: 44px; margin: 0 2px; padding: 0; justify-content: center; }
+}
 @media (hover: hover) {
   .toolbar:not(.phone) > .tb-button:hover:not([aria-disabled='true']),
-  .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true']),
-  .add-group > .tb-button:hover { border-color: transparent; background: var(--hover); color: var(--ink); filter: none; }
+  .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true']) { background: color-mix(in srgb, var(--bar-ink) 10%, transparent); filter: none; }
+  .toolbar .add-group > .tb-button:hover { background: rgb(255 255 255 / 0.16); filter: none; }
   /* The board's name can be typed over: it says so when pointed at. */
-  .board-name > input:hover:not(:focus, :read-only) { background: var(--hover); }
+  .board-name > input:hover:not(:focus, :read-only) { background: color-mix(in srgb, var(--bar-ink) 8%, transparent); }
 }

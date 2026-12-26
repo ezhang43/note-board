@@ -2,12 +2,12 @@ import { boxProps } from './textBox';
 import { shownCardIds } from '../model/board';
 import { memo, useRef, type CSSProperties } from 'react';
 import { swatchFor } from '../model/theme';
-import { isBold } from '../model/palette';
 import { appStore, useAppState } from '../store/appStore';
 import { AutoSizeInput } from './AutoSizeInput';
 import { useTakeFocus } from './useTakeFocus';
 import { CardView } from './CardView';
 import { COLUMN_MIN_H } from '../model/constants';
+import { COLUMN_TITLE_PX } from '../model/textStyle';
 import { PlusIcon } from './icons';
 import { blockHoldPointerDown, blockPointerDown, useDragPosition } from './useBlockDrag';
 import { ResizeGrips } from './ResizeGrips';
@@ -82,7 +82,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
     sizeMatch && 'size-match',
     dropTarget && 'drop-target',
     col.collapsed && 'collapsed',
-    isBold(col.color) && 'bold',
+    col.color && 'colored',
     findTarget && 'find-target',
   ];
 
@@ -92,7 +92,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
       data-col-id={id}
       aria-label={col.title ? `Container: ${col.title}` : 'Untitled container'}
       className={classes.filter(Boolean).join(' ')}
-      style={{ left: resize?.liveX ?? pos.x, top: resize?.liveY ?? pos.y, width: w, minHeight: minH, '--col-n': w, '--bg': colors.bg, '--edge': colors.edge, '--col-text': colors.text } as CSSProperties}
+      style={{ left: resize?.liveX ?? pos.x, top: resize?.liveY ?? pos.y, width: w, minHeight: minH, '--col-n': w, '--bg': colors.bg, '--col-text': colors.text } as CSSProperties}
       onPointerDown={blockPointerDown('column', id)}
       onPointerDownCapture={blockHoldPointerDown('column', id)}
     >
@@ -105,7 +105,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
             ref={title}
             className="column-title"
             aria-label="Container title"
-            {...boxProps({ columnId: id }, col.style)}
+            {...boxProps({ columnId: id }, col.style, COLUMN_TITLE_PX)}
             find={`column:${id}`}
             placeholder="Container title"
             value={col.title}

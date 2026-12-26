@@ -134,11 +134,11 @@
 .card.append-target { outline: 2px dashed var(--accent); outline-offset: 2px; }
 
 .todo-item { position: relative; }
-.todo-item.picked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.todo-item.picked .item-text > textarea { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.todo-item.picked { background: var(--mark-soft); }
+.todo-item.picked .item-text > textarea { background: var(--mark); }
 /* A Word-style highlight of exact letters across items (owner request, 2026-11-01): only the letters, never the whole row. */
 .todo-item.picked.words, .todo-item.picked.words .item-text > textarea { background: transparent; }
-.word-mark { background: color-mix(in srgb, var(--accent) 26%, transparent); color: transparent; border-radius: 2px; }
+.word-mark { background: var(--mark); color: transparent; border-radius: 2px; }
 /* The marks, and the copy asked for a moment where the pointer is in the text (wordPoint.ts), are laid out like the search marks (.find-marks); the copy sits over the text box. */
 .item-text > .text-mirror { position: relative; z-index: 2147483647; pointer-events: auto; }
 .todo-item.mark-before { box-shadow: inset 0 2px 0 var(--accent); }

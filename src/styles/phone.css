@@ -9,10 +9,10 @@
    * allowed. A bigger text size (A+, or a format size) still makes them bigger; the smaller one stops at 16.
    */
   .note-text { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
-  .card-title { font-size: max(16px, calc(15px * var(--fs, 1) * var(--ts, 1))); }
+  .card-title { font-size: max(16px, calc(16px * var(--fs, 1) * var(--ts, 1))); }
   .todo-item { --line: max(22px, calc(20px * var(--fs, 1) * var(--ts, 1))); --tfs: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
   .item-text { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
-  .column-title { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
+  .column-title { font-size: max(16px, calc(20px * var(--fs, 1) * var(--ts, 1))); }
   .pomodoro-length input { font-size: 16px; }
   .jt-size-box { font-size: 16px; }
 

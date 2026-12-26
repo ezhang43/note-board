@@ -295,7 +295,7 @@ test.describe('on a phone-sized screen', () => {
     const bar = page.getByRole('toolbar', { name: 'Board actions' });
     await bar.getByRole('button', { name: 'Add', exact: true }).tap();
     await page.getByRole('menuitem', { name: 'Container' }).tap();
-    await page.mouse.click(200, 70);
+    await page.mouse.click(200, 600); // done typing: the empty board below it
     const col = page.locator('[data-col-id]').first();
     const left = () => col.evaluate((el) => (el as HTMLElement).style.left + ',' + (el as HTMLElement).style.top);
     const before = await left();
@@ -307,5 +307,11 @@ test.describe('on a phone-sized screen', () => {
     const grab2 = { x: b2.x + 12, y: b2.y + 26 };
     await holdAndDrag(page, grab2, { x: grab2.x, y: grab2.y + 150 });
     await expect.poll(left).not.toBe(before);
+    // ...and by holding its title.
+    const moved = await left();
+    const title = (await col.getByLabel('Container title').boundingBox())!;
+    const grab3 = { x: title.x + 20, y: title.y + title.height / 2 };
+    await holdAndDrag(page, grab3, { x: grab3.x, y: grab3.y - 100 });
+    await expect.poll(left).not.toBe(moved);
   });
 });

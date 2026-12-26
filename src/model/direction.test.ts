@@ -99,4 +99,13 @@ describe('nearest card in a direction: straight ahead first', () => {
     const card = { id: 'card', rect: { x: 597, y: 417, w: 246, h: 154 } };
     expect(nearestInDirection(beside, [title, card], 'left')).toBe('card');
   });
+
+  it('does not count a sliver of shared height as straight ahead, at any zoom', () => {
+    // A loose card snapped level with a container's first card: 2px of it lies beside the container's title row.
+    for (const z of [0.5, 1, 2.5]) {
+      const at = (x: number, y: number, w: number, h: number) => ({ x: x * z, y: y * z, w: w * z, h: h * z });
+      const others = [{ id: 'title row', rect: at(580, 376, 280, 42) }, { id: 'first card', rect: at(590, 418, 260, 154) }];
+      expect(nearestInDirection(at(940, 416, 240, 154), others, 'left')).toBe('first card');
+    }
+  });
 });

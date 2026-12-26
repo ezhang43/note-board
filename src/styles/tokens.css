@@ -2,17 +2,21 @@
   /* Normal Journal text, as a share of the Journal's 16px text box: 14px (owner request 2026-11-11). Keep in step with NORMAL_SIZE in src/model/richText.ts. */
   --journal-text: 0.875em;
   /*
-   * "Honey Block" (owner pick 2026-12-26): the website's look inside the app. A solid honey bar with black pills on it, in
-   * light and dark; flat, strong blocks of color with no outlines and no shadows; big titles in the website's title font.
+   * "Honey Block" (owner pick 2026-12-26): the website's look inside the app. A solid honey bar with black pills on it (in dark
+   * mode a deep bar with honey pills); flat, strong blocks of color with no outlines and no shadows; big titles in the website's title font.
    */
   --canvas: #faf3e1;
   --grid-dot: #e8dbb8;
   --grid-dot-faint: #f2e8cd;
-  /* The toolbar is the theme's own color, the same in light and dark; everything on it is in the bar's ink. */
+  /* The toolbar is the theme's own color, in dark mode a deep shade of it (owner 2026-12-27: bright was too much there); what stands on it is in the bar's ink. */
   --toolbar-bg: var(--honey);
   --bar-ink: #1c1b19;
-  /* On the bar's black pills and the phone's black bars: the words, and the red that reads there. (Also the white Share pill.) */
-  --on-bar-ink: #ffffff;
+  --share-bg: #ffffff;
+  /* The installed app's window frame and the browser's own bar: the board's color, so the window has a strip of its own to drag it by, apart from the toolbar (owner 2026-12-27). */
+  --frame-bg: var(--canvas);
+  /* The phone's black bars: the words, and the red that reads there. */
+  --phone-bar: #1c1b19;
+  --on-phone-bar: #ffffff;
   --bar-danger: #ff8fa5;
   --line: #ece3cc;
   --control-edge: #d8ccab;
@@ -36,7 +40,7 @@
   --on-accent: #ffcf3f;
   --drop-bg: #ffe9a6;
   --link-url-bg: rgb(28 27 25 / 0.07);
-  /* The black pills: Add on the toolbar (black in both modes, --bar-ink) and the tools at the bottom right (honey in dark mode). */
+  /* The black pills, honey in dark mode: Add on the toolbar and the tools at the bottom right. */
   --block: #1c1b19;
   --on-block: #ffffff;
   --block-icon: var(--honey);
@@ -121,6 +125,11 @@
   :root { --toolbar-height: 64px; }
 }
 
+/* A phone has no window to drag: its status bar runs on from the top bar. (A narrow window on a computer still needs its strip.) */
+@media (max-width: 599px) and (pointer: coarse) {
+  :root { --frame-bg: var(--toolbar-bg); }
+}
+
 /*
  * Dark mode (toolbar toggle; <html data-theme="dark">). Only the colours change: cards become dark
  * grey with light text, and columns use deep shades of their colours (set inline from the palette).
@@ -140,6 +149,10 @@
   --card-bg: #262216;
   --raised: #3a3424;
   --column-bg: #3a3424;
+  --toolbar-bg: var(--column-bg);
+  --bar-ink: var(--ink);
+  --share-bg: rgb(251 246 230 / 0.14);
+  --phone-bar: var(--pill);
   --accent: #ffcf3f;
   --accent-soft: #4d3d10;
   --accent-ink: #ffe28a;
@@ -176,7 +189,7 @@
 
 /*
  * Color themes (Appearance menu; <html data-color-theme>, job 112). Honey is the plain look above. Each
- * other theme changes only the toolbar's color (--honey, one for light and dark), the accent colors and the board's
+ * other theme changes only its bright color (--honey, one for light and dark: the toolbar, in dark mode the pills), the accent colors and the board's
  * tint (canvas, grid dots, containers without a color, panels and their lines); cards, text and tick boxes stay as they are. Every theme has a light and a dark
  * block, and the dark block sets the same variables (it is more specific, so it wins in dark mode). A unit test
  * checks that, and that text and buttons keep WCAG AA contrast (4.5:1).

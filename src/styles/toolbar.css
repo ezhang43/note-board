@@ -114,7 +114,7 @@
   border: none;
   border-radius: 14px;
   background: transparent;
-  color: #fff;
+  color: var(--on-bar-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -125,7 +125,7 @@
 .phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true']) { background: rgb(255 255 255 / 0.14); }
 .phone-bar > button[aria-expanded='true'] { background: rgb(255 255 255 / 0.2); }
 .phone-bar > .phone-add-button { background: var(--honey); color: var(--honey-ink); }
-.phone-bar > .phone-add-button[aria-expanded='true'] { background: #fff; }
+.phone-bar > .phone-add-button[aria-expanded='true'] { background: var(--on-bar-ink); }
 .phone-sheet {
   position: absolute;
   left: 8px;
@@ -245,7 +245,7 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: #fff;
+  color: var(--on-bar-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -255,7 +255,7 @@
 .item-bar > button[aria-disabled='true'] { opacity: 0.35; }
 /* Done is a word, not a picture: it puts the keyboard away. */
 .item-bar > button[aria-label='Done typing'] { font: inherit; font-size: 14px; font-weight: 600; color: var(--honey); }
-.item-bar > button[aria-label='Delete item'] { color: #ff8fa5; } /* the red that reads on black */
+.item-bar > button[aria-label='Delete item'] { color: var(--bar-danger); }
 .app.phone ~ .save-banner, .app.phone .save-banner { bottom: calc(76px + env(safe-area-inset-bottom)); }
 .app.phone .corner-controls { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; }
 
@@ -366,11 +366,11 @@
   border-radius: var(--radius-pill);
   background: var(--bar-ink);
 }
-.toolbar .add-group > .tb-button { height: 40px; border-color: transparent; border-radius: var(--radius-pill); background: transparent; color: #fff; font-weight: 600; }
+.toolbar .add-group > .tb-button { height: 40px; border-color: transparent; border-radius: var(--radius-pill); background: transparent; color: var(--on-bar-ink); font-weight: 600; }
 .toolbar .add-group > .tb-button:not(.icon-only) { padding: 0 15px; }
 .toolbar .add-group > .tb-button.icon-only { width: 46px; }
 .add-group > .tb-button svg { flex: none; color: var(--honey); }
-.toolbar .share-wrap:not(.phone) > .tb-button { height: 44px; margin: 0 6px; padding: 0 20px 0 16px; border-color: transparent; border-radius: var(--radius-pill); background: #fff; color: var(--bar-ink); font-weight: 600; }
+.toolbar .share-wrap:not(.phone) > .tb-button { height: 44px; margin: 0 6px; padding: 0 20px 0 16px; border-color: transparent; border-radius: var(--radius-pill); background: var(--on-bar-ink); color: var(--bar-ink); font-weight: 600; }
 /* A lower bar, or a narrower one: smaller pills, with the same room round them. */
 @media (max-width: 1179px), (max-height: 760px) {
   .add-group { height: 42px; padding: 3px; }

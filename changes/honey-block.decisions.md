@@ -17,5 +17,6 @@ The owner asked for "bolder redesign options", was shown three (A Honey Block, B
 - Every colored container and colored card header uses its color's own text color for small words and icons, not only the bold ones: the soft grays are too faint on the stronger pastels.
 - The container's title has the whole row until the container is pointed at; its three buttons then show over the end of the title. Selected, or while typing, the title keeps clear of them.
 - Share shows its word from 1401px wide; below that only its picture, so every button still fits a 1280px window.
-- Sizes a person saved on a title (the old Small and Large) stay shares of the usual size, so they grow with it.
+- The old Small and Large on a title stay shares of the usual size, so they grow with it. A size saved as a number stays exactly that many px: a container title set to 16 or 18 before now is a little smaller than an untouched one (20). Saved boards are not rewritten for a look; picking 20 in the size box makes it usual again.
 - Habits keeps its green, and the Visualizer keeps its own look.
+- A downloaded picture is measured in whole pixels, so its size is the same at every zoom (one row of pixels could be cut off before).

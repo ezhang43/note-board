@@ -390,7 +390,7 @@
   padding: 0 11px 0 9px;
   border-radius: 14px;
   background: var(--bar-ink);
-  color: #fff;
+  color: var(--on-bar-ink);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;

@@ -11,6 +11,9 @@
   /* The toolbar is the theme's own color, the same in light and dark; everything on it is in the bar's ink. */
   --toolbar-bg: var(--honey);
   --bar-ink: #1c1b19;
+  /* On the bar's black pills and the phone's black bars: the words, and the red that reads there. (Also the white Share pill.) */
+  --on-bar-ink: #ffffff;
+  --bar-danger: #ff8fa5;
   --line: #ece3cc;
   --control-edge: #d8ccab;
   --ink: #1c1b19;

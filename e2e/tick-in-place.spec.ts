@@ -7,8 +7,12 @@ import { freshBoardEachTest, toggleCompleted } from './helpers';
 
 freshBoardEachTest();
 
+type Item = [text: string, ticked: boolean, subItems?: Item[]];
+let n = 0;
+const make = ([text, done, subItems = []]: Item): object => ({ id: `i${n++}`, text, done, children: subItems.map(make) });
+
 /** One list with these items (true = ticked), saved the way an older version saved it. */
-async function seed(page: Page, items: [string, boolean][], completedOpen = true) {
+async function seed(page: Page, items: Item[], completedOpen = true) {
   await page.evaluate(
     ({ items, completedOpen }) => {
       const board = {
@@ -17,7 +21,7 @@ async function seed(page: Page, items: [string, boolean][], completedOpen = true
         cards: {
           t1: {
             id: 't1', kind: 'todo', color: null, collapsed: false, h: null, x: 100, y: 100, w: 260, title: 'Groceries', completedOpen,
-            items: items.map(([text, done], i) => ({ id: `i${i}`, text, done, children: [] })),
+            items,
           },
         },
         columns: {},
@@ -25,7 +29,7 @@ async function seed(page: Page, items: [string, boolean][], completedOpen = true
       };
       localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
     },
-    { items, completedOpen },
+    { items: items.map(make), completedOpen },
   );
   await page.reload();
 }
@@ -70,6 +74,24 @@ test('a list shows Clean up only while something is ticked; it sends the ticked 
   await page.keyboard.press('Control+z');
   expect(await texts(page)).toEqual(['Milk', 'Bread', 'Eggs']);
   await expect(row(page, 'Bread').getByLabel('Done')).toBeChecked();
+});
+
+// Owner request (2026-12-26): "if there is a single child checklist item that isn't complete, and everything else in there is, clean up shouldn't get rid of it".
+test('Clean up keeps the one sub-item that is not ticked, under its parent; they go once it is ticked too', async ({ page }) => {
+  await seed(page, [['Milk', true], ['Trip', false, [['Pack', true], ['Book hotel', false], ['Buy tickets', true]]]]);
+  const tick = (text: string) => row(page, text).getByRole('checkbox');
+  await tick('Trip').click(); // its own box: its sub-items keep theirs as they are
+  await expect(tick('Book hotel')).not.toBeChecked();
+  await cleanUp(page).click();
+  expect(await texts(page)).toEqual(['Trip', 'Book hotel']);
+  await expect(tick('Trip')).toBeChecked();
+  await expect(tick('Book hotel')).not.toBeChecked();
+  await expect(cleanUp(page)).toHaveCount(0); // nothing left for it to move
+  await tick('Book hotel').click();
+  await cleanUp(page).click();
+  expect(await texts(page)).toEqual(['']);
+  await toggleCompleted(page);
+  await expect(page.getByRole('complementary', { name: 'Completed' }).locator('.completed-text')).toHaveText(['Milk', 'Pack', 'Buy tickets', 'Trip', 'Book hotel']);
 });
 
 test('a board saved with a closed Completed section still loads, its ticked items shown in place', async ({ page }) => {

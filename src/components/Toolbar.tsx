@@ -513,14 +513,14 @@ export function AppearanceMenu({ labelled = false }: { labelled?: boolean }) {
   );
 }
 
-/** Clean up: moves every ticked item into the Completed panel. Faded when nothing is ticked. */
+/** Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. */
 export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
       type="button"
       className="tb-button faded-colour quiet"
-      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'Nothing is ticked yet'}
+      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'No finished items to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
     >

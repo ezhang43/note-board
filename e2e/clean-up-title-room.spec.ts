@@ -13,11 +13,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** One list with the given title and width; its first item is ticked (so Clean up shows) or not. */
-async function seed(page: Page, o: { w: number; title: string; ticked: boolean; collapsed?: boolean; size?: FontSize; theme?: 'light' | 'dark' }) {
+async function seed(page: Page, o: { w: number; title: string; ticked: boolean; collapsed?: boolean; size?: FontSize; theme?: 'light' | 'dark'; fold?: boolean; inColumn?: boolean }) {
   await page.evaluate(
     ({ o, fk, tk }) => {
-      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
-      const board = { name: 'T', snap: true, cards: { t1: { id: 't1', kind: 'todo', color: null, collapsed: o.collapsed ?? false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items } }, columns: {}, order: ['t1'] };
+      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: o.fold ? [{ id: 'i3', text: 'Wool', done: false, children: [] }] : [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
+      const board = { name: 'T', snap: true, cards: { t1: { id: 't1', kind: 'todo', color: null, collapsed: o.collapsed ?? false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items } }, columns: o.inColumn ? { c1: { id: 'c1', title: 'Trip', x: 100, y: 100, w: o.w, h: null, color: null, collapsed: false, cardIds: ['t1'] } } : {}, order: [o.inColumn ? 'c1' : 't1'] };
       localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
       localStorage.setItem(fk, o.size ?? 'normal');
       localStorage.setItem(tk, o.theme ?? 'light');
@@ -105,6 +105,20 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+test('Clean up stays inside a 200px list, or a list in a 240px container, at every big text size, with and without a fold arrow', async ({ page }) => {
+  const over: string[] = [];
+  for (const size of ['huge', 'largest', 'enormous', 'giant', 'maximum', 'ultimate'] as const) {
+    for (const [fold, inColumn] of [[false, false], [true, false], [false, true], [true, true]]) {
+      await seed(page, { w: inColumn ? 240 : 200, title: 'Trip', ticked: true, size, fold, inColumn });
+      await expect(cleanUp(page)).toBeVisible();
+      const r = await rects(page);
+      const past = ((r.clean!.right - r.card.right) / r.card.width) * (inColumn ? 214 : 200); // in the card's own pixels
+      if (past > 0) over.push(`${size}${fold ? ', fold arrow' : ''}${inColumn ? ', in a container' : ''}: ${past.toFixed(1)}px past the edge`);
+    }
+  }
+  expect(over).toEqual([]);
+});
 
 /** How far down the card a part's middle is, in the card's own pixels (the board may be zoomed differently). */
 const fromTop = (r: Awaited<ReturnType<typeof rects>>, part: 'collapse' | 'trash' | 'title', w: number) => (((r[part].top + r[part].height / 2) - r.card.top) / r.card.width) * w;

@@ -245,6 +245,8 @@
   font-size: calc(13px * var(--hb));
 }
 .list-foot > .list-clean-up::after { order: -1; width: calc(16px * var(--hb)); height: calc(16px * var(--hb)); margin: 0 calc(2px * var(--hb)); }
+/* ...and stops growing at 175% while it has its icon, or at 200% it would run out of a 200px card. */
+.canvas:not([data-big-text]) .todo-body:has(> .todo-items.has-fold) + .list-foot { --hb: min(var(--bs), 1.75); }
 /* From 225% up the icon would leave a 200px card no room for the words. */
 .canvas[data-big-text] .list-foot > .list-clean-up::after { display: none; }
 .list-clean-up {
@@ -270,7 +272,8 @@
  * with the title, not with the whole cell).
  */
 .card-header > .title-cell { order: -1; flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
-.title-cell > .card-title { align-self: center; }
+/* Above the collapse arrow's touch press area, which reaches 10px to its left: the title's last letters keep their taps. */
+.title-cell > .card-title { align-self: center; position: relative; z-index: 1; }
 /*
  * A list's "3/5" count (owner request 2026-11-03) sits right after the title in the title cell. The title keeps its whole width (job 208): when
  * title and count don't fit side by side, the count drops to the line under it. Quiet gray; the calm tick green once everything

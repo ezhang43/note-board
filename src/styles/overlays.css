@@ -302,8 +302,10 @@
   .card > .card-header > .estimate-chip { margin-right: 10px; }
   /* A comment chip before them keeps its own press area (job 161, PR 4). */
   .comment-slot + .icon-button::before { left: -4px; }
-  /* Clean up (job 200), under the last item: its press area reaches down, over the card's padding and past its edge, more than up, so the last row keeps its taps. */
-  .list-foot > .list-clean-up::before { content: ''; position: absolute; top: -4px; bottom: -16px; left: -10px; right: -2px; }
+  /* The Checklist panel's Clean up, in its title row. */
+  .list-clean-up::before { content: ''; position: absolute; top: -12px; bottom: -2px; left: -10px; right: -2px; }
+  /* A list's Clean up (job 200), under the last item: its press area reaches down, over the card's padding and past its edge, more than up, so the last row keeps its taps. */
+  .list-foot > .list-clean-up::before { top: -4px; bottom: -16px; left: -10px; right: -2px; }
   .comment-chip::before { content: ''; position: absolute; top: -10px; bottom: -4px; left: -8px; right: -4px; }
   .canvas .card:not(.selected, :focus-within) .comment-chip.add { visibility: hidden; }
   .card-header > .block-trash::before { left: 0; right: -16px; }

@@ -130,6 +130,26 @@ test('a dragged card lifts off the board: a deeper shadow than at rest', async (
   await page.mouse.up();
 });
 
+test('a whole list dropped on another list’s Clean up line joins that list', async ({ page }) => {
+  await page.evaluate(() => {
+    const list = (id: string, x: number, text: string, done: boolean) => ({ id, kind: 'todo', color: null, collapsed: false, h: null, x, y: 100, w: 240, title: id, completedOpen: true, items: [{ id: `${id}-i`, text, done, children: [] }] });
+    const board = { name: 'T', snap: true, cards: { a: list('a', 100, 'milk', true), b: list('b', 500, 'eggs', false) }, columns: {}, order: ['a', 'b'] };
+    localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
+  });
+  await page.reload();
+  await fontsLoaded(page);
+  const a = page.locator('[data-card-id="a"]');
+  const from = await box(page.locator('[data-card-id="b"]'));
+  const line = await box(a.getByRole('button', { name: 'Clean up', exact: true }));
+  await page.mouse.move(from.x + from.width / 2, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2, { steps: 10 });
+  await expect(a).toHaveClass(/append-target/);
+  await page.mouse.up();
+  await expect(page.locator('[data-card-id="b"]')).toHaveCount(0);
+  await expect(a.locator('[data-item-id]')).toHaveCount(2);
+});
+
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
   test('the resize mark always shows: there is no pointing at it first', async ({ page }) => {

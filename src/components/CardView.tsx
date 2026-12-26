@@ -192,7 +192,7 @@ const CardBody = memo(function CardBody({ card }: { card: Card }) {
           <TodoBody card={card} />
           {/* While something in the list is ticked (job 200): moves the ticked items into the Completed panel. Under the items, so ticking one never moves them (owner request 2026-12-26). */}
           {hasTicked(card.items) && (
-            <div className="list-foot">
+            <div className="list-foot" data-todo-of={card.id}>
               <button type="button" className="list-clean-up ci ci-broom" title="Move this list's ticked items into the Completed panel, under today's date" onClick={() => appStore.cleanUpList(card.id)}>
                 Clean up
               </button>

@@ -3,3 +3,4 @@
 - 2026-12-26 (call) Not changed, because the owner asked for each: the 72px kept free at the right of every checklist row for its hover buttons (never covering the text, never re-wrapping it), and a note's button row above its text.
 - 2026-12-26 (call) The dragged block's shadow is a layer of its own (::before) that fades in, so the motion rule (only transform and opacity move) holds. No tilt or scale: a block's place is measured while it is dragged.
 - 2026-12-26 (call) In light mode a container's edge is 65% of its swatch's edge color; in dark mode it stays the full edge (Option B, 2026-12-04).
+- 2026-12-26 (call) In a list with a fold arrow, Clean up stops growing at 175% text until its broom goes at 225%: at 200% it ran 12px past the edge of a 200px card (found by Gemini's review).

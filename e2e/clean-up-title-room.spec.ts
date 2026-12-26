@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 async function seed(page: Page, o: { w: number; title: string; ticked: boolean; collapsed?: boolean; size?: FontSize; theme?: 'light' | 'dark'; fold?: boolean; inColumn?: boolean }) {
   await page.evaluate(
     ({ o, fk, tk }) => {
-      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: o.fold ? [{ id: 'i3', text: 'Wool', done: false, children: [] }] : [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
+      const items = [{ id: 'i1', text: 'Socks', done: o.ticked, children: o.fold ? [{ id: 'i3', text: 'Wool', done: o.ticked, children: [] }] : [] }, { id: 'i2', text: 'Toothbrush', done: false, children: [] }];
       const board = { name: 'T', snap: true, cards: { t1: { id: 't1', kind: 'todo', color: null, collapsed: o.collapsed ?? false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items } }, columns: o.inColumn ? { c1: { id: 'c1', title: 'Trip', x: 100, y: 100, w: o.w, h: null, color: null, collapsed: false, cardIds: ['t1'] } } : {}, order: [o.inColumn ? 'c1' : 't1'] };
       localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
       localStorage.setItem(fk, o.size ?? 'normal');

@@ -43,9 +43,9 @@ test('placeholder text is dark enough to read (light and dark mode)', async ({ p
   await clickEmpty(page);
   await add(page, 'Note');
   const note = page.getByLabel('Note text');
-  expect(await style(note, 'color', '::placeholder')).toBe('rgb(115, 108, 98)');
+  expect(await style(note, 'color', '::placeholder')).toBe('rgb(113, 106, 88)');
   await toggleDark(page);
-  expect(await style(note, 'color', '::placeholder')).toBe('rgb(171, 164, 153)');
+  expect(await style(note, 'color', '::placeholder')).toBe('rgb(171, 160, 131)');
 });
 
 test('faded toolbar buttons are a little stronger in dark mode', async ({ page }) => {
@@ -69,7 +69,7 @@ test('cards have no title band, loose or in an uncolored column (Honey Workshop,
   await expect(inColumn.locator('.card-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
-test('Add Note, Checklist and Container look alike: outlined, each with its icon (Honey Workshop, 2026-10-16)', async ({ page }) => {
+test('Add Note, Checklist and Container look alike, each with its icon (Honey Workshop, 2026-10-16)', async ({ page }) => {
   const look = await style(toolbarButton(page, 'Note'), 'background-color');
   for (const name of ['Note', 'Checklist', 'New container']) {
     const b = toolbarButton(page, name);
@@ -80,7 +80,7 @@ test('Add Note, Checklist and Container look alike: outlined, each with its icon
 });
 
 test('the toolbar is grouped by its Add group and a divider, and its tools are quiet until hovered', async ({ page }) => {
-  // The raised Add group stands apart by itself (owner request, 2026-12-26), so the only divider left is the one before Appearance.
+  // The Add group, a black pill, stands apart by itself (owner request, 2026-12-26), so the only divider left is the one before Appearance.
   await expect(page.locator('header.toolbar').getByRole('group', { name: 'Add' })).toBeVisible();
   await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(1);
   const file = toolbarButton(page, 'File');

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { add, appearance, clickEmpty, fontsLoaded, freshBoardEachTest, toggleDark } from './helpers';
 
-// Color themes (job 112, owner choices): Honey (today's look) plus five more. Each changes the accent and
+// Color themes (job 112, owner choices): Honey (the usual look) plus five more. Each changes the toolbar's color, the accent and
 // the board's tint, light and dark; cards stay as they are. Picked from an Appearance menu (which also holds
 // the Dark mode switch) and remembered on this device only, like dark mode.
 
@@ -33,11 +33,11 @@ test('the Appearance button replaces the moon: it opens a menu with the Dark mod
   await expect(menu).toBeHidden();
 });
 
-test('Honey is the default and looks as it always has', async ({ page }) => {
+test('Honey is the default', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'honey');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 245, 238)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 253, 248)');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#f2b62b');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 243, 225)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 207, 63)');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#ffcf3f');
 });
 
 test('picking Ocean tints the board and changes the accent, but cards stay white', async ({ page }) => {
@@ -50,10 +50,10 @@ test('picking Ocean tints the board and changes the accent, but cards stay white
   await expect(themes(page).getByRole('button', { name: 'Ocean' })).toHaveAttribute('aria-pressed', 'true');
   await expect(themes(page).getByRole('button', { name: 'Honey' })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 246, 249)');
-  // The Share button takes the theme's accent (it was honey).
+  // The toolbar takes the theme's own color (it was honey), and the window's bar with it.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#62b6e8');
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#FAFDFF$/i);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#62B6E8$/i);
 });
 
 test('every theme has its own tint, in light and in dark', async ({ page }) => {
@@ -100,17 +100,17 @@ test('Dark mode still works from the menu, and a theme has its own dark version;
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
-  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(38, 36, 32)');
+  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(38, 34, 22)');
   await page.keyboard.press('Escape');
   await page.reload();
   await fontsLoaded(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
-  // Back to Honey: dark mode's warm charcoal look (Option B, 2026-12-04).
+  // Back to Honey: dark mode's own dark board, under the same honey toolbar.
   await (await appearance(page)).getByRole('button', { name: 'Honey' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 21, 19)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(32, 30, 27)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 13)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 207, 63)');
 });
 
 test('the menu opens fully on screen at 1280px and the toolbar still fits', async ({ page }) => {

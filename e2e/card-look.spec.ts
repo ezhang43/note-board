@@ -180,8 +180,8 @@ for (const dark of [false, true]) {
   });
 }
 
-// Honey well tick boxes (owner request, 2026-10-23: "the checkboxes look a bit clunky"; picked "C. Honey well"): drawn by the app, a honey
-// square with an amber border, amber and a thin tick when ticked, that grow with the text step.
+// Tick boxes drawn by the app (owner request, 2026-10-23: "the checkboxes look a bit clunky"), growing with the text step: since Honey
+// Block (owner pick, 2026-12-26) a clear box with a dark outline, and a honey square with a black tick once ticked.
 
 async function seedTicks(page: Page) {
   await page.evaluate(() => {
@@ -216,7 +216,7 @@ const contrast = (a: number[], b: number[]) => { const [hi, lo] = [luminance(a),
 const cssVar = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
 for (const dark of [false, true]) {
-  test(`tick boxes are honey wells: honey square, amber border, amber when ticked, softer struck-through text (${dark ? 'dark' : 'light'})`, async ({ page }) => {
+  test(`a tick box is a dark outline, solid honey with a black tick when ticked, and its text softer and struck through (${dark ? 'dark' : 'light'})`, async ({ page }) => {
     await seedTicks(page);
     if (dark) await toggleDark(page);
     const open = page.locator('[data-item-id="a"]');
@@ -226,22 +226,21 @@ for (const dark of [false, true]) {
         const cs = getComputedStyle(el);
         return { appearance: cs.appearance, border: parseFloat(cs.borderTopWidth), radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, edge: cs.borderTopColor, image: cs.backgroundImage };
       });
-    const accent = await rgbOf(page, await cssVar(page, '--accent'));
-    const soft = await rgbOf(page, await cssVar(page, '--accent-soft'));
+    const honey = await rgbOf(page, await cssVar(page, '--honey'));
     const card = await rgbOf(page, await cssVar(page, '--card-bg'));
     const a = await style(open);
     expect(a.appearance).toBe('none');
-    expect(a.border).toBeGreaterThanOrEqual(1); // 1.5px, drawn as 1px on a 1x screen
+    expect(a.border).toBe(2);
     expect(a.radius).toBeCloseTo(6, 1);
-    expect(await rgbOf(page, a.bg)).toEqual(soft);
+    expect(a.bg).toBe('rgba(0, 0, 0, 0)');
     expect(a.image).toBe('none');
     // The border is a control's edge: 3:1 against the card, in light and dark.
     expect(contrast(await rgbOf(page, a.edge), card)).toBeGreaterThanOrEqual(3);
     const t = await style(done);
-    expect(await rgbOf(page, t.bg)).toEqual(accent);
-    expect(await rgbOf(page, t.edge)).toEqual(accent);
-    expect(contrast(accent, card)).toBeGreaterThanOrEqual(3);
-    expect(t.image).toContain('svg');
+    expect(await rgbOf(page, t.bg)).toEqual(honey);
+    expect(await rgbOf(page, t.edge)).toEqual(honey);
+    expect(t.image).toContain('%231c1b19'); // the tick mark is black on the honey: what tells ticked from not
+    expect(contrast([28, 27, 25], honey)).toBeGreaterThanOrEqual(4.5);
     // Ticked text: a softer strike line (not the full text color) and faded.
     const text = await done.getByLabel('Item text').evaluate((el) => {
       const cs = getComputedStyle(el);

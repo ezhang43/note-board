@@ -150,7 +150,7 @@ test.describe('on a phone', () => {
     const b = (await more(page).boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.down();
-    expect(await style(more(page), 'background-color')).toBe('rgba(31, 29, 26, 0.07)');
+    expect(await style(more(page), 'background-color')).toBe('rgba(255, 255, 255, 0.14)');
     await page.mouse.up();
   });
 

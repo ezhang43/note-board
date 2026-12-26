@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { add, box, clickEmpty, columns, fontsLoaded, freshBoardEachTest, more, toggleDark } from './helpers';
 
 // The board's finish (owner request, 2026-12-26: "make it more fidelity and high quality? It feels a bit clunky and
-// cheap at the moment"). The Honey Workshop colors, type and tick boxes stay; what changes is the build quality:
-// a calm toolbar without a box round every button, one family of corners and shadows, and rows that never jump.
+// cheap at the moment"): a toolbar without a box round every button, one family of corners and shadows, and rows that
+// never jump. (Its colors and type are Honey Block's, picked the same day: honey-block.spec.ts.)
 
 freshBoardEachTest();
 
@@ -37,7 +37,7 @@ async function seedList(page: Page, o: { w: number; title: string; ticked: numbe
   await page.mouse.move(0, 0);
 }
 
-test('toolbar buttons have no box until pointed at; the Add buttons sit in one group; Share is the only filled one', async ({ page }) => {
+test('toolbar buttons have no box until pointed at; the Add buttons sit in one group; Share is the only other filled one', async ({ page }) => {
   await page.goto('/?signed-in&demo-user=Finish');
   await fontsLoaded(page);
   await page.mouse.move(700, 600);
@@ -50,7 +50,7 @@ test('toolbar buttons have no box until pointed at; the Add buttons sit in one g
   const group = bar.getByRole('group', { name: 'Add' });
   for (const name of ['Note', 'Checklist', 'New container', 'Brain dump']) await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
   expect(await css(group, 'background-color')).not.toBe(CLEAR);
-  expect(await css(bar.getByRole('button', { name: 'Share', exact: true }), 'background-color')).toBe('rgb(242, 182, 43)');
+  expect(await css(bar.getByRole('button', { name: 'Share', exact: true }), 'background-color')).toBe('rgb(255, 255, 255)');
 
   const arrange = bar.getByRole('button', { name: 'Arrange', exact: true });
   await arrange.hover();
@@ -118,7 +118,7 @@ test('corners nest: a colored title row follows its card, and a card sits inside
   await add(page, 'New container');
   const radius = async (l: Locator) => parseFloat(await css(l, 'border-top-left-radius'));
   const card = page.locator('.card.loose').first();
-  expect(await radius(card.locator('.card-header'))).toBe((await radius(card)) - 1); // inside the 1px border
+  expect(await radius(card.locator('.card-header'))).toBe(await radius(card)); // it covers the card's top, edge to edge
   expect(await radius(columns(page).first())).toBeGreaterThan(await radius(card));
 });
 

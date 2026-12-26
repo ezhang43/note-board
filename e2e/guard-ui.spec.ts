@@ -25,16 +25,20 @@ test.describe('side panels on a computer set to dark mode', () => {
       const panel = page.getByRole('complementary', { name, exact: true });
       await expect(panel).toBeVisible();
       expect(brightness(await panel.evaluate((el) => getComputedStyle(el).backgroundColor))).toBeLessThan(60);
-      // No visible part of it is white or cream, and none of its text is the dark ink of light mode.
+      // No visible part of it is white or cream, and none of its text is the dark ink of light mode (but on a honey button, where it belongs).
       const light = await panel.evaluate((el) => {
         const bad: string[] = [];
+        const onHoney = (e: Element | null): boolean => {
+          while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement;
+          return !!e && getComputedStyle(e).backgroundColor === 'rgb(255, 207, 63)';
+        };
         for (const e of [el, ...el.querySelectorAll('*')]) {
           const r = e.getBoundingClientRect();
           if (!r.width || !r.height) continue;
           const s = getComputedStyle(e);
           if (s.visibility === 'hidden' || s.display === 'none') continue;
-          if (['rgb(255, 255, 255)', 'rgb(255, 253, 248)'].includes(s.backgroundColor)) bad.push(`${e.tagName}.${e.className} background ${s.backgroundColor}`);
-          if (s.color === 'rgb(31, 29, 26)' && e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) bad.push(`${e.tagName}.${e.className} ink ${s.color}`);
+          if (['rgb(255, 255, 255)', 'rgb(250, 243, 225)'].includes(s.backgroundColor)) bad.push(`${e.tagName}.${e.className} background ${s.backgroundColor}`);
+          if (s.color === 'rgb(28, 27, 25)' && !onHoney(e) && e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) bad.push(`${e.tagName}.${e.className} ink ${s.color}`);
         }
         return bad;
       });

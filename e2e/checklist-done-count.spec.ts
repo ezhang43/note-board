@@ -203,20 +203,20 @@ function check(layout: 'desktop' | 'phone') {
     await expect(listCount(page)).toHaveText('2/6');
   });
 
-  test(`everything ticked: the count takes the ticked color (${layout})`, async ({ page }) => {
+  test(`everything ticked: the count turns from quiet gray to full ink (${layout})`, async ({ page }) => {
     await seed(page, { items: [item('a', 'One', true), item('b', 'Two', true, [item('b1', 'Inner', true)]), item('end', '')] });
     await expect(listCount(page)).toHaveText('3/3');
     await expect(listCount(page)).toHaveClass(/all-done/);
     await expect(rowCount(page, 'b')).toHaveClass(/all-done/);
     const colors = await page.evaluate(() => {
       const probe = document.createElement('i');
-      probe.style.color = 'var(--checkbox)';
+      probe.style.color = 'var(--ink)';
       document.body.append(probe);
-      const tick = getComputedStyle(probe).color;
+      const ink = getComputedStyle(probe).color;
       probe.remove();
-      return { tick, count: getComputedStyle(document.querySelector('.title-count')!).color };
+      return { ink, count: getComputedStyle(document.querySelector('.title-count')!).color };
     });
-    expect(colors.count).toBe(colors.tick);
+    expect(colors.count).toBe(colors.ink);
     // Unticking one puts the quiet gray back.
     await row(page, 'a').getByRole('checkbox').uncheck();
     await expect(listCount(page)).toHaveText('2/3');

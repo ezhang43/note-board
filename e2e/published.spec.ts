@@ -130,6 +130,20 @@ test('a new build of the page clears the old build’s saved files, and the site
   await context.setOffline(false);
 });
 
+test('a changed manifest reaches someone who already has the app, and the saved one is used offline', async ({ page, context, browserName }) => {
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(async () => !!navigator.serviceWorker.controller && (await (await caches.open('busyants-v6')).keys()).length > 2)).toBe(true);
+  // Pretend the saved copy is of an older version of the app.
+  await page.evaluate(async () => (await caches.open('busyants-v6')).put(new URL('manifest.webmanifest', location.href).href, new Response('{"name":"Older"}')));
+  const name = () => page.evaluate(async () => (await (await fetch('manifest.webmanifest')).json()).name);
+  expect(await name()).toBe('BusyAnts');
+  test.skip(browserName === 'webkit', "Playwright's WebKit can't fake offline past a service worker");
+  await context.setOffline(true);
+  expect(await name()).toBe('BusyAnts');
+  await context.setOffline(false);
+});
+
 test('a share link opened before signing in says a board was shared, and keeps the link for after (owner request: editing together)', async ({ page }) => {
   await page.goto('./?join=sabc123.k3y');
   await expect(page.getByText('Sign in to open the board shared with you.')).toBeVisible();

@@ -97,6 +97,22 @@ test('dragging an item from the main checklist into empty Later moves it there, 
   await expect(laterSection(page).getByLabel('Add a later item')).toBeVisible();
 });
 
+test('Clean up in the panel keeps the one sub-item that is not ticked, under its parent (owner request, 2026-12-26)', async ({ page }) => {
+  await openWith(page, ['trip', 'pack']);
+  await page.keyboard.press('Tab');
+  for (const text of ['book hotel', 'buy tickets']) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type(text);
+  }
+  const tick = (i: number) => mainSheet(page).getByRole('checkbox').nth(i);
+  for (const i of [1, 3, 0]) await tick(i).click(); // all but "book hotel"
+  await panel(page).getByRole('button', { name: 'Clean up' }).click();
+  await expect.poll(() => texts(mainSheet(page))).toEqual(['trip', 'book hotel']);
+  await expect(tick(0)).toBeChecked();
+  await expect(tick(1)).not.toBeChecked();
+  await expect(panel(page).getByRole('button', { name: 'Clean up' })).toHaveCount(0); // nothing left for it to move
+});
+
 test('Clean up clears ticked items from both main and Later, and unticking restores each to its section', async ({ page }) => {
   await openWith(page, ['keep main', 'done main']);
   await laterSection(page).getByLabel('Add a later item').click();

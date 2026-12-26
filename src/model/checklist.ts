@@ -163,9 +163,19 @@ export function dropEmptyFolds(before: Board, board: Board): Board {
   return cards ? { ...board, cards } : board;
 }
 
-/** True if any item, at any level, is ticked. */
+/**
+ * What Clean up moves: a ticked item with nothing left open under it. Ticking an item's own box leaves its sub-items as they
+ * are, so an open one can be under a ticked one; both then stay in the list (owner request, 2026-12-26: nothing that isn't
+ * ticked is ever swept away). An open sub-item with no words doesn't count, as in `doneCount`.
+ */
+export function isFinished(item: TodoItem): boolean {
+  const noneOpen = (list: TodoItem[]): boolean => list.every((it) => (it.done || isBlank(it)) && noneOpen(it.children));
+  return item.done && noneOpen(item.children);
+}
+
+/** True if any item, at any level, is ticked and finished (see `isFinished`): there is something for Clean up to move. */
 export function hasTicked(items: TodoItem[]): boolean {
-  return items.some((it) => it.done || hasTicked(it.children));
+  return items.some((it) => isFinished(it) || hasTicked(it.children));
 }
 
 /**

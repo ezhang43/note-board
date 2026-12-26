@@ -15,10 +15,10 @@ let n = 0;
 const makeId = (p: string) => `${p}${++n}`;
 const here = { type: 'loose', x: 500, y: 0 } as const;
 
-/** "Groceries" (loose): bread, +milk, fruit(apples, +pears(seeds)). "Chores" in a column: +sweep, dust. */
+/** "Groceries" (loose): bread, +milk, fruit(apples, +pears(+seeds)). "Chores" in a column: +sweep, dust. */
 function board(): Board {
   let b = B.createBoard();
-  b = B.addCard(b, list('g', 'Groceries', [it_('bread'), it_('milk', true), it_('fruit', false, [it_('apples'), it_('pears', true, [it_('seeds')])])]), {
+  b = B.addCard(b, list('g', 'Groceries', [it_('bread'), it_('milk', true), it_('fruit', false, [it_('apples'), it_('pears', true, [it_('seeds', true)])])]), {
     type: 'loose',
     x: 0,
     y: 0,
@@ -37,7 +37,7 @@ describe('Clean up', () => {
     expect(r.count).toBe(3);
     expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples)');
     expect(outline(items(r.board, 'c'))).toBe('dust');
-    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +milk, +pears(seeds), +sweep']);
+    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +milk, +pears(+seeds), +sweep']);
     expect(done(r.board)).toMatchObject({ x: 500, y: 0 });
     expect(r.board.order).toContain(r.cardId);
     expect(B.problems(r.board)).toEqual([]);
@@ -58,7 +58,7 @@ describe('Clean up', () => {
     b = cleanUp(b, '2026-10-01', here, makeId).board;
     b = C_tick(b, 'c', 'dust');
     b = cleanUp(b, '2026-10-03', here, makeId).board;
-    expect(entryIds(done(b))).toEqual(['2026-10-03: +dust', '2026-10-01: +milk, +pears(seeds), +sweep, +bread']);
+    expect(entryIds(done(b))).toEqual(['2026-10-03: +dust', '2026-10-01: +milk, +pears(+seeds), +sweep, +bread']);
     expect(Object.values(b.cards).filter((c) => c.kind === 'completed')).toHaveLength(1);
   });
 
@@ -74,7 +74,7 @@ describe('Clean up', () => {
     expect(r.count).toBe(2);
     expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples)');
     expect(outline(items(r.board, 'c'))).toBe('+sweep dust');
-    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +milk, +pears(seeds)']);
+    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +milk, +pears(+seeds)']);
     // Nothing ticked in that list: nothing happens, even when other lists have ticked items.
     const b = r.board;
     expect(cleanUp(b, '2026-10-02', here, makeId, 'g')).toMatchObject({ board: b, count: 0 });
@@ -85,6 +85,48 @@ describe('Clean up', () => {
     expect(hasTickedItems(b)).toBe(false);
     expect(cleanUp(b, '2026-10-02', here, makeId)).toMatchObject({ board: b, count: 0 });
     expect(hasTickedItems(board())).toBe(true);
+  });
+});
+
+// Ticking an item's own box leaves its sub-items as they are, so an open one can sit under a ticked one.
+describe('Clean up never takes an item that is not ticked (owner request, 2026-12-26)', () => {
+  const one = (...l: TodoItem[]) => B.addCard(B.createBoard(), list('x', 'Trip', l), { type: 'loose', x: 0, y: 0 });
+  const clean = (b: Board) => cleanUp(b, '2026-12-26', here, makeId);
+
+  it('the one open sub-item stays, under its parent, which keeps its tick; the ticked ones around it go', () => {
+    const r = clean(one(it_('trip', true, [it_('pack', true), it_('hotel'), it_('tickets', true)]), it_('milk', true)));
+    expect(outline(items(r.board, 'x'))).toBe('+trip(hotel)');
+    expect(entryIds(done(r.board))).toEqual(['2026-12-26: +pack, +tickets, +milk']);
+    expect(done(r.board).groups[0].entries.map((e) => e.fromParentId)).toEqual(['trip', 'trip', null]);
+    expect(r.count).toBe(3);
+  });
+
+  it('at any depth: every item above the open one stays', () => {
+    const r = clean(one(it_('a', true, [it_('b', true, [it_('c', true), it_('d')]), it_('e', true, [it_('f', true)])])));
+    expect(outline(items(r.board, 'x'))).toBe('+a(+b(d))');
+    expect(entryIds(done(r.board))).toEqual(['2026-12-26: +c, +e(+f)']);
+  });
+
+  it('then there is nothing left for it to do, until the open one is ticked: then they go together', () => {
+    const b = clean(one(it_('trip', true, [it_('pack', true), it_('hotel')]))).board;
+    expect(hasTickedItems(b)).toBe(false);
+    expect(clean(b)).toMatchObject({ board: b, count: 0 });
+    const last = C_tick(b, 'x', 'hotel');
+    expect(hasTickedItems(last)).toBe(true);
+    const after = clean(last).board;
+    expect(entryIds(done(after))).toEqual(['2026-12-26: +pack, +trip(+hotel)']);
+    expect(items(after, 'x').map((i) => i.text)).toEqual(['']);
+  });
+
+  it('a sub-item sent back goes under its parent again, which is unticked', () => {
+    const b = clean(one(it_('trip', true, [it_('pack', true), it_('hotel')]))).board;
+    expect(outline(items(restoreEntry(b, 'pack', here, makeId).board, 'x'))).toBe('trip(hotel pack)');
+  });
+
+  it('an open sub-item with no words holds nothing back, as in the done counts; one with words under it does', () => {
+    const blank = (children: TodoItem[] = []): TodoItem => ({ ...it_('blank', false, children), text: ' ' });
+    expect(entryIds(done(clean(one(it_('trip', true, [it_('pack', true), blank()]))).board))).toEqual(['2026-12-26: +trip(+pack blank)']);
+    expect(outline(items(clean(one(it_('trip', true, [blank([it_('hotel')])]), it_('milk', true))).board, 'x'))).toBe('+trip(blank(hotel))');
   });
 });
 
@@ -102,19 +144,19 @@ describe('unticking in the Completed card', () => {
     const r = restoreEntry(cleaned(), 'milk', here, makeId);
     expect(r.cardId).toBe('g');
     expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples) milk');
-    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +pears(seeds), +sweep']);
+    expect(entryIds(done(r.board))).toEqual(['2026-10-02: +pears(+seeds), +sweep']);
   });
 
   it('sends a sub-item back under the item it was in', () => {
     const r = restoreEntry(cleaned(), 'pears', here, makeId);
-    expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples pears(seeds))');
+    expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples pears(+seeds))');
   });
 
   it('goes to the end of the list when the item it was in is gone', () => {
     let b = cleaned();
     b = B.updateCard(b, 'g', (c) => ({ ...(c as TodoCard), items: [it_('bread')] }));
     b = restoreEntry(b, 'pears', here, makeId).board;
-    expect(outline(items(b, 'g'))).toBe('bread pears(seeds)');
+    expect(outline(items(b, 'g'))).toBe('bread pears(+seeds)');
   });
 
   it('makes a new list with the old title when its list is gone', () => {
@@ -131,7 +173,7 @@ describe('unticking in the Completed card', () => {
     const r = restoreEntry(b, 'pears', here, makeId, 'c');
     expect(r.cardId).toBe('c');
     expect(Object.values(r.board.cards).filter((c) => c.kind === 'todo')).toHaveLength(1);
-    expect(outline(items(r.board, 'c'))).toBe('dust pears(seeds)');
+    expect(outline(items(r.board, 'c'))).toBe('dust pears(+seeds)');
     // Told a list that isn't one: a new list, as before.
     expect(restoreEntry(b, 'pears', here, makeId, 'nope').cardId).not.toBe('c');
   });
@@ -184,14 +226,14 @@ describe('unticking in the Completed card never leaves an open item under a tick
     let b = cleanUp(board(), '2026-10-02', here, makeId).board; // pears (under fruit) went to Completed
     b = B.updateCard(b, 'g', (c) => ({ ...(c as TodoCard), items: (c as TodoCard).items.map((i) => (i.id === 'fruit' ? { ...i, done: true } : i)) }));
     const r = restoreEntry(b, 'pears', here, makeId);
-    expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples pears(seeds))');
+    expect(outline(items(r.board, 'g'))).toBe('bread fruit(apples pears(+seeds))');
   });
 });
 
 // Delete completed items (owner request, 2026-10-06): Ctrl+Shift+Backspace deletes every ticked
 // item on the open board (job 200).
 describe('Delete completed items: every ticked item (job 200)', () => {
-  /** board() plus "Done" (loose): +a(b, +c), +d, e(+f). Ticked: a (with b, c), d and f. */
+  /** board() plus "Done" (loose): +a(b, +c), +d, e(+f). To delete: c, d and f; the open b keeps a (owner request, 2026-12-26). */
   function withDone(): Board {
     return B.addCard(board(), list('d', 'Done', [it_('a', true, [it_('b'), it_('c', true)]), it_('d', true), it_('e', false, [it_('f', true)])]), {
       type: 'loose',
@@ -201,16 +243,16 @@ describe('Delete completed items: every ticked item (job 200)', () => {
   }
 
   it('counts every ticked item at any level, with what is under it (job 200)', () => {
-    // milk, pears, seeds, sweep, a, b, c, d, f.
-    expect(tickedCount(withDone())).toBe(9);
+    // milk, pears, seeds, sweep, c, d, f.
+    expect(tickedCount(withDone())).toBe(7);
     expect(tickedCount(B.createBoard())).toBe(0);
   });
 
-  it('removes every ticked item, with its sub-items, and leaves open items as they are', () => {
+  it('removes every ticked item, with its sub-items, and leaves open items as they are, with what they are under', () => {
     const b = deleteTicked(withDone(), makeId);
     expect(outline(items(b, 'g'))).toBe('bread fruit(apples)');
     expect(outline(items(b, 'c'))).toBe('dust');
-    expect(outline(items(b, 'd'))).toBe('e');
+    expect(outline(items(b, 'd'))).toBe('+a(b) e');
     expect(tickedCount(b)).toBe(0);
     expect(B.problems(b)).toEqual([]);
   });
@@ -229,7 +271,7 @@ describe('Delete completed items: every ticked item (job 200)', () => {
     expect(completedCardOf(after)).toBe(completedCardOf(b));
     expect(after.cards.n).toBe(b.cards.n);
     expect(after.cards.g).toBe(b.cards.g);
-    expect(items(after, 'd').map((i) => i.text)).toEqual(['']);
+    expect(outline(items(after, 'd'))).toBe('+a(b)');
   });
 
   it('returns the same board when nothing is ticked', () => {

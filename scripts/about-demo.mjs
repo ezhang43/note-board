@@ -85,7 +85,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ease = (t) => t * t * (3 - 2 * t);
 
 async function record(theme, poster = false) {
-  const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+  // Windows smooths letters with colored edges, which a picture keeps; this gives plain gray ones on every computer.
+  const browser = await chromium.launch({ args: ['--disable-lcd-text'], executablePath: process.env.PW_CHROMIUM || undefined });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     colorScheme: theme,
@@ -136,15 +137,15 @@ async function record(theme, poster = false) {
     }
     at = to;
   };
-  const centre = async (locator, dy = 0) => {
+  const centre = async (locator, dx = 0) => {
     const b = await locator.boundingBox();
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 + dy };
+    return { x: b.x + b.width / 2 + dx, y: b.y + b.height / 2 };
   };
   const item = (id) => page.locator(`[data-item-id="${id}"]`);
 
   await wait(600);
 
-  // 1. Tick an item: it stays where it is, struck through and faded, and Clean up appears in the list's title row.
+  // 1. Tick an item: it stays where it is, struck through and faded, and Clean up appears under the list's last item.
   //    Then Clean up sends it to the Completed panel.
   await glide(await centre(item('p3').getByRole('checkbox')));
   await wait(250);
@@ -185,9 +186,9 @@ async function record(theme, poster = false) {
   await page.mouse.up();
   await wait(700);
 
-  // 4. Type a new item.
+  // 4. Type a new item. The pointer rests to the right of the words, or it would cover the ones typed under it.
   const sunscreen = item('p2').locator('textarea');
-  await glide(await centre(sunscreen, 0), 800);
+  await glide(await centre(sunscreen, 30), 800);
   await page.mouse.down();
   await page.mouse.up();
   await page.keyboard.press('End');
@@ -220,7 +221,8 @@ try {
     console.log(`saved about/${picture}.webp`, Math.round(statSync(`${out}${picture}.webp`).size / 1024), 'KB');
     const { file, start, length } = await record(theme);
     console.log(`${theme}: clip starts at ${start.toFixed(2)} s and runs ${length.toFixed(1)} s`);
-    const input = ['-y', '-loglevel', 'error', '-ss', start.toFixed(2), '-t', length.toFixed(2), '-i', file, '-an', '-vf', 'scale=960:600:flags=lanczos,fps=24'];
+    // Every 5 seconds the browser's recording has one rough whole picture (an I frame), which shows as a flash: leave those out, and fps repeats the frame before.
+    const input = ['-y', '-loglevel', 'error', '-ss', start.toFixed(2), '-t', length.toFixed(2), '-i', file, '-an', '-vf', "select='not(eq(pict_type,I))',scale=960:600:flags=lanczos,fps=24"];
     execFileSync('ffmpeg', [...input, '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '34', '-deadline', 'good', '-cpu-used', '2', '-row-mt', '1', '-pix_fmt', 'yuv420p', `${out}${name}.webm`]);
     execFileSync('ffmpeg', [...input, '-c:v', 'libx264', '-preset', 'slow', '-crf', '28', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `${out}${name}.mp4`]);
     for (const ext of ['webm', 'mp4']) console.log(`saved about/${name}.${ext}`, Math.round(statSync(`${out}${name}.${ext}`).size / 1024), 'KB');

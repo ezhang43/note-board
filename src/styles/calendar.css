@@ -113,7 +113,7 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.cal-cell.today .cal-date { font-weight: 600; color: var(--accent-ink); }
+.cal-cell.today .cal-date { min-width: 22px; border-radius: var(--radius-pill); background: var(--honey); font-weight: 700; color: var(--honey-ink); }
 .cal-chip {
   position: relative;
   display: -webkit-box; /* up to 3 lines with … so longer event titles stay readable in Month cells */

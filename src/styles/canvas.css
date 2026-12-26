@@ -48,7 +48,7 @@
   position: fixed;
   left: 12px;
   right: 24px;
-  bottom: 16px;
+  bottom: 20px;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -75,38 +75,44 @@
   .help-button:hover { color: var(--ink); }
 }
 
-/* ? and the coffee cup match the pills beside them: the same height and corners. */
-.corner-controls > .help-button { width: 40px; height: 40px; border-radius: var(--radius-card); box-shadow: var(--shadow-control); }
+/* Round pills of one height, each with a ring of the board's color round it, so it stands clear of a block it lies over. */
+.corner-controls > .help-button { width: 46px; height: 46px; border-color: transparent; border-radius: var(--radius-pill); background: var(--pill); color: var(--ink); box-shadow: 0 0 0 3px var(--canvas); }
 
 /* Search, Completed, History, Timer and Calendar: labelled, in one pill. */
 .dock-tools {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-control);
+  height: 46px;
+  padding: 3px 8px;
+  background: var(--block);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 3px var(--canvas);
 }
 .corner-controls .dock-tools .help-button.dock-tool {
   width: auto;
-  height: 32px;
+  height: 36px;
   gap: 6px;
   padding: 0 10px;
   border-color: transparent;
-  border-radius: calc(var(--radius-card) - 4px); /* the pill's corner less its 3px padding and 1px border */
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-block);
   box-shadow: none;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
+.dock-tool svg { color: var(--block-icon); }
+.corner-controls .dock-tools .help-button.dock-tool:focus-visible { outline-color: var(--block-icon); }
 @media (hover: hover) {
-  .corner-controls .dock-tools .help-button.dock-tool:hover { background: var(--hover); }
+  .corner-controls .dock-tools .help-button.dock-tool:hover { background: color-mix(in srgb, var(--on-block) 14%, transparent); }
 }
+/* Its panel is open: turned inside out. */
+.corner-controls .dock-tools .help-button.dock-tool[aria-pressed='true'], .corner-controls .dock-tools .help-button.dock-tool[aria-pressed='true'] svg { background: var(--block-icon); color: var(--block); }
 
 /* Short of room: icons only (the word stays as the accessible name and tooltip); the timer keeps its time. */
 @container (max-width: 1120px) {
-  .corner-controls .dock-tools .help-button.dock-tool { width: 32px; padding: 0; gap: 0; font-size: 0; }
+  .corner-controls .dock-tools .help-button.dock-tool { width: 36px; padding: 0; gap: 0; font-size: 0; }
   .corner-controls .dock-tools .help-button.pomodoro-button.with-time { width: auto; padding: 0 8px; gap: 6px; }
 }
 /* Still short: two rows, the pill on top, right-aligned; the rest wraps below it. */
@@ -121,11 +127,10 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-control);
+  background: var(--pill);
+  border-radius: var(--radius-pill);
 }
+.corner-controls > .zoom-control { height: 46px; padding: 0 6px; box-shadow: 0 0 0 3px var(--canvas); }
 
 .zoom-control button {
   height: 32px;
@@ -133,13 +138,13 @@
   padding: 0;
   border: none;
   background: transparent;
-  border-radius: calc(var(--radius-card) - 4px);
+  border-radius: var(--radius-pill);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 @media (hover: hover) {

@@ -63,6 +63,7 @@
 button.estimate-chip { cursor: pointer; }
 button.estimate-chip:active { transform: scale(0.97); }
 .estimate-chip.ci::after { width: 14px; height: 14px; }
+.estimate-chip:not(.add) { background: var(--accent); color: var(--on-accent); font-weight: 600; } /* a time is a small solid tag */
 .estimate-chip.add { width: 26px; padding: 0; background: transparent; color: var(--ink-faint); }
 .card-header > .estimate-chip { margin-right: 4px; }
 /* A collapsed card's one-line header keeps its room for the preview: no clock to add an estimate (expand the card
@@ -89,7 +90,7 @@ button.estimate-chip:active { transform: scale(0.97); }
 /* The row's other estimate-less case: the strip has no room for it at 225% and up (--clock is 0 there). */
 .canvas[data-big-text] .todo-item > .estimate-chip.add { display: none; }
 @media (hover: hover) {
-  button.estimate-chip:hover { background: var(--hover); color: var(--ink); }
+  button.estimate-chip.add:hover { background: var(--hover); color: var(--ink); }
   .card-header > .estimate-chip.add { opacity: 0; transition: opacity 120ms, transform 100ms var(--ease-out); }
   :is(.card:hover, .card.selected, .card:focus-within) > .card-header > .estimate-chip.add,
   .estimate-chip.add:focus-visible { opacity: 1; }
@@ -171,7 +172,7 @@ button.estimate-chip:active { transform: scale(0.97); }
 }
 .comment-thread:focus { outline: none; }
 .comment-head { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
-.comment-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comment-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .comment-resolve.tb-button { height: 32px; padding: 0 8px; border-color: transparent; background: transparent; font-size: 13px; }
 .comment-resolve svg { width: 14px; height: 14px; }
 .comment-resolved { margin: 8px 14px 0; align-self: flex-start; padding: 4px 0; border: none; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }

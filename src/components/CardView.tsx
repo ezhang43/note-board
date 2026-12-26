@@ -8,7 +8,6 @@ import { collapsedPreview, domainOf, hrefOf, isPermanent } from '../model/cards'
 import { hasTicked } from '../model/checklist';
 import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
 import { mediaOf, type Media } from '../model/media';
-import { isBold } from '../model/palette';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
@@ -74,12 +73,12 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   // Inside a column a card follows the column's width and fits its content.
   const w = resize?.liveW ?? card.w ?? CARD_W;
   const h = resize?.liveH ?? card.h;
-  // A colour picked in the Color menu lightly tints the card's header in light mode, and gives a bold colored top with an accent bar in dark mode (owner pick, Option B, 2026-12-04).
+  // A colour picked in the Color menu fills the card's header (with a bright bar on top in dark mode).
   const tint = card.titleColor ? swatchFor(card.titleColor, theme) : null;
   const style = {
     ...(tint
       ? {
-          '--tint': theme === 'dark' ? tint.bg : `color-mix(in srgb, ${tint.bg} 60%, var(--card-bg))`,
+          '--tint': tint.bg,
           '--tint-edge': tint.edge,
           '--tint-text': tint.text,
         }
@@ -97,7 +96,6 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
     takes && 'append-target',
     card.collapsed && 'collapsed',
     tint && 'tinted',
-    isBold(card.titleColor) && 'bold-tint',
     findTarget && 'find-target',
   ];
 

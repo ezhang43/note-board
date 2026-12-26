@@ -13,6 +13,11 @@ describe('export file names', () => {
 });
 
 describe('exportArea', () => {
+  it('is whole pixels, when a zoomed board measures a hair under them', () => {
+    const area = exportArea([{ x: 0, y: 200.0000006, w: 240, h: 86 }, { x: 0, y: 340, w: 240, h: 153.9999614 }], 40)!;
+    expect([area.w, area.h]).toEqual([320, 374]);
+  });
+
   it('is nothing for an empty board', () => {
     expect(exportArea([])).toBeNull();
   });

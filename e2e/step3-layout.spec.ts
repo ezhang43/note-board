@@ -131,7 +131,7 @@ test('column edge sets width only and the cards inside follow; a column with car
   const w = await col.evaluate((el) => (el as HTMLElement).offsetWidth);
   expect(w).toBe(380);
   expect(await col.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(h0);
-  expect(await card.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(w - 24 - 2); // 12px of room at each side and the 1px borders
+  expect(await card.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(w - 20); // 10px of room at each side
 
   // With cards in it, the column is exactly as tall as its cards: the corner only changes the width.
   let corner = await box(col.getByRole('button', { name: 'Resize container', exact: true }));

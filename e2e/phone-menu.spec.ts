@@ -192,7 +192,7 @@ test('the Share tile opens the share sheet inside the menu, below the tiles', as
   // The open Share tile shows it is open.
   const tile = tiles(page).getByRole('button', { name: 'Share', exact: true });
   await expect(tile).toHaveAttribute('aria-expanded', 'true');
-  expect(await tile.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(253, 241, 207)');
+  expect(await tile.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(255, 233, 166)');
 });
 
 test('Arrange controls work: text size, Collapse all, Color menu with Auto-color, File menu', async ({ page }) => {

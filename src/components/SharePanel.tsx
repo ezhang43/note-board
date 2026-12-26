@@ -64,7 +64,7 @@ export function ShareButton({ phone = false, onOpen }: { phone?: boolean; onOpen
     <div className={`share-wrap${phone ? ' phone' : ''}`} ref={wrap}>
       <button
         type="button"
-        className={phone ? 'tb-button' : 'tb-button icon-only'}
+        className="tb-button"
         aria-label={phone ? undefined : 'Share'}
         title="Share this board"
         aria-haspopup="dialog"
@@ -75,7 +75,7 @@ export function ShareButton({ phone = false, onOpen }: { phone?: boolean; onOpen
         }}
       >
         <ShareIcon />
-        {phone && 'Share'}
+        {phone ? 'Share' : <span className="tb-label">Share</span>}
       </button>
       {open && <SharePanel onClose={close} />}
     </div>

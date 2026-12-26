@@ -2,33 +2,49 @@
   /* Normal Journal text, as a share of the Journal's 16px text box: 14px (owner request 2026-11-11). Keep in step with NORMAL_SIZE in src/model/richText.ts. */
   --journal-text: 0.875em;
   /*
-   * "Honey Workshop" (owner decision 2026-10-16): calm cream surfaces with honey accents, from the
-   * app icon's tones (owner request), so the app and its icon feel like one thing.
+   * "Honey Block" (owner pick 2026-12-26): the website's look inside the app. A solid honey bar with black pills on it, in
+   * light and dark; flat, strong blocks of color with no outlines and no shadows; big titles in the website's title font.
    */
-  --canvas: #f8f5ee;
-  --grid-dot: #ddd3bd;
-  --grid-dot-faint: #ebe4d2;
-  --toolbar-bg: #fffdf8;
-  --toolbar-edge: #e7dfcd;
-  --line: #e7dfcd;
-  --control-edge: #d9d4ca;
-  --ink: #1f1d1a;
-  --ink-soft: #625c53;
-  --ink-faint: #6b655c;
+  --canvas: #faf3e1;
+  --grid-dot: #e8dbb8;
+  --grid-dot-faint: #f2e8cd;
+  /* The toolbar is the theme's own color, the same in light and dark; everything on it is in the bar's ink. */
+  --toolbar-bg: var(--honey);
+  --bar-ink: #1c1b19;
+  /* On the bar's black pills and the phone's black bars: the words, and the red that reads there. (Also the white Share pill.) */
+  --on-bar-ink: #ffffff;
+  --bar-danger: #ff8fa5;
+  --line: #ece3cc;
+  --control-edge: #d8ccab;
+  --ink: #1c1b19;
+  --ink-soft: #57503f;
+  --ink-faint: #6b6350;
   --card-bg: #ffffff;
   /* The pressed part of a segmented control (Journal Aa menu, size box, Habits): the card color, a step lighter in dark mode. */
   --raised: var(--card-bg);
-  --card-edge: #e6e0d4;
-  --accent: #8a5a00;
-  --accent-soft: #fdf1cf;
-  --accent-ink: #6b4400;
+  --card-edge: transparent;
+  /* A container with no color of its own: a deeper shade of the board. */
+  --column-bg: #eadcb4;
+  --accent: #1c1b19;
+  --accent-soft: #ffe9a6;
+  --accent-ink: #1c1b19;
   --danger: #a3263f;
-  --surface: #fffdf8;
-  --hover: rgba(31, 29, 26, 0.07);
-  --placeholder: #736c62;
-  --on-accent: #ffffff;
-  --drop-bg: #fbf0cf;
-  --link-url-bg: rgba(255, 255, 255, 0.75);
+  --on-danger: #ffffff;
+  --surface: #ffffff;
+  --hover: rgb(28 27 25 / 0.07);
+  --placeholder: #716a58;
+  --on-accent: #ffcf3f;
+  --drop-bg: #ffe9a6;
+  --link-url-bg: rgb(28 27 25 / 0.07);
+  /* The black pills: Add on the toolbar (black in both modes, --bar-ink) and the tools at the bottom right (honey in dark mode). */
+  --block: #1c1b19;
+  --on-block: #ffffff;
+  --block-icon: var(--honey);
+  /* The other pills at the bottom of the board. */
+  --pill: #ffffff;
+  /* Highlighted words, and picked rows. */
+  --mark: color-mix(in srgb, var(--honey) 55%, transparent);
+  --mark-soft: color-mix(in srgb, var(--honey) 24%, transparent);
   --checkbox: #2f7d5b;
   /* Calendar events not declined (owner request, 2026-11-21): the bar, dot and dashed edge; the tint behind; the all-day chip's text; and their paler past-day shades. Text on each keeps 4.5:1, edges 3:1 (unit test). */
   --cal-green: #2f7d5b;
@@ -36,19 +52,19 @@
   --cal-green-ink: #1b5a3c;
   --cal-green-past: #eef7f1;
   --cal-green-past-edge: #5f9a7a;
-  /* Checklist tick boxes ("Honey well", owner pick 2026-10-23): the border of an unticked box, 3:1 against the card. */
-  --tick-edge: color-mix(in srgb, var(--accent) 75%, var(--card-bg));
+  /* The outline of an unticked tick box, 3:1 against the card. */
+  --tick-edge: color-mix(in srgb, var(--ink) 78%, transparent);
   /* How far a tick box sits below the middle of its row's first line, as a share of the line (owner request 2026-11-13: 2.5%, 0.5px at Normal, to match the look the owner liked; 7.5% from 2026-11-10, 5% before). Used by a checklist's boxes and the Completed panel's. */
   --tick-nudge: 0.025;
-  /* Honey (direction A, owner decision 2026-10-16): the Share button. */
-  --honey: #f2b62b;
+  /* Honey: the toolbar, ticked boxes and the pictures on the black pills. */
+  --honey: #ffcf3f;
   /* The Undo message's button: honey on the dark pill (light mode), a deep honey on the light pill (dark mode). */
   --toast-action: var(--honey);
-  --honey-ink: #1f1d1a;
+  --honey-ink: #1c1b19;
   --nest-mark: #b07a0e;
   --nest-mark-bg: rgba(176, 122, 14, 0.14);
   --colour-dot: #efece6;
-  --toolbar-height: 64px;
+  --toolbar-height: 76px;
   /* How far the Checklist panel's list sits in from the panel's own padding (owner, 2026-11-21). */
   --checklist-inset: 12px;
   /* The extra room between a parent item's fold arrow and its tick box, on top of the 4px (times the button step) it always had (owner, 2026-11-21). */
@@ -60,13 +76,15 @@
    * What sits inside something takes the outer corner less the gap between them, so the curves run side by side.
    */
   --radius-control: 9px;
-  --radius-card: 12px;
-  --radius-pop: 14px;
-  --radius-container: 16px;
+  --radius-card: 14px;
+  --radius-pop: 16px;
+  --radius-container: 24px;
+  --radius-pill: 99px;
   /* Shadows are warm (the ink of the board, not black) and come in two parts: a tight one where the thing touches the board and a soft one below it. */
   --shadow-ink: 52 40 14;
-  --shadow-card: 0 1px 1px rgb(var(--shadow-ink) / 0.05), 0 3px 8px -3px rgb(var(--shadow-ink) / 0.12);
-  --shadow-container: 0 1px 2px rgb(var(--shadow-ink) / 0.05);
+  /* Blocks on the board are flat. (Not `none`: these stand in lists with other shadows.) */
+  --shadow-card: 0 0 transparent;
+  --shadow-container: 0 0 transparent;
   --shadow-control: 0 1px 2px rgb(var(--shadow-ink) / 0.07), 0 6px 14px -6px rgb(var(--shadow-ink) / 0.14);
   --shadow-pop: 0 2px 6px -2px rgb(var(--shadow-ink) / 0.1), 0 16px 36px -10px rgb(var(--shadow-ink) / 0.24);
   --shadow-modal: 0 4px 10px -4px rgb(var(--shadow-ink) / 0.12), 0 28px 64px -16px rgb(var(--shadow-ink) / 0.34);
@@ -80,6 +98,8 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --font: 'IBM Plex Sans', system-ui, sans-serif;
+  /* Titles: the website's own title font (owner pick 2026-12-26). */
+  --display: 'Familjen Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
   /* Typefaces a text box can be given (text formatting, owner request). */
   --font-serif: 'Lora', Georgia, serif;
   --font-rounded: 'Nunito', system-ui, sans-serif;
@@ -96,6 +116,11 @@
   --find-outline: #ffb347;
 }
 
+/* A low or narrow window keeps more of itself for the board. */
+@media (max-width: 1179px), (max-height: 760px) {
+  :root { --toolbar-height: 64px; }
+}
+
 /*
  * Dark mode (toolbar toggle; <html data-theme="dark">). Only the colours change: cards become dark
  * grey with light text, and columns use deep shades of their colours (set inline from the palette).
@@ -104,47 +129,45 @@
   color-scheme: dark;
   --find-mark: rgba(255, 213, 79, 0.45);
   --find-current: rgba(255, 152, 0, 0.75);
-  --canvas: #161513;
-  --grid-dot: #38352e;
-  --grid-dot-faint: #292722;
-  --toolbar-bg: #201e1b;
-  --toolbar-edge: #3a362e;
-  --line: #3a362e;
-  --control-edge: #524d43;
-  --ink: #f7f4ee;
-  --ink-soft: #c0b8aa;
-  --ink-faint: #b5aea1;
-  --card-bg: #262420;
-  --raised: #38352f;
-  --card-edge: #433f37;
-  --accent: #ffca28;
-  --accent-soft: #573e08;
-  --accent-ink: #ffe57a;
+  --canvas: #15130d;
+  --grid-dot: #332d1d;
+  --grid-dot-faint: #252014;
+  --line: #3a3424;
+  --control-edge: #57503a;
+  --ink: #fbf6e6;
+  --ink-soft: #cfc6ae;
+  --ink-faint: #b9b09a;
+  --card-bg: #262216;
+  --raised: #3a3424;
+  --column-bg: #3a3424;
+  --accent: #ffcf3f;
+  --accent-soft: #4d3d10;
+  --accent-ink: #ffe28a;
   --danger: #ff6685;
-  --surface: #201e1b;
-  --hover: rgba(236, 232, 225, 0.09);
-  --placeholder: #aba499;
-  --on-accent: #1a1304;
-  --drop-bg: #573e08;
-  --link-url-bg: rgba(0, 0, 0, 0.22);
+  --on-danger: #1c1b19;
+  --surface: #262216;
+  --hover: rgb(251 246 230 / 0.09);
+  --placeholder: #aba083;
+  --on-accent: #1c1b19;
+  --drop-bg: #4d3d10;
+  --link-url-bg: rgb(251 246 230 / 0.09);
+  --block: var(--honey);
+  --on-block: #1c1b19;
+  --block-icon: #1c1b19;
+  --pill: #2b271b;
   --checkbox: #2ee092;
   --cal-green: #2ee092;
   --cal-green-soft: #104a30;
   --cal-green-ink: #9bf7cd;
   --cal-green-past: #1c2e26;
   --cal-green-past-edge: #49ad80;
-  --tick-edge: color-mix(in srgb, var(--accent) 75%, var(--card-bg));
-  --honey: #ffca28;
   --toast-action: #8c5900;
-  --honey-ink: #1a1304;
   --hl-yellow: #856808;
   --hl-green: #1d7334;
   --hl-blue: #18589c;
   --hl-pink: #91205b;
-  /* On a dark board a shadow has to be black and deeper to show; cards and controls also catch a hairline of light on their top edge. */
+  /* On a dark board a shadow has to be black and deeper to show; what floats also catches a hairline of light on their top edge. */
   --shadow-ink: 0 0 0;
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 4px 10px -4px rgb(var(--shadow-ink) / 0.5);
-  --shadow-container: 0 1px 2px rgb(var(--shadow-ink) / 0.35);
   --shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 8px 16px -8px rgb(var(--shadow-ink) / 0.55);
   --shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 6px -2px rgb(var(--shadow-ink) / 0.5), 0 18px 40px -10px rgb(var(--shadow-ink) / 0.7);
   --shadow-modal: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 10px -4px rgb(var(--shadow-ink) / 0.5), 0 32px 70px -16px rgb(var(--shadow-ink) / 0.8);
@@ -153,68 +176,68 @@
 
 /*
  * Color themes (Appearance menu; <html data-color-theme>, job 112). Honey is the plain look above. Each
- * other theme changes only the accent colors and the board's tint (canvas, grid dots, toolbar and panel
- * surfaces and their lines); cards, text and tick boxes stay as they are. Every theme has a light and a dark
+ * other theme changes only the toolbar's color (--honey, one for light and dark), the accent colors and the board's
+ * tint (canvas, grid dots, containers without a color, panels and their lines); cards, text and tick boxes stay as they are. Every theme has a light and a dark
  * block, and the dark block sets the same variables (it is more specific, so it wins in dark mode). A unit test
  * checks that, and that text and buttons keep WCAG AA contrast (4.5:1).
  */
 :root[data-color-theme='ocean'] {
   --canvas: #f1f6f9; --grid-dot: #c9d9e4; --grid-dot-faint: #dce8ef;
-  --toolbar-bg: #fafdff; --surface: #fafdff; --toolbar-edge: #d7e3ea; --line: #d7e3ea;
+  --surface: #ffffff; --column-bg: #cfe0ec; --line: #d7e3ea;
   --accent: #0b5f8f; --accent-soft: #dcecf7; --accent-ink: #084a70; --on-accent: #ffffff; --drop-bg: #d7eaf7;
-  --honey: #62b6e8; --honey-ink: #10222e;
+  --honey: #62b6e8;
 }
 :root[data-color-theme='ocean'][data-theme='dark'] {
   --canvas: #11161c; --grid-dot: #2b3e4f; --grid-dot-faint: #202c38;
-  --toolbar-bg: #172029; --surface: #172029; --toolbar-edge: #2c4154; --line: #2c4154;
+  --surface: #172029; --column-bg: #22364a; --line: #2c4154;
   --accent: #3dc7ff; --accent-soft: #0f415e; --accent-ink: #a6e3ff; --on-accent: #051c29; --drop-bg: #0f415e;
-  --honey: #3dc7ff; --honey-ink: #051c29;
+  --honey: #62b6e8;
 }
 :root[data-color-theme='forest'] {
   --canvas: #f2f6ef; --grid-dot: #cbd9c3; --grid-dot-faint: #dde8d6;
-  --toolbar-bg: #fbfdf9; --surface: #fbfdf9; --toolbar-edge: #d9e4d2; --line: #d9e4d2;
+  --surface: #ffffff; --column-bg: #d3e3c9; --line: #d9e4d2;
   --accent: #2c6a3a; --accent-soft: #e0efdb; --accent-ink: #1f4f2a; --on-accent: #ffffff; --drop-bg: #dcebd5;
-  --honey: #8ccb7b; --honey-ink: #16231a;
+  --honey: #8ccb7b;
 }
 :root[data-color-theme='forest'][data-theme='dark'] {
   --canvas: #121711; --grid-dot: #2d422a; --grid-dot-faint: #202e1e;
-  --toolbar-bg: #182117; --surface: #182117; --toolbar-edge: #2e452b; --line: #2e452b;
+  --surface: #182117; --column-bg: #24381f; --line: #2e452b;
   --accent: #5ae66a; --accent-soft: #15471c; --accent-ink: #b0fab8; --on-accent: #081f0b; --drop-bg: #15471c;
-  --honey: #5ae66a; --honey-ink: #081f0b;
+  --honey: #8ccb7b;
 }
 :root[data-color-theme='lavender'] {
   --canvas: #f6f3fa; --grid-dot: #d8cfe8; --grid-dot-faint: #e7e0f2;
-  --toolbar-bg: #fdfbff; --surface: #fdfbff; --toolbar-edge: #e2daee; --line: #e2daee;
+  --surface: #ffffff; --column-bg: #ddd2ee; --line: #e2daee;
   --accent: #6546a5; --accent-soft: #ebe3f7; --accent-ink: #4d3386; --on-accent: #ffffff; --drop-bg: #e6dcf5;
-  --honey: #b99cea; --honey-ink: #1d1630;
+  --honey: #b99cea;
 }
 :root[data-color-theme='lavender'][data-theme='dark'] {
   --canvas: #14111c; --grid-dot: #3a2e59; --grid-dot-faint: #28213b;
-  --toolbar-bg: #1c1829; --surface: #1c1829; --toolbar-edge: #3a2f57; --line: #3a2f57;
+  --surface: #1c1829; --column-bg: #32284d; --line: #3a2f57;
   --accent: #c496ff; --accent-soft: #382263; --accent-ink: #e4d1ff; --on-accent: #180b30; --drop-bg: #382263;
-  --honey: #c496ff; --honey-ink: #180b30;
+  --honey: #b99cea;
 }
 :root[data-color-theme='rose'] {
   --canvas: #faf3f4; --grid-dot: #e8d0d6; --grid-dot-faint: #f1e1e5;
-  --toolbar-bg: #fffbfc; --surface: #fffbfc; --toolbar-edge: #efdde1; --line: #efdde1;
+  --surface: #ffffff; --column-bg: #f0d5dc; --line: #efdde1;
   --accent: #a3305a; --accent-soft: #fbe3ea; --accent-ink: #862045; --on-accent: #ffffff; --drop-bg: #f8dbe4;
-  --honey: #f09ab3; --honey-ink: #2a1119;
+  --honey: #f09ab3;
 }
 :root[data-color-theme='rose'][data-theme='dark'] {
   --canvas: #1a1216; --grid-dot: #4f2f3d; --grid-dot-faint: #36212a;
-  --toolbar-bg: #241a1f; --surface: #241a1f; --toolbar-edge: #4d2e3c; --line: #4d2e3c;
+  --surface: #241a1f; --column-bg: #432935; --line: #4d2e3c;
   --accent: #ff7dad; --accent-soft: #591a36; --accent-ink: #ffc4db; --on-accent: #290716; --drop-bg: #591a36;
-  --honey: #ff7dad; --honey-ink: #290716;
+  --honey: #f09ab3;
 }
 :root[data-color-theme='slate'] {
   --canvas: #f1f3f5; --grid-dot: #cfd6dd; --grid-dot-faint: #e0e5ea;
-  --toolbar-bg: #fafbfc; --surface: #fafbfc; --toolbar-edge: #dce1e6; --line: #dce1e6;
+  --surface: #ffffff; --column-bg: #d3dbe3; --line: #dce1e6;
   --accent: #3d5266; --accent-soft: #e0e7ee; --accent-ink: #2d3f51; --on-accent: #ffffff; --drop-bg: #dae3ec;
-  --honey: #a3b6c9; --honey-ink: #141b22;
+  --honey: #a3b6c9;
 }
 :root[data-color-theme='slate'][data-theme='dark'] {
   --canvas: #121519; --grid-dot: #303b47; --grid-dot-faint: #232a33;
-  --toolbar-bg: #1a2026; --surface: #1a2026; --toolbar-edge: #323e4a; --line: #323e4a;
+  --surface: #1a2026; --column-bg: #2a3542; --line: #323e4a;
   --accent: #9cc6f0; --accent-soft: #223952; --accent-ink: #d4e8fa; --on-accent: #0b1826; --drop-bg: #223952;
-  --honey: #9cc6f0; --honey-ink: #0b1826;
+  --honey: #a3b6c9;
 }

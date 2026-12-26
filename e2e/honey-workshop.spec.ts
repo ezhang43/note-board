@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, clickEmpty, columns, freshBoardEachTest, toggleDark } from './helpers';
+import { add, clickEmpty, columns, freshBoardEachTest } from './helpers';
 
-// The app's new look, direction A "Honey Workshop" (owner decision, 2026-10-16): a calm cream
-// toolbar with honey accents, Snap / Collapse all / Same width / Clean up in an Arrange menu,
-// labelled panel buttons at the bottom right, plain white cards whose controls show on pointing.
+// How the app is laid out since the "Honey Workshop" look (owner decision, 2026-10-16): Snap / Collapse all /
+// Same width / Clean up in an Arrange menu, labelled panel buttons at the bottom right, plain white cards whose
+// controls show on pointing. Its colors and type gave way to "Honey Block" (2026-12-26, honey-block.spec.ts).
 
 freshBoardEachTest();
 
@@ -104,7 +104,7 @@ test("a card's and a container's buttons show only while pointing at it, or whil
   await expect(colTrash).toHaveCSS('opacity', '1');
 });
 
-test('cards have no title band: white with a bold title, and Color tints the header lightly', async ({ page }) => {
+test('cards have no title band: white with a bold title, and Color colors the header', async ({ page }) => {
   await clickEmpty(page);
   await add(page, 'Checklist', { stayInTitle: true });
   await page.keyboard.type('Trip');
@@ -112,13 +112,13 @@ test('cards have no title band: white with a bold title, and Color tints the hea
   const header = list.locator('.card-header');
   const title = list.getByLabel('List title');
   await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(title).toHaveCSS('font-weight', '600');
+  await expect(title).toHaveCSS('font-weight', '700');
 
   await toolbar(page).getByRole('button', { name: 'Color of selected cards and containers' }).click();
   await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Tomato' }).click();
-  // A light tint: 60% of the colour on white (rgb 255, 186, 174, as the browser writes a mixed colour), with the usual dark text.
-  await expect(header).toHaveCSS('background-color', 'color(srgb 1 0.729412 0.682353)');
-  await expect(title).toHaveCSS('color', 'rgb(31, 29, 26)');
+  // The full color (Honey Block, 2026-12-26; it was a 60% tint), with the usual dark text; the card itself stays white.
+  await expect(header).toHaveCSS('background-color', 'rgb(255, 140, 120)');
+  await expect(title).toHaveCSS('color', 'rgb(28, 27, 25)');
   await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
@@ -133,16 +133,6 @@ test('the panel buttons at the bottom right are labelled (Completed and Version 
   await expect(dock.getByRole('button', { name: 'Keyboard shortcuts' })).toBeVisible();
   await expect(dock.getByRole('group', { name: 'Zoom' })).toBeVisible();
   await expect(dock.getByRole('group', { name: 'Text size' })).toBeVisible();
-});
-
-test('the Honey Workshop colours, light and dark', async ({ page }) => {
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 253, 248)');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 245, 238)');
-  // The Share button's colour (honey) is the theme's own.
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#f2b62b');
-  await toggleDark(page);
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 21, 19)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(32, 30, 27)');
 });
 
 test.describe('on a phone', () => {

@@ -109,7 +109,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
         <div className="boards-menu" role="menu" aria-label="Boards">
           <div className="boards-list">
             {rows.map(({ id, depth }) => (
-              <div key={id} className="boards-row" style={{ paddingLeft: 4 + depth * 16 }}>
+              <div key={id} className="boards-row" style={{ paddingLeft: depth * 16 }}>
                 <button type="button" role="menuitem" className="boards-open" aria-current={id === openId ? 'true' : undefined} onClick={pick(() => appStore.openBoard(id))}>
                   {nameOf(id)}
                   {shares.some((s) => s.boards.includes(id)) && (

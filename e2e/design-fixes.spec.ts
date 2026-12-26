@@ -79,12 +79,14 @@ test('Add Note, Checklist and Container look alike: outlined, each with its icon
   }
 });
 
-test('the toolbar is grouped by dividers, and rarely used buttons are quiet until hovered', async ({ page }) => {
-  await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(3);
-  const importButton = toolbarButton(page, 'File');
-  expect(await style(importButton, 'border-top-color')).toBe('rgba(0, 0, 0, 0)');
-  await importButton.hover();
-  expect(await style(importButton, 'border-top-color')).not.toBe('rgba(0, 0, 0, 0)');
+test('the toolbar is grouped by its Add group and a divider, and its tools are quiet until hovered', async ({ page }) => {
+  // The raised Add group stands apart by itself (owner request, 2026-12-26), so the only divider left is the one before Appearance.
+  await expect(page.locator('header.toolbar').getByRole('group', { name: 'Add' })).toBeVisible();
+  await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(1);
+  const file = toolbarButton(page, 'File');
+  expect(await style(file, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+  await file.hover();
+  await expect.poll(() => style(file, 'background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('the board name keeps at least 140px in a narrower window', async ({ page }) => {

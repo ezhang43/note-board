@@ -170,7 +170,7 @@
 
 .card.selected, .column.selected { outline: 2px solid var(--accent); }
 .card.selected { outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 28%, transparent), var(--shadow-card); }
-:root[data-theme='dark'] .card.selected { box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 38%, transparent), var(--shadow-card); }
+:root[data-theme='dark'] .card.selected:not(.dragging) { box-shadow: 0 0 0 6px color-mix(in srgb, var(--honey) 38%, transparent), var(--shadow-card); }
 .column.selected { outline-offset: 3px; }
 
 /*
@@ -240,8 +240,8 @@
   align-items: center;
   gap: calc(10px * var(--hb)); /* the tick box's gap and the text box's own 4px */
   height: calc(26px * var(--hb));
-  margin: 3px 0 -5px;
-  padding: 0 calc(8px * var(--hb)) 0 0;
+  margin: 3px 0 -5px -6px; /* its tint starts left of the broom, which stays in the tick boxes' column */
+  padding: 0 calc(8px * var(--hb)) 0 6px;
   font-size: calc(13px * var(--hb));
 }
 .list-foot > .list-clean-up::after { order: -1; width: calc(16px * var(--hb)); height: calc(16px * var(--hb)); margin: 0 calc(2px * var(--hb)); }
@@ -556,7 +556,8 @@
 /* In light mode the edge is a shade of the fill, not a line around it (dark mode needs the full edge to show on the dark board). */
 :root:not([data-theme='dark']) .column:not(.drop-target) { border-color: color-mix(in srgb, var(--edge) 65%, var(--bg)); }
 :root[data-theme='dark'] .column { border-width: 1.5px; }
-.column.collapsed { min-height: 0; }
+/* Collapsed there is no last card, so the room under the header is all its own: as tall as a collapsed card (60px), the title row in the middle. */
+.column.collapsed { min-height: 0; padding-bottom: 6px; }
 /* On a bold column the soft greys would be too faint: the count, hints, icons and placeholder use the colour's own dark (or, in dark mode, light) text. */
 .column.bold :is(.column-header, .column-empty) {
   --ink-soft: var(--col-text);
@@ -568,7 +569,7 @@
 
 .column-header {
   height: max(52px, calc(var(--btn) + 20px));
-  padding: 10px 8px 4px; /* the title and buttons share one middle line, the buttons clear of the top-right corner's resize grip */
+  padding: 9px 8px 5px; /* the title and buttons share one middle line, the buttons clear of the top-right corner's resize grip */
   display: grid;
   /* Title and count on the left, the two buttons on the right. */
   grid-template-columns: minmax(0, 1fr) auto;
@@ -576,7 +577,7 @@
   align-items: center;
 }
 .column-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.column-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.column-actions { display: flex; justify-content: flex-end; gap: 4px; color: var(--ink-faint); /* the + too: one set with the arrow and the trash can */ }
 .column-title { --pad: 4px 6px; font-weight: 600; font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); max-width: 100%; flex-shrink: 1; min-width: 32px; }
 .column-count {
   flex-shrink: 0;
@@ -626,7 +627,9 @@
 .confirm-delete { border: none; background: var(--danger); color: var(--on-accent); }
 /* A question inside a card or container (delete it? delete the completed items?) grows with the text size, too. */
 :is(.card, .column) .confirm-title { font-size: calc(14px * var(--fs, 1)); }
-:is(.card, .column) .confirm-actions button { height: max(calc(34px * var(--bs)), calc(2.6 * 13px * var(--fs, 1))); font-size: calc(13px * var(--fs, 1)); }
+/* The two buttons share a line, or take one each when their words don't fit side by side. */
+:is(.card, .column) .confirm-actions { flex-wrap: wrap; }
+:is(.card, .column) .confirm-actions button { flex: 1 1 auto; padding: 0 7px; height: max(calc(34px * var(--bs)), calc(2.6 * 13px * var(--fs, 1))); font-size: calc(13px * var(--fs, 1)); }
 
 /*
  * The app's questions (job 170, owner's option 3A): the browser's modal <dialog>, filling the window so
@@ -665,7 +668,7 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
 .ask-card .confirm-actions button { height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--ink); }
 .ask-card .confirm-actions :is(.confirm-delete, .confirm-send) { color: var(--on-accent); }
 .app.phone dialog.ask[open] { align-items: flex-end; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
-.app.phone .ask-card { max-width: none; padding: 20px 16px 16px; border-radius: 14px; }
+.app.phone .ask-card { max-width: none; padding: 20px 16px 16px; border-radius: var(--radius-pop); }
 /* The action nearest the thumb comes first; the safe button under it. */
 .app.phone .ask-card .confirm-actions { flex-direction: column-reverse; gap: 8px; }
 .app.phone .ask-card .confirm-actions button { height: 48px; font-size: 15px; }
@@ -686,13 +689,13 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   padding: 4px 4px 4px 16px;
   background: var(--ink);
   color: var(--canvas);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
   font-size: 14px;
   font-weight: 500;
 }
 .undo-toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.undo-toast button { flex: none; height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-weight: 600; color: var(--toast-action); cursor: pointer; }
+.undo-toast button { flex: none; height: 36px; padding: 0 12px; border: 0; border-radius: calc(var(--radius-card) - 4px); background: transparent; font: inherit; font-weight: 600; color: var(--toast-action); cursor: pointer; }
 .undo-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .app.phone .undo-toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
 .app.phone .undo-toast button { height: 44px; }

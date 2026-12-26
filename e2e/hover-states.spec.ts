@@ -8,11 +8,14 @@ freshBoardEachTest();
 
 const style = (el: Locator, prop: 'filter' | 'backgroundColor') => el.evaluate((e, p) => getComputedStyle(e)[p as 'filter'], prop);
 
-test('toolbar buttons dim slightly under the pointer', async ({ page }) => {
-  const note = page.locator('header.toolbar').getByRole('button', { name: 'Note', exact: true });
-  expect(await style(note, 'filter')).toBe('none');
-  await note.hover();
-  await expect.poll(() => style(note, 'filter')).toMatch(/brightness/);
+test('toolbar buttons take a tint under the pointer, in the Add group and out of it', async ({ page }) => {
+  for (const name of ['Note', 'Arrange']) {
+    const button = page.locator('header.toolbar').getByRole('button', { name, exact: true });
+    await page.mouse.move(700, 600);
+    const idle = await style(button, 'backgroundColor');
+    await button.hover();
+    await expect.poll(() => style(button, 'backgroundColor'), name).not.toBe(idle);
+  }
 });
 
 test('zoom buttons and a card button get a tint under the pointer', async ({ page }) => {

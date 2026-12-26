@@ -60,6 +60,26 @@ test('the find highlight rules use color variables, not literal colors', () => {
 });
 
 
+// One scale of corners (owner request, 2026-12-26): what floats over the board looked like it came from different apps
+// with 8, 10, 12 and 14px corners side by side.
+test('everything that floats takes its corners from the radius variables', () => {
+  const bad: string[] = [];
+  let checked = 0;
+  for (const { file, css } of loadStylesheets()) {
+    if (file.endsWith('visualizer.css')) continue; // the Visualizer has its own dark stage
+    postcss.parse(css).walkRules((rule) => {
+      const last = (prop: string) => rule.nodes.filter((n) => n.type === 'decl' && n.prop === prop).at(-1);
+      const shadow = last('box-shadow');
+      const radius = last('border-radius');
+      if (shadow?.type !== 'decl' || radius?.type !== 'decl' || !/--shadow-(pop|modal|lift)/.test(shadow.value)) return;
+      checked++;
+      if (!/var\(--radius-/.test(radius.value) && radius.value !== 'inherit') bad.push(`${file}:${radius.source?.start?.line}: ${rule.selector} ${radius.value}`);
+    });
+  }
+  expect(checked).toBeGreaterThan(15);
+  expect(bad).toEqual([]);
+});
+
 // One scale of depth (owner request, 2026-12-26): a drop shadow written by hand in a rule, instead of taken from the
 // --shadow-* variables in tokens.css, is how the app came to have some fifteen slightly different ones.
 test('every drop shadow comes from the shadow variables', () => {

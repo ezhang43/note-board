@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, box, clickEmpty, columns, fontsLoaded, freshBoardEachTest } from './helpers';
+import { add, box, clickEmpty, columns, fontsLoaded, freshBoardEachTest, more, toggleDark } from './helpers';
 
 // The board's finish (owner request, 2026-12-26: "make it more fidelity and high quality? It feels a bit clunky and
 // cheap at the moment"). The Honey Workshop colors, type and tick boxes stay; what changes is the build quality:
@@ -9,12 +9,24 @@ freshBoardEachTest();
 
 const css = (l: Locator, prop: string) => l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 const CLEAR = 'rgba(0, 0, 0, 0)';
+/** Where each button's words start. */
+const wordStarts = (rows: Locator) =>
+  rows.evaluateAll((els) =>
+    els.map((el) => {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let words = walk.nextNode();
+      while (words && !words.textContent?.trim()) words = walk.nextNode();
+      const range = document.createRange();
+      range.selectNodeContents(words!);
+      return Math.round(range.getBoundingClientRect().left * 10) / 10;
+    }),
+  );
 
-async function seedList(page: Page, o: { w: number; title: string; ticked: number[]; inColumn?: boolean }) {
+async function seedList(page: Page, o: { w: number; title: string; ticked: number[]; inColumn?: boolean; colW?: number }) {
   await page.evaluate((o) => {
     const items = ['Socks', 'Toothbrush', 'Charger'].map((text, i) => ({ id: `i${i}`, text, done: o.ticked.includes(i), children: [] as never[] }));
     const list = { id: 't1', kind: 'todo', color: null, collapsed: false, h: null, x: 100, y: 100, w: o.w, title: o.title, completedOpen: true, items };
-    const col = { id: 'c1', title: 'Trip', x: 100, y: 100, w: 280, h: null, color: null, collapsed: false, cardIds: ['t1'] };
+    const col = { id: 'c1', title: 'Trip', x: 100, y: 100, w: o.colW ?? 280, h: null, color: null, collapsed: false, cardIds: ['t1'] };
     const board = o.inColumn
       ? { name: 'T', snap: true, cards: { t1: list }, columns: { c1: col }, order: ['c1'] }
       : { name: 'T', snap: true, cards: { t1: list }, columns: {}, order: ['t1'] };
@@ -61,7 +73,14 @@ for (const where of ['a 240px list', 'a list in a container'] as const) {
     expect(await tops()).toEqual(before);
     expect(await box(list.getByLabel('List title'))).toEqual(title);
 
-    // Under the last row, its word lined up with the items' text, inside the card.
+    // Under the last row, its words lined up with the items' text, inside the card.
+    const words = await clean.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().left;
+    });
+    const text = await rows.last().getByRole('textbox').evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft));
+    expect(Math.abs(words - text)).toBeLessThanOrEqual(1);
     const last = await box(rows.last());
     const c = await box(clean);
     const card = await box(list);
@@ -113,6 +132,100 @@ test('the bottom-right controls are one family: the same height and corners', as
   }
 });
 
+test('a container title sits in the middle of the room above its cards, and stays put when the container collapses', async ({ page }) => {
+  await seedList(page, { w: 240, title: 'Packing', ticked: [], inColumn: true });
+  const col = columns(page).first();
+  const title = col.getByLabel('Container title');
+  const middle = async () => (await box(title)).y + (await box(title)).height / 2;
+  const open = await middle();
+  const above = open - (await box(col)).y;
+  const below = (await box(col.locator('.card'))).y - open;
+  expect(Math.abs(above - below)).toBeLessThanOrEqual(5);
+  // Its three buttons are one set: the same middle line as the title, and the same ink.
+  await col.locator('.column-header').hover();
+  const buttons = ['Add a checklist', 'Collapse container', 'Delete container and its cards'].map((name) => col.getByRole('button', { name, exact: true }));
+  for (const b of buttons) expect((await box(b)).y + (await box(b)).height / 2).toBeCloseTo(open, 0);
+  expect(await css(buttons[0], 'color')).toBe(await css(buttons[2], 'color'));
+  await buttons[1].click();
+  await expect(col).toHaveClass(/collapsed/);
+  expect(await middle()).toBe(open);
+});
+
+for (const w of [280, 240]) {
+  test(`the question before deleting a ${w}px container keeps each button's words on one line`, async ({ page }) => {
+    await seedList(page, { w: 240, title: 'Packing', ticked: [], inColumn: true, colW: w });
+    const col = columns(page).first();
+    await col.locator('.column-header').hover();
+    await col.getByRole('button', { name: 'Delete container and its cards', exact: true }).click();
+    const ask = col.getByRole('alertdialog');
+    const frame = await box(ask);
+    for (const name of ['Keep container', 'Delete container']) {
+      const b = ask.getByRole('button', { name, exact: true });
+      const lines = await b.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      });
+      expect(lines, name).toBe(1);
+      const r = await box(b);
+      expect(r.x).toBeGreaterThan(frame.x);
+      expect(r.x + r.width).toBeLessThan(frame.x + frame.width);
+    }
+  });
+}
+
+test('every toolbar menu hangs just clear of the toolbar, all by the same step', async ({ page }) => {
+  await page.goto('/?signed-in&demo-user=Finish');
+  await fontsLoaded(page);
+  const bar = page.locator('header.toolbar');
+  const line = (await box(bar)).y + (await box(bar)).height;
+  for (const [name, menu] of [
+    ['Boards', '.boards-menu'],
+    ['Color of selected cards and containers', '.colour-menu'],
+    ['Arrange', '.file-menu'],
+    ['File', '.file-menu'],
+    ['Appearance', '.appearance-menu'],
+    ['Share', '.share-panel'],
+    ['More', '.toolbar-more'],
+  ]) {
+    await bar.getByRole('button', { name, exact: true }).click();
+    const gap = (await box(page.locator(menu))).y - line;
+    expect(gap, name).toBeGreaterThanOrEqual(5);
+    expect(gap, name).toBeLessThanOrEqual(7);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(menu)).toHaveCount(0);
+  }
+});
+
+test('a menu is one plain list: ⋯ has no box in its box and no stray lines, and the Boards rows start on one line', async ({ page }) => {
+  await page.goto('/?signed-in&demo-user=Finish');
+  await fontsLoaded(page);
+  const bar = page.locator('header.toolbar');
+  await bar.getByRole('button', { name: 'File', exact: true }).click();
+  const fileRow = page.locator('.file-menu > button').first();
+  const like = { corner: await css(fileRow, 'border-top-left-radius'), weight: await css(fileRow, 'font-weight') };
+  await page.keyboard.press('Escape');
+  for (const width of [1440, 1024]) { // under 1180px more rows fold into it, some of them with a menu of their own
+    await page.setViewportSize({ width, height: 800 });
+    const menu = await more(page);
+    expect(await css(menu.locator('.phone-rows'), 'border-top-width')).toBe('0px');
+    const rows = menu.locator('.phone-rows > *');
+    expect(await rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el).borderTopWidth !== '0px').length), `lines at ${width}px`).toBe(0);
+    const row = menu.getByRole('button', { name: 'Version history', exact: true });
+    expect({ corner: await css(row, 'border-top-left-radius'), weight: await css(row, 'font-weight') }).toEqual(like);
+    expect(new Set(await wordStarts(menu.locator('.phone-rows .tb-button'))).size, `words on one line at ${width}px`).toBe(1);
+    if (width < 1180) {
+      const carets = ['Arrange', 'Appearance'].map((name) => menu.getByRole('button', { name, exact: true }).locator('svg').last());
+      expect((await box(carets[0])).x).toBe((await box(carets[1])).x);
+    }
+    await page.keyboard.press('Escape');
+  }
+  await bar.getByRole('button', { name: 'Boards', exact: true }).click();
+  const boards = page.getByRole('menu', { name: 'Boards' });
+  const top = await box(boards.locator('.boards-open').first());
+  expect((await box(boards.getByRole('menuitem', { name: 'New board', exact: true }))).x).toBe(top.x);
+});
+
 test('a dragged card lifts off the board: a deeper shadow than at rest', async ({ page }) => {
   await clickEmpty(page);
   await add(page, 'Checklist', { stayInTitle: true });
@@ -129,6 +242,27 @@ test('a dragged card lifts off the board: a deeper shadow than at rest', async (
   expect(blur(lifted)).toBeGreaterThan(blur(await css(card, 'box-shadow')));
   await page.mouse.up();
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`a dragged card swaps its selection glow for the lifted shadow (${theme})`, async ({ page }) => {
+    if (theme === 'dark') await toggleDark(page);
+    await clickEmpty(page);
+    await add(page, 'Checklist', { stayInTitle: true });
+    await page.keyboard.type('Trip');
+    await clickEmpty(page);
+    const card = page.locator('.card.loose').first();
+    const b = await box(card);
+    await page.mouse.click(b.x + b.width / 2, b.y + 8);
+    await expect(card).toHaveClass(/selected/);
+    expect(await css(card, 'box-shadow')).not.toBe('none');
+    await page.mouse.move(b.x + b.width / 2, b.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 60, b.y + 60, { steps: 5 });
+    await expect(card).toHaveClass(/dragging/);
+    await expect(card).toHaveCSS('box-shadow', 'none');
+    await page.mouse.up();
+  });
+}
 
 test('a whole list dropped on another list’s Clean up line joins that list', async ({ page }) => {
   await page.evaluate(() => {
@@ -148,6 +282,23 @@ test('a whole list dropped on another list’s Clean up line joins that list', a
   await page.mouse.up();
   await expect(page.locator('[data-card-id="b"]')).toHaveCount(0);
   await expect(a.locator('[data-item-id]')).toHaveCount(2);
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('the ⋯ sheet draws a line between every two rows of a group, not only beside some of them', async ({ page }) => {
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
+    const groups = page.getByRole('dialog', { name: 'More' }).locator('.phone-rows');
+    await expect(groups).toHaveCount(2);
+    const lines = await groups.evaluateAll((els) => els.map((g) => [...g.children].map((row) => getComputedStyle(row).borderTopWidth)));
+    for (const group of lines) {
+      expect(group.length).toBeGreaterThan(1);
+      expect(group).toEqual(group.map((_, i) => (i === 0 ? '0px' : '1px')));
+    }
+    for (const group of await groups.all()) expect(new Set(await wordStarts(group.locator('.tb-button'))).size).toBe(1);
+    // A− / A+ lies as flat in the sheet as the rows and tiles around it (on the board its pill floats).
+    await expect(page.getByRole('dialog', { name: 'More' }).getByRole('group', { name: 'Text size' })).toHaveCSS('box-shadow', 'none');
+  });
 });
 
 test.describe('on a touch screen', () => {

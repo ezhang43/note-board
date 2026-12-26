@@ -148,7 +148,7 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
   padding: 8px 8px 8px 14px;
   background: var(--surface);
   border: 1px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius-pop);
   box-shadow: var(--shadow-pop);
   font-size: 14px;
 }
@@ -195,7 +195,7 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
   padding: 6px 6px 6px 10px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pop);
   box-shadow: var(--shadow-pop);
 }
 .app.history-open .find-bar { right: calc(var(--side-width) + 24px); }

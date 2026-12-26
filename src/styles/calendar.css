@@ -197,7 +197,7 @@ body.cal-dragging { user-select: none; -webkit-user-select: none; }
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
@@ -362,7 +362,7 @@ a.cal-open { align-self: flex-start; }
   padding: 6px 12px 14px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pop);
   box-shadow: var(--shadow-pop);
 }
 .cal-card:focus { outline: none; }
@@ -376,7 +376,7 @@ a.cal-open { align-self: flex-start; }
   max-height: 70vh;
   max-height: 70dvh;
   border-bottom: none;
-  border-radius: 14px 14px 0 0;
+  border-radius: var(--radius-pop) var(--radius-pop) 0 0;
   padding-bottom: calc(14px + env(safe-area-inset-bottom));
 }
 /* The form for a new event or a change is an overlay like the card (job 211): a title row with the ×, then quick-add's few fields, or the full form. */
@@ -411,7 +411,7 @@ a.cal-open { align-self: flex-start; }
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
   transform-origin: top left;
   font-size: 14px;
@@ -420,7 +420,7 @@ a.cal-open { align-self: flex-start; }
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.time-option { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: 6px; white-space: nowrap; cursor: pointer; }
+.time-option { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: calc(var(--radius-card) - 5px); white-space: nowrap; cursor: pointer; }
 .time-hint { margin-left: 0.3em; color: var(--ink-soft); }
 .time-option[aria-selected='true'] { background: var(--hover); }
 .time-option.current { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }

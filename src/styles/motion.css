@@ -15,7 +15,7 @@
   background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-pop);
   box-shadow: var(--shadow-modal);
 }
 .tour-head { display: flex; align-items: center; justify-content: space-between; }

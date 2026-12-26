@@ -197,7 +197,9 @@ async function record(theme, poster = false) {
   await page.keyboard.type('Rain poncho', { delay: 80 });
   await wait(1000);
 
-  const length = (Date.now() - pageCreated) / 1000 - start;
+  // At most 15 seconds (owner decision 2026-10-17, checked by e2e/website.spec.ts): a slower computer takes longer over the same steps.
+  // simple: this cuts the still moment at the end. A computer more than a second slower would lose typed letters: shorten a wait above then.
+  const length = Math.min((Date.now() - pageCreated) / 1000 - start, 14.9);
   await context.close(); // finishes the recording file
   await browser.close();
   const file = readdirSync(join(work, theme)).find((f) => f.endsWith('.webm'));

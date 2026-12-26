@@ -258,7 +258,8 @@ test('card and column delete buttons show the same trash can as checklist items,
   const col = columns(page).first();
   const colDelete = col.getByRole('button', { name: 'Delete container and its cards' });
   expect(await icon(colDelete)).toBe(trash);
-  await expect(colDelete).toHaveCSS('color', faint);
+  // A container's fill is deeper than a card's white: its buttons take the soft ink there, not the faint one.
+  await expect(colDelete).toHaveCSS('color', 'rgb(87, 80, 63)');
 
   await colDelete.click(); // empty: it goes without asking, with Undo (owner, 2026-10-22)
   await expect(page.getByRole('alertdialog')).toHaveCount(0);

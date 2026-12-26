@@ -13,10 +13,11 @@ test('the board area never scrolls, so the selection box starts right at the poi
   const c = (await canvas.boundingBox())!;
   // Move the board so the note sits at the bottom edge, then type until the text runs past it
   // (the browser scrolls to keep the cursor in view).
+  // The cursor goes in first: at the bottom edge the note lies under the tools.
+  await page.getByLabel('Note text').first().click();
   const card = (await looseCards(page).first().boundingBox())!;
   await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
-  await page.mouse.wheel(0, -2 * (c.y + c.height - card.y - 130)); // the board pans half the scroll distance
-  await page.getByLabel('Note text').first().click();
+  await page.mouse.wheel(0, -2 * (c.y + c.height - card.y - 70)); // the board pans half the scroll distance
   for (let i = 0; i < 8; i++) await page.keyboard.press('Enter');
   await page.keyboard.type('end');
   expect(await canvas.evaluate((el) => [el.scrollTop, el.scrollLeft])).toEqual([0, 0]);

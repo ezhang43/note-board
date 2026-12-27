@@ -61,10 +61,10 @@
             const show = () => {
               const t = video.currentTime;
               parts.forEach((li, i) => {
-                const end = starts[i + 1] ?? (video.duration || Infinity);
-                const on = t >= starts[i] && t < end;
+                const next = starts[i + 1]; // none after the last part: it stays lit to the very end
+                const on = t >= starts[i] && (next === undefined || t < next);
                 li.classList.toggle('on', on);
-                li.style.setProperty('--played', on ? (t - starts[i]) / (end - starts[i]) : 0);
+                li.style.setProperty('--played', on ? (t - starts[i]) / ((next ?? (video.duration || Infinity)) - starts[i]) : 0);
               });
             };
             video.addEventListener('timeupdate', show);

@@ -26,6 +26,14 @@ test('the website pages are published beside the app, with working links', async
   // Its poster and the five logos in the table are real files in the build, not broken addresses.
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = v.poster; }))).toBe(2400);
   await expect.poll(() => page.locator('table.compare thead img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true, true]);
+  // On a phone the logos come from the stylesheet, so their addresses must work under /note-board/ too.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const logos = await page.locator('table.compare tbody tr').first().locator('td').evaluateAll((tds) => Promise.all(tds.map(async (td) => {
+    const i = new Image();
+    i.src = getComputedStyle(td, '::before').backgroundImage.slice(5, -2);
+    return i.decode().then(() => i.naturalWidth > 0, () => false);
+  })));
+  expect(logos).toEqual([true, true, true, true, true]);
   await page.getByRole('link', { name: 'Start your board, free' }).first().click();
   await expect(page).toHaveURL(/\/note-board\/$/);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();

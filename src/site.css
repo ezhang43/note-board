@@ -154,7 +154,6 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 /* What the clip is showing: three labels, each with a line that fills while its part plays */
 .parts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 20px clamp(20px, 3vw, 40px);
   max-width: var(--demo);
   margin: 32px auto 0;
@@ -169,6 +168,11 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 .parts h2 { margin: 0 0 4px; font-size: 20px; color: var(--ink2); }
 .parts .on h2 { color: var(--ink); }
 .parts p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink2); }
+/* Three across or one: never two and a lonely third */
+@media (min-width: 760px) {
+  .parts,
+  .band .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 /* The sections share the page's centre line */
 .compare-section,
@@ -177,7 +181,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 .band { max-width: calc(var(--wide) + 2 * var(--gutter)); padding-top: clamp(64px, 9vw, 112px); }
 
 /* How it works: the delete-account step badges again, three beige cards across on a computer */
-.band .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; margin: 0; }
+.band .steps { display: grid; gap: 20px; margin: 0; }
 .band .steps li { margin: 0; padding: 80px 24px 28px; border-radius: 16px; background: var(--soft); }
 .band .steps li::before { left: 24px; top: 28px; }
 .band .steps h3,

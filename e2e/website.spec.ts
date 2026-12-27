@@ -161,15 +161,16 @@ test('the demo is pin sharp: exactly twice the pixels it is shown at, and as cle
     let sum = 0;
     let off = 0;
     for (let i = 0; i < a.length; i += 4) {
-      const light = Math.abs(0.299 * (a[i] - b[i]) + 0.587 * (a[i + 1] - b[i + 1]) + 0.114 * (a[i + 2] - b[i + 2]));
-      sum += light;
-      if (light > 16) off++;
+      // The worst of red, green and blue, so a duller color counts as much as a softer edge.
+      const gap = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+      sum += gap;
+      if (gap > 24) off++;
     }
     return { width: img.naturalWidth, mean: sum / (a.length / 4), off: off / (a.length / 4) };
   });
   expect(worst.width).toBe(2400);
-  expect(worst.mean).toBeLessThan(1); // of 255: no color shift
-  expect(worst.off).toBeLessThan(0.0005); // no fuzz round the letters
+  expect(worst.mean).toBeLessThan(1.5); // of 255: no color shift
+  expect(worst.off).toBeLessThan(0.0005); // no fuzz round the letters, no dulled thin lines
 });
 
 // Owner request 2026-12-27: the video shows it all now, so these sections went.
@@ -674,12 +675,27 @@ test('three labels under the clip name its parts, and the one that is playing li
     await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, s + 2);
     await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([0, 1, 2].map((n) => n === i));
   }
+  // The last label stays lit on the very last picture, so nothing blinks as the clip starts over.
+  await video.evaluate((v: HTMLVideoElement) => { v.loop = false; v.currentTime = v.duration; });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime > v.duration - 0.05 && !v.seeking)).toBe(true);
+  await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([false, false, true]);
   // Side by side under the clip on a computer, one under another on a phone.
   const y = async (i: number) => (await parts.nth(i).boundingBox())!.y;
   expect(await y(1)).toBe(await y(0));
   expect(await y(0)).toBeGreaterThan((await video.boundingBox())!.y + 750);
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await y(1)).toBeGreaterThan(await y(0));
+});
+
+test('the three labels and the three steps never leave one alone on a second row, whatever the width', async ({ page }) => {
+  await page.goto('/about/');
+  for (const width of [640, 768, 820, 900, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const list of ['.hero ol.parts > li', '#how ol.steps > li']) {
+      const rows = await page.locator(list).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+      expect([1, 3], `${list} at ${width}px`).toContain(rows);
+    }
+  }
 });
 
 for (const motion of ['no-preference', 'reduce'] as const) {

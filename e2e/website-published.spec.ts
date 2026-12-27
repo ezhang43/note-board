@@ -23,13 +23,9 @@ test('the website pages are published beside the app, with working links', async
   await expect(video).toHaveAttribute('autoplay', '');
   expect(await video.evaluate((v: HTMLVideoElement) => v.loop && v.muted)).toBe(true);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => /\/note-board\/assets\/demo-.*\.(webm|mp4)$/.test(v.currentSrc) && v.readyState >= 2)).toBe(true);
-  // Its poster (light and dark) is a real file in the build, not a broken address.
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('about/');
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = v.poster; })), scheme).toBeGreaterThan(0);
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.poster), scheme).toMatch(scheme === 'dark' ? /board-dark-.*\.webp$/ : /board-(?!dark).*\.webp$/);
-  }
+  // Its poster and the five logos in the table are real files in the build, not broken addresses.
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = v.poster; }))).toBe(2400);
+  await expect.poll(() => page.locator('table.compare thead img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true, true]);
   await page.getByRole('link', { name: 'Start your board, free' }).first().click();
   await expect(page).toHaveURL(/\/note-board\/$/);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();

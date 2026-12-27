@@ -14,10 +14,11 @@ export interface SaveId {
   client: string;
   n: number;
 }
-/** Boards sent as save `n`, whose answer never came. */
+/** Boards sent as save `n`, whose answer never came. `until`: the next save after it, when that one's boards aren't kept. */
 export interface Tried {
   n: number;
   ws: Workspace;
+  until?: number;
 }
 export const landed = (saves: Saves | undefined, save: SaveId) => (saves?.[save.client] ?? 0) >= save.n;
 
@@ -67,9 +68,9 @@ export function unsentStore(storage: Place, uid: string, client: string): Unsent
             // Saved by a newer version of the app: left for it.
             const mine = readWorkspace(raw.mine)?.ws;
             const base = raw.base === null ? null : typeof raw.base === 'string' ? readWorkspace(raw.base)?.ws : undefined;
-            const tried = (Array.isArray(raw.tried) ? raw.tried : []).flatMap((t: { n?: unknown; ws?: unknown } | null): Tried[] => {
+            const tried = (Array.isArray(raw.tried) ? raw.tried : []).flatMap((t: { n?: unknown; ws?: unknown; until?: unknown } | null): Tried[] => {
               const ws = typeof t?.ws === 'string' ? readWorkspace(t.ws)?.ws : null;
-              return ws && typeof t?.n === 'number' ? [{ n: t.n, ws }] : [];
+              return ws && typeof t?.n === 'number' ? [{ n: t.n, ws, ...(typeof t.until === 'number' ? { until: t.until } : {}) }] : [];
             });
             return mine && base !== undefined ? [{ key, client: raw.client, n: raw.n, at: Number(raw.at) || 0, base, mine, tried }] : [];
           })
@@ -77,7 +78,7 @@ export function unsentStore(storage: Place, uid: string, client: string): Unsent
       }, []),
     keep: (n, base, mine, tried = []) =>
       safely(() => {
-        storage.setItem(own, JSON.stringify({ client, n, at: Date.now(), base: base && serializeWorkspace(base), mine: serializeWorkspace(mine), tried: tried.map((t) => ({ n: t.n, ws: serializeWorkspace(t.ws) })) }));
+        storage.setItem(own, JSON.stringify({ client, n, at: Date.now(), base: base && serializeWorkspace(base), mine: serializeWorkspace(mine), tried: tried.map((t) => ({ ...t, ws: serializeWorkspace(t.ws) })) }));
         ownN = n;
         return true;
       }, false),

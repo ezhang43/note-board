@@ -404,8 +404,11 @@ export function startSync(
   /** The last refused upload was over the online limit (job 376: the note then points at Trash). */
   let lastTooBig = false;
 
-  /** What `u`'s changes count from: the last of its saves on their way that got in, else its base. */
-  const countsFrom = (u: Unsent, saves?: Saves) => u.tried.filter((t) => landed(saves, { client: u.client, n: t.n })).at(-1)?.ws;
+  /** What `u`'s changes count from: the last of its saves on their way that got in, else (or when that one's boards weren't kept) its base. */
+  const countsFrom = (u: Unsent, saves?: Saves) => {
+    const got = u.tried.filter((t) => landed(saves, { client: u.client, n: t.n })).at(-1);
+    return got?.until !== undefined && landed(saves, { client: u.client, n: got.until }) ? undefined : got?.ws;
+  };
   /** The person's own boards online that this page's changes are counted from, given the saves a version holds. */
   const agreed = (saves?: Saves): Workspace => {
     const mine = maybe.filter((t) => landed(saves, { client: opts.client, n: t.n })).at(-1);
@@ -443,13 +446,14 @@ export function startSync(
     const last = maybe.at(-1);
     const as = last && deepEqual(last.ws, mine) ? last.n : n;
     // The first and the last of the other unanswered saves: something undone since must stay undone if one got in.
-    // simple: with others between those (no answer several times in a row) only these two are known.
+    // simple: with others between those (no answer several times in a row) only these two are known. If one
+    // between got in, what is here counts from before them all: nothing here is lost, but what was undone since may be back.
     const others = maybe.filter((t) => t.n !== as);
     const tried = others.filter((_, i) => i === 0 || i === others.length - 1);
     if (deepEqual(from, mine) && tried.every((t) => deepEqual(t.ws, mine))) return opts.unsent.sent();
     const all = [from, mine, ...tried.map((t) => t.ws)];
     const [base, now, ...sent] = from === NOTHING ? all : changesOnly(...all);
-    noRoom = !opts.unsent.keep(as, from === NOTHING ? null : base, now, tried.map((t, i) => ({ n: t.n, ws: sent[i] })));
+    noRoom = !opts.unsent.keep(as, from === NOTHING ? null : base, now, tried.map((t, i) => ({ n: t.n, ws: sent[i], ...(i === 0 && others.length > 2 ? { until: others[1].n } : {}) })));
   }
 
   /** Changes left on this device by pages since closed: put into the boards here, or dropped when `saves` has them. */

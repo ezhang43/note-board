@@ -818,6 +818,31 @@ describe('third review findings', () => {
     expect(s.texts()).toEqual(['first', 'trip']);
   });
 
+  for (const [what, extra] of [['', []], [', with something new', ['new']]] as const)
+    it(`going back to the first of three unanswered saves, the middle one in, is kept when the page closes${what}`, async () => {
+      const s = server(start());
+      const device = s.device();
+      const phone = device.open();
+      phone.goOffline();
+      phone.type('home', 'n1', 'first');
+      await settle();
+      phone.type('home', 'n1', 'second');
+      s.loseNextAnswer();
+      phone.goOnline();
+      await settle();
+      expect(s.texts()).toEqual(['second', 'trip']);
+      phone.goOffline();
+      phone.type('home', 'n1', 'third');
+      await settle();
+      phone.type('home', 'n1', 'first');
+      extra.forEach((text) => phone.add('home', text));
+      phone.shut();
+      await settle(0);
+      device.open();
+      await settle();
+      expect(s.texts()).toEqual(['first', ...extra, 'trip']);
+    });
+
   it('going back to an earlier edit that did get in never goes over newer work', async () => {
     const s = server(start());
     const device = s.device();

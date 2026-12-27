@@ -31,7 +31,7 @@
         <a class="start" href="../">Start your board, free</a>
         <!-- A silent clip of the real app, recorded picture by picture at twice its size (scripts/about-demo.mjs). It always plays, whatever the "Reduce motion" setting, and has no Pause button (owner decision 2026-10-18). -->
         <!-- simple: if the browser blocks autoplay (low-power mode, say), the poster just stays; there is deliberately no Play button. A browser too old for media= on a source plays the first, the big one: sharp, only heavier on a phone. -->
-        <video class="shot" autoplay muted loop playsinline preload="metadata" width="1200" height="750" poster="./board.webp" aria-label="A short silent demo of BusyAnts. On a board: ticking an item that stays in place, struck through; clearing it away with Clean up; typing a new item, dragging a card and folding a container. In the Journal: writing today's page. In Habits: ticking today's habits, then looking back over the month and the year.">
+        <video class="shot" autoplay muted loop playsinline preload="metadata" width="1200" height="750" poster="./board.webp" aria-label="A short silent demo of BusyAnts. On a board: ticking an item that stays in place, struck through; clearing it away with Clean up; typing a new item, dragging a card and folding a container. Then switching between boards for a trip, a project and a week. In the Journal: writing today's page. In Habits: ticking today's habits, then looking back over the month and the year.">
           <!-- The codecs= says this one keeps full color detail, so Safari, which can't play that, goes on to the next. -->
           <source src="./demo.webm" type='video/webm; codecs="vp09.01.51.08.03"' media="(min-width: 641px)" />
           <source src="./demo.mp4" type="video/mp4" media="(min-width: 641px)" />
@@ -44,11 +44,15 @@
             <h2>Your board</h2>
             <p>Tick things off, tidy up, and drag cards where you want them.</p>
           </li>
-          <li data-start="11.8">
+          <li data-start="11.9">
+            <h2>More boards</h2>
+            <p>One for each trip, project or week, all in one menu.</p>
+          </li>
+          <li data-start="24.3">
             <h2>Journal</h2>
             <p>A page for today beside your board, with earlier days below it.</p>
           </li>
-          <li data-start="22">
+          <li data-start="34.5">
             <h2>Habits</h2>
             <p>Tick each day, then look back over the month or the year.</p>
           </li>

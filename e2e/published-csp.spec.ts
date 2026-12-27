@@ -38,7 +38,9 @@ test("the About page's own script (which lights up the label of the part that is
   await page.goto('about/');
   const video = page.locator('.hero video');
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
-  await video.evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 15; });
+  const journal = page.locator('.parts > li', { hasText: 'Journal' });
+  const start = Number(await journal.getAttribute('data-start'));
+  await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, start + 2);
   await expect(page.locator('.parts > li.on h2')).toHaveText('Journal');
 });
 

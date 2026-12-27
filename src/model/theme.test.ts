@@ -163,7 +163,7 @@ describe('colour themes', () => {
       expect(light['--accent']).not.toBe(vars('base', false)['--accent']);
       expect(light['--canvas']).not.toBe(vars('base', false)['--canvas']);
       expect(dark['--canvas']).not.toBe(light['--canvas']);
-      expect(dark['--honey'], `${t.key}: one toolbar, light and dark`).toBe(light['--honey']);
+      expect(dark['--honey'], `${t.key}: one bright color, light and dark`).toBe(light['--honey']);
       expect(light['--column-bg']).not.toBe(vars('base', false)['--column-bg']);
     }
     expect(new Set(others.map((t) => vars(t.key, false)['--accent'])).size).toBe(others.length);
@@ -184,9 +184,14 @@ describe('colour themes', () => {
           expect(contrast(v['--accent'], bg), `${where} accent on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(v['--on-accent'], v['--accent']), `${where} New container button`).toBeGreaterThanOrEqual(4.5);
-        expect(v['--toolbar-bg']).toBe('var(--honey)');
+        // The toolbar: the theme's bright color, in dark mode a deep shade of it. The window's own bar is the board's color, and can be told from it.
+        expect(v['--toolbar-bg']).toBe(dark ? 'var(--column-bg)' : 'var(--honey)');
+        const bar = v[dark ? '--column-bg' : '--honey'];
+        const barInk = v['--bar-ink'] === 'var(--ink)' ? v['--ink'] : v['--bar-ink'];
+        expect(v['--frame-bg']).toBe('var(--canvas)');
+        expect(contrast(v['--canvas'], bar), `${where} window bar beside the toolbar`).toBeGreaterThanOrEqual(1.3);
         expect(contrast(v['--honey-ink'], v['--honey']), `${where} honey buttons`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(v['--bar-ink'], v['--honey']), `${where} toolbar`).toBeGreaterThanOrEqual(7);
+        expect(contrast(barInk, bar), `${where} toolbar`).toBeGreaterThanOrEqual(7);
         expect(contrast(v['--on-danger'], v['--danger']), `${where} Delete`).toBeGreaterThanOrEqual(4.5);
         // The black pills and their pictures (honey with black ones in dark mode).
         const block = v['--block'] === 'var(--honey)' ? v['--honey'] : v['--block'];

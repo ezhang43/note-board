@@ -132,7 +132,7 @@ test('the bottom-right controls are one family: the same height and corners', as
   }
 });
 
-test('a container title sits in the middle of the room above its cards, and stays put when the container collapses', async ({ page }) => {
+test('a container title sits in the middle of the room above its cards, and in the middle of the container once it collapses', async ({ page }) => {
   await seedList(page, { w: 240, title: 'Packing', ticked: [], inColumn: true });
   const col = columns(page).first();
   const title = col.getByLabel('Container title');
@@ -148,7 +148,11 @@ test('a container title sits in the middle of the room above its cards, and stay
   expect(await css(buttons[0], 'color')).toBe(await css(buttons[2], 'color'));
   await buttons[1].click();
   await expect(col).toHaveClass(/collapsed/);
-  expect(await middle()).toBe(open);
+  // A collapsed container is taller than its title row, so the title moves a little; the arrow stays under the pointer, to open it again.
+  expect(await middle()).toBe((await box(col)).y + (await box(col)).height / 2);
+  const arrow = await box(col.getByRole('button', { name: 'Expand container', exact: true }));
+  expect(open).toBeGreaterThan(arrow.y);
+  expect(open).toBeLessThan(arrow.y + arrow.height);
 });
 
 for (const w of [280, 240]) {

@@ -297,6 +297,9 @@
   .icon-button { position: relative; }
   .icon-button::before { content: ''; position: absolute; inset: -6px; }
   .card-header > .icon-button::before { top: -12px; bottom: -2px; }
+  /* A container's first card lies right under the container's own buttons: there the areas stop at the card's top edge, and a list's, link's or board's reach down to its items instead. */
+  .column-header + .card > .card-header > .icon-button::before, .column-header + .card .comment-chip::before { top: -2px; }
+  .column-header + .card:not(.collapsed) > .card-header:has(+ :is(.todo-body, .link-body, .board-body)) > .icon-button::before { top: -5px; bottom: -7px; }
   /* The first icon button (not :first-of-type: a note's estimate clock is a button too and comes before it). */
   .card-header > .icon-button:not(.icon-button ~ .icon-button)::before { left: -10px; right: -4px; }
   /* A note's estimate clock leaves a gap that this wider press area fills, so it never covers the clock (more specific than its 4px below). */
@@ -310,7 +313,7 @@
   .comment-chip::before { content: ''; position: absolute; top: -10px; bottom: -4px; left: -8px; right: -4px; }
   .canvas .card:not(.selected, :focus-within) .comment-chip.add { visibility: hidden; }
   .card-header > .block-trash::before { left: 0; right: -16px; }
-  .column-actions > .icon-button::before { top: -8px; bottom: -6px; }
+  .column-actions > .icon-button::before { top: -8px; bottom: -5px; }
   .column-actions > .icon-button:first-of-type::before { left: -14px; right: -4px; }
   /* The add button comes first; the collapse arrow's area starts at its own box so it never covers the add button's right edge. */
   .column-actions > .icon-button:nth-of-type(2)::before { left: 0; }
@@ -321,6 +324,8 @@
   .item-trash::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: -8px; right: 0; }
   /* The strip's clock is the card's last button, so the grip's area runs the other way, over the end of the row's text, and stops at the clock's own edge. */
   .item-grip::before { top: -10px; bottom: -10px; left: -30px; right: 0; }
+  /* The first item's stops short of the press areas of the header's buttons above it. */
+  .todo-items > .todo-item:first-child .item-grip::before { top: -8px; }
   /* Where the row has a trash can beside the grip (not the phone layout), the grip's area stops at its own edge rather than cover it. */
   .app:not(.phone) .item-grip::before { left: 0; }
   /* (Its area reaches down rather than up, so it never covers the card header's buttons above the first item.) */

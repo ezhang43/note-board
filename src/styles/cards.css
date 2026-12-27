@@ -139,7 +139,7 @@
   --ink-faint: var(--tint-text);
   --placeholder: var(--tint-text);
   /* 1px out on every side, over the card's see-through edge, and 1px taller to make up for it: the card stays as tall as without a color. */
-  min-height: max(37px, calc(var(--btn) + 5px));
+  min-height: calc(var(--row) + 1px);
   margin: -1px -13px 0;
   padding: 1px 7px 0 13px;
   background: var(--tint);
@@ -153,6 +153,13 @@
   border-top: 3px solid var(--tint-edge);
   padding-top: 3px;
   padding-bottom: 3px;
+}
+/* A title row counts the bar in, so it is as tall as in light mode and as a container's. */
+:root[data-theme='dark'] .card.tinted:not(.collapsed) .card-header:has(+ :is(.todo-body, .link-body, .board-body)) {
+  --row: calc(var(--title-row) - 3px);
+  min-height: calc(var(--row) + 3px);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .card.in-column { width: auto; margin: 0 10px 10px; }
 .card.collapsed { padding-bottom: 0; }
@@ -192,6 +199,8 @@
   /* The header buttons stop growing at 250% (80px): two of them must fit a 200px card (at 400% they would be 128px each). */
   --hb: min(var(--bs), 2.5);
   --btn: calc(32px * var(--hb));
+  /* A container's title row and a list's, link's or board's are one height (owner request 2026-12-27), from the block's top edge. */
+  --title-row: max(42px, calc(var(--btn) + 10px));
 }
 /* A container has three of them (add a checklist, collapse, delete): they stop growing where the three still leave room for the title (about 56px) in the container's own width (--col-n, unitless px), so a narrow container at a huge text size keeps its title. */
 .column { --hb: max(1, min(var(--bs), 2.5, calc((var(--col-n, 240) - 84) / 96))); }
@@ -206,13 +215,16 @@
  * title): the title takes what the buttons leave and shrinks before they move; the row grows with a bigger title.
  */
 .card-header {
-  min-height: max(36px, calc(var(--btn) + 4px));
+  --row: max(36px, calc(var(--btn) + 4px));
+  min-height: var(--row);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   margin-right: -6px;
 }
+/* With a title in it (less the card's 1px edge). */
+.card:not(.collapsed) > .card-header:has(+ :is(.todo-body, .link-body, .board-body)) { --row: calc(var(--title-row) - 1px); }
 /* Drawn first, but last in the page order: Tab goes collapse, delete, title, items, as it did when the buttons were above the title. */
 /* From 225% up (the canvas has data-big-text) the buttons can be so wide that a 200px card has no room for its title beside them: the title keeps about two and a half letters, and the buttons drop to a line of their own, at the right, instead of covering it. */
 .canvas[data-big-text] .card:not(.collapsed) > .card-header { flex-wrap: wrap; justify-content: flex-end; }
@@ -289,12 +301,13 @@
 /* The counts' digits sit with their middle on the middle of the lowercase letters of the text (owner requests 2026-11-10 and 2026-11-11: first on the capitals, then lowered); relative, in em of their own size, so it holds at every text step and moves nothing else. */
 /* Empty on an open card: it would only take a few pixels of the title's room. */
 .card-header:has(> .title-cell) > .card-meta { display: none; }
-.card-header:has(> .title-cell > .title-count) { align-items: flex-start; --row: max(36px, calc(var(--btn) + 4px)); flex-wrap: wrap; justify-content: flex-end; }
+.card-header:has(> .title-cell > .title-count) { align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
 .card-header:has(> .title-cell > .title-count) > .icon-button { margin-top: calc((var(--row) - var(--btn)) / 2); }
 .card-header:has(> .title-cell > .title-count) > .comment-slot { height: var(--row); align-items: center; }
 .card-header:has(> .title-cell > .title-count) .title-cell > .card-title { min-height: var(--row); align-content: center; }
 /* A little air under the button row, as the band under the old title gave (and so the first item's grip, whose press area reaches up 10px on a touch screen, stays off the header's buttons). */
-.card-header + :is(.todo-body, .link-body, .board-body) { padding-top: calc(8px * min(var(--bs), 1.75)); }
+/* (5px less than it was: the title row is that much taller, so no saved block grows.) */
+.card-header + :is(.todo-body, .link-body, .board-body) { padding-top: calc(8px * min(var(--bs), 1.75) - 5px); }
 /* A board card's name is plain text, so it wraps (a long board name) rather than being cut off. */
 .board-title { padding: 6px 4px; overflow-wrap: anywhere; }
 .card-meta {
@@ -543,7 +556,7 @@
 /* An empty one is filled by its dashed box. */
 .column:has(> .column-empty) { display: flex; flex-direction: column; }
 /* Collapsed there is no last card, so the room under the header is all its own: as tall as a collapsed card (60px), the title row in the middle. */
-.column.collapsed { min-height: 0; padding-bottom: 4px; }
+.column.collapsed { min-height: 0; }
 /* On a coloured container the soft greys would be too faint: hints, icons and the placeholder use the colour's own dark (or, in dark mode, light) text. */
 .column.colored :is(.column-header, .column-empty) {
   --ink-soft: var(--col-text);
@@ -554,17 +567,18 @@
 .column.drop-target { background: var(--drop-bg); outline: 2px dashed var(--accent); outline-offset: -2px; }
 
 .column-header {
-  /* As tall as its buttons or its title need, whichever is more (the title is the taller one only from 225% text up). */
-  --head: max(56px, calc(var(--btn) + 24px), calc(24px * var(--fs, 1) + 20px));
+  /* As tall as a list's title row, or as the title needs (more only from 175% text up). */
+  --head: max(var(--title-row), calc(24px * var(--fs, 1) + 18px));
   height: var(--head);
   flex-shrink: 0;
-  padding: 8px 8px 4px 12px; /* the title and buttons share one middle line, the buttons clear of the top-right corner's resize grip */
+  padding: 4px 8px 4px 12px; /* the title and buttons share one middle line */
   display: grid;
   /* Title and count on the left, the two buttons on the right. */
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
 }
+.column.collapsed > .column-header { --head: max(60px, calc(var(--btn) + 28px), calc(24px * var(--fs, 1) + 24px)); }
 .column-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .column-actions { display: flex; justify-content: flex-end; gap: 4px; color: var(--ink-faint); /* the + too: one set with the arrow and the trash can */ }
 /*
@@ -576,7 +590,7 @@
 @media (hover: hover) {
   .canvas:not([data-big-text]) .column:not(.selected) > .column-header:not(:has(.column-title > input:focus)) {
     grid-template-columns: minmax(0, 1fr);
-    & > .column-actions { position: absolute; top: 8px; right: 8px; height: calc(var(--head) - 12px); align-items: center; padding-left: 20px; }
+    & > .column-actions { position: absolute; top: 5px; right: 8px; height: calc(var(--head) - 10px); align-items: center; padding-left: 20px; }
   }
   .canvas:not([data-big-text]) :is(.column:hover:not(.selected, .drop-target) .column-actions, .column:not(.selected) .column-header:focus-within > .column-actions) { background-image: linear-gradient(to right, transparent, var(--bg) 18px); }
 }

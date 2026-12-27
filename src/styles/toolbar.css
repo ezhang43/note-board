@@ -94,7 +94,7 @@
 .toolbar.phone .phone-top-button { width: 44px; height: 44px; }
 .toolbar.phone .tb-button { border-color: transparent; background: transparent; color: var(--bar-ink); }
 .toolbar.phone .tb-button[aria-expanded='true'] { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); }
-.toolbar.phone .phone-top-button.tb-button[aria-pressed='true'] { background: var(--bar-ink); color: var(--honey); }
+.toolbar.phone .phone-top-button.tb-button[aria-pressed='true'] { background: var(--block); color: var(--block-icon); }
 .phone-bar-wrap { position: relative; z-index: 3; }
 .phone-bar {
   display: flex;
@@ -103,10 +103,8 @@
   height: 60px;
   padding: 0 8px env(safe-area-inset-bottom);
   box-sizing: content-box;
-  background: var(--bar-ink);
+  background: var(--phone-bar);
 }
-/* In dark mode the bar along the bottom stands a step above the dark board. */
-:root[data-theme='dark'] :is(.phone-bar, .item-bar) { background: var(--pill); }
 .phone-bar > button {
   width: 52px;
   height: 48px;
@@ -114,7 +112,7 @@
   border: none;
   border-radius: 14px;
   background: transparent;
-  color: var(--on-bar-ink);
+  color: var(--on-phone-bar);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -125,7 +123,7 @@
 .phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true']) { background: rgb(255 255 255 / 0.14); }
 .phone-bar > button[aria-expanded='true'] { background: rgb(255 255 255 / 0.2); }
 .phone-bar > .phone-add-button { background: var(--honey); color: var(--honey-ink); }
-.phone-bar > .phone-add-button[aria-expanded='true'] { background: var(--on-bar-ink); }
+.phone-bar > .phone-add-button[aria-expanded='true'] { background: var(--on-phone-bar); }
 .phone-sheet {
   position: absolute;
   left: 8px;
@@ -233,7 +231,7 @@
   display: flex;
   justify-content: space-around;
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-  background: var(--bar-ink);
+  background: var(--phone-bar);
 }
 .item-bar > button {
   /* Eight buttons share the width, so they fit a 320px phone (about 39px each at the narrowest). */
@@ -245,7 +243,7 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--on-bar-ink);
+  color: var(--on-phone-bar);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -341,8 +339,8 @@
 
 /*
  * The computer toolbar (owner request 2026-12-26; Honey Block the same day): no box round every button. Tools are plain, in
- * the bar's ink, and darken when pointed at or open; what adds to the board sits together in one black pill; Share is a
- * white one. Child selectors, so the buttons inside the menus that open from here keep their own look.
+ * the bar's ink, and shade when pointed at or open; what adds to the board sits together in one black pill (honey in dark
+ * mode); Share is a white one (a lighter patch of the bar in dark mode). Child selectors, so the buttons inside the menus that open from here keep their own look.
  */
 .toolbar:not(.phone) > .tb-button,
 .toolbar:not(.phone) > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control, .public-toolbar-right) > .tb-button {
@@ -364,13 +362,13 @@
   margin: 0 8px;
   padding: 4px;
   border-radius: var(--radius-pill);
-  background: var(--bar-ink);
+  background: var(--block);
 }
-.toolbar .add-group > .tb-button { height: 40px; border-color: transparent; border-radius: var(--radius-pill); background: transparent; color: var(--on-bar-ink); font-weight: 600; }
+.toolbar .add-group > .tb-button { height: 40px; border-color: transparent; border-radius: var(--radius-pill); background: transparent; color: var(--on-block); font-weight: 600; }
 .toolbar .add-group > .tb-button:not(.icon-only) { padding: 0 15px; }
 .toolbar .add-group > .tb-button.icon-only { width: 46px; }
-.add-group > .tb-button svg { flex: none; color: var(--honey); }
-.toolbar .share-wrap:not(.phone) > .tb-button { height: 44px; margin: 0 6px; padding: 0 20px 0 16px; border-color: transparent; border-radius: var(--radius-pill); background: var(--on-bar-ink); color: var(--bar-ink); font-weight: 600; }
+.add-group > .tb-button svg { flex: none; color: var(--block-icon); }
+.toolbar .share-wrap:not(.phone) > .tb-button { height: 44px; margin: 0 6px; padding: 0 20px 0 16px; border-color: transparent; border-radius: var(--radius-pill); background: var(--share-bg); color: var(--bar-ink); font-weight: 600; }
 /* A lower bar, or a narrower one: smaller pills, with the same room round them. */
 @media (max-width: 1179px), (max-height: 760px) {
   .add-group { height: 42px; padding: 3px; }
@@ -387,7 +385,7 @@
   .toolbar:not(.phone) > .tb-button:hover:not([aria-disabled='true']),
   .toolbar > :is(.file-menu-wrap, .boards-menu-wrap, .colour-control, .public-toolbar-right) > .tb-button:hover:not([aria-disabled='true'], [aria-expanded='true'], [aria-pressed='true']),
   .toolbar.phone > .tb-button:hover:not([aria-pressed='true']) { border-color: transparent; background: color-mix(in srgb, var(--bar-ink) 10%, transparent); filter: none; }
-  .toolbar .add-group > .tb-button:hover { background: rgb(255 255 255 / 0.16); filter: none; }
+  .toolbar .add-group > .tb-button:hover { background: color-mix(in srgb, var(--on-block) 16%, transparent); filter: none; }
   /* The board's name can be typed over: it says so when pointed at. */
   .board-name > input:hover:not(:focus, :read-only) { background: color-mix(in srgb, var(--bar-ink) 8%, transparent); }
 }

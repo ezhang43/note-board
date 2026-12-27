@@ -36,13 +36,18 @@ function showTheme() {
   if (root.dataset.theme === theme && root.dataset.colorTheme === colorTheme) return;
   root.dataset.theme = theme;
   root.dataset.colorTheme = colorTheme;
-  // The title bar takes the toolbar's color, read from the stylesheet so it is defined once.
-  const bar = getComputedStyle(root).getPropertyValue('--toolbar-bg').trim().toUpperCase() || '#FFCF3F'; // honey if the stylesheet isn't in yet
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar);
+  tintFrame();
+}
+/** The window's own bar takes the board's color (a phone's status bar the top bar's), read from the stylesheet so it is defined once. */
+function tintFrame() {
+  const frame = getComputedStyle(document.documentElement).getPropertyValue('--frame-bg').trim().toUpperCase();
+  if (frame) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', frame);
 }
 if (typeof document !== 'undefined') {
   showTheme();
   appStore.subscribe(showTheme);
+  window.addEventListener('load', tintFrame); // the stylesheet may come in after this code
+  window.matchMedia('(max-width: 599px)').addEventListener('change', tintFrame); // a phone turned on its side (tokens.css: --frame-bg)
 }
 
 /**

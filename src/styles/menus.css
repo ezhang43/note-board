@@ -389,8 +389,8 @@
   height: 28px;
   padding: 0 11px 0 9px;
   border-radius: 14px;
-  background: var(--bar-ink);
-  color: var(--on-bar-ink);
+  background: var(--block);
+  color: var(--on-block);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;

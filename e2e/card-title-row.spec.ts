@@ -114,7 +114,7 @@ test('a colored list is tinted across its title row, into the corners, and no fu
   expect(h.x).toBeLessThanOrEqual(c.x + 1.5);
   expect(h.x + h.width).toBeGreaterThanOrEqual(c.x + c.width - 1.5);
   expect(h.y).toBeLessThanOrEqual(c.y + 1.5);
-  expect(h.height).toBeLessThan(42);
+  expect(h.height).toBe(42); // as tall as a container's title row
   const t = await box(card.getByLabel('List title'));
   expect(t.y).toBeGreaterThanOrEqual(h.y);
   expect(t.y + t.height).toBeLessThanOrEqual(h.y + h.height);

@@ -1,0 +1,1 @@
+- 2026-12-27 (owner decision: "Add the line", from a picture of it with and without) The demo clip on the About page has a thin black line (#1c1b19, 1px) around it in light mode, instead of the pale one, because its honey toolbar lies on the page's honey block. Dark mode keeps its warm gray line: there the honey toolbar already stands out.

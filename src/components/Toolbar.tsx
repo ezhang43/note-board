@@ -33,7 +33,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -513,18 +513,18 @@ export function AppearanceMenu({ labelled = false }: { labelled?: boolean }) {
   );
 }
 
-/** Clean up: moves every ticked item into the Completed panel. Faded when nothing is ticked. */
-export function CleanUpButton({ labelled = false }: { labelled?: boolean }) {
+/** Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. */
+export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
       type="button"
       className="tb-button faded-colour quiet"
-      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'Nothing is ticked yet'}
+      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'No finished items to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
     >
-      {labelled && <ArrangeIcon />}
+      <BroomIcon />
       Clean up
     </button>
   );
@@ -569,7 +569,7 @@ export function SnapButton() {
 function Logo() {
   return (
     <a className="toolbar-logo-link" href={`${import.meta.env.BASE_URL}about/`} target="_blank" rel="noopener noreferrer" aria-label="BusyAnts website" title="BusyAnts website">
-      <img className="toolbar-logo" src={`${import.meta.env.BASE_URL}busyants-icon.svg`} alt="" width={30} height={30} />
+      <img className="toolbar-logo" src={`${import.meta.env.BASE_URL}busyants-icon.svg`} alt="" width={40} height={40} />
     </a>
   );
 }
@@ -704,15 +704,14 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
             <RedoIcon />
           </button>
 
-          <div className="toolbar-divider" aria-hidden="true" />
-          <span className="toolbar-label">Add</span>
+          {/* What adds to the board, together in one raised group (owner request 2026-12-26). */}
+          <div className="add-group" role="group" aria-label="Add">
+            <AddCardButton kind="note" label="Note" />
+            <AddCardButton kind="todo" label="Checklist" />
+            <NewColumnButton />
+            {!folded && <BrainDumpButton />}
+          </div>
 
-          <AddCardButton kind="note" label="Note" />
-          <AddCardButton kind="todo" label="Checklist" />
-          <NewColumnButton />
-          {!folded && <BrainDumpButton />}
-
-          <div className="toolbar-divider" aria-hidden="true" />
           <ColourControl />
           {!folded && <TidyButton />}
         </>

@@ -93,6 +93,22 @@ describe('foldChanges', () => {
   });
 });
 
+describe('the notes waiting in changes/', () => {
+  // They are folded in as they are: a changelog entry without its title reads as part of the one before it, and a
+  // heading in a decisions note takes in every decision after it.
+  const notes = readdirSync('changes').filter((f) => f.endsWith('.md') && f !== 'README.md');
+  const wrong = (decisions: boolean, right: (text: string) => boolean) =>
+    notes.filter((f) => f.endsWith('.decisions.md') === decisions && !right(readFileSync(join('changes', f), 'utf8').trim()));
+
+  it('a changelog note starts with its title and date: ## Title (2026-10-21)', () => {
+    expect(wrong(false, (t) => /^## .+ \(\d{4}-\d{2}-\d{2}\)\r?\n/.test(t))).toEqual([]);
+  });
+
+  it('a decisions note starts with "- 2026-10-21" and has no headings', () => {
+    expect(wrong(true, (t) => /^- \d{4}-\d{2}-\d{2}/.test(t) && !/^#/m.test(t))).toEqual([]);
+  });
+});
+
 describe('two branches that each add a fragment', () => {
   /** A throwaway repo: base has the files, branches a and b each add their own fragment; returns the merge. */
   function mergeTwoBranches() {

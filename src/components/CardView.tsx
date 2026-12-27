@@ -8,7 +8,6 @@ import { collapsedPreview, domainOf, hrefOf, isPermanent } from '../model/cards'
 import { hasTicked } from '../model/checklist';
 import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
 import { mediaOf, type Media } from '../model/media';
-import { isBold } from '../model/palette';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
@@ -74,12 +73,12 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   // Inside a column a card follows the column's width and fits its content.
   const w = resize?.liveW ?? card.w ?? CARD_W;
   const h = resize?.liveH ?? card.h;
-  // A colour picked in the Color menu lightly tints the card's header in light mode, and gives a bold colored top with an accent bar in dark mode (owner pick, Option B, 2026-12-04).
+  // A colour picked in the Color menu fills the card's header (with a bright bar on top in dark mode).
   const tint = card.titleColor ? swatchFor(card.titleColor, theme) : null;
   const style = {
     ...(tint
       ? {
-          '--tint': theme === 'dark' ? tint.bg : `color-mix(in srgb, ${tint.bg} 60%, var(--card-bg))`,
+          '--tint': tint.bg,
           '--tint-edge': tint.edge,
           '--tint-text': tint.text,
         }
@@ -97,7 +96,6 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
     takes && 'append-target',
     card.collapsed && 'collapsed',
     tint && 'tinted',
-    isBold(card.titleColor) && 'bold-tint',
     findTarget && 'find-target',
   ];
 
@@ -166,16 +164,10 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
 const CardTitle = memo(function CardTitle({ card, boardName }: { card: Card; boardName: string }) {
   switch (card.kind) {
     case 'todo':
-      // The cell lets Clean up share the title's line when there is room and drop to a line of its own, under the title, when there is not (owner request 2026-10-24, job 208); the arrow and trash can stay on the title's line either way.
+      // The cell lets the count share the title's line when there is room and drop under it when there is not; the arrow and trash can stay on the title's line either way.
       return (
         <div className="title-cell">
           <TodoTitle card={card} />
-          {/* While something in the list is ticked (job 200): moves the ticked items into the Completed panel. */}
-          {hasTicked(card.items) && (
-            <button type="button" className="list-clean-up" title="Move this list's ticked items into the Completed panel, under today's date" onClick={() => appStore.cleanUpList(card.id)}>
-              Clean up
-            </button>
-          )}
         </div>
       );
     case 'link':
@@ -193,7 +185,19 @@ const CardBody = memo(function CardBody({ card }: { card: Card }) {
     case 'note':
       return <NoteBody card={card} />;
     case 'todo':
-      return <TodoBody card={card} />;
+      return (
+        <>
+          <TodoBody card={card} />
+          {/* While something in the list is ticked (job 200): moves the ticked items into the Completed panel. Under the items, so ticking one never moves them (owner request 2026-12-26). */}
+          {hasTicked(card.items) && (
+            <div className="list-foot" data-todo-of={card.id}>
+              <button type="button" className="list-clean-up ci ci-broom" title="Move this list's ticked items into the Completed panel, under today's date" onClick={() => appStore.cleanUpList(card.id)}>
+                Clean up
+              </button>
+            </div>
+          )}
+        </>
+      );
     case 'link':
       return <LinkBody card={card} />;
     case 'completed':

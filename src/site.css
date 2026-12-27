@@ -1,54 +1,32 @@
 /*
- * The website pages beside the app (about/, faq/, terms/, privacy/, delete-account/): the "Done List" look
- * (job #79, owner decision 2026-10-16). A big honey block at the top of every page holds the nav and the page
- * title (warm brown in dark mode); under it, calm reading on a plain page. Two widths line everything up:
- * --wide (header, demo clip, steps, tiles, table, footer) and --column (the reading column). Follows the computer's
- * light / dark setting.
+ * The website pages beside the app (about/, faq/, terms/, privacy/, delete-account/). One light beige look for
+ * everyone, whatever the computer's light / dark setting (owner request 2026-12-27: the honey and dark brown were
+ * too intense). A beige block at the top of every page holds the nav and the page title; under it, calm reading on
+ * cream. Honey is kept for the start button and small marks, so the demo is the brightest thing on the page.
+ * --wide lines up the header, sections, table and footer; --column is the reading column; the demo is --demo wide.
  */
 :root {
+  color-scheme: light;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* strong ease-out for motion (Emil Kowalski's skills) */
-  --ground: #fffefa;
-  --ink: #1c1b19;
-  --ink2: #615c54;
-  --hair: #e9e3d6;
-  --frame: #ddd5c4;
-  --soft: #fff3d1;
-  --link: #8f5b00;
-  --honey: #f0b429;
-  --honey-ink: #1c1b19;
+  --ground: #fbf7ef;
+  --ink: #2a241b;
+  --ink2: #675d4e;
+  --hair: #e6dbc7;
+  --soft: #f6eedf;
+  --link: #7a4e00;
+  --honey: #ffcf3f;
+  --honey-ink: #2a241b;
   --good: #1f7a4d;
   --bad: #b4233c;
-  /* the honey block at the top of every page */
-  --slab: #ffcf3f;
-  --slab-ink: #1c1b19;
-  --slab-btn: #1c1b19;
-  --slab-btn-ink: #ffcf3f;
+  /* the beige block at the top of every page */
+  --slab: #f1e6d3;
+  --track: #dccbad; /* the labels' lines, on that block */
   --font: 'IBM Plex Sans', system-ui, sans-serif;
   --display: 'Familjen Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  --demo: 1200px; /* the clip is recorded at exactly this width, twice over (scripts/about-demo.mjs): change both or neither */
   --wide: 1080px;
   --column: 720px;
   --gutter: clamp(16px, 4vw, 32px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --ground: #161513;
-    --ink: #eeeae3;
-    --ink2: #a9a296;
-    --hair: #2f2c27;
-    --frame: #5a5246;
-    --soft: #3b3120;
-    --link: #f5c451;
-    --honey: #f5c451;
-    --honey-ink: #161513;
-    --good: #7fc9a5;
-    --bad: #f08a9c;
-    --slab: #5a3c14;
-    --slab-ink: #ffcf3f;
-    --slab-btn: #ffcf3f;
-    --slab-btn-ink: #161513;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -74,8 +52,8 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ---- Header, on the honey block ---- */
-.site-header { background: var(--slab); color: var(--slab-ink); }
+/* ---- Header, on the beige block ---- */
+.site-header { background: var(--slab); color: var(--ink); }
 .site-header nav,
 .site-footer nav {
   max-width: calc(var(--wide) + 2 * var(--gutter));
@@ -90,7 +68,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--slab-ink);
+  color: var(--ink);
   font-weight: 500;
   text-decoration: none;
 }
@@ -104,13 +82,13 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 .site-header a:last-child {
   margin-left: auto;
   padding: 0 18px;
-  border: 1.5px solid var(--slab-ink);
+  border: 1.5px solid var(--ink);
   border-radius: 999px;
   font-weight: 600;
 }
 .site-header a:last-child::after { content: '→' / ''; margin-left: 8px; }
 @media (hover: hover) {
-  .site-header a:last-child:hover { background: var(--slab-ink); color: var(--slab); text-decoration: none; }
+  .site-header a:last-child:hover { background: var(--ink); color: var(--slab); text-decoration: none; }
 }
 
 /* On a phone the four page links get a row of their own, with 44px tap targets */
@@ -128,28 +106,20 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   .site-header a:last-child::after { content: none; }
 }
 
-/* ---- The honey block's title area ---- */
+/* ---- The beige block's title area ---- */
 .hero,
-.page-head {
-  background: var(--slab);
-  color: var(--slab-ink);
-}
+.page-head { background: var(--slab); }
 .hero h1,
-.page-head h1 { margin: 0; font-weight: 700; letter-spacing: -0.035em; line-height: 0.98; }
+.page-head h1 { margin: 0; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
 
-/* About: centred title, lead and start button, then the board picture, half on the honey block */
-.hero {
-  --overlap: clamp(56px, 12vw, 160px);
-  padding: clamp(40px, 8vw, 88px) var(--gutter) 0;
-  text-align: center;
-  background: linear-gradient(var(--slab) calc(100% - var(--overlap)), transparent 0);
-}
-.hero h1 { max-width: 12em; margin-inline: auto; font-size: clamp(40px, 7.4vw, 84px); text-wrap: balance; }
-.hero .lead { max-width: 40ch; }
+/* About: centered title, lead and start button, then the demo and its labels */
+.hero { padding: clamp(32px, 4.5vw, 64px) var(--gutter) clamp(40px, 5vw, 64px); text-align: center; }
+.hero h1 { max-width: 14em; margin-inline: auto; font-size: clamp(38px, 5.4vw, 64px); text-wrap: balance; }
 .lead {
-  max-width: 30ch;
+  max-width: 48ch;
   margin: 18px auto 0;
-  font-size: clamp(19px, 2.4vw, 22px);
+  color: var(--ink2);
+  font-size: clamp(18px, 1.7vw, 21px);
   line-height: 1.45;
   text-wrap: balance;
 }
@@ -168,69 +138,61 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 @media (hover: hover) {
   .start:hover { filter: brightness(1.06); }
 }
-.hero .start { margin-top: 32px; background: var(--slab-btn); color: var(--slab-btn-ink); }
-.hero-board { display: block; max-width: var(--wide); margin: clamp(40px, 6vw, 64px) auto 0; }
+.hero .start { margin-top: 28px; }
 .shot {
   display: block;
   width: 100%;
+  max-width: var(--demo);
   height: auto;
-  border: 1px solid var(--frame);
+  margin: clamp(32px, 4vw, 48px) auto 0;
   border-radius: clamp(8px, 1.4vw, 14px);
   background: var(--ground);
-  box-shadow: 0 24px 48px -24px rgba(28, 27, 25, 0.45);
+  /* The thin line is a shadow, not a border: a border would squeeze the picture by 2px and soften it. */
+  box-shadow: 0 0 0 1px var(--ink), 0 32px 64px -32px rgba(84, 60, 20, 0.45);
 }
 
-/* The reading column and the wider table section share the page's centre line */
-.column,
+/* What the clip is showing: four labels, each with a line that fills while its part plays */
+.parts {
+  display: grid;
+  gap: 20px clamp(20px, 3vw, 40px);
+  max-width: var(--demo);
+  margin: 32px auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.parts li { position: relative; padding-top: 16px; }
+.parts li::before,
+.parts li::after { content: ''; position: absolute; inset: 0 0 auto; height: 3px; border-radius: 3px; background: var(--track); }
+.parts li::after { background: var(--honey); transform: scaleX(var(--played, 0)); transform-origin: left; }
+.parts h2 { margin: 0 0 4px; font-size: 20px; color: var(--ink2); }
+.parts .on h2 { color: var(--ink); }
+.parts p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink2); }
+/* Four labels: one under another, two and two, or four across. Three steps: one under another, or three across. Never a lonely one. */
+@media (min-width: 560px) {
+  .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 760px) {
+  .band .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* The sections share the page's centre line */
 .compare-section,
 .band { margin: 0 auto; padding: 0 var(--gutter); }
-.column { max-width: calc(var(--column) + 2 * var(--gutter)); padding-top: clamp(56px, 8vw, 96px); }
 .compare-section,
 .band { max-width: calc(var(--wide) + 2 * var(--gutter)); padding-top: clamp(64px, 9vw, 112px); }
 
-/* Try it: the three highlights as a to-do list. Ticked rows stay in place, struck through and faded, as in the app. */
-.highlights { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--hair); }
-.highlights li {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 18px 0;
-  border-top: 1px solid var(--hair);
-}
-.highlights input {
-  appearance: none;
-  width: 26px;
-  height: 26px;
-  margin: 1px 0 0;
-  border: 2px solid var(--ink2);
-  border-radius: 7px;
-  background: var(--ground) center / 16px no-repeat;
-  cursor: pointer;
-}
-.highlights input:checked {
-  border-color: var(--honey);
-  background-color: var(--honey);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.8' fill='none' stroke='%231c1b19' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-.highlights h3 { grid-column: 2; margin: 0; font-size: 20px; font-weight: 600; }
-.highlights label { cursor: pointer; }
-.highlights p { grid-column: 2; margin: 0; color: var(--ink2); font-size: 16px; }
-.highlights li:has(input:checked) h3 { text-decoration: line-through 2px; color: var(--ink2); opacity: 0.7; }
-.highlights li:has(input:checked) p { opacity: 0.7; }
-
-/* How it works: the delete-account step badges again, three across on a computer */
-.band .steps { margin: 0; }
-.band .steps li { margin: 0; padding: 0 0 28px 50px; }
+/* How it works: the delete-account step badges again, three beige cards across on a computer */
+.band .steps { display: grid; gap: 20px; margin: 0; }
+.band .steps li { margin: 0; padding: 80px 24px 28px; border-radius: 16px; background: var(--soft); }
+.band .steps li::before { left: 24px; top: 28px; }
 .band .steps h3,
-.done-list h3,
-.faq-preview h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+.done-list h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
 .band .steps p,
-.done-list p,
-.faq-preview p { margin: 0; color: var(--ink2); font-size: 16px; }
-@media (min-width: 760px) {
-  .band .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-  .band .steps li { padding: 52px 0 0; }
-}
+.done-list p { margin: 0; color: var(--ink2); font-size: 16px; }
 
 /* Feature points as a done list (owner pick, 2026-10-22, Impeccable review): each one a ticked item, two columns on a computer, hairlines, no boxes. */
 .done-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); column-gap: clamp(32px, 5vw, 56px); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
@@ -240,11 +202,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 /* The tick is drawn in the page's own ground color, so it reads in light and dark. */
 .done-list li::after { top: 28px; left: 8px; width: 5px; height: 10px; border: solid var(--ground); border-width: 0 2.5px 2.5px 0; transform: rotate(40deg); }
 
-/* No AI pushed on you: two plain paragraphs in the reading column */
-.prose { max-width: var(--column); }
-.prose p { margin: 0 0 14px; font-size: 18px; }
-
-/* Trust band: a soft honey strip of plain facts (each one is in the FAQ or the Privacy policy) */
+/* Trust band: a soft beige strip of plain facts (each one is in the FAQ or the Privacy policy) */
 .trust { margin-top: clamp(64px, 9vw, 112px); padding: clamp(40px, 6vw, 64px) var(--gutter); background: var(--soft); }
 .trust-inner { max-width: var(--wide); margin: 0 auto; }
 .trust h2 { margin-bottom: 28px; }
@@ -253,19 +211,16 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 .trust li strong { display: block; margin-bottom: 4px; font-family: var(--display); font-size: 20px; font-weight: 700; }
 .trust p { margin: 28px 0 0; font-size: 15px; }
 
-/* Quick answers: three questions from the FAQ, and a link to the rest */
-.faq-preview { max-width: var(--column); border-bottom: 1px solid var(--hair); }
-.faq-preview > div { padding: 18px 0; border-top: 1px solid var(--hair); }
-.more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; font-weight: 600; }
-.more::after { content: '→' / ''; margin-left: 8px; }
-
 /* Comparison table: a real table on a computer, one block per feature on a phone */
-.compare { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.3; }
+.compare { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 16px; line-height: 1.3; }
 .compare caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .compare th,
 .compare td { padding: 16px 12px; border-bottom: 1px solid var(--hair); text-align: center; vertical-align: top; }
 .compare thead th { font-weight: 600; border-bottom-color: var(--ink2); }
+.compare thead img { display: block; width: 32px; height: 32px; margin: 0 auto 8px; }
 .compare tbody th { text-align: left; font-weight: 600; padding-left: 0; }
+.compare thead th:first-child { width: 26%; }
+.compare thead th:nth-child(2) { border-radius: 12px 12px 0 0; }
 .compare th:nth-child(2),
 .compare td:nth-child(2) { background: var(--soft); }
 .compare td > span:first-child { display: block; font-weight: 600; }
@@ -285,7 +240,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   .compare tbody th { padding: 12px 0 8px; border: 0; font-size: 18px; }
   .compare td {
     display: grid;
-    grid-template-columns: 6.5em minmax(0, 1fr);
+    grid-template-columns: 7.5em minmax(0, 1fr);
     gap: 0 12px;
     align-items: baseline;
     padding: 10px 12px;
@@ -294,26 +249,32 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   .compare td::before { content: attr(data-app) / ''; /* screen readers hear the column header instead */ grid-row: 1 / span 2; color: var(--ink); font-weight: 500; }
   .compare td > *,
   .compare small { grid-column: 2; }
+  /* The logos again, beside each name (the header row is only read out on a phone) */
+  .compare td::before { padding-left: 28px; background: left center / 20px no-repeat; }
+  .compare [data-app='BusyAnts']::before { background-image: url('/busyants-icon.svg'); }
+  .compare [data-app='Milanote']::before { background-image: url('../about/logos/milanote.svg'); }
+  .compare [data-app='Notion']::before { background-image: url('../about/logos/notion.svg'); }
+  .compare [data-app='Miro']::before { background-image: url('../about/logos/miro.svg'); }
+  .compare [data-app='Trello']::before { background-image: url('../about/logos/trello.svg'); }
 }
 
-/* The closing honey block of the About page: headline, one line and the start button again */
+/* The closing beige block of the About page: headline, one line and the start button again */
 .closing {
   margin-top: clamp(56px, 8vw, 96px);
   padding: clamp(48px, 8vw, 88px) var(--gutter);
   background: var(--slab);
-  color: var(--slab-ink);
   text-align: center;
 }
 .closing h2 { margin: 0; font-size: clamp(34px, 6vw, 56px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
 .closing .lead { max-width: none; }
-.closing .start { margin-top: 28px; background: var(--slab-btn); color: var(--slab-btn-ink); }
+.closing .start { margin-top: 28px; }
 
 /* ---- Reading pages: FAQ, Terms, Privacy, Delete your account ---- */
 main.text { max-width: calc(var(--column) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter) clamp(56px, 8vw, 96px); }
 .page-head {
   padding: clamp(32px, 7vw, 64px) 0 clamp(40px, 7vw, 64px);
   margin-bottom: clamp(24px, 4vw, 40px);
-  /* the honey runs the full width of the screen */
+  /* the beige runs the full width of the screen */
   box-shadow: 0 0 0 100vmax var(--slab);
   clip-path: inset(0 -100vmax);
 }
@@ -324,7 +285,7 @@ main.text li { color: var(--ink); }
 main.text > h2 { margin-top: 40px; font-size: clamp(24px, 3.4vw, 30px); }
 main.text h3 { margin: 22px 0 4px; font-size: 19px; font-weight: 600; }
 
-/* Fold-open sections (native <details>): the FAQ, Terms and Privacy sections, and About's "Try it" */
+/* Fold-open sections (native <details>): the FAQ, Terms and Privacy sections */
 details { border-bottom: 1px solid var(--hair); }
 details:first-of-type { border-top: 1px solid var(--hair); }
 summary {
@@ -386,7 +347,7 @@ details[open] { padding-bottom: 8px; }
 
 /* ---- Footer ---- */
 main { padding-bottom: clamp(56px, 8vw, 96px); }
-main:has(.closing) { padding-bottom: 0; } /* About: the closing honey block sits right on the footer */
+main:has(.closing) { padding-bottom: 0; } /* About: the closing beige block sits right on the footer */
 .site-footer { border-top: 1px solid var(--hair); font-size: 14px; }
 .site-footer nav { padding-top: 24px; padding-bottom: 28px; gap: 4px 20px; }
 .site-footer a { color: var(--ink2); }
@@ -404,4 +365,6 @@ a, summary { touch-action: manipulation; }
 .start:active, .site-header a:last-child:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: no-preference) {
   summary::after { transition: transform 200ms var(--ease-out); }
+  /* The browser reports the clip's time about four times a second; this joins the steps up. */
+  .parts .on::after { transition: transform 250ms linear; }
 }

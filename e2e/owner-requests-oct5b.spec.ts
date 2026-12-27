@@ -56,17 +56,15 @@ async function checklist(page: Page, title: string, items: string[], ticked: num
 
 const texts = (list: Locator) => list.getByLabel('Item text').evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
 
-test('Clean up in a list’s title row moves only that list’s ticked items into the Completed panel', async ({ page }) => {
+test('Clean up under a list’s items moves only that list’s ticked items into the Completed panel', async ({ page }) => {
   const groceries = await checklist(page, 'Food', ['bread', 'milk', 'eggs'], 2);
   const chores = await checklist(page, 'Chores', ['sweep', 'dust'], 1);
   const cleanUp = groceries.getByRole('button', { name: 'Clean up', exact: true });
   await expect(cleanUp).toBeVisible();
-  // In the title row (job 200), on the same line as the collapse arrow, just left of it.
-  await groceries.hover();
+  // Under the last item (owner request 2026-12-26), so ticking never pushes the items down.
   const c = await box(cleanUp);
-  const u = await box(groceries.getByRole('button', { name: 'Collapse card' }));
-  expect(Math.abs(c.y + c.height / 2 - (u.y + u.height / 2))).toBeLessThan(2);
-  expect(c.x + c.width).toBeLessThanOrEqual(u.x + 1);
+  const last = await box(groceries.locator('[data-item-id]').last());
+  expect(c.y).toBeGreaterThanOrEqual(last.y + last.height - 1);
 
   await cleanUp.click();
   expect(await texts(groceries)).toEqual(['eggs']);

@@ -1,0 +1,1 @@
+- 2026-12-27 (call while retaking the About page's video and pictures in the Honey Block look) `scripts/about-demo.mjs` now ends the clip at 14.9 seconds. The first retake came out at 15.08, over the owner's limit of 15 (2026-10-17), because the same steps take a little longer on a busy computer. The cut only shortens the still moment after the last typed letter.

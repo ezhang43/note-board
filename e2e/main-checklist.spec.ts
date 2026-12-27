@@ -634,6 +634,19 @@ test.describe('on a phone', () => {
     await expectInset(page);
   });
 
+  test('its Clean up button can be pressed from a little above and beside its words', async ({ page }) => {
+    await topButton(page, 'Checklist').tap();
+    await items(panel(page)).tap();
+    await page.keyboard.type('milk');
+    await panel(page).getByRole('checkbox').first().tap();
+    const clean = panel(page).getByRole('button', { name: 'Clean up', exact: true });
+    await expect(clean).toBeVisible();
+    const b = await box(clean);
+    const hit = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [x, y]);
+    expect(await hit(b.x + b.width / 2, b.y - 8), 'above').toBe('Clean up');
+    expect(await hit(b.x - 6, b.y + b.height / 2), 'to the left').toBe('Clean up');
+  });
+
   test('typing in its empty list makes the list, without the keyboard being lost', async ({ page }) => {
     await topButton(page, 'Checklist').tap();
     const empty = items(panel(page));

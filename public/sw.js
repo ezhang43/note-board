@@ -1,11 +1,12 @@
 // Offline copy of the published board, so it opens without internet once visited online.
 // The board's data is kept offline separately, by Firebase.
-// Bump the version when files without a unique name (icons, manifest) change: the new worker
-// then starts a fresh copy and deletes the old ones, so returning visitors get the new files.
+// A changed icon or manifest needs no new version here: they are fetched fresh when online (below).
+// Raise it only to throw every saved file away: until a second visit online, the app then can't open offline.
 // v5: a worker from before the website pages could keep one of them as the app's offline page.
 // v6: starts a fresh copy, so the built files of every past publish (never deleted before) go at once.
 const CACHE = 'busyants-v6';
 const SCOPE = self.registration.scope;
+const BUILT = new URL('assets/', SCOPE).href;
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 const wanted = (url) => url.startsWith(SCOPE) || FONT_HOSTS.includes(new URL(url).hostname);
@@ -30,8 +31,7 @@ async function savePage(res) {
   const changed = saved && (await saved.text()) !== (await res.clone().text());
   await cache.put(SCOPE, res);
   if (!changed) return;
-  const built = new URL('assets/', SCOPE).href;
-  for (const req of await cache.keys()) if (req.url.startsWith(built)) await cache.delete(req);
+  for (const req of await cache.keys()) if (req.url.startsWith(BUILT)) await cache.delete(req);
 }
 
 self.addEventListener('install', (event) => {
@@ -76,19 +76,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Built files have a unique name per version, so a saved copy is always the right one.
-  event.respondWith(
-    // ignoreVary: the saved copy was fetched without the page's request headers.
-    caches.match(req, { ignoreVary: true }).then(
-      (hit) =>
-        hit ||
-        fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        }),
-    ),
-  );
+  // ignoreVary: the saved copy was fetched without the page's request headers.
+  const saved = () => caches.match(req, { ignoreVary: true });
+  const newest = () =>
+    fetch(req).then((res) => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy));
+      }
+      return res;
+    });
+  // Built files and fonts have a unique name per version, so a saved copy is always the right one. The manifest
+  // and the icons keep their names: the newest when online (and keep it), the saved one when offline.
+  const keepsName = req.url.startsWith(SCOPE) && !req.url.startsWith(BUILT);
+  event.respondWith(keepsName ? newest().catch(saved) : saved().then((hit) => hit || newest()));
 });

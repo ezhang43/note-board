@@ -6,7 +6,7 @@ import { shortcutKey } from '../model/keys';
 import { sizeKeyDir } from '../model/textStyle';
 import { appStore, storeOfCard } from '../store/appStore';
 import { collab } from '../sync/collabSession';
-import { handleArrowKey } from './keyboardNav';
+import { arrowOutOfItems, handleArrowKey } from './keyboardNav';
 import { isPhone } from './usePhone';
 import type { FormatAsk } from '../store/actions/format';
 import { itemOf, removeItemByKey } from './itemDom';
@@ -390,6 +390,13 @@ export function handleChecklistKeys(
     }
     if (key === 'escape') {
       selStore.clearItemSelection();
+      return true;
+    }
+    // Up / Down: the cursor back into the list, instead of the browser scrolling the panel (owner request, 2026-12-26).
+    const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    const theirs = e.defaultPrevented || (e.target instanceof Element && !!e.target.closest(ARROWS_THEIRS));
+    if (step && !mod && !e.shiftKey && !e.isComposing && !state.ui.confirm && state.ui.deleteCompleted !== 'ask' && !theirs) {
+      run(e, () => arrowOutOfItems(sel, step, scope === 'panel'));
       return true;
     }
     // Ctrl+A again: every item in the list (panel holds one list) or every list in the column, then every item on the board.

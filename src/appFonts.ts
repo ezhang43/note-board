@@ -1,4 +1,4 @@
-// index.html asks only for what the sign-in screen shows: IBM Plex Sans 400, 500 and 600 (job 165a).
+// index.html asks only for what the sign-in screen shows: IBM Plex Sans 400, 500 and 600 (job 165a), and Familjen Grotesk 700 for titles.
 // The rest of the board's typefaces (the Plex Sans italics, and the Mono, Serif, Rounded and Handwritten text styles)
 // come with the board, so someone who only signs in never downloads them.
 const FONTS =

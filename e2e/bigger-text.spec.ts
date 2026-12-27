@@ -43,7 +43,7 @@ test('A+ goes up to 400% and the Clean up button grows with it, like the other h
   test.slow();
   await seed(page);
   const card = page.locator('[data-card-id="t1"]');
-  const clean = card.locator('.card-header').getByRole('button', { name: 'Clean up' });
+  const clean = card.locator('.list-foot').getByRole('button', { name: 'Clean up' });
   const measure = async () => ({
     cleanFont: await px(clean, 'font-size'),
     cleanH: (await box(clean)).height,
@@ -133,6 +133,6 @@ test("the gap from a tick box to its text grows with A+ (6px times the item butt
   expect(big.fs).toBe(2);
   expect(big.gap).toBeCloseTo(6 * 1.9, 0);
   expect(big.gap).toBeGreaterThan(normal.gap + 4);
-  expect(big.border).toBeCloseTo(3, 1); // 1.5px at Normal (drawn as 1px on a 1x screen), twice that at 200%
+  expect(big.border).toBeCloseTo(4, 1); // 2px at Normal, twice that at 200%
   expect(big.radius).toBeCloseTo(12, 1);
 });

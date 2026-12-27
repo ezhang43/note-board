@@ -3164,7 +3164,7 @@ test('meetings not said no to are green (own reminders stay blue): an unanswered
     await lunch.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    expect(await lunch.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineWidth, getComputedStyle(el).outlineColor])).toEqual(['solid', '2px', 'rgb(138, 90, 0)']);
+    expect(await lunch.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineWidth, getComputedStyle(el).outlineColor])).toEqual(['solid', '2px', 'rgb(28, 27, 25)']);
   }
   expect(errors).toEqual([]);
 });

@@ -1,10 +1,10 @@
 import { addCard, type Placement } from './board';
 import { newId, type MakeId } from './cards';
-import { MAX_DEPTH, editItems, findItem, hasTicked, refill, setItemsDone, showItem, subtreeHeight, subtreeIds, untick } from './checklist';
+import { MAX_DEPTH, editItems, findItem, hasTicked, isFinished, refill, setItemsDone, showItem, subtreeHeight, subtreeIds, untick } from './checklist';
 import type { Board, Card, CompletedCard, CompletedEntry, CompletedGroup, TodoItem } from './types';
 
 // Clean up (owner request): every ticked checklist item moves into the board's one master
-// Completed card, grouped by the day Clean up was clicked. The Completed card is never deleted.
+// Completed card, grouped by the day Clean up was clicked (one with an open item under it stays: `isFinished`). The Completed card is never deleted.
 // Unticking an item there sends it back to the list it came from.
 
 
@@ -95,7 +95,7 @@ export function hasTickedItems(board: Board): boolean {
   });
 }
 
-/** How many ticked items the board's lists hold, with everything nested under them. */
+/** How many ticked items `deleteTicked` would delete, with everything nested under them. */
 export function tickedCount(board: Board): number {
   return listsInOrder(board).reduce((n, id) => {
     const c = board.cards[id];
@@ -106,7 +106,7 @@ export function tickedCount(board: Board): number {
 /**
  * Delete completed items (Ctrl+Shift+Backspace): every list on the board loses its ticked items, with
  * what is nested under them (owner request, 2026-10-23, job 200: there is no Completed section any
- * more). The Completed card is left alone. Lists left empty get one blank item. Returns the same
+ * more), but never an open item, nor the ticked ones it is under. The Completed card is left alone. Lists left empty get one blank item. Returns the same
  * board when there is nothing to delete.
  */
 export function deleteTicked(board: Board, makeId: MakeId = newId): Board {
@@ -121,14 +121,14 @@ export function deleteTicked(board: Board, makeId: MakeId = newId): Board {
 }
 
 /**
- * Takes every ticked item out of a list: ticked top-level items and ticked
- * sub-items under open items, each with everything under it. Returns what is left and what was taken.
+ * Takes every finished item out of a list (see `isFinished`), top-level or sub-item, each with everything under it. An open
+ * item stays, and so does every item it is under, ticked or not. Returns what is left and what was taken.
  */
 function takeTicked(items: TodoItem[], parentId: string | null): { rest: TodoItem[]; taken: { item: TodoItem; parentId: string | null }[] } {
   const rest: TodoItem[] = [];
   const taken: { item: TodoItem; parentId: string | null }[] = [];
   for (const it of items) {
-    if (it.done) {
+    if (isFinished(it)) {
       taken.push({ item: it, parentId });
       continue;
     }
@@ -144,7 +144,7 @@ function takeTicked(items: TodoItem[], parentId: string | null): { rest: TodoIte
  * group first; a second Clean up on the same day adds to that day's group). Makes the Completed card
  * at `place` if the board doesn't have one yet. Lists left empty get one blank item.
  * With `onlyCardId`, only that list is cleaned up (the Clean up button in its title row).
- * Returns the same board (and count 0) when nothing is ticked.
+ * Returns the same board (and count 0) when there is nothing to move.
  */
 export function cleanUp(
   board: Board,

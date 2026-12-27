@@ -3,23 +3,23 @@
 .file-menu-wrap { position: relative; }
 .file-menu {
   position: absolute;
-  top: 48px;
+  top: var(--menu-top);
   left: 0;
   z-index: 3;
   display: flex;
   flex-direction: column;
   min-width: 210px;
-  padding: 4px;
+  padding: 6px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
 }
 .file-menu button {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--radius-pop) - 7px); /* the menu's corner less its 6px padding and 1px border */
   background: none;
   color: var(--ink);
   font: inherit;
@@ -27,6 +27,10 @@
   text-align: left;
   cursor: pointer;
 }
+/* Rows with an icon (Arrange): every icon the same size, so the words start on one line. */
+.toolbar .file-menu > .tb-button { gap: 10px; }
+.toolbar .file-menu > .tb-button > svg:first-child { width: 16px; height: 16px; color: var(--ink-soft); }
+.toolbar .file-menu > .tb-button[aria-pressed='true'] > svg:first-child { color: inherit; }
 .file-menu button:focus-visible { background: var(--hover); }
 @media (hover: hover) {
   .file-menu button:hover { background: var(--hover); }
@@ -101,7 +105,7 @@
 .brain-dump .confirm-actions .confirm-send { color: var(--on-accent); }
 @media (max-width: 599px) {
   .brain-dump-backdrop { align-items: flex-end; padding: 0; }
-  .brain-dump { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; transform-origin: bottom center; }
+  .brain-dump { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-pop) var(--radius-pop) 0 0; transform-origin: bottom center; }
   .brain-dump .icon-button { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
   /* 16px so the phone does not zoom the page when the box takes the cursor. */
   .brain-dump-text { font-size: 16px; }
@@ -132,7 +136,7 @@
 .ai-cap { display: block; width: 110px; height: 36px; margin-top: 6px; padding: 0 10px; box-sizing: border-box; }
 @media (max-width: 599px) {
   .ai-settings-backdrop { align-items: flex-end; padding: 0; }
-  .ai-settings { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; transform-origin: bottom center; }
+  .ai-settings { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-pop) var(--radius-pop) 0 0; transform-origin: bottom center; }
   .ai-settings .icon-button { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
   /* 16px so the phone does not zoom the page when a box takes the cursor. */
   .ai-settings .feedback-text { font-size: 16px; }
@@ -168,7 +172,7 @@
 .ai-tidy .confirm-actions .confirm-send { color: var(--on-accent); }
 @media (max-width: 599px) {
   .ai-tidy-backdrop { align-items: flex-end; padding: 0; }
-  .ai-tidy, .ai-tidy.ai-tidy-wide { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; transform-origin: bottom center; }
+  .ai-tidy, .ai-tidy.ai-tidy-wide { width: 100%; max-height: 92vh; max-height: 92dvh; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border-radius: var(--radius-pop) var(--radius-pop) 0 0; transform-origin: bottom center; }
   .ai-tidy .icon-button { width: 44px; height: 44px; margin: -8px -10px -8px 0; }
   .ai-tidy-compare { grid-template-columns: 1fr; }
   .ai-tidy-text { min-height: 80px; max-height: 26vh; font-size: 15px; }
@@ -178,7 +182,7 @@
 .confirm-send { border: none; background: var(--accent); color: var(--on-accent); }
 
 /* Web addresses in a note, as links under its text (owner request). */
-.note-links { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--edge); }
+.note-links { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .note-link {
   display: flex;
   align-items: center;
@@ -198,17 +202,17 @@
 .boards-menu-wrap { position: relative; flex-shrink: 0; }
 .boards-menu {
   position: absolute;
-  top: 48px;
+  top: var(--menu-top);
   left: 0;
   z-index: 3;
   display: flex;
   flex-direction: column;
   width: 260px;
-  padding: 4px;
+  padding: 6px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
 }
 .boards-list { max-height: min(60vh, 420px); max-height: min(60dvh, 420px); overflow-y: auto; }
 .boards-row { display: flex; align-items: center; gap: 2px; }
@@ -218,7 +222,7 @@
   height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: calc(var(--radius-pop) - 7px); /* the menu's corner less its 6px padding and 1px border */
   background: none;
   color: var(--ink);
   font: inherit;
@@ -245,19 +249,20 @@
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--ink-faint);
+  color: var(--bar-ink);
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.board-path-link:focus-visible { background: var(--hover); color: var(--ink); }
+.board-path-link:focus-visible { background: color-mix(in srgb, var(--bar-ink) 16%, transparent); outline-color: var(--bar-ink); }
 @media (hover: hover) {
-  .board-path-link:hover { background: var(--hover); color: var(--ink); }
+  .board-path-link:hover { background: color-mix(in srgb, var(--bar-ink) 10%, transparent); }
 }
-.board-path-sep { color: var(--ink-faint); padding: 0 2px; }
+.board-path-sep { color: var(--bar-ink); padding: 0 2px; }
 /* A board card: its name is the title on the button row (.board-title); the count and Open board sit under it, in line with the title's text. */
 .board-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 4px; }
 .board-card-count { color: var(--ink-faint); font-size: calc(13px * var(--fs, 1)); }
@@ -268,7 +273,7 @@
 .share-wrap { position: relative; }
 .share-panel {
   position: absolute;
-  top: 48px;
+  top: var(--menu-top);
   right: 0;
   z-index: 4;
   display: flex;
@@ -278,14 +283,14 @@
   padding: 14px 16px 16px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
   color: var(--ink);
   font-size: 14px;
 }
 .share-wrap.phone .share-panel { position: static; width: auto; box-shadow: none; margin-top: 6px; }
 .share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.share-head h2 { margin: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-head h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-panel h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .share-text { margin: 0; line-height: 1.45; color: var(--ink-soft); }
 .share-hint { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
@@ -343,8 +348,8 @@
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 12px 30px rgba(31, 29, 26, 0.18);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
 }
 .role-option {
   display: grid;
@@ -352,7 +357,7 @@
   gap: 1px 8px;
   padding: 8px 10px;
   border: none;
-  border-radius: 7px;
+  border-radius: calc(var(--radius-card) - 5px);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -375,7 +380,7 @@
 .share-wrap.phone .role-button, .share-wrap.phone .role-option, .share-wrap.phone .share-link .tb-button { min-height: 44px; }
 .share-wrap.phone .share-link input { height: 44px; font-size: 16px; }
 .share-error { margin: 0; color: var(--danger); }
-/* Read-only boards (job 161): the badge beside the board's name, in the accent tint (follows every theme and dark mode). */
+/* Read-only boards (job 161): the badge beside the board's name, black on the toolbar's color. */
 .role-badge {
   display: inline-flex;
   align-items: center;
@@ -384,8 +389,8 @@
   height: 28px;
   padding: 0 11px 0 9px;
   border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--block);
+  color: var(--on-block);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -398,10 +403,10 @@
 .boards-menu .boards-trash { display: flex; align-items: center; gap: 8px; }
 .boards-trash-count { margin-left: auto; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 /* Public read-only page section in SharePanel & public page header (job 378). */
-.share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .public-toolbar { gap: 10px; }
 .public-toolbar-logo { flex-shrink: 0; border-radius: 6px; }
-.public-board-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-board-title { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--bar-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-.public-state-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--ink); }
+.public-state-title { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--ink); }
 .board-open { text-decoration: none; display: inline-flex; align-items: center; }

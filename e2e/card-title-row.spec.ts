@@ -107,18 +107,18 @@ test('a colored list is tinted across its title row, into the corners, and no fu
   await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Tomato' }).click();
   const card = page.locator('.card.selected');
   const header = card.locator('.card-header');
-  await expect(header).toHaveCSS('background-color', 'color(srgb 1 0.729412 0.682353)');
+  await expect(header).toHaveCSS('background-color', 'rgb(255, 140, 120)');
   const c = await box(card);
   const h = await box(header);
   // Edge to edge (inside the 1px border), from the top, and only as tall as the button row.
   expect(h.x).toBeLessThanOrEqual(c.x + 1.5);
   expect(h.x + h.width).toBeGreaterThanOrEqual(c.x + c.width - 1.5);
   expect(h.y).toBeLessThanOrEqual(c.y + 1.5);
-  expect(h.height).toBeLessThan(42);
+  expect(h.height).toBe(42); // as tall as a container's title row
   const t = await box(card.getByLabel('List title'));
   expect(t.y).toBeGreaterThanOrEqual(h.y);
   expect(t.y + t.height).toBeLessThanOrEqual(h.y + h.height);
-  await expect(header).toHaveCSS('border-top-left-radius', '9px');
+  await expect(header).toHaveCSS('border-top-left-radius', '14px');
 });
 
 test('a note has no title, so it keeps its button row', async ({ page }) => {

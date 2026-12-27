@@ -26,8 +26,8 @@ test('the Color menu has three rows of 8, the third bold; Tomato colors a column
   await menu.getByRole('button', { name: 'Tomato' }).click();
   const col = columns(page).first();
   await expect(col).toHaveCSS('background-color', rgb('#FF8C78'));
-  // The count and placeholder on a bold column use its own dark text color, so they stay readable.
-  await expect(col.locator('.column-count')).toHaveCSS('color', rgb('#400A03'));
+  // The hint and the placeholder on a colored column use its own dark text color, so they stay readable.
+  await expect(col.locator('.column-empty')).toHaveCSS('color', rgb('#400A03'));
   // The empty column's dashed outline is drawn in the color's dark tone too, not the faint dot color.
   await expect(col.locator('.column-empty')).not.toHaveCSS('border-top-color', rgb('#D6CBB0'));
 });
@@ -43,7 +43,7 @@ test('Auto-color starts with the bold colors', async ({ page }) => {
   expect(bgs.sort()).toEqual([rgb('#6BB8F5'), rgb('#FF8C78')].sort()); // Ocean and Tomato (the order is unit-tested)
 });
 
-test('on a bold header tint the icons and the title placeholder use the color’s own dark text', async ({ page }) => {
+test('on a colored header the icons and the title placeholder use the color’s own dark text', async ({ page }) => {
   const placeholder = (l: import('@playwright/test').Locator) => l.evaluate((el) => getComputedStyle(el, '::placeholder').color);
   const color = page.getByRole('button', { name: 'Color of selected cards and containers' });
   const menu = page.getByRole('group', { name: 'Colors' });
@@ -55,9 +55,9 @@ test('on a bold header tint the icons and the title placeholder use the color’
   await menu.getByRole('button', { name: 'Tomato' }).click();
   await expect(list.locator('.block-trash')).toHaveCSS('color', rgb('#400A03'));
   expect(await placeholder(list.getByLabel('List title'))).toBe(rgb('#400A03'));
-  // A pastel tint keeps the usual soft grey.
+  // So do the pastels, now that a header takes the full color (Honey Block, 2026-12-26).
   await menu.getByRole('button', { name: 'Sky' }).click();
-  await expect(list.locator('.block-trash')).toHaveCSS('color', rgb('#6B655C'));
+  await expect(list.locator('.block-trash')).toHaveCSS('color', rgb('#1F4A8A'));
   await clickEmpty(page);
 
   // Cards no longer take a band from their container (Honey Workshop, 2026-10-16): with Default, a list in an Ocean container is plain white with the usual grey icons.
@@ -72,7 +72,7 @@ test('on a bold header tint the icons and the title placeholder use the color’
   await col.locator('[data-card-id]').click({ position: { x: 60, y: 60 } });
   await color.click();
   await menu.getByRole('button', { name: 'Default' }).click();
-  await expect(col.locator('[data-card-id] .block-trash')).toHaveCSS('color', rgb('#6B655C'));
+  await expect(col.locator('[data-card-id] .block-trash')).toHaveCSS('color', rgb('#6B6350'));
   await expect(col.locator('[data-card-id] .card-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 

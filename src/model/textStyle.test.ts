@@ -76,12 +76,12 @@ describe('formatting a whole text box (owner request)', () => {
 
 // The size box (owner request 2026-11-19): the Journal's number box, on every whole-box format.
 describe('the size box', () => {
-  it("knows each box's usual px: 15 for a checklist's or link's title, 14 for the rest", () => {
+  it("knows each box's usual px: 16 for a checklist's or link's title, 20 for a container's, 14 for the rest", () => {
     const b = board();
-    expect(plainPx(b, { cardId: 'L' })).toBe(15);
+    expect(plainPx(b, { cardId: 'L' })).toBe(16);
     expect(plainPx(b, A)).toBe(14);
     expect(plainPx(b, { cardId: 'N' })).toBe(14);
-    expect(plainPx(b, { columnId: 'col' })).toBe(14);
+    expect(plainPx(b, { columnId: 'col' })).toBe(20);
   });
 
   it('shows no size as the usual px, a number as itself, and the old Small / Large as the nearest whole px', () => {
@@ -106,10 +106,12 @@ describe('the size box', () => {
     expect(styleOf(b, A)).toEqual({ size: 8 });
   });
 
-  it('a title steps from its usual 15 to 16 or 14', () => {
+  it("a title steps from its usual size: a list's 16 to 18 or 15, a container's 20 to 24 or 18", () => {
     const b = board();
-    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: 1 }), { cardId: 'L' })).toEqual({ size: 16 });
-    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: -1 }), { cardId: 'L' })).toEqual({ size: 14 });
+    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: 1 }), { cardId: 'L' })).toEqual({ size: 18 });
+    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: -1 }), { cardId: 'L' })).toEqual({ size: 15 });
+    expect(styleOf(applyStyle(b, [{ columnId: 'col' }], { sizeStep: 1 }), { columnId: 'col' })).toEqual({ size: 24 });
+    expect(styleOf(applyStyle(b, [{ columnId: 'col' }], { sizeStep: -1 }), { columnId: 'col' })).toEqual({ size: 18 });
   });
 
   it('the old Small and Large step from the number they show, and are kept as they are until changed', () => {

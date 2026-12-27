@@ -121,7 +121,8 @@ test('the Completed panel indents sub-items the same 32px per level', async ({ p
   await page.goto('/');
   await fontsLoaded(page);
   await seed(page, 'normal', 400);
-  await page.getByLabel('Done: Item a').click(); // ticking the top item ticks the ones under it
+  // Clean up only moves an item once everything under it is ticked too (owner request, 2026-12-26).
+  for (const box of await page.locator('[data-card-id] input[type=checkbox]').all()) await box.check();
   await arrange(page).then((menu) => menu.getByRole('button', { name: 'Clean up', exact: true }).click());
   await toggleCompleted(page);
   const boxes = await page.getByRole('complementary', { name: 'Completed' }).locator('input[type=checkbox]').evaluateAll((els) => {

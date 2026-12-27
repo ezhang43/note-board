@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as B from './board';
 import { createCard } from './cards';
-import { cleanUp } from './completed';
+import { cleanUp, completedCardOf } from './completed';
 import {
   MAX_CELLS,
   MAX_FLYING,
@@ -90,9 +90,10 @@ describe('doneItems: an entry with completed sub-items', () => {
   it('a parent whose ticked sub-items are all empty words still counts as itself (nothing is lost)', () => {
     expect(run({ id: 'p', text: 'Groceries', done: true, children: [item('1'), item('ok')] }).map((i) => i.text)).toEqual(['Groceries', 'solo']);
   });
-  it('stays one item when no sub-item is done', () => {
-    const got = run({ id: 'p-1', text: 'p-1', done: true, children: [{ ...item('a-1'), done: false }] });
-    expect(got.map((i) => i.text)).toEqual(['p-1', 'solo']);
+  it('stays one item when no sub-item is done (until 2026-12-26 Clean up took open sub-items along, so saved records hold some)', () => {
+    const b = cleaned('Home', [{ day: '2026-11-10', lists: [['Tasks', ['p-1', 'solo']]] }]);
+    completedCardOf(b)!.groups[0].entries[0].item.children = [{ ...item('a-1'), done: false }];
+    expect(doneItems(ws({ b })).map((i) => i.text)).toEqual(['p-1', 'solo']);
   });
   it('keepIfSame sees a change in sub-items', () => {
     const a = run({ id: 'p-1', text: 'p-1', done: true, children: [item('x-1')] });

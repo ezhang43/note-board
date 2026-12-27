@@ -33,10 +33,15 @@ test('all six pages carry the policy, before any script or stylesheet, and break
   }
 });
 
-test("the About page's own script (which picks the light or dark demo clip) still runs", async ({ page }) => {
+test("the About page's own script (which lights up the label of the part that is playing) still runs", async ({ page }) => {
   await cspGuard(page);
   await page.goto('about/');
-  await expect(page.locator('.demo video')).toHaveAttribute('src', /demo/);
+  const video = page.locator('.hero video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+  const journal = page.locator('.parts > li', { hasText: 'Journal' });
+  const start = Number(await journal.getAttribute('data-start'));
+  await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, start + 2);
+  await expect(page.locator('.parts > li.on h2')).toHaveText('Journal');
 });
 
 test('the policy is in force: a request or a script from a site not on its list is refused', async ({ page }) => {

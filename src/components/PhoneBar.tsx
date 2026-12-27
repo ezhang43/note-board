@@ -124,7 +124,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
                 <div className="phone-trio">
                   <CollapseAllButton labelled />
                   <SameWidthButton labelled />
-                  <CleanUpButton labelled />
+                  <CleanUpButton />
                 </div>
               </>
             )}

@@ -154,7 +154,7 @@ describe('L7: a format that changes nothing', () => {
     const board = s.getState().board;
     s.formatBoxes([{ cardId: id, itemId: first }], { size: 72 });
     s.formatBoxes([{ cardId: id, itemId: first }], 'larger'); // already the largest
-    s.formatBoxes([{ cardId: id }], { size: 15 }); // a title's usual size
+    s.formatBoxes([{ cardId: id }], { size: 16 }); // a title's usual size
     s.formatBoxes([{ cardId: id }], { font: 'sans' });
     expect(s.getState().board).toBe(board);
     s.undo(); // undoes the one real change

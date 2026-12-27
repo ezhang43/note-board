@@ -93,7 +93,7 @@ test('in the Checklist panel: Ctrl+Shift+. / Ctrl+Shift+, step one size a press,
   await expect.poll(() => px(items(panel(page)).nth(1))).toBe('15px');
 });
 
-test('a checklist title starts at 15 and steps to 16; an item made Large before shows 18 and looks as it did', async ({ page }) => {
+test('a checklist title starts at 16 and steps to 18; an item made Large before shows 18 and looks as it did', async ({ page }) => {
   await page.evaluate(() => {
     const base = { color: null, collapsed: false, h: null };
     const items = [{ id: 'a', text: 'old large', done: false, children: [], style: { size: 'large' } }];
@@ -112,10 +112,27 @@ test('a checklist title starts at 15 and steps to 16; an item made Large before 
 
   const title = list.getByLabel('List title');
   await title.selectText();
-  await expect(sizeBox(page)).toHaveValue('15');
-  expect(await px(title)).toBe('15px');
+  await expect(sizeBox(page)).toHaveValue('16');
+  expect(await px(title)).toBe('16px');
   await bar(page).getByRole('button', { name: 'Larger' }).click();
-  await expect.poll(() => px(title)).toBe('16px');
+  await expect.poll(() => px(title)).toBe('18px');
+});
+
+test('a container title starts at 20 and steps to 24; one given a size before keeps that size', async ({ page }) => {
+  await page.evaluate(() => {
+    const col = (id: string, x: number, style?: object) => ({ id, title: id, x, y: 100, w: 280, h: null, color: null, collapsed: false, cardIds: [], ...(style && { style }) });
+    const board = { name: 'T', snap: true, cards: {}, columns: { usual: col('usual', 100), sized: col('sized', 500, { size: 18 }) }, order: ['usual', 'sized'] };
+    localStorage.setItem('note-board:v1', JSON.stringify({ version: 2, board }));
+  });
+  await page.reload();
+  await fontsLoaded(page);
+  const title = page.locator('[data-col-id="usual"]').getByLabel('Container title');
+  await title.selectText();
+  await expect(sizeBox(page)).toHaveValue('20');
+  expect(await px(title)).toBe('20px');
+  await bar(page).getByRole('button', { name: 'Larger' }).click();
+  await expect.poll(() => px(title)).toBe('24px');
+  expect(await px(page.locator('[data-col-id="sized"]').getByLabel('Container title'))).toBe('18px');
 });
 
 test('from the keyboard: Alt+F10, Enter on the number opens the list; picking a size or Escape keeps the keyboard in the bar', async ({ page }) => {

@@ -151,7 +151,7 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   box-shadow: 0 0 0 1px var(--ink), 0 32px 64px -32px rgba(84, 60, 20, 0.45);
 }
 
-/* What the clip is showing: three labels, each with a line that fills while its part plays */
+/* What the clip is showing: four labels, each with a line that fills while its part plays */
 .parts {
   display: grid;
   gap: 20px clamp(20px, 3vw, 40px);
@@ -168,10 +168,15 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
 .parts h2 { margin: 0 0 4px; font-size: 20px; color: var(--ink2); }
 .parts .on h2 { color: var(--ink); }
 .parts p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--ink2); }
-/* Three across or one: never two and a lonely third */
+/* Four labels: one under another, two and two, or four across. Three steps: one under another, or three across. Never a lonely one. */
+@media (min-width: 560px) {
+  .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (min-width: 760px) {
-  .parts,
   .band .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* The sections share the page's centre line */

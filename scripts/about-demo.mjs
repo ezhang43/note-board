@@ -11,8 +11,8 @@
 // only loss is in the last step, ffmpeg's, at a very high quality.
 //
 // It starts the app itself (vite, on this folder's test port) with made-up content (no personal data): the "Weekend in
-// Lisbon" board, a few Journal days and a year of habits, on a pretend Wednesday, 16 September 2026.
-// It prints when each part (board, Journal, Habits) begins: put those seconds in data-start in about/index.html.
+// Lisbon" board, a project board, a week board, a few Journal days and a year of habits, on a pretend Wednesday,
+// 16 September 2026. It prints when each part (board, more boards, Journal, Habits) begins: put those seconds in data-start in about/index.html.
 // Not part of `npm test` or `npm run test:e2e`. Retake it when the app's look changes much.
 // If the installed Chromium is a different version from Playwright's, set PW_CHROMIUM=/path/to/chromium.
 import { chromium } from '@playwright/test';
@@ -63,6 +63,45 @@ const lisbon = {
   order: ['c1', 'c2', 'c3', 'c4'],
 };
 
+// Two more boards, for other uses: work moving from left to right, and the days of a week.
+const launch = {
+  name: 'Spring launch',
+  snap: true,
+  cards: {
+    site: todo('Website', [item('w1', 'Write the home page'), item('w2', 'Test it on a phone'), item('w3', 'Add the opening hours')]),
+    mail: todo('Newsletter', [item('n1', 'Draft the first email'), item('n2', 'Pick a send date')]),
+    labels: todo('Labels', [item('l1', 'Choose the paper', true), item('l2', 'Proofread the back')]),
+    photos: note('Photos are due on Thursday. Priya has the camera.'),
+    prices: todo('Price list', [item('r1', 'Check with Sam'), item('r2', 'Round to whole dollars', true)]),
+    name: todo('Shop name', [item('s1', 'Vote on the top three', true), item('s2', 'Register it', true)]),
+    date: todo('Launch day', [item('d1', 'Book the space', true), item('d2', 'Tell the neighbors', true)]),
+  },
+  columns: {
+    k1: col('k1', 'To do', 0, 'sky', ['site', 'mail']),
+    k2: col('k2', 'Doing', 330, 'tangerine', ['labels', 'photos']),
+    k3: col('k3', 'Review', 660, 'lavender', ['prices']),
+    k4: col('k4', 'Done', 990, 'grass', ['name', 'date']),
+  },
+  order: ['k1', 'k2', 'k3', 'k4'],
+};
+const weekDays = [
+  ['Monday', 'sky', 'Work', [['Team meeting', true], ['Send the report', true]]],
+  ['Tuesday', 'mint', 'Home', [['Groceries', true], ['Call the dentist', true]]],
+  ['Wednesday', 'sunflower', 'Today', [['Lunch with Priya', true], ['Pay the rent'], ['Water the plants']]],
+  ['Thursday', 'lavender', 'Work', [['Finish the slides'], ['Book a room']]],
+  ['Friday', 'peach', 'Evening', [['Movie night'], ['Pack for Lisbon']]],
+  ['Saturday', 'aqua', 'Out', [['Farmers market'], ['Long run']]],
+  ['Sunday', 'rose', 'Slow day', [['Call Dad'], ['Cook for the week']]],
+  ['Next week', 'sand', 'Not yet', [['Renew library card'], ['Fix the bike']]],
+];
+const week = {
+  name: 'This week',
+  snap: true,
+  cards: Object.fromEntries(weekDays.map(([, , title, items], i) => [`w${i}`, todo(title, items.map(([text, done], n) => item(`w${i}-${n}`, text, done)))])),
+  columns: Object.fromEntries(weekDays.map(([title, color], i) => [`d${i}`, { ...col(`d${i}`, title, (i % 4) * 330, color, [`w${i}`]), y: i < 4 ? 0 : 260 }])),
+  order: weekDays.map((_, i) => `d${i}`),
+};
+
 const day = (back) => {
   const d = new Date(NOW);
   d.setDate(d.getDate() - back);
@@ -106,7 +145,7 @@ const habits = {
 };
 
 const saved = {
-  'note-board:v1': JSON.stringify({ version: 7, home: 'home', boards: { home: lisbon, journal, habits } }),
+  'note-board:v1': JSON.stringify({ version: 7, home: 'home', boards: { home: lisbon, launch, week, journal, habits } }),
   'note-board:view:v1': JSON.stringify({ panX: 24, panY: 70, zoom: 0.89 }),
   'note-board:theme': 'light',
   'note-board:tour-done': '1',
@@ -268,7 +307,37 @@ async function record() {
   await press();
   await wait(650);
 
-  // 2. The Journal: today's page, written beside the board, over the earlier days.
+  // 2. More boards: a project, then the week, then back to the trip, each picked from the Boards menu.
+  const boards = page.getByRole('button', { name: 'Boards', exact: true });
+  const open = async (name, ms) => {
+    await click(boards, ms);
+    parts.boards ??= seconds();
+    await wait(300);
+    await click(page.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name, exact: true }), 420, -40);
+  };
+  await open('Spring launch', 800);
+  await wait(900);
+  // The work moves on: Labels goes from Doing to Review.
+  const labels = await page.locator('[data-card-id="labels"]').boundingBox();
+  await glide({ x: labels.x + 90, y: labels.y + 16 }, 650);
+  await wait(100);
+  await page.mouse.down();
+  await wait(100);
+  const prices = await page.locator('[data-card-id="prices"]').boundingBox();
+  await glide({ x: prices.x + 90, y: prices.y + prices.height + 26 }, 750);
+  await wait(200);
+  await page.mouse.up();
+  await wait(700);
+  await open('This week', 750);
+  await wait(800);
+  await click(row('w2-1').getByRole('checkbox'), 600);
+  await wait(150);
+  await click(row('w2-2').getByRole('checkbox'), 250);
+  await wait(800);
+  await open('Weekend in Lisbon', 700);
+  await wait(500);
+
+  // 3. The Journal: today's page, written beside the board, over the earlier days.
   const dock = page.locator('.corner-controls');
   await click(dock.getByRole('button', { name: 'Journal', exact: true }), 700);
   parts.journal = seconds();
@@ -289,7 +358,7 @@ async function record() {
   await click(panel.locator('.journal-row').first().getByRole('button').first(), 700);
   await wait(1300);
 
-  // 3. Habits: tick today, then look back over the month and the year.
+  // 4. Habits: tick today, then look back over the month and the year.
   await click(dock.getByRole('button', { name: 'Habits', exact: true }), 700);
   parts.habits = seconds();
   await wait(700);

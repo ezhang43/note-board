@@ -31,7 +31,8 @@ function withEmpty(base: Workspace, mine: Workspace, theirs: Workspace): Record<
   return out;
 }
 
-const dayOf = (n: NoteCard) => n.text.split('\n')[0].trimEnd().split(' ').slice(0, 4).join(' ');
+const titleOf = (n: NoteCard) => n.text.split('\n')[0].trimEnd();
+const dayOf = (n: NoteCard) => titleOf(n).split(' ').slice(0, 4).join(' ');
 
 /**
  * The Journal has one page a day (SPEC), and each device makes the day's page itself: a page begun on
@@ -61,8 +62,9 @@ function joinDays(base: Board | undefined, mine: Board | undefined, theirs: Boar
     }
     online.splice(at, 1);
     const { rich: _old, ...plain } = t;
-    // A title after the date is kept too: the online one's, else this device's.
-    const heading = t.text.split('\n')[0].trimEnd() === dayOf(t) ? m.text : t.text;
+    // A title after the date is kept too: the online one's, unless that is only what this device sent before, else this device's.
+    const sentTitle = was?.kind === 'note' && titleOf(was) === titleOf(t);
+    const heading = sentTitle || titleOf(t) === dayOf(t) ? m.text : t.text;
     const rich = [before, journalRich(m.text, m.rich)].flatMap((r) => (plainOf(r).trim() ? r : []));
     // The words as they read, so the formatting still matches them.
     const body = rich.length ? plainOf(rich) : '';

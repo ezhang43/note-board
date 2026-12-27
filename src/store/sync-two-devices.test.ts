@@ -127,6 +127,11 @@ function server(first: Workspace) {
             sync.flush();
             sync.stop();
           },
+          /** The page goes for good, as the browser closes it: the last save sets off, and nothing after that runs in order. */
+          shut: () => {
+            store.flush();
+            sync.flush();
+          },
         };
       };
       return { open, storage };
@@ -752,5 +757,85 @@ describe('second review findings', () => {
     p.send(online(first, { cached: true }));
     expect(p.states.at(-1)).toBe('failed');
     expect(p.sync.tooBig()).toBe(true);
+  });
+});
+
+describe('third review findings', () => {
+  it('a change undone after the answer to its save was lost doesn’t come back when the page is closed first', async () => {
+    const s = server(start());
+    const device = s.device();
+    const phone = device.open();
+    s.loseNextAnswer();
+    const x = phone.add('home', 'brief');
+    await settle();
+    expect(s.texts()).toEqual(['brief', 'one', 'trip']);
+    phone.goOffline();
+    phone.remove(x);
+    phone.shut();
+    await settle(0);
+    const again = device.open();
+    await settle();
+    expect(s.texts()).toEqual(['one', 'trip']);
+    expect(again.texts('home')).toEqual(['one']);
+  });
+
+  /** Save 1 ("first") never gets in, save 2 ("second", with a card) does but its answer is lost, and the phone goes back to "first". */
+  async function backToFirst() {
+    const s = server(start());
+    const device = s.device();
+    const phone = device.open();
+    phone.goOffline();
+    phone.type('home', 'n1', 'first');
+    await settle();
+    phone.type('home', 'n1', 'second');
+    const x = phone.add('home', 'extra');
+    s.loseNextAnswer();
+    phone.goOnline();
+    await settle();
+    expect(s.texts()).toEqual(['extra', 'second', 'trip']);
+    phone.goOffline();
+    phone.type('home', 'n1', 'first');
+    phone.remove(x);
+    return { s, device, phone };
+  }
+
+  it('going back to an earlier edit after a later one got in unanswered is kept when the page closes', async () => {
+    const { s, device, phone } = await backToFirst();
+    phone.shut();
+    await settle(0);
+    device.open();
+    await settle();
+    expect(s.texts()).toEqual(['first', 'trip']);
+  });
+
+  it('and when it was tried again in vain first', async () => {
+    const { s, device, phone } = await backToFirst();
+    await settle(SYNC_RETRY_MS);
+    phone.shut();
+    await settle(0);
+    device.open();
+    await settle();
+    expect(s.texts()).toEqual(['first', 'trip']);
+  });
+
+  it('going back to an earlier edit that did get in never goes over newer work', async () => {
+    const s = server(start());
+    const device = s.device();
+    const phone = device.open();
+    s.loseNextAnswer();
+    phone.type('home', 'n1', 'first');
+    await settle();
+    phone.goOffline();
+    const laptop = s.device().open();
+    laptop.type('home', 'n1', 'newer laptop words');
+    await settle();
+    phone.type('home', 'n1', 'second');
+    await settle();
+    phone.type('home', 'n1', 'first');
+    phone.shut();
+    await settle(0);
+    device.open();
+    await settle();
+    expect(s.texts()).toEqual(['newer laptop words', 'trip']);
   });
 });

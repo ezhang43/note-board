@@ -431,18 +431,22 @@ export function startSync(
   function noteUnsent(n = nextSave()) {
     if (!opts.unsent) return;
     noRoom = false;
-    if (fresh && !flight && deepEqual(own(store.workspace()), online && own(online.ws))) return allOnline();
+    // (An unanswered save may have got in since that copy: what was undone after it is still a change.)
+    if (fresh && !flight && !maybe.length && deepEqual(own(store.workspace()), online && own(online.ws))) return allOnline();
     if (!madeHere && !flight?.made) return opts.unsent.sent();
     // Changes left by closed pages stay noted as they are until they are online (they may have got
     // in already, which only their own save numbers tell): this page's count from those.
     const from = adopted.length ? withUnsent(agreed(), adopted) : agreed();
     const mine = own(store.workspace());
-    // The first and the last unanswered saves: something undone since must stay undone if one got in.
+    // The very boards of the last save sent are that save. Not of an earlier one: the number says
+    // every save up to it is in these boards, and one sent since may hold something else.
+    const last = maybe.at(-1);
+    const as = last && deepEqual(last.ws, mine) ? last.n : n;
+    // The first and the last of the other unanswered saves: something undone since must stay undone if one got in.
     // simple: with others between those (no answer several times in a row) only these two are known.
-    const tried = maybe.filter((t, i) => (i === 0 || i === maybe.length - 1) && !deepEqual(t.ws, mine));
-    if (deepEqual(from, mine) && !tried.length) return opts.unsent.sent();
-    // The very boards of a save on its way are that save.
-    const as = maybe.filter((t) => deepEqual(t.ws, mine)).at(-1)?.n ?? n;
+    const others = maybe.filter((t) => t.n !== as);
+    const tried = others.filter((_, i) => i === 0 || i === others.length - 1);
+    if (deepEqual(from, mine) && tried.every((t) => deepEqual(t.ws, mine))) return opts.unsent.sent();
     const all = [from, mine, ...tried.map((t) => t.ws)];
     const [base, now, ...sent] = from === NOTHING ? all : changesOnly(...all);
     noRoom = !opts.unsent.keep(as, from === NOTHING ? null : base, now, tried.map((t, i) => ({ n: t.n, ws: sent[i] })));

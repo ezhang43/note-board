@@ -125,6 +125,19 @@ describe('today’s Journal page begun on two devices', () => {
     expect(notes(out)).toEqual([['t', `${day}\n\nlaptop\nabcd`]]);
   });
 
+  it('a title changed while the first save was joined is kept, and so is one taken away', () => {
+    const sent = journal(['m', `${day} Trip\n\nabc`]);
+    const online = journal(['t', `${day} Trip\n\nlaptop\nabc`]);
+    expect(notes(mergeWorkspaces(sent, journal(['m', `${day} Rome\n\nabc`]), online))).toEqual([['t', `${day} Rome\n\nlaptop\nabc`]]);
+    expect(notes(mergeWorkspaces(sent, journal(['m', `${day}\n\nabc`]), online))).toEqual([['t', `${day}\n\nlaptop\nabc`]]);
+  });
+
+  it('but the other device’s own title stays', () => {
+    const sent = journal(['m', `${day} Trip\n\nabc`]);
+    const online = journal(['t', `${day} Work\n\nlaptop\nabc`]);
+    expect(notes(mergeWorkspaces(sent, journal(['m', `${day} Rome\n\nabc`]), online))).toEqual([['t', `${day} Work\n\nlaptop\nabc`]]);
+  });
+
   it('two notes with one day’s date on one device stay two', () => {
     const mine = journal(['a', `${day}\n\n1`], ['b', `${day}\n\n2`]);
     expect(notes(mergeWorkspaces(before, mine, journal(['old', 'changed'])))).toHaveLength(3);

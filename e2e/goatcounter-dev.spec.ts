@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { quiet } from './quiet';
 
 // Job 117: `npm run dev` and the browser tests never load the usage counter.
 test('the dev app and pages carry no GoatCounter and request nothing from it', async ({ page }) => {
@@ -8,7 +9,7 @@ test('the dev app and pages carry no GoatCounter and request nothing from it', a
     const html = await (await page.request.get(path)).text();
     expect(html, path).not.toMatch(/gc\.zgo\.at|goatcounter\.com\/count/);
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
   }
   expect(counted).toEqual([]);
 });

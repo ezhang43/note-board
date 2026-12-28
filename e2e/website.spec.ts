@@ -466,7 +466,7 @@ test('the Delete your account page shows its steps as numbered steps, all open',
 test('the legal pages name BusyAnts, the date, the law and a way to get in touch', async ({ page }) => {
   await page.goto('/terms/');
   const terms = page.locator('main');
-  await expect(terms).toContainText('Effective from October 16, 2026');
+  await expect(terms).toContainText('Effective from December 29, 2026');
   await expect(terms).toContainText('deleting in the app leaves feedback you sent, which is deleted when you ask by email');
   await expect(terms).toContainText('State of Maryland, United States');
   await expect(terms.getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');

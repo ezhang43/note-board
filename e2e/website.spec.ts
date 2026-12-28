@@ -554,6 +554,7 @@ test('the Privacy policy and FAQ say what happens to a deleted board, who can ch
   const kept = fold('How long it is kept');
   await expect(kept).toContainText('goes to Trash, which is kept online with your boards for 30 days');
   await expect(kept).toContainText('press Delete now');
+  await expect(kept).toContainText('is deleted for everyone, and that person’s own copy goes to their Trash in the same way');
   await expect(kept).not.toContainText('leaves your online copy at the next save');
   await expect(kept).toContainText('your public pages');
   const who = fold('Who can see your data');
@@ -573,6 +574,7 @@ test('the Privacy policy and FAQ say what happens to a deleted board, who can ch
   await expect(answer('sharing')).toContainText('Publish as a page');
   await expect(answer('saved')).toContainText('publish one as a page');
   await expect(answer('get-back')).toContainText('waits in Trash for 30 days');
+  await expect(answer('get-back')).toContainText('A board you had shared comes back as yours alone');
   await expect(answer('ai')).toContainText('Tidy with AI');
   await expect(answer('ai')).toContainText('the full text of that note');
 });

@@ -82,7 +82,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   /** Choose a day (the day button, or a row of History): a day with a weight fills the strip with it (the day button keeps a weight already typed, to replace that day's). */
   const choose = (day: DayKey, fill = false) => {
     const e = entries.find((x) => x.day === day);
-    setChosen(day === today && !e ? null : day); // a weight being corrected stays on its own day past midnight
+    setChosen(day === dayKey(new Date()) && !e ? null : day); // (the date read now, as in save) a weight being corrected stays on its own day past midnight
     setNote(null);
     if (e) {
       if (fill || editing || !text.trim()) setText(e.kg.toFixed(1));

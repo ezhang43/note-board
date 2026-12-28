@@ -920,6 +920,18 @@ test.describe('Weight: Habits left open past midnight', () => {
     await expect(kept(page)).toContainText('72.4');
   });
 
+  test('a day picked by hand just after midnight is the one saved, even before the panel has caught up', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await page.clock.setSystemTime(at(15, 0, 0)); // and no timer has run
+    const day = weightCard(page).locator('input[type="date"]');
+    await day.fill('2026-10-13');
+    await day.fill('2026-10-14');
+    await enterWeight(page, '80.0');
+    await expect(weightMsg(page)).toHaveText('Wed 14 Oct: saved 80.0 kg');
+  });
+
   test('a weight being corrected at midnight stays on its own day', async ({ page }) => {
     await page.clock.install({ time: at(14, 23, 50) });
     await page.reload();

@@ -1538,3 +1538,40 @@ describe('automatic tidying never overwrites a newer online copy (job #148)', ()
     expect(JSON.parse(fake.writes[0].data).boards.b_alone).toBeUndefined();
   });
 });
+
+describe('onFresh: the online boards themselves are in, not only this device’s copy of them', () => {
+  function open() {
+    const store = createStore(null, (fn) => fn());
+    const fake = fakeRemote();
+    const onReady = vi.fn();
+    const onFresh = vi.fn();
+    startSync(store, fake.remote, { client: 'me', onReady, onError: vi.fn(), onFresh });
+    return { store, fake, onReady, onFresh };
+  }
+
+  it('waits for the server’s copy after opening from the offline one, and is told once, with the boards in', () => {
+    const { store, fake, onReady, onFresh } = open();
+    fake.send({ data: boardJson('Old'), client: 'other', cached: true });
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(onFresh).not.toHaveBeenCalled();
+    onFresh.mockImplementation(() => expect(store.getState().board.name).toBe('New'));
+    fake.send({ data: boardJson('New'), client: 'other', saves: { other: 2 } });
+    fake.send({ data: boardJson('Newer'), client: 'other', saves: { other: 3 } });
+    expect(onFresh).toHaveBeenCalledOnce();
+  });
+
+  it('is told straight away when the server answers first, also with no boards online yet', () => {
+    const first = open();
+    first.fake.send({ data: boardJson('Mine'), client: 'other' });
+    expect(first.onFresh).toHaveBeenCalledOnce();
+    const none = open();
+    none.fake.send(null);
+    expect(none.onFresh).toHaveBeenCalledOnce();
+  });
+
+  it('is never told for online boards this page can’t read', () => {
+    const { fake, onFresh } = open();
+    fake.send({ data: 'not boards', client: 'other' });
+    expect(onFresh).not.toHaveBeenCalled();
+  });
+});

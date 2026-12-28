@@ -135,6 +135,8 @@ export function startSync(
   opts: {
     client: string;
     onReady: () => void;
+    /** Told once, when the online boards themselves are in (`onReady` may come sooner, from this device's offline copy of them). */
+    onFresh?: () => void;
     onError: (e: unknown) => void;
     /**
      * How saving online is going: 'saving' while a change waits to upload, 'saved' once it is
@@ -879,8 +881,12 @@ export function startSync(
     if (got?.saves) lastSaves = got.saves;
     const doc = handleDeletingMarker(got);
     if (doc === undefined) return;
-    if (reconcileHeld(doc)) return;
     const nowFresh = !fresh && !doc?.cached;
+    // (not once syncing has stopped, on boards that can't be read)
+    const tellFresh = () => {
+      if (nowFresh && isReady()) opts.onFresh?.();
+    };
+    if (reconcileHeld(doc)) return tellFresh();
     if (nowFresh) fresh = true;
     // Only a version the server has counts: one only on this device may yet be refused.
     if (doc) {
@@ -889,8 +895,9 @@ export function startSync(
       enterStopped();
       return opts.onGone?.();
     }
-    if (isLoading()) return handleFirstLoad(doc);
-    handleRemoteUpdate(doc, nowFresh);
+    if (isLoading()) handleFirstLoad(doc);
+    else handleRemoteUpdate(doc, nowFresh);
+    tellFresh();
   }, opts.onError);
 
   return {

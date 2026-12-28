@@ -345,10 +345,11 @@ export async function deleteBoardSafely(store: Store, versions: VersionStore | n
   // Read again after the wait: only what was asked (not if deleting stopped being allowed, or the board started or stopped being shared).
   const share = ownedShare();
   if (!store.canDeleteBoard(id) || !!share !== sharedBefore) return false;
-  // Kick off unpublish without waiting on the commit (while offline, Firestore's persistent cache won't
-  // resolve until connectivity returns); the publisher's deleted-board sweep catches anything unfinished.
-  if (publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
   if (share && sharing) await sharing.deleteShare(share.id);
   else store.deleteBoard(id);
+  // Its public page goes only now that the board has: a page taken down can never come back, and deleting a
+  // shared board may fail. Not waited for (offline it is sent once the connection is back); the publisher's
+  // check for boards that are gone (sweepDeleted) catches anything unfinished.
+  if (publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
   return true;
 }

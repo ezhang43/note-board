@@ -4,7 +4,7 @@ import { readWorkspace, serializeWorkspace, type Workspace } from '../model/work
 import { collab } from '../sync/collabSession';
 import type { Sharing } from './sharing';
 import type { Publishing } from './publicPage';
-import { overLimit } from './sync';
+import { overLimit } from './syncLimits';
 import type { Store } from './store';
 
 // Version history (owner request, like Google Docs). When editing starts after a quiet spell, every

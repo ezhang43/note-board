@@ -70,7 +70,7 @@ describe('saving through the signed-in connector', () => {
       const r = await saving;
       expect(r.isError).toBeFalsy();
       expect(fs.own()).toContain('"id":"n1"');
-      expect(String(fs.field('boards/me', 'client'))).toMatch(/^mcp-\w{8}$/);
+      expect(String(fs.field('boards/me', 'client'))).toMatch(/^mcp-\w{8}:\d+( |$)/);
       expect(await readFile(logFile, 'utf8')).toMatch(/Z Saved: Added "Apples" \(id: n1\) to Groceries\n$/);
       // A different account signed in without a restart gets its own safety version before its first change.
       fs.addVersion('recent', Date.now() - 1000, 'other');

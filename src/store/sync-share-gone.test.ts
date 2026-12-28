@@ -165,16 +165,16 @@ describe('a board back from a deleted share (review 137-A M3)', () => {
     expect(sent(fake.writes.at(-1))!.boards[trip].name).toBe('Trip');
   });
 
-  it('after an upload from this page without the board, the online copy no longer has it: this device’s copy goes up', () => {
+  it('after an upload from this page without the board, the online copy no longer has it: this device’s copy goes up', async () => {
     const { store, fake, home, trip, shared, sync, online } = setup();
     fake.send({ data: online, client: 'other-device' });
     store.openBoard(home);
     store.renameBoard('Home, renamed');
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(sent(fake.writes.at(-1))!.boards[trip]).toBeUndefined();
     shared.delete(trip);
     sync.sharedChanged();
-    vi.advanceTimersByTime(SYNC_DELAY);
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY);
     expect(sent(fake.writes.at(-1))!.boards[trip].name).toBe('Trip');
     expect(sent(fake.writes.at(-1))!.boards[trip].cards.fromB).toBeUndefined();
   });

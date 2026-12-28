@@ -1,3 +1,4 @@
+import { clientText, readClient, type Saves } from '../src/model/saves';
 import type { VersionMeta } from '../src/model/versions';
 import type { Snapshot } from './boards';
 
@@ -97,6 +98,8 @@ export function ownDb(idToken: () => Promise<string>, uid: string, fetchFn: type
   if (!/^[\w-]+$/.test(uid)) throw new Error('The saved sign-in has an unexpected account id. Ask Claude to sign in to BusyAnts again.');
   const reader = firestoreReader(idToken, fetchFn);
   const own = `boards/${uid}`;
+  /** The saves the boards last read hold: kept with them, so the app can tell its own got in (saves.ts). */
+  let saves: Saves | undefined;
 
   async function post(path: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> | unknown[] }> {
     const res = await fetchFn(ROOT + path, {
@@ -121,13 +124,14 @@ export function ownDb(idToken: () => Promise<string>, uid: string, fetchFn: type
   return {
     async read() {
       const doc = await reader.getDoc(own);
+      saves = readClient(String(doc?.fields.client ?? '')).saves;
       return { raw: typeof doc?.fields.data === 'string' ? doc.fields.data : null, updateTime: doc?.updateTime ?? '' };
     },
     async write(data, client, updateTime) {
       const r = await post(':commit', {
         writes: [
           {
-            update: { name: NAME + own, fields: { data: str(data), client: str(client) } },
+            update: { name: NAME + own, fields: { data: str(data), client: str(clientText(client, Date.now(), saves)) } },
             updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
             currentDocument: { updateTime },
           },

@@ -51,7 +51,7 @@ describe('saving a change', () => {
     expect(r.isError).toBeFalsy();
     expect(r.text).toBe('Saved:\n- Added "Apples" (id: n1) to Groceries');
     expect(groceries(fs.own()).at(-1)!.text).toBe('Apples');
-    expect(fs.field('boards/me', 'client')).toBe('mcp-test');
+    expect(fs.field('boards/me', 'client')).toMatch(/^mcp-test:\d+$/);
     expect(fs.field('boards/me', 'updatedAt')).toMatch(/^2026-10-06T/);
     // Only data, client and updatedAt, as firestore.rules allow.
     expect(Object.keys(fs.docs.get('boards/me')!.fields).sort()).toEqual(['client', 'data', 'updatedAt']);

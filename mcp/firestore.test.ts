@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fakeFirestore } from './fakeFirestore';
 import { firestoreReader, ownDb, readSnapshot } from './firestore';
 import { ownRaw } from './sample';
 
@@ -89,4 +90,13 @@ describe('reading everything for one person', () => {
     });
     expect((await readSnapshot(firestoreReader(async () => 't', fn), 'me')).shares[0].ownerName).toBe('someone');
   });
+});
+
+it('saving own boards keeps the list of saves they hold, so the app can tell its own got in (2026-12-23)', async () => {
+  const fs = fakeFirestore('me');
+  fs.setOwn('old', 'app-1:5 phone:3');
+  const db = ownDb(async () => 't', 'me', fs.fetch);
+  const { updateTime } = await db.read();
+  await db.write('new', 'mcp-1', updateTime);
+  expect(String(fs.field('boards/me', 'client'))).toMatch(/^mcp-1:\d+ app-1:5 phone:3$/);
 });

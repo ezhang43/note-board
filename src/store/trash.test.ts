@@ -355,7 +355,7 @@ describe('Trash and the online size limit (job 376)', () => {
     const remote = fakeRemote();
     const write = remote.remote.write;
     // Refused over the limit, as the server does.
-    remote.remote.write = async (next) => (next.data.length > 900_000 ? Promise.reject(new Error('too big')) : write(next));
+    remote.remote.write = async (next, combine) => (next.data.length > 900_000 ? Promise.reject(new Error('too big')) : write(next, combine));
     const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
     await vi.runAllTimersAsync();
     expect(sync.tooBig()).toBe(false);
@@ -416,7 +416,7 @@ describe('second Gemini review of #378 (job 376)', () => {
     let refuse = true;
     const remote = fakeRemote();
     const write = remote.remote.write;
-    remote.remote.write = async (next) => (refuse ? Promise.reject(new Error('offline')) : write(next));
+    remote.remote.write = async (next, combine) => (refuse ? Promise.reject(new Error('offline')) : write(next, combine));
     const sync = startSync(store, remote.remote, { client: 'c1', onReady: () => {}, onError: () => {} });
     await vi.runAllTimersAsync();
     store.renameBoard('small change');

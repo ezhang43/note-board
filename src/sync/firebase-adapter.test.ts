@@ -18,6 +18,8 @@ const fs = vi.hoisted(() => {
     /** Paths whose single delete is refused. */
     refuseDelete: new Set<string>(),
     /** A batch commit this says no to is refused, as the rules would (job 161: joining with the wrong role). */
+    /** A read of this document from the server that fails, with this code. */
+    refuseRead: null as null | { path: string; code: string },
     refuseBatch: null as null | ((ops: { op: string; path: string; value?: Data }[]) => boolean),
     listeners: [] as { path: string; next: (s: unknown) => void; error: (e: unknown) => void }[],
   };
@@ -51,7 +53,10 @@ vi.mock('firebase/firestore', () => ({
   waitForPendingWrites: () => Promise.resolve(),
   getDoc: async (path: string) => fs.snap(path),
   getDocs: async (path: string) => ({ docs: fs.kids(path).map(fs.snap) }),
-  getDocFromServer: async (path: string) => fs.snap(path),
+  getDocFromServer: async (path: string) => {
+    if (fs.state.refuseRead?.path === path) throw Object.assign(new Error('refused'), { code: fs.state.refuseRead.code });
+    return fs.snap(path);
+  },
   getDocsFromServer: async (path: string) => ({ docs: fs.kids(path).map(fs.snap) }),
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
@@ -97,7 +102,7 @@ vi.mock('firebase/firestore', () => ({
   },
 }));
 
-const { collabRemote, boardRemote, versionsRemote } = await import('./database');
+const { collabRemote, boardRemote, publicPageRemote, versionsRemote } = await import('./database');
 const { clientText, readClient } = await import('../model/saves');
 const user = { uid: 'u1', displayName: 'Eric', photoURL: null } as unknown as Parameters<typeof collabRemote>[0];
 
@@ -107,6 +112,7 @@ beforeEach(() => {
   fs.state.deletes = [];
   fs.state.refuseDelete.clear();
   fs.state.refuseBatch = null;
+  fs.state.refuseRead = null;
   fs.state.listeners = [];
 });
 
@@ -120,6 +126,45 @@ function seedShare(link: string | null = 'k', members = ['u1', 'u2'], rev = 3) {
   fs.docs.set('shared/s1', { owner: 'u1', root: 'b1', link, data: 'old', client: 'other', rev });
   members.forEach((m) => fs.docs.set(`shared/s1/members/${m}`, { name: m }));
 }
+
+describe('public pages: whether a board is still online (asked before its page is taken down for good)', () => {
+  const board = { name: 'x', snap: true, cards: {}, columns: {}, order: [] };
+  const boards = (...ids: string[]) => JSON.stringify({ version: 7, home: ids[0], boards: Object.fromEntries(ids.map((id) => [id, board])) });
+  const online = (id: string) => publicPageRemote(user).stillOnline!(id);
+
+  it('finds it among their own boards or in a share they are on, and says when it is in neither', async () => {
+    fs.docs.set('boards/u1', { data: boards('home', 'trip') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    fs.docs.set('shared/s1', { owner: 'u1', root: 'team', data: boards('team', 'inside') });
+    expect(await online('trip')).toBe(true);
+    expect(await online('inside')).toBe(true);
+    expect(await online('gone')).toBe(false);
+  });
+
+  it('counts boards it can’t read, or that aren’t there at all, as still having it', async () => {
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { data: 'not boards' });
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { deleting: 'done' });
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { data: boards('home') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    fs.docs.set('shared/s1', { owner: 'u1', root: 'team', data: 'saved by a newer app' });
+    expect(await online('trip')).toBe(true);
+  });
+
+  it('a share that is gone or closed to them doesn’t have it; without a connection it fails', async () => {
+    fs.docs.set('boards/u1', { data: boards('home') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    expect(await online('trip')).toBe(false);
+    fs.state.refuseRead = { path: 'shared/s1', code: 'permission-denied' };
+    expect(await online('trip')).toBe(false);
+    fs.state.refuseRead = { path: 'shared/s1', code: 'unavailable' };
+    await expect(online('trip')).rejects.toThrow();
+    fs.state.refuseRead = { path: 'boards/u1', code: 'unavailable' };
+    await expect(online('trip')).rejects.toThrow();
+  });
+});
 
 describe('roles on a shared board (job 161, PR 2)', () => {
   it('removing someone changes the comment and view links that are on too, and leaves those off alone', async () => {

@@ -59,7 +59,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
   const lastSent = new Map<string, string>(); // pid → last serialized payload
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const unpublishing = new Set<string>(); // boardIds whose unpublish is currently in flight
-  const gone = new Map<string, { timer: ReturnType<typeof setTimeout>; wait: number }>(); // boardId → until its page is taken down
+  const gone = new Map<string, { pid: string; timer: ReturnType<typeof setTimeout>; wait: number }>(); // boardId → until its page is taken down
   let known = false;
   let boardsLoaded = !opts.waitForBoards;
   let stopped = false;
@@ -155,15 +155,24 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
     !stopped && known && boardsLoaded && store.getState().ui.sharesKnown && published.get(boardId) === pid && !store.workspace().boards[boardId];
 
   /**
+   * Takes down the page of a board gone from here, once the server says it is gone there too. A computer that
+   * slept, or a newer copy of the boards still held back, may only make it look gone; and an unpublish sent
+   * offline would wait and go through later, whatever had happened to the board by then.
+   */
+  async function takeDown(boardId: string, pid: string) {
+    if (!isGone(boardId, pid) || (await backend.stillOnline?.(boardId))) return;
+    if (isGone(boardId, pid)) await runUnpublish(boardId, pid);
+  }
+
+  /**
    * Unpublishes any board in `published` that is no longer in `ws.boards` (deleted to Trash,
    * deleted remotely via `shareDeleted`, or deleted before the published list loaded) once it has
    * been gone for `GONE_WAIT` (`TRASH_WAIT` when it is in Trash); one that turns up meanwhile is left alone.
    */
   function sweepDeleted() {
     const waitFor = (boardId: string) => (store.workspace().trash?.[boardId] ? TRASH_WAIT : GONE_WAIT);
-    for (const [boardId, { timer, wait }] of gone) {
-      const pid = published.get(boardId);
-      if (pid && isGone(boardId, pid) && wait === waitFor(boardId)) continue;
+    for (const [boardId, { pid, timer, wait }] of gone) {
+      if (isGone(boardId, pid) && wait === waitFor(boardId)) continue;
       clearTimeout(timer);
       gone.delete(boardId);
     }
@@ -172,12 +181,11 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       const wait = waitFor(boardId);
       const timer = setTimeout(() => {
         gone.delete(boardId);
-        if (!isGone(boardId, pid)) return;
-        void runUnpublish(boardId, pid).catch(() => {
+        void takeDown(boardId, pid).catch(() => {
           // Offline or transient failure: remains in `published` and is tried again on `retry()` or the next change.
         });
       }, wait);
-      gone.set(boardId, { timer, wait });
+      gone.set(boardId, { pid, timer, wait });
     }
   }
 

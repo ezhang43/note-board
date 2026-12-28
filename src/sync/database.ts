@@ -38,6 +38,7 @@ import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBac
 export { startPublishing } from '../store/publicPage';
 import type { PublicPageBackend } from '../store/publicPage';
 import { clientText, readClient } from '../model/saves';
+import { readWorkspace } from '../model/workspace';
 // Sync of the person's own boards comes with it: the sign-in screen has no use for it.
 export { startSync } from '../store/sync';
 import type { Remote } from '../store/sync';
@@ -746,6 +747,29 @@ export function publicPageRemote(user: User): PublicPageBackend {
       batch.delete(indexRef(boardId));
       batch.set(tombRef(pid), { unpublishedAt: serverTimestamp() });
       await batch.commit();
+    },
+    async stillOnline(boardId) {
+      /** Boards that can't be read here (saved by a newer app, say) may have it. */
+      const has = (data: unknown) => {
+        const got = typeof data === 'string' ? readWorkspace(data) : null;
+        return !got || got.legacy || !!got.ws.boards[boardId];
+      };
+      const own = await getDocFromServer(doc(db, 'boards', user.uid));
+      if (!own.exists() || has(own.data().data)) return true;
+      const shares = await getDocsFromServer(collection(db, 'boards', user.uid, 'shared'));
+      const there = await Promise.all(
+        shares.docs.map(async (s) => {
+          try {
+            const share = await getDocFromServer(doc(db, 'shared', s.id));
+            return share.exists() && has(share.data().data);
+          } catch (e) {
+            // Deleted, or closed to them: its boards aren't theirs any more.
+            if ((e as { code?: string }).code === 'permission-denied') return false;
+            throw e;
+          }
+        }),
+      );
+      return there.includes(true);
     },
   };
 }

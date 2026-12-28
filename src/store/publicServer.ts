@@ -25,6 +25,11 @@ export interface PublicPageBackend {
   publish(boardId: string, pid: string, data: string): Promise<string>;
   updatePublished(pid: string, data: string): Promise<void>;
   unpublish(boardId: string, pid: string): Promise<void>;
+  /**
+   * Asks the server itself whether `boardId` is still among this person's boards or in a share they are on (true
+   * too when that can't be told). Fails without a connection. Left out by the pretend servers, whose word is final.
+   */
+  stillOnline?(boardId: string): Promise<boolean>;
 }
 
 /** Signed-out reader interface for watching a single public page live. */

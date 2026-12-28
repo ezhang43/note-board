@@ -9,6 +9,7 @@ import {
   toRecurrence,
   validateRepeat,
   type Repeat,
+  defaultEndDate,
 } from './calendarRepeat';
 
 describe('calendarRepeat: presets & labels', () => {
@@ -194,5 +195,16 @@ describe('calendarRepeat: expandRecurrence (used by devServer)', () => {
       '2026-11-15',
       '2027-11-15',
     ]);
+  });
+});
+
+describe('the end date offered for "Ends on"', () => {
+  it('is a month after the event being changed', () => {
+    expect(defaultEndDate('2026-12-20', '2026-12-10')).toBe('2027-01-20');
+    expect(defaultEndDate('2027-01-31', '2026-12-10')).toBe('2027-02-28');
+  });
+  it('is never in the past: for an earlier event, or one with no date yet, it is a month from today', () => {
+    expect(defaultEndDate('2026-06-01', '2026-12-10')).toBe('2027-01-10');
+    expect(defaultEndDate('', '2026-12-10')).toBe('2027-01-10');
   });
 });

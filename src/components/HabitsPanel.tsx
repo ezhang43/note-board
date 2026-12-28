@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { dayKey, dayLabel, monthGrid, MONTH_NAMES, MONTHS, weekDays, weekStart, type DayKey } from '../model/calendar';
+import { dayLabel, monthGrid, MONTH_NAMES, MONTHS, weekDays, weekStart, type DayKey } from '../model/calendar';
 import { doneToday, habitColor, habitList, habitViewLabel, habitYear, isHabitViewNow, moveHabitView, periodCount, tickedDays, weekCount, type HabitView } from '../model/habits';
 import { journalLongDate } from '../model/journal';
 import { BOLD_KEYS, PALETTE, type BoldKey } from '../model/palette';
@@ -9,6 +9,7 @@ import { collab } from '../sync/collabSession';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CheckIcon, HabitsIcon, MoreIcon, PlusIcon } from './icons';
 import { usePhone } from './usePhone';
+import { useToday } from './useToday';
 import { WeightCard } from './WeightCard';
 
 /**
@@ -129,10 +130,15 @@ export function HabitsPanel() {
     return id === s.boards.open ? s.board : s.boards.others[id];
   });
   const habits = useMemo(() => (board ? habitList(board) : []), [board]);
-  // simple: "today" is read when the panel draws; left open past midnight it moves on at the next change.
-  const today = dayKey(new Date());
+  const today = useToday();
   const [view, setView] = useState<HabitView>('week');
   const [shown, setShown] = useState<DayKey>(today); // any day in the week, month or year on show
+  // A new day in another week, month or year: what is shown moves on with it, unless the person was looking at another one.
+  const [lastToday, setLastToday] = useState(today);
+  if (today !== lastToday) {
+    setLastToday(today);
+    if (isHabitViewNow(view, shown, lastToday) && !isHabitViewNow(view, shown, today)) setShown(today);
+  }
   const year = useMemo(() => (view === 'year' ? habitYear(shown) : []), [view, shown]);
   const [name, setName] = useState('');
   // On a phone or touch screen the keyboard would pop up and cover the day boxes, so it waits for a tap.

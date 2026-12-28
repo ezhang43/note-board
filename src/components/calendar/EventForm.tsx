@@ -153,6 +153,7 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
       repeat={currentRepeat}
       status={seriesRepeat.status}
       startDate={repeatAnchor}
+      eventDay={draft.startDate}
       labelled={more}
       onChange={(repeat) => {
         setNote(null);

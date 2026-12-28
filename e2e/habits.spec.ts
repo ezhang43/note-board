@@ -888,3 +888,88 @@ test('first visit: one honey button, Save is plain until a weight is typed, and 
   await expect(newHabit(page)).toHaveCount(0);
   await expect(newHabit(page)).toHaveCount(0);
 });
+
+// Found by the review of 2026-12-29: left open past midnight, "Today" stayed the day before, so a new weight replaced yesterday's.
+test.describe('Weight: Habits left open past midnight', () => {
+  const at = (day: number, h: number, m: number) => new Date(2026, 9, day, h, m);
+  const kept = (page: Page) => weightCard(page).locator('.weight-history');
+
+  test('"Today" becomes the new day by itself, and a weight saved then leaves yesterday’s alone', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await enterWeight(page, '72.4');
+    await expect(weightCard(page).locator('.weight-when')).toHaveText('Today');
+    await page.clock.fastForward('15:00');
+    await expect(weightCard(page).locator('.weight-when')).toHaveText('Wed 14 Oct');
+    await expect(weightCard(page).locator('.weight-day-text')).toHaveText('Today');
+    await enterWeight(page, '71.0');
+    await expect(weightMsg(page)).toHaveText('Today: saved 71.0 kg');
+    await expect(kept(page)).toContainText('72.4');
+    await expect(kept(page)).toContainText('71.0');
+  });
+
+  test('a computer that slept through midnight saves to the new day, even before the panel has caught up', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await enterWeight(page, '72.4');
+    await page.clock.setSystemTime(at(15, 7, 0)); // the clock moves on, and no timer has run
+    await enterWeight(page, '71.0');
+    await expect(weightMsg(page)).toHaveText('Today: saved 71.0 kg');
+    await expect(kept(page)).toContainText('72.4');
+  });
+
+  test('a day picked by hand just after midnight is the one saved, even before the panel has caught up', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await page.clock.setSystemTime(at(15, 0, 0)); // and no timer has run
+    const day = weightCard(page).locator('input[type="date"]');
+    await day.fill('2026-10-13');
+    await day.fill('2026-10-14');
+    await enterWeight(page, '80.0');
+    await expect(weightMsg(page)).toHaveText('Wed 14 Oct: saved 80.0 kg');
+  });
+
+  test('past Sunday midnight the new week is shown, and a week picked by hand stays', async ({ page }) => {
+    await page.clock.install({ time: at(18, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    const label = page.locator('.habit-nav-label');
+    await expect(label).toHaveText('12–18 Oct 2026');
+    await page.clock.fastForward('15:00');
+    await expect(label).toHaveText('19–25 Oct 2026');
+    await page.getByRole('button', { name: 'Previous week' }).click();
+    await page.clock.fastForward('24:00:00');
+    await expect(page.locator('.habits-panel')).toContainText('Tuesday');
+    await expect(label).toHaveText('12–18 Oct 2026');
+  });
+
+  test('a weight removed after midnight is named by its day, even before the panel has caught up', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await enterWeight(page, '72.4');
+    await kept(page).locator('summary').click();
+    await kept(page).getByRole('button').first().click();
+    await page.clock.setSystemTime(at(15, 7, 0)); // and no timer has run
+    await weightCard(page).locator('.weight-remove').click();
+    await expect(weightMsg(page)).toHaveText(/^Wed 14 Oct: removed 72.4 kg/);
+  });
+
+  test('a weight being corrected at midnight stays on its own day', async ({ page }) => {
+    await page.clock.install({ time: at(14, 23, 50) });
+    await page.reload();
+    await habitsButton(page).click();
+    await enterWeight(page, '72.4');
+    await kept(page).locator('summary').click();
+    await kept(page).getByRole('button').first().click();
+    await expect(weightStrip(page)).toHaveClass(/editing/);
+    await page.clock.fastForward('15:00');
+    await expect(weightCard(page).locator('.weight-day-text')).toHaveText('Wed 14 Oct');
+    await weightBox(page).fill('72.6');
+    await weightBox(page).press('Enter');
+    await expect(weightMsg(page)).toHaveText('Wed 14 Oct: 72.4 → 72.6 kg');
+  });
+});

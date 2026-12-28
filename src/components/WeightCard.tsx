@@ -123,7 +123,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     if (!was) return;
     appStore.removeWeight(date);
     setNote({
-      text: `${name(date)}: removed ${was.kg.toFixed(1)} kg`,
+      text: `${name(date, dayKey(new Date()))}: removed ${was.kg.toFixed(1)} kg`,
       ok: true,
       undo: { before: board },
     });

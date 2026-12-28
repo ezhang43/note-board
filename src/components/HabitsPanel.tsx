@@ -133,6 +133,12 @@ export function HabitsPanel() {
   const today = useToday();
   const [view, setView] = useState<HabitView>('week');
   const [shown, setShown] = useState<DayKey>(today); // any day in the week, month or year on show
+  // A new day in another week, month or year: what is shown moves on with it, unless the person was looking at another one.
+  const [lastToday, setLastToday] = useState(today);
+  if (today !== lastToday) {
+    setLastToday(today);
+    if (isHabitViewNow(view, shown, lastToday) && !isHabitViewNow(view, shown, today)) setShown(today);
+  }
   const year = useMemo(() => (view === 'year' ? habitYear(shown) : []), [view, shown]);
   const [name, setName] = useState('');
   // On a phone or touch screen the keyboard would pop up and cover the day boxes, so it waits for a tap.

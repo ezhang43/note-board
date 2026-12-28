@@ -41,7 +41,7 @@ node scripts/claude-hooks.mjs level
 - A normal feature → `medium`. A tiny fix (style tweak, one small behavior) → `low` or none.
 - Only wording or documents → skip.
 
-**Gemini cross-review** (rule 10): for `medium` or `high`, also run, in the background or with a timeout of at least 660000 ms:
+**Gemini cross-review** (rule 10): for every feature, whatever its size (one reviewed at `low` runs it at `medium`), and for any `medium` or `high` change, also run, in the background or with a timeout of at least 660000 ms:
 
 ```
 node scripts/gemini-review.mjs <medium|high>

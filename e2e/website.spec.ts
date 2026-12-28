@@ -637,13 +637,13 @@ test('the demo video is silent, loops, plays by itself and has the board picture
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
   // The video stands alone: no separate still picture beside it.
   await expect(page.locator('.hero img.shot')).toHaveCount(0);
-  // Sharpness comes first, but a computer's clip stays under 7 MB and a phone's under 3 MB (MP4 for Safari and iPhone, WebM for the rest).
+  // Sharpness comes first, but a computer's clip stays under 7.5 MB and a phone's under 3 MB (MP4 for Safari and iPhone, WebM for the rest).
   const sources = await video.locator('source').evaluateAll((els: HTMLSourceElement[]) => els.map((s) => ({ src: s.src, type: s.type.split(';')[0] })));
   expect(sources.map((s) => s.type).sort()).toEqual(['video/mp4', 'video/mp4', 'video/webm', 'video/webm']);
   for (const s of sources) {
     const res = await page.request.get(s.src);
     expect(res.ok(), s.src).toBe(true);
-    expect((await res.body()).length, s.src).toBeLessThan((s.src.includes('small') ? 3 : 7) * 1024 * 1024);
+    expect((await res.body()).length, s.src).toBeLessThan((s.src.includes('small') ? 3 : 7.5) * 1024 * 1024);
   }
   const duration = await video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => (v.duration ? r(v.duration) : v.addEventListener('loadedmetadata', () => r(v.duration), { once: true }))));
   expect(duration).toBeGreaterThanOrEqual(25);

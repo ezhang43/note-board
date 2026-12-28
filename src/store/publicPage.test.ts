@@ -3,10 +3,10 @@ import { readPublicPage } from '../model/publicPage';
 import type { BoardCard, NoteCard } from '../model/types';
 import { NO_LINKS, type Person } from './collab';
 import { serializeWorkspace } from '../model/workspace';
-import { GONE_WAIT, memoryPublicServer, startPublishing } from './publicPage';
+import { GONE_WAIT, memoryPublicServer, startPublishing, TRASH_WAIT } from './publicPage';
 import { createStore, type ShareInfo } from './store';
 import { startSync, SYNC_DELAY, type RemoteDoc } from './sync';
-import { deleteBoardSafely } from './versions';
+import { deleteBoardSafely, restoreFromBackup } from './versions';
 
 const alice: Person = { uid: 'alice', name: 'Alice', photo: null };
 const bob: Person = { uid: 'bob', name: 'Bob', photo: null };
@@ -384,17 +384,61 @@ describe('a published page is never taken down by mistake', () => {
     expect(live(server, pid)).toBe(true);
   });
 
-  it('a board that stays gone takes its page down, on whichever device is open', async () => {
+  it('a board in Trash is known to be deleted, so its page goes after a short wait, on whichever device is open', async () => {
     const a = await firstDevice();
     const b = secondDevice(a.server);
     b.say({ data: a.after, client: 'first' });
     a.pub.stop();
     a.store.deleteBoard(a.id); // deleted without this page's help, as the Claude connector does
     b.say({ data: serializeWorkspace(a.store.workspace()), client: 'connector' });
+    expect(b.store.workspace().trash?.[a.id]).toBeDefined();
+    await wait(TRASH_WAIT - 1000);
+    expect(live(a.server, a.pid)).toBe(true);
+    await wait(2000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('a board deleted straight here (not through the Boards menu) goes after the short wait too', async () => {
+    const a = await firstDevice();
+    a.store.deleteBoard(a.id);
+    await wait(TRASH_WAIT + 1000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('a board gone without being in Trash takes its page down after the long wait, which starts again if it comes back', async () => {
+    const a = await firstDevice();
+    const b = secondDevice(a.server);
+    b.say({ data: a.after, client: 'first', saves: { first: 1 } });
+    b.say({ data: a.before, client: 'first', saves: { first: 2 } });
+    expect(b.store.workspace().boards[a.id]).toBeUndefined();
+    a.pub.stop();
+    await wait(GONE_WAIT - 1000);
+    b.say({ data: a.after, client: 'first', saves: { first: 3 } });
+    await wait(5000);
+    b.say({ data: a.before, client: 'first', saves: { first: 4 } });
     await wait(GONE_WAIT - 1000);
     expect(live(a.server, a.pid)).toBe(true);
     await wait(2000);
     expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('restoring a backup of every board takes down the pages of the boards it removes at once, and no others', async () => {
+    const a = await firstDevice();
+    const kept = a.store.newBoard();
+    a.store.renameBoard('Kept');
+    const keptPid = await a.pub.publish(kept);
+    const inShare = a.store.newBoard();
+    a.store.renameBoard('Ours');
+    const inSharePid = await a.pub.publish(inShare);
+    sharedBoard(a.store, inShare); // it goes on living in its share, whatever the backup holds
+    const ws = a.store.workspace();
+    const backup = serializeWorkspace({ home: ws.home, boards: { [ws.home]: ws.boards[ws.home], [kept]: ws.boards[kept] } });
+    await restoreFromBackup(a.store, null, backup, Date.now, a.pub);
+    await wait(0);
+    expect(a.store.workspace().boards[a.id]).toBeUndefined();
+    expect(live(a.server, a.pid)).toBe(false);
+    expect(live(a.server, keptPid)).toBe(true);
+    expect(live(a.server, inSharePid)).toBe(true);
   });
 
   /** A board of Alice's shared with others, and what deleting the share does. */

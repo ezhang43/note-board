@@ -37,6 +37,8 @@ export {
  * way into a share. (Deleting a board from the Boards menu takes its page down at once: deleteBoardSafely.)
  */
 export const GONE_WAIT = 5 * 60_000;
+/** The same for a board that is in Trash, so known to be deleted. Not at once: one just restored and published again on another device may still be in Trash here. */
+export const TRASH_WAIT = 30_000;
 
 export interface PublishingOptions {
   /** Take no page down until `boardsReady()` is called: the boards here may be none yet (a fresh sign-in) or this device's older offline copy. */
@@ -47,8 +49,8 @@ export interface PublishingOptions {
  * Manages the signed-in owner's published boards:
  * - Mirrors `boards/{uid}/published` into `store.setPublished` (with `publishedKnown` once loaded).
  * - Watches board edits and pushes sanitized updates live after `SYNC_DELAY`.
- * - Sweeps and unpublishes any published board that has been missing from `ws.boards` for `GONE_WAIT` (deleted
- *   to Trash, removed via `shareDeleted`, or deleted before the published list arrived), once shares, the
+ * - Sweeps and unpublishes any published board that has been missing from `ws.boards` for `GONE_WAIT`
+ *   (`TRASH_WAIT` once in Trash; deleted to Trash, removed via `shareDeleted`, or deleted before the published list arrived), once shares, the
  *   online own boards, and the published list are all known.
  * - Keeps parent boards' `subBoards` links in sync when sub-boards are published, renamed, or unpublished.
  */
@@ -57,7 +59,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
   const lastSent = new Map<string, string>(); // pid → last serialized payload
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const unpublishing = new Set<string>(); // boardIds whose unpublish is currently in flight
-  const gone = new Map<string, ReturnType<typeof setTimeout>>(); // boardId → until its page is taken down (GONE_WAIT)
+  const gone = new Map<string, { timer: ReturnType<typeof setTimeout>; wait: number }>(); // boardId → until its page is taken down
   let known = false;
   let boardsLoaded = !opts.waitForBoards;
   let stopped = false;
@@ -155,25 +157,27 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
   /**
    * Unpublishes any board in `published` that is no longer in `ws.boards` (deleted to Trash,
    * deleted remotely via `shareDeleted`, or deleted before the published list loaded) once it has
-   * been gone for `GONE_WAIT`; one that turns up meanwhile is left alone.
+   * been gone for `GONE_WAIT` (`TRASH_WAIT` when it is in Trash); one that turns up meanwhile is left alone.
    */
   function sweepDeleted() {
-    for (const [boardId, timer] of gone) {
+    const waitFor = (boardId: string) => (store.workspace().trash?.[boardId] ? TRASH_WAIT : GONE_WAIT);
+    for (const [boardId, { timer, wait }] of gone) {
       const pid = published.get(boardId);
-      if (pid && isGone(boardId, pid)) continue;
+      if (pid && isGone(boardId, pid) && wait === waitFor(boardId)) continue;
       clearTimeout(timer);
       gone.delete(boardId);
     }
     for (const [boardId, pid] of published) {
       if (gone.has(boardId) || unpublishing.has(boardId) || !isGone(boardId, pid)) continue;
+      const wait = waitFor(boardId);
       const timer = setTimeout(() => {
         gone.delete(boardId);
         if (!isGone(boardId, pid)) return;
         void runUnpublish(boardId, pid).catch(() => {
           // Offline or transient failure: remains in `published` and is tried again on `retry()` or the next change.
         });
-      }, GONE_WAIT);
-      gone.set(boardId, timer);
+      }, wait);
+      gone.set(boardId, { timer, wait });
     }
   }
 
@@ -295,7 +299,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       stopWatch();
       unsubscribe();
       for (const boardId of [...timers.keys()]) clearTimer(boardId);
-      for (const timer of gone.values()) clearTimeout(timer);
+      for (const { timer } of gone.values()) clearTimeout(timer);
       gone.clear();
       published.clear();
       lastSent.clear();

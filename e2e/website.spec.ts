@@ -630,22 +630,24 @@ test('the demo video is silent, loops, plays by itself and has the board picture
   await expect(video).toHaveAttribute('aria-label', /Habits/);
   // ... and switching between boards made for different things (owner request 2026-12-27).
   await expect(video).toHaveAttribute('aria-label', /a trip, a project and a week/);
+  // ... and the main checklist and the calendar open at the same time (owner request 2026-12-29).
+  await expect(video).toHaveAttribute('aria-label', /the main checklist on the left and Google Calendar on the right, open together/);
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop)).toBe(true);
   expect(await video.evaluate((v: HTMLVideoElement) => v.poster)).toMatch(/board.*\.webp$/);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
   // The video stands alone: no separate still picture beside it.
   await expect(page.locator('.hero img.shot')).toHaveCount(0);
-  // Sharpness comes first, but a computer's clip stays under 6 MB and a phone's under 2.5 MB (MP4 for Safari and iPhone, WebM for the rest).
+  // Sharpness comes first, but a computer's clip stays under 7.5 MB and a phone's under 3 MB (MP4 for Safari and iPhone, WebM for the rest).
   const sources = await video.locator('source').evaluateAll((els: HTMLSourceElement[]) => els.map((s) => ({ src: s.src, type: s.type.split(';')[0] })));
   expect(sources.map((s) => s.type).sort()).toEqual(['video/mp4', 'video/mp4', 'video/webm', 'video/webm']);
   for (const s of sources) {
     const res = await page.request.get(s.src);
     expect(res.ok(), s.src).toBe(true);
-    expect((await res.body()).length, s.src).toBeLessThan((s.src.includes('small') ? 2.5 : 6) * 1024 * 1024);
+    expect((await res.body()).length, s.src).toBeLessThan((s.src.includes('small') ? 3 : 7.5) * 1024 * 1024);
   }
   const duration = await video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => (v.duration ? r(v.duration) : v.addEventListener('loadedmetadata', () => r(v.duration), { once: true }))));
   expect(duration).toBeGreaterThanOrEqual(25);
-  expect(duration).toBeLessThanOrEqual(50);
+  expect(duration).toBeLessThanOrEqual(60);
 });
 
 test('a phone gets a smaller copy of the clip, still sharper than its screen; a computer gets the full one', async ({ page }) => {
@@ -658,14 +660,15 @@ test('a phone gets a smaller copy of the clip, still sharper than its screen; a 
   }
 });
 
-// Owner requests 2026-12-27: the clip shows a board, then other boards for other uses, the Journal and Habits. The four labels under it say what
+// Owner requests 2026-12-27 and 2026-12-29: the clip shows a board, then other boards for other uses, the main checklist and the calendar
+// open together, the Journal and Habits. The five labels under it say what
 // is on, by themselves: they are words, not buttons (owner decision 2026-10-18: no buttons, it just plays).
-test('four labels under the clip name its parts, and the one that is playing lights up', async ({ page }) => {
+test('five labels under the clip name its parts, and the one that is playing lights up', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/about/');
   const video = page.locator('.hero video');
   const parts = page.locator('.hero ol.parts > li');
-  await expect(parts.locator('h2')).toHaveText(['Your board', 'More boards', 'Journal', 'Habits']);
+  await expect(parts.locator('h2')).toHaveText(['Your board', 'More boards', 'Side by side', 'Journal', 'Habits']);
   await expect(parts.getByRole('button')).toHaveCount(0);
   await expect(parts.getByRole('link')).toHaveCount(0);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
@@ -675,29 +678,29 @@ test('four labels under the clip name its parts, and the one that is playing lig
   for (const [i, s] of starts.entries()) {
     expect((starts[i + 1] ?? duration) - s).toBeGreaterThan(6); // each part gets a proper look
     await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, s + 2);
-    await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([0, 1, 2, 3].map((n) => n === i));
+    await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([0, 1, 2, 3, 4].map((n) => n === i));
   }
   // The last label stays lit on the very last picture, so nothing blinks as the clip starts over.
   await video.evaluate((v: HTMLVideoElement) => { v.loop = false; v.currentTime = v.duration; });
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime > v.duration - 0.05 && !v.seeking)).toBe(true);
-  await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([false, false, false, true]);
+  await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([false, false, false, false, true]);
   // Side by side under the clip on a computer, one under another on a phone.
   const y = async (i: number) => (await parts.nth(i).boundingBox())!.y;
-  expect(await y(3)).toBe(await y(0));
+  expect(await y(4)).toBe(await y(0));
   expect(await y(0)).toBeGreaterThan((await video.boundingBox())!.y + 750);
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await y(1)).toBeGreaterThan(await y(0));
 });
 
-test('the four labels and the three steps never leave one alone on a second row, whatever the width', async ({ page }) => {
+test('the five labels and the three steps never leave one alone on a second row, whatever the width', async ({ page }) => {
   await page.goto('/about/');
   for (const width of [640, 768, 820, 900, 1024]) {
     await page.setViewportSize({ width, height: 900 });
-    // Four labels: four across, two and two, or one under another. Three steps: three across, or one under another.
-    for (const [list, allowed] of [['.hero ol.parts > li', [1, 2, 4]], ['#how ol.steps > li', [1, 3]]] as const) {
+    // Five labels: five across, three and two, or one under another. Three steps: three across, or one under another.
+    for (const [list, allowed] of [['.hero ol.parts > li', [1, 2, 5]], ['#how ol.steps > li', [1, 3]]] as const) {
       const rows = await page.locator(list).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
       expect(allowed, `${list} at ${width}px`).toContain(rows);
-      if (rows === 2) expect(await page.locator(list).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).filter((t, _, all) => t === all[0]).length), `${list} at ${width}px`).toBe(2);
+      if (rows === 2) expect(await page.locator(list).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).filter((t, _, all) => t === all[0]).length), `${list} at ${width}px`).toBe(3);
     }
   }
 });

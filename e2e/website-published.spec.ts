@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { quiet } from './quiet';
 
 // Job 29: the website pages on the published build (served under /note-board/, as GitHub Pages does).
 
@@ -68,7 +69,7 @@ test('every published page carries the GoatCounter loader, and nothing is reques
     expect(html, path).toContain('https://gc.zgo.at/count.js');
     expect(html, path).toContain('https://busyants.goatcounter.com/count');
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
   }
   expect(counted).toEqual([]);
 });

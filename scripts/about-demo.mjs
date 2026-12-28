@@ -11,8 +11,9 @@
 // only loss is in the last step, ffmpeg's, at a very high quality.
 //
 // It starts the app itself (vite, on this folder's test port) with made-up content (no personal data): the "Weekend in
-// Lisbon" board, a project board, a week board, a few Journal days and a year of habits, on a pretend Wednesday,
-// 16 September 2026. It prints when each part (board, more boards, Journal, Habits) begins: put those seconds in data-start in about/index.html.
+// Lisbon" board, a project board, a week board, a main checklist, a week of calendar events, a few Journal days and a
+// year of habits, on a pretend Wednesday, 16 September 2026. It prints when each part (board, more boards, side by side,
+// Journal, Habits) begins: put those seconds in data-start in about/index.html.
 // Not part of `npm test` or `npm run test:e2e`. Retake it when the app's look changes much.
 // If the installed Chromium is a different version from Playwright's, set PW_CHROMIUM=/path/to/chromium.
 import { chromium } from '@playwright/test';
@@ -144,17 +145,56 @@ const habits = {
   order: ['h1', 'h2', 'h3'],
 };
 
+// The one list the Checklist button opens on the left, whichever board is open.
+const checklist = {
+  name: 'Main checklist',
+  snap: true,
+  cards: {
+    main: todo('Checklist', [
+      item('q1', 'Pay the electricity bill', true),
+      item('q2', 'Email Sam the flat address'),
+      item('q3', 'Buy a travel adapter', false, [item('q3a', 'Check the plug type', true), item('q3b', 'Get one for Priya too')]),
+      item('q4', 'Return the library books'),
+      item('q5', 'Book the car service'),
+      item('q6', 'Order new running shoes'),
+    ]),
+  },
+  columns: {},
+  order: ['main'],
+};
+
+// The week in the calendar, as Google would send it. Short names, so each fits on one line of a narrow panel.
+const event = (summary, date, from, to) => {
+  const when = (time) => (time ? { dateTime: new Date(`2026-09-${date}T${time}:00`).toISOString() } : null);
+  return { id: `e${date}${summary.length}`, summary, status: 'confirmed', organizer: { self: true }, reminders: { useDefault: true }, start: when(from) ?? { date: `2026-09-${date}` }, end: when(to) ?? { date: `2026-09-${date + 1}` } };
+};
+const events = [
+  event('Stand-up', 14, '10:00', '11:00'),
+  event('Dentist', 15, '15:00', '15:45'),
+  event('Lunch, Priya', 16, '12:00', '13:00'),
+  event('Book club', 16, '19:30', '21:00'),
+  event('Slides', 17, '14:00', '15:00'),
+  event('Movie night', 18, '20:00', '22:00'),
+  event('Farmers market', 19),
+  event('Call Dad', 20, '18:00', '18:30'),
+];
+
 const saved = {
-  'note-board:v1': JSON.stringify({ version: 7, home: 'home', boards: { home: lisbon, launch, week, journal, habits } }),
+  'note-board:v1': JSON.stringify({ version: 7, home: 'home', boards: { home: lisbon, launch, week, checklist, journal, habits } }),
   'note-board:view:v1': JSON.stringify({ panX: 24, panY: 70, zoom: 0.89 }),
   'note-board:theme': 'light',
   'note-board:tour-done': '1',
+  // Just wide enough for the checklist and the calendar to leave two whole containers between them.
+  'note-board:panel-widths': JSON.stringify({ checklist: 313 }),
+  'note-board:calendar-width': JSON.stringify({ week: 313 }),
 };
+// The calendar shows only to someone signed in: this made-up person (src/sync/demo.ts), whose boards the app keeps under their own name.
+const PERSON = 'Maya';
 
 // --- in the page: the pointer (a picture of a page shows no mouse) and the animations ---
-const inPage = (saved) => {
+const inPage = ({ saved, person }) => {
   // Only the first time, so nothing done in the clip is put back.
-  if (!localStorage.getItem('note-board:v1')) for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, v);
+  if (!localStorage.getItem('note-board:v1')) for (const [k, v] of Object.entries(saved)) for (const key of [k, `demo-${person.toLowerCase()}:${k}`]) localStorage.setItem(key, v);
   addEventListener('DOMContentLoaded', () => {
     const style = document.createElement('style');
     style.textContent = '* { caret-animation: manual !important; }'; // the typing cursor stays lit instead of blinking at the wrong moments
@@ -192,11 +232,12 @@ async function record() {
   // Windows smooths letters with colored edges, which a picture keeps; this gives plain gray ones on every computer.
   const browser = await chromium.launch({ args: ['--disable-lcd-text', '--force-color-profile=srgb'], executablePath: process.env.PW_CHROMIUM || undefined });
   const context = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 2, colorScheme: 'light' });
-  await context.addInitScript(inPage, saved);
+  await context.addInitScript(inPage, { saved, person: PERSON });
+  await context.route('**/__calendar/calendar/v3/calendars/primary/events*', (route) => route.fulfill({ json: { items: events } }));
   await context.clock.install({ time: NOW });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
-  await page.goto(base);
+  await page.goto(`${base}?demo-user=${PERSON}`);
   await page.locator('[data-card-id="host"]').waitFor();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.clock.pauseAt(new Date(NOW.getTime() + 60_000));
@@ -337,8 +378,27 @@ async function record() {
   await open('Weekend in Lisbon', 700);
   await wait(500);
 
-  // 3. The Journal: today's page, written beside the board, over the earlier days.
+  // 3. Side by side: the main checklist on the left and the calendar on the right, open together, with the board still usable between them.
   const dock = page.locator('.corner-controls');
+  await click(dock.getByRole('button', { name: 'Checklist', exact: true }), 700);
+  parts.side = seconds();
+  await wait(700);
+  await click(dock.getByRole('button', { name: 'Google Calendar', exact: true }), 500);
+  const calendar = page.getByRole('complementary', { name: 'Google Calendar' });
+  await calendar.getByText('Movie night').waitFor(); // the events are there before the next picture, so no empty week flashes by
+  await wait(1100);
+  await click(row('q2').getByRole('checkbox'), 750);
+  await wait(500);
+  await click(row('t2').getByRole('checkbox'), 600);
+  await wait(500);
+  await click(calendar.getByText('Movie night'), 700);
+  await wait(1500);
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Escape'); // the event's card, the calendar, the checklist, then the selected card on the board
+    await wait(250);
+  }
+
+  // 4. The Journal: today's page, written beside the board, over the earlier days.
   await click(dock.getByRole('button', { name: 'Journal', exact: true }), 700);
   parts.journal = seconds();
   await wait(800);
@@ -358,7 +418,7 @@ async function record() {
   await click(panel.locator('.journal-row').first().getByRole('button').first(), 700);
   await wait(1300);
 
-  // 4. Habits: tick today, then look back over the month and the year.
+  // 5. Habits: tick today, then look back over the month and the year.
   await click(dock.getByRole('button', { name: 'Habits', exact: true }), 700);
   parts.habits = seconds();
   await wait(700);

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cspGuard, clearViolations, violations } from './csp-guard';
+import { quiet } from './quiet';
 
 // Content Security Policy (job 11) on the published build, served as GitHub Pages serves it: every
 // page carries it, nothing on them breaks it, and what sign-in, sync, the calendar and the Anthropic
@@ -28,7 +29,7 @@ test('all six pages carry the policy, before any script or stylesheet, and break
     const at = await page.evaluate(() => [...document.head.children].findIndex((el) => el.matches('meta[http-equiv="Content-Security-Policy"]')));
     expect(at, path).toBeGreaterThanOrEqual(0);
     expect(at, path).toBeLessThan(first);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
     expect(await violations(page), path).toEqual([]);
   }
 });

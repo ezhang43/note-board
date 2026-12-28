@@ -473,7 +473,7 @@ test('the legal pages name BusyAnts, the date, the law and a way to get in touch
 
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from December 23, 2026');
+  await expect(privacy).toContainText('Effective from December 29, 2026');
   await expect(privacy).toContainText('australia-southeast1 (Sydney, Australia)');
   await expect(privacy).toContainText('may be processed outside your own country');
   await expect(privacy).not.toContainText('us-central');
@@ -529,18 +529,52 @@ test('the Privacy policy has a short, true section about the optional Claude con
 test('the Privacy policy says what an AI button sends, to whom, and with whose key', async ({ page }) => {
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from December 23, 2026');
+  await expect(privacy).toContainText('Effective from December 29, 2026');
   const section = privacy.locator('details:has(h2:text("An AI key you enter"))');
   await section.locator('summary').click();
   await expect(section).toContainText('used only when you press an AI button or Test key, or when the Visualizer sorts your finished items by itself');
-  await expect(section).toContainText('An AI button sends the text of finished checklist items from your own boards (never from boards someone else shared with you) straight from your browser to Anthropic, with your own key');
+  await expect(section).toContainText('Sort with AI sends the text of finished checklist items from your own boards (never from boards someone else shared with you) straight from your browser to Anthropic, with your own key');
   await expect(section).toContainText('For a finished sub-item it also sends the text of the item it sits under, as context, even if that item is not ticked.');
+  // Tidy with AI sends a whole note, so the policy may not say that no notes are sent (found by the review of 2026-12-29).
+  await expect(section).toContainText('Tidy with AI sends the full text of the one note you selected');
+  await expect(section).not.toContainText('No board names, list names or notes are sent');
   await expect(section).toContainText('never passes through BusyAnts');
   await expect(section).not.toContainText('not sent anywhere else yet');
   await expect(section.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', 'https://www.anthropic.com/legal/privacy');
   const services = privacy.locator('details:has(h2:text("who helps run it"))');
   await expect(services).toContainText('when you press an AI button with your own key');
+  await expect(services).toContainText('the full text of a note when you press Tidy with AI on it');
   await expect(services).not.toContainText('only if you use the optional Claude connector');
+});
+
+// Review of 2026-12-29: the pages had fallen behind Trash, the three kinds of share link and public pages.
+test('the Privacy policy and FAQ say what happens to a deleted board, who can change a shared one, and how calendar data is used', async ({ page }) => {
+  await page.goto('/privacy/');
+  const fold = (heading: string) => page.locator(`main details:has(h2:text("${heading}"))`);
+  const kept = fold('How long it is kept');
+  await expect(kept).toContainText('goes to Trash, which is kept online with your boards for 30 days');
+  await expect(kept).toContainText('press Delete now');
+  await expect(kept).not.toContainText('leaves your online copy at the next save');
+  await expect(kept).toContainText('your public pages');
+  const who = fold('Who can see your data');
+  await expect(who).toContainText('changed only by those who can edit it');
+  await expect(who).toContainText('A public page can be read by anyone who has its link');
+  await expect(fold('What is stored when you sign in')).toContainText('what each person may do on it (edit, comment or view)');
+  // What Google asks an app that reads a calendar to say.
+  const calendar = fold('Google Calendar');
+  await expect(calendar).toContainText('never used to develop, improve or train AI or machine learning models');
+  await expect(calendar).toContainText('Limited Use');
+  await expect(calendar.getByRole('link', { name: 'Google API Services User Data Policy', includeHidden: true })).toHaveAttribute('href', 'https://developers.google.com/terms/api-services-user-data-policy');
+
+  await page.goto('/faq/');
+  const answer = (id: string) => page.locator(`main details:has(#${id})`);
+  for (const role of ['Can edit', 'Can comment', 'Can view']) await expect(answer('sharing')).toContainText(role);
+  await expect(answer('sharing')).not.toContainText('and can change everything on it');
+  await expect(answer('sharing')).toContainText('Publish as a page');
+  await expect(answer('saved')).toContainText('publish one as a page');
+  await expect(answer('get-back')).toContainText('waits in Trash for 30 days');
+  await expect(answer('ai')).toContainText('Tidy with AI');
+  await expect(answer('ai')).toContainText('the full text of that note');
 });
 
 test('the app still opens at its own address, and a share link in the existing format still opens the app', async ({ page }) => {

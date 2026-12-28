@@ -466,7 +466,7 @@ test('the Delete your account page shows its steps as numbered steps, all open',
 test('the legal pages name BusyAnts, the date, the law and a way to get in touch', async ({ page }) => {
   await page.goto('/terms/');
   const terms = page.locator('main');
-  await expect(terms).toContainText('Effective from October 16, 2026');
+  await expect(terms).toContainText('Effective from December 29, 2026');
   await expect(terms).toContainText('deleting in the app leaves feedback you sent, which is deleted when you ask by email');
   await expect(terms).toContainText('State of Maryland, United States');
   await expect(terms.getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');
@@ -577,6 +577,19 @@ test('the Privacy policy and FAQ say what happens to a deleted board, who can ch
   await expect(answer('get-back')).toContainText('A board you had shared comes back as yours alone');
   await expect(answer('ai')).toContainText('Tidy with AI');
   await expect(answer('ai')).toContainText('the full text of that note');
+});
+
+// Review of 2026-12-29: the Terms described only edit links, as sharing was before comment links, view links and public pages.
+test('the Terms say what each kind of share link and a public page let people do', async ({ page }) => {
+  await page.goto('/terms/');
+  const sharing = page.locator('main details:has(h2:text-is("Sharing"))');
+  await expect(sharing).toContainText('A share link lets people edit, comment or only view.');
+  await expect(sharing).toContainText('With an edit link they can also change them, with a comment link they can only add comments, and with a view link they can do neither.');
+  await expect(sharing).not.toContainText('signs in can see and change that board');
+  await expect(sharing).toContainText('can turn its links off, change what someone can do and remove people');
+  await expect(sharing).toContainText('until you unpublish it, anyone with the page\'s link can see that board without signing in');
+  await expect(sharing).toContainText('Boards inside it stay private unless you publish them too');
+  await expect(sharing).toContainText('You\'re responsible for what you put on boards you share or publish.');
 });
 
 test('the app still opens at its own address, and a share link in the existing format still opens the app', async ({ page }) => {

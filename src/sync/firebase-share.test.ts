@@ -37,10 +37,12 @@ const fs = vi.hoisted(() => {
     watches,
     uid: 'u1',
     unreachable: false,
+    offline: false,
     denied,
     sizes,
     reset() {
       this.unreachable = false;
+      this.offline = false;
       server.clear();
       local.clear();
       denied.clear();
@@ -120,6 +122,7 @@ vi.mock('firebase/firestore', () => {
       };
     },
     runTransaction: async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) => {
+      if (fs.offline) throw Object.assign(new Error('offline'), { code: 'unavailable' });
       const writes: [string, Data | null][] = [];
       const out = await fn({
         get: async (ref: string) => docSnap(ref, false),
@@ -173,7 +176,7 @@ vi.mock('firebase/firestore', () => {
   };
 });
 
-const { collabRemote } = await import('./database');
+const { collabRemote, publicPageRemote } = await import('./database');
 const { createStore } = await import('../store/store');
 const { startSharing } = await import('../store/sharing');
 const { serializeShare } = await import('../model/sharing');
@@ -560,5 +563,26 @@ describe('links in a private record and joining through joins (job 161)', () => 
     void fs.write([['shared/s1', { ...oldShare, link: null, rev: 2 }]]);
     await ticks();
     expect(links.at(-1)).toBe(null);
+  });
+
+  it('createShare, leave and unpublish reject immediately when offline instead of hanging forever', async () => {
+    fs.offline = true;
+    await expect(collabRemote(user).createShare('s1', 'b1', 'k1', '{}', 'c1')).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(collabRemote(user).leave('s1')).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(publicPageRemote(user).unpublish('b1', 'pub12345678901234567890')).rejects.toMatchObject({ code: 'unavailable' });
+  });
+
+  it('unpublish removes the public page and index and writes tombstones in one transaction online', async () => {
+    const pid = 'pub12345678901234567890';
+    put({
+      [`published/${pid}`]: { data: '{}', updatedAt: 0 },
+      [`published/${pid}/private/meta`]: { owner: 'u1', boardId: 'b1' },
+      'boards/u1/published/b1': { pid, publishedAt: 0 },
+    });
+    await arrived(publicPageRemote(user).unpublish('b1', pid));
+    expect(fs.server.has(`published/${pid}`)).toBe(false);
+    expect(fs.server.has('boards/u1/published/b1')).toBe(false);
+    expect(fs.server.get(`published/${pid}/private/meta`)).toMatchObject({ unpublished: true });
+    expect(fs.server.has(`boards/u1/publishedTombstones/${pid}`)).toBe(true);
   });
 });

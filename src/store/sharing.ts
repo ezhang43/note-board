@@ -840,9 +840,9 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       // once it answers, as before. Not waited for, since a leave can wait offline for the connection;
       // upgrade if people report a board they reopened going again.
       const here = shares.get(id);
-      const role = here?.people.find((p) => p.uid === backend.me.uid)?.role;
-      // Not while their role isn't known yet (the People list hasn't answered): code review.
-      if (here && role && role !== 'edit') backend.join(id, key).catch(() => {});
+      // Use roleOf(here) (and retry while watchPeople hasn't answered for non-owners, in case a remembered
+      // 'edit' role was lowered while away); server join checks the existing role and never lowers an editor.
+      if (here && (roleOf(here) !== 'edit' || (!here.owner && !here.heard))) backend.join(id, key).catch(() => {});
       const added = !here && (await backend.join(id, key));
       // On it again (only once a join has worked, not while it is still here being left): a list
       // naming it opens it as usual.

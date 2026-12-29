@@ -487,12 +487,13 @@ export function collabRemote(user: User): CollabBackend {
       });
     },
     async createShare(id, root, link, data, client) {
-      const batch = writeBatch(db);
-      batch.set(shareRef(id), { owner: me.uid, root, link: null, data, client, rev: 1, updatedAt: serverTimestamp() });
-      batch.set(linksRef(id), { edit: link });
-      batch.set(memberRef(id, me.uid), { name: me.name, photo: me.photo, role: 'edit', joinedAt: serverTimestamp() });
-      batch.set(mineRef(id), { joinedAt: serverTimestamp() });
-      await batch.commit();
+      // Transaction instead of a batch so sharing rejects immediately when offline instead of hanging forever.
+      await runTransaction(db, async (tx) => {
+        tx.set(shareRef(id), { owner: me.uid, root, link: null, data, client, rev: 1, updatedAt: serverTimestamp() });
+        tx.set(linksRef(id), { edit: link });
+        tx.set(memberRef(id, me.uid), { name: me.name, photo: me.photo, role: 'edit', joinedAt: serverTimestamp() });
+        tx.set(mineRef(id), { joinedAt: serverTimestamp() });
+      });
     },
     async join(id, key) {
       // Whether this join adds them (owner decision, 2026-10-18), asked of the server before joining:
@@ -533,14 +534,14 @@ export function collabRemote(user: User): CollabBackend {
       throw refused;
     },
     async leave(id) {
-      // One batch (main session check, 2026-10-06): off the board and off their list together, or
-      // neither, so leaving never half works. The rules let a person delete their own member record
+      // One transaction (fails immediately offline instead of leaving SharePanel stuck busy): off the board
+      // and off their list together, or neither. The rules let a person delete their own member record
       // even once the board is deleted or they were removed (deleting a missing record is fine).
-      const batch = writeBatch(db);
-      batch.delete(memberRef(id, me.uid));
-      batch.delete(joinRef(id, me.uid));
-      batch.delete(mineRef(id));
-      await batch.commit();
+      await runTransaction(db, async (tx) => {
+        tx.delete(memberRef(id, me.uid));
+        tx.delete(joinRef(id, me.uid));
+        tx.delete(mineRef(id));
+      });
     },
     removePerson(id, uid, keys) {
       // One transaction: removed and every link that is on changed together, or neither; which links
@@ -741,12 +742,13 @@ export function publicPageRemote(user: User): PublicPageBackend {
       await updateDoc(pubRef(pid), { data, updatedAt: serverTimestamp() });
     },
     async unpublish(boardId, pid) {
-      const batch = writeBatch(db);
-      batch.delete(pubRef(pid));
-      batch.update(metaRef(pid), { unpublished: true });
-      batch.delete(indexRef(boardId));
-      batch.set(tombRef(pid), { unpublishedAt: serverTimestamp() });
-      await batch.commit();
+      // Transaction instead of a batch so Unpublish fails immediately offline instead of staying pending forever.
+      await runTransaction(db, async (tx) => {
+        tx.delete(pubRef(pid));
+        tx.update(metaRef(pid), { unpublished: true });
+        tx.delete(indexRef(boardId));
+        tx.set(tombRef(pid), { unpublishedAt: serverTimestamp() });
+      });
     },
     async stillOnline(boardId) {
       /** Boards that can't be read here (saved by a newer app, say) may have it. */

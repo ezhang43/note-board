@@ -968,6 +968,41 @@ describe('a board made here before it is known which boards are shared (Gemini r
     expect(a.out.at(-1)?.boards[id]?.name).toBe('Inside my trip');
   });
 
+  it('made two boards deep in their own boards, it stays theirs when the board above it also has a card on a shared board', async () => {
+    const first = start();
+    const team = withNote({ ...createBoard(), name: 'Team' }, 's1', 'shared');
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), online: true });
+    a.arrive(copy());
+    const parent = a.store.addBoardCard();
+    expect(a.store.copySelection()).toBe(true);
+    a.store.openBoard(parent);
+    a.store.renameBoard('Parent');
+    const child = a.store.addBoardCard();
+    a.store.openBoard('team');
+    expect(a.store.paste()).toBe(true);
+    a.store.openBoard(child);
+    a.store.renameBoard('Child');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards[parent]?.name).toBe('Parent');
+    expect(a.out.at(-1)?.boards[child]?.name).toBe('Child');
+    expect(a.out.at(-1)?.boards.team).toBeUndefined();
+  });
+
+  it('a board brought back by a backup of every board is kept too when the page closes offline', async () => {
+    const storage = memory();
+    const first = start();
+    const a = page(storage, 'a');
+    a.arrive(copy(true));
+    expect(a.store.restoreBackup(serializeWorkspace({ ...first, boards: { ...first.boards, old: { ...createBoard(), name: 'From the backup' } } }))).toEqual([]);
+    await settle(SYNC_DELAY * 2);
+    a.sync.stop();
+    const b = page(storage, 'b', { raw: serializeWorkspace(a.store.workspace()), known: true, online: true });
+    b.arrive(copy());
+    await settle(SYNC_DELAY * 2);
+    expect(b.store.workspace().boards.old?.name).toBe('From the backup');
+    expect(b.out.at(-1)?.boards.old?.name).toBe('From the backup');
+  });
+
   it('a board that arrives with a share meanwhile isn’t taken for one made here', async () => {
     const a = page(memory(), 'a', { online: true });
     a.arrive(copy());

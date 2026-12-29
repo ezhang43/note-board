@@ -55,7 +55,8 @@ export const VERSION_SAVE_WAIT_MS = 3000;
  * save started straight away (offline, it is then queued on this device and kept over a reload), so
  * what is saved is how they are at the call; the version list is only read after, to drop the copy
  * again if the newest version already has these boards, and the oldest past the limit. Resolves
- * false if the save failed within the wait, true otherwise; `onLateFailure` runs if it fails later.
+ * false if the save failed within the wait, true otherwise; `onLateFailure` runs if it fails later
+ * (not once that person has signed out: it isn't news for whoever is next).
  */
 export async function saveSafetyVersion(store: Store, versions: VersionStore, now: () => number, onLateFailure?: () => void) {
   const version = versionOf(store.workspace(), now());
@@ -65,6 +66,7 @@ export async function saveSafetyVersion(store: Store, versions: VersionStore, no
     tellTooBig();
     return false;
   }
+  const person = current;
   const saving = (async () => versions.save(meta, data))(); // called now; a throw becomes a failed save
   let timer: ReturnType<typeof setTimeout> | undefined;
   const waited = new Promise<null>((done) => (timer = setTimeout(() => done(null), VERSION_SAVE_WAIT_MS)));
@@ -77,7 +79,7 @@ export async function saveSafetyVersion(store: Store, versions: VersionStore, no
   ]);
   clearTimeout(timer);
   if (saved !== null) return saved;
-  saving.catch(() => onLateFailure?.());
+  saving.catch(() => current === person && onLateFailure?.());
   return true;
 }
 

@@ -124,6 +124,28 @@ describe('restoring a backup while things change (Gemini review of pull request 
     }
   });
 
+  it('doesn’t tell the next person that the copy was refused, when they signed in after the restore', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, backup } = start();
+      let refuse = () => {};
+      const slow = { ...localVersionStore(memory()), save: () => new Promise<void>((_, no) => (refuse = () => no(new Error('refused')))) };
+      const ann = startVersions(s, slow);
+      const late = vi.fn();
+      const done = restoreFromBackup(s, slow, backup, Date.now, null, late);
+      await vi.advanceTimersByTimeAsync(VERSION_SAVE_WAIT_MS);
+      expect(await done).toEqual([]);
+      ann.stop();
+      const bob = startVersions(s, localVersionStore(memory()));
+      refuse();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late).not.toHaveBeenCalled();
+      bob.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says nothing about a copy refused later when nothing was restored', async () => {
     vi.useFakeTimers();
     try {

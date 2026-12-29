@@ -255,7 +255,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
           ? Object.fromEntries(Object.entries(now.trash).filter(([id]) => id !== home && !boards[id]))
           : undefined;
         const trash = keptTrash && Object.keys(keptTrash).length ? keptTrash : undefined;
-        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards });
+        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards }, true);
         updateUi({ historyOpen: false });
         return result.kept;
       }

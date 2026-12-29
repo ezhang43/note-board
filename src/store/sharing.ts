@@ -44,24 +44,34 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   const seen = new Set<string>();
   /** Boards made on this page since the first online version: none of them can have come with a share. */
   const made = new Set<string>();
-  let last = { boards: store.workspace().boards, outside: store.outsideChanges() };
-  /** Notes the boards made since it last looked. Boards from elsewhere come one arrival at a time, each counted by the store. */
+  const state = () => ({ boards: store.workspace().boards, outside: store.outsideChanges(), backups: store.backups() });
+  let last = state();
+  /**
+   * Notes the boards made since it last looked. Boards from elsewhere come one arrival at a time, each counted by the
+   * store; so is a backup of every board put in place here, but the boards in it are the person's own like any made here.
+   */
   const look = () => {
-    const now = { boards: store.workspace().boards, outside: store.outsideChanges() };
+    const now = state();
+    const ours = now.outside === last.outside || now.backups !== last.backups;
     if (now.boards === last.boards) return void (last = now);
-    if (loaded && !known && now.outside === last.outside) for (const id of Object.keys(now.boards)) if (!last.boards[id]) made.add(id);
+    if (loaded && !known && ours) for (const id of Object.keys(now.boards)) if (!last.boards[id]) made.add(id);
     last = now;
   };
   /**
    * Whether board `id` is inside one that came with a share, however deep, and may belong to that share.
-   * One that a card on the person's other boards opens too doesn't (as for a share known here: see `own` in startSharing),
-   * and a card on it that opens one of their own boards (`seen`) doesn't take that board in, nor what is inside it.
+   * One that is also inside the person's other boards, however deep, doesn't (as for a share known here: see `own` in
+   * startSharing), and a card on it that opens one of their own boards (`seen`) doesn't take that board in, nor what is inside it.
    */
   const insideKept = (id: string) => {
     const { boards } = store.workspace();
-    const inside = new Set(kept);
-    for (const at of inside) if (boards[at]) boardLinks(boards[at]).forEach((to) => !seen.has(to) && inside.add(to));
-    return inside.has(id) && !Object.keys(boards).some((at) => !inside.has(at) && boardLinks(boards[at]).includes(id));
+    /** `from` and every board inside them, not going into those in `not`. */
+    const reach = (from: Iterable<string>, not: Set<string>) => {
+      const out = new Set(from);
+      for (const at of out) if (boards[at]) boardLinks(boards[at]).forEach((to) => !not.has(to) && out.add(to));
+      return out;
+    };
+    const inside = reach(kept, seen);
+    return inside.has(id) && !reach(Object.keys(boards).filter((at) => !inside.has(at)), kept).has(id);
   };
   const madeHere = (id: string) => {
     look();
@@ -496,7 +506,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       }
       // Only boards in the share's data, never one of this person's own, and its starting board must
       // be one of them (security review fix: whatever is saved online can't take this person's boards).
-      const boards = got ? safeBoards(s, got.boards, doc.root) : {};
+      const boards = got && isId(doc.root) ? safeBoards(s, got.boards, doc.root) : {};
       // A version this app can't read (damaged, the old single-board format, another version) or
       // without its starting board: one it had before stays as it was (anyone it is shared with can
       // save anything in it); one never opened here can't be used (whole-app review H2: waiting on it

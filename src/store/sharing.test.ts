@@ -1503,4 +1503,16 @@ describe('a share whose starting board has the name of something every object ha
     await settle();
     expect(Object.keys(readWorkspace(server.shares.get('sgood')!.data)!.ws.boards.n1.cards)).toHaveLength(1);
   });
+
+  it('nor by the person who shared it, on a new device', async () => {
+    const bob = person('bob');
+    const data = serializeShare('n1', { n1: { ...B.createBoard(), name: 'Good' } });
+    await server.server.createShare(bob, 'sbad', 'toString', 'k1', data, 'bob-page');
+    await server.server.createShare(bob, 'sgood', 'n1', 'k2', data, 'bob-page');
+    const other = device('bob');
+    await settle();
+    expect(other.store.getState().ui.sharesKnown).toBe(true);
+    expect(other.store.boardName('n1')).toBe('Good');
+    expect(other.store.getState().ui.shares.map((s) => s.id)).toEqual(['sgood']);
+  });
 });

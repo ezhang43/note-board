@@ -152,7 +152,7 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
           {note}
         </p>
       )}
-      {ask && <Question event={event} draft={draft} ask={ask} next={next} onCancel={cancel} />}
+      {ask && <Question event={event} ask={ask} next={next} onCancel={cancel} />}
     </div>
   );
 }

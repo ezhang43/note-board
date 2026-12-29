@@ -135,7 +135,7 @@ export function useShortcuts() {
       // Arrows move the selected blocks one grid step (Shift: five). With nothing selected they pan the board
       // like scrolling (owner request 2026-10-29): a view change only, and not on a phone-sized window.
       const step = NUDGE[e.key];
-      if (step && !mod && !state.ui.itemSel) {
+      if (step && !mod && !state.ui.itemSel && !e.defaultPrevented) {
         const n = e.shiftKey ? 5 : 1;
         if (appStore.nudgeSelection(step[0] * n, step[1] * n)) e.preventDefault();
         else if (!e.isComposing && !isPhone() && !e.composedPath().some((el) => el instanceof Element && el.matches(ARROWS_THEIRS))) {

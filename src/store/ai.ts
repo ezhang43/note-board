@@ -195,17 +195,21 @@ export function createAiStore({
     },
     /** Moves a saved key to or from the device without asking for it again. False when the place refuses it (the key stays where it was). */
     setRemember(remember: boolean): boolean {
-      const from = holder();
-      const key = from && read(from, KEY_NAME);
-      if (!from || !key || (from === device) === remember) return true;
-      const to = remember ? device : session;
-      if (
-        !write(to, KEY_NAME, key) ||
-        !write(to, KEY_USER_NAME, read(from, KEY_USER_NAME) ?? "")
-      ) {
-        remove(to, KEY_NAME);
-        remove(to, KEY_USER_NAME);
-        return false;
+      const [from, to] = remember ? [session, device] : [device, session];
+      const key = read(from, KEY_NAME);
+      if (!from || !key) return true;
+      // When unchecking "Remember" while this tab already holds its own session key, drop the device copy without clobbering it.
+      if (remember || !read(to, KEY_NAME)) {
+        const before = AI_KEY_NAMES.map((n) => [n, read(to, n)] as const);
+        if (
+          !write(to, KEY_NAME, key) ||
+          !write(to, KEY_USER_NAME, read(from, KEY_USER_NAME) ?? "")
+        ) {
+          before.forEach(([n, v]) =>
+            v === null ? remove(to, n) : write(to, n, v),
+          );
+          return false;
+        }
       }
       remove(from, KEY_NAME);
       remove(from, KEY_USER_NAME);

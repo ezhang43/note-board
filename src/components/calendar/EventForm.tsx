@@ -300,7 +300,7 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
           )}
         </div>
       </fieldset>
-      {ask && <Question event={event} draft={draft} ask={ask} repeatChanged={repeatChanged} next={next} onCancel={cancel} />}
+      {ask && <Question event={event} ask={ask} repeatChanged={repeatChanged} next={next} onCancel={cancel} />}
     </form>
   );
 }

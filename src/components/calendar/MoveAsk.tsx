@@ -26,8 +26,7 @@ export function MoveAsk({ event, from, to, opener, onClose }: { event: CalEvent;
     <div ref={ref} className="cal-card" style={place}>
       <Question
         event={event}
-        draft={draft}
-        ask={{ action: 'save', step: 'emails' }}
+        ask={{ action: 'save', step: 'emails', draft }}
         next={(_action, _d, choice) => {
           onClose();
           void calendar.move(event.id, from, to, choice);

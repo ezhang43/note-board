@@ -335,6 +335,15 @@ export function TidyButton({ labelled = false, onOpen }: { labelled?: boolean; o
 export function ColourControl() {
   const count = useAppState((s) => s.ui.selection.length);
   const open = useAppState((s) => s.ui.colourMenuOpen);
+  const wrap = useRef<HTMLDivElement>(null);
+  useOutsidePointerDown(
+    open,
+    wrap,
+    () => {
+      if (appStore.getState().ui.colourMenuOpen) appStore.toggleColourMenu();
+    },
+    (t) => Boolean(wrap.current?.closest('.phone-more') && t?.closest('.phone-more')),
+  );
   useEscapeLayer(open, (e) => {
     if (isTextField(e.target)) return false;
     appStore.clearSelection();
@@ -370,7 +379,7 @@ export function ColourControl() {
   const named = hovered ?? (current ? swatchFor(current, theme).label : current === null ? 'Default' : '');
 
   return (
-    <div className="colour-control">
+    <div ref={wrap} className="colour-control">
       <button
         type="button"
         className="tb-button"

@@ -55,8 +55,10 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   }, []);
   const written = useMemo(() => (board ? appStore.journalGeneralNotes(board) : []), [board, otherTab]);
   useEffect(() => appStore.rememberJournalNotes(), [board]);
-  const entries = useMemo(() => (board ? journalEntries(board, journalDateLine(new Date()), written) : []), [board, written]);
-  const today = dayKey(new Date());
+  // Pin today's date for this open panel so typing across midnight never folds today's note shut mid-sentence.
+  const [opened] = useState(() => ({ dateLine: journalDateLine(new Date()), today: dayKey(new Date()) }));
+  const entries = useMemo(() => (board ? journalEntries(board, opened.dateLine, written) : []), [board, opened.dateLine, written]);
+  const { today } = opened;
   const years = useMemo(() => groupJournal(entries, today), [entries, today]);
   /** Today's note, which has the page on top (always the first entry when there is one). */
   const todayEntry = entries[0] && journalDayKey(entries[0].date) === today ? entries[0] : undefined;

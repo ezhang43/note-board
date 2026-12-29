@@ -117,6 +117,10 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
   useEffect(() => {
     if (phone && checklistOpen && historyOpen) appStore.openChecklist();
   }, [phone, checklistOpen, historyOpen]);
+  // On a phone a full-screen panel covers the board and Search, so opening one closes Search.
+  useEffect(() => {
+    if (phone && (historyOpen || checklistOpen)) appStore.closeFind();
+  }, [phone, historyOpen, checklistOpen]);
   const classes = ['app', phone && 'phone', previewing && 'previewing', viewOnly && 'view-only', historyOpen && 'history-open', checklistOpen && 'checklist-open']
     .filter(Boolean)
     .join(' ');

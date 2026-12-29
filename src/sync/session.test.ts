@@ -24,9 +24,11 @@ const m = vi.hoisted(() => ({
   accountRemote: vi.fn(),
   remover: null as (() => Promise<void>) | null,
   /** The Brain dump's text (view state, not saved) and whether its dialog is open. */
-  appStore: { brainDump: { text: '', open: false }, sidePanel: null as string | null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; forgetBrainDump?: () => void; closeSidePanel?: (panel: string) => void },
+  /** `copied`: cards copied in the app (kept in memory). */
+  appStore: { brainDump: { text: '', open: false }, sidePanel: null, copied: null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; copied: string | null; forgetBrainDump?: () => void; forgetCopied?: () => void; closeSidePanel?: (panel: string) => void },
 }));
 m.appStore.forgetBrainDump = () => void (m.appStore.brainDump = { text: '', open: false });
+m.appStore.forgetCopied = () => void (m.appStore.copied = null);
 m.appStore.closeSidePanel = (panel) => {
   if (m.appStore.sidePanel === panel) m.appStore.sidePanel = null;
 };
@@ -337,4 +339,17 @@ describe('the account deleted on another page', () => {
     await m.remover!();
     expect(m.accountRemote).toHaveBeenCalledWith(user, expect.anything(), syncOpts.client);
   });
+});
+
+describe('copied cards belong to the person who copied them (Gemini review, 2026-12-29)', () => {
+  for (const signsOut of [true, false]) {
+    it(`are forgotten ${signsOut ? 'on sign-out' : 'when another person signs in'}`, async () => {
+      await openPage();
+      m.onUser!({ uid: 'ann' });
+      await arrive();
+      m.appStore.copied = 'Ann’s private note';
+      m.onUser!(signsOut ? null : { uid: 'bob' });
+      expect(m.appStore.copied).toBeNull();
+    });
+  }
 });

@@ -14,7 +14,7 @@ import { returnPushes } from '../../model/placement';
 import { boardRights, restorable, VIEW_ONLY_NOTE } from '../../model/sharing';
 import { FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
 import { COLOR_THEME_KEY, THEME_KEY, type ColorTheme } from '../../model/theme';
-import type { Board, Card, CardKind, Point, View } from '../../model/types';
+import type { Board, Card, CardKind, Point, TodoItem, View } from '../../model/types';
 import type { VersionMeta } from '../../model/versions';
 import type { Match } from '../../model/search';
 import { pinchView } from '../../model/pinch';
@@ -76,10 +76,14 @@ export function addCardsInLanes(ctx: StoreContext, cards: Card[]) {
     ctx.updateView((v) => panBy(v, Math.round((want.x - origin.x) * z), Math.round((want.y - origin.y) * z)));
 }
 
-export function blockActions(ctx: StoreContext) {
+/** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
+export interface Copied {
+  blocks: { entries: ClipEntry[]; pastes: number } | null;
+  items: TodoItem[] | null;
+}
+
+export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null, items: null }) {
   const { commit, updateUi, updateView, requestSettle, measured, liveSelection, layout } = ctx;
-  /** Copied blocks, and how many times they have been pasted. */
-  let clipboard: { entries: ClipEntry[]; pastes: number } | null = null;
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
@@ -251,7 +255,7 @@ export function blockActions(ctx: StoreContext) {
           ? Object.fromEntries(Object.entries(now.trash).filter(([id]) => id !== home && !boards[id]))
           : undefined;
         const trash = keptTrash && Object.keys(keptTrash).length ? keptTrash : undefined;
-        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards });
+        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards }, true);
         updateUi({ historyOpen: false });
         return result.kept;
       }
@@ -521,13 +525,18 @@ export function blockActions(ctx: StoreContext) {
     copySelection(): boolean {
       const entries = copyBlocks(ctx.state.board, liveSelection(ctx.state.board));
       if (!entries.length) return false;
-      clipboard = { entries, pastes: 0 };
+      copied.blocks = { entries, pastes: 0 };
       return true;
     },
     paste(): boolean {
-      if (!clipboard) return false;
-      clipboard.pastes += 1;
-      return placeCopies(clipboard.entries, clipboard.pastes);
+      if (!copied.blocks) return false;
+      copied.blocks.pastes += 1;
+      return placeCopies(copied.blocks.entries, copied.blocks.pastes);
+    },
+    /** On sign-out, or when another person signs in: what the last person copied is theirs (Gemini review, 2026-12-29). */
+    forgetCopied() {
+      copied.blocks = null;
+      copied.items = null;
     },
     /** Ctrl+D: copies of the selection, 40px down and right. Leaves the clipboard alone. */
     duplicate(): boolean {

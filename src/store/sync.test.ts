@@ -485,13 +485,14 @@ describe('main session check fixes (2026-10-06)', () => {
       expect(sentIds(fake)).toEqual([home, stray].sort());
     });
 
-    it('a board made here meanwhile is held back until the shares are known', () => {
+    // (Held back too until 2026-12-29: one made offline was then gone once the page closed. See sync-two-devices.test.ts.)
+    it('a board made here meanwhile is the person’s own: it is uploaded', () => {
       const { store, fake, home } = unknownSetup();
       fake.send({ data: serializeWorkspace({ home, boards: { [home]: createBoard() } }), client: 'phone' });
       const fresh = store.newBoard();
       store.renameBoard('Fresh');
       vi.advanceTimersByTime(SYNC_DELAY);
-      expect(fake.writes.length ? sentIds(fake) : []).not.toContain(fresh);
+      expect(sentIds(fake)).toEqual([home, fresh].sort());
     });
 
     it('once known: uploaded if it is the person’s own, kept apart if shared', async () => {

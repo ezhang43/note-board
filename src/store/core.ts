@@ -106,8 +106,8 @@ export interface StoreContext {
   setTrash(fn: (trash: Record<string, TrashedBoard>) => Record<string, TrashedBoard>): void;
   /** Open another board: its own undo history, nothing selected, brought into view once drawn. */
   openBoard(id: string): void;
-  /** Swap in every board (from elsewhere, or a backup of every board); undo starts over. */
-  replaceWorkspace(ws: Workspace): void;
+  /** Swap in every board (from elsewhere, or a `backup` of every board); undo starts over. */
+  replaceWorkspace(ws: Workspace, backup?: boolean): void;
   /**
    * A change to board `id`, open or not (the Journal panel writes into the Journal board without
    * opening it): one undo step on that board's own history, as if it were open. Nothing while an
@@ -232,6 +232,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   let viewportSize: Size = { width: 0, height: 0 };
   let centreOnArrival = false;
   let outsideChanges = 0;
+  let backups = 0;
   /** Changes made here by the person (not blocks re-arranging themselves, nor boards from elsewhere). */
   let edits = 0;
   const heights = new Map<string, number>();
@@ -517,7 +518,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
    * Swap in every board from elsewhere (the online copy, or a backup of every board). The open
    * board stays open if it is still there, else home opens. Undo starts over on every board.
    */
-  function replaceWorkspace(ws: Workspace) {
+  function replaceWorkspace(ws: Workspace, backup = false) {
     const next = split(ws, state.boards.open);
     if (next.boards.open !== state.boards.open) {
       forgetShownBoard();
@@ -528,6 +529,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
       if (!state.board.order.length && next.board.order.length) centreOnArrival = true;
     }
     outsideChanges++;
+    if (backup) backups++;
     histories.clear();
     restore(next.board, false, next.boards);
   }
@@ -723,6 +725,8 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     },
     /** How many boards have arrived from elsewhere (so a change can be told apart from one made here). */
     outsideChanges: () => outsideChanges,
+    /** How many of those were a backup of every board, put in place on this page. */
+    backups: () => backups,
     /** How many edits were made on this page (version history tells them apart from automatic tidying). */
     edits: () => edits,
     /** How many times the app tidied the open board by itself (sync tells that apart from the person's changes). */

@@ -1,9 +1,9 @@
 import { deepEqual, mergeBoardSets } from '../model/merge';
 import { shownName } from '../model/board';
-import type { StorageLike } from '../model/persist';
+import { isId, type StorageLike } from '../model/persist';
 import { boardCardKeys, boardsToShare, clashingBoards, groupBoardIds, joinLink, randomKey, readShare, savedByNewer, serializeShare } from '../model/sharing';
 import type { Board } from '../model/types';
-import { readWorkspace, type Workspace } from '../model/workspace';
+import { boardLinks, readWorkspace, type Workspace } from '../model/workspace';
 import { NO_LINKS, type CollabBackend, type Links, type Member, type NewKeys, type Role, type ShareDoc } from './collab';
 import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
@@ -30,17 +30,53 @@ export { baseKey, boardsInKeptShares, commentsSeenKey, ownBoardsKey, sharesKey }
  * Which boards the person's own-board sync (startSync) leaves alone: the shared ones (`shared`) and,
  * until `known()` says the shares are known, the boards that may be shared (main session check,
  * 2026-10-06): a board that came with a share kept on this device (`kept`, see boardsInKeptShares)
- * and, after the first online version, a board in none of the online versions (made here
- * meanwhile). Any other board here on first load gives way to the online copy as usual (it may be
- * another account's). Give sync `remote` in place of the online copy: that is how this learns which
- * boards the online copy has.
+ * and, after the first online version, a board in none of the online versions, unless it was made on
+ * this page since (Gemini review, 2026-12-29: held back too, a board made offline was gone for good
+ * once the page closed) and isn't inside one that came with a share. Any other board here on first
+ * load gives way to the online copy as usual (it may be another account's). Give sync `remote` in
+ * place of the online copy: that is how this learns which boards the online copy has.
  */
 export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: string) => boolean, kept: Set<string>, ownCopy?: (ws: Workspace) => void) {
   let known = false;
   /** The first online version (or "there is none") has been dealt with. */
   let loaded = false;
-  /** Every board id in an online version seen here, or uploaded from here on first load. */
+  /** Every board id in an online version seen here, uploaded from here on first load, or brought back by a backup since. */
   const seen = new Set<string>();
+  /** Boards made on this page since the first online version: none of them can have come with a share. */
+  const made = new Set<string>();
+  const state = () => ({ boards: store.workspace().boards, outside: store.outsideChanges(), backups: store.backups() });
+  let last = state();
+  /**
+   * Notes the boards made since it last looked. Boards from elsewhere come one arrival at a time, each counted by the
+   * store; so is a backup of every board put in place here, but the boards it brings back are the person's own.
+   */
+  const look = () => {
+    const now = state();
+    const restored = now.backups !== last.backups;
+    if (now.boards === last.boards) return void (last = now);
+    if (loaded && !known && (restored || now.outside === last.outside))
+      for (const id of Object.keys(now.boards)) if (!last.boards[id] && !kept.has(id)) (restored ? seen : made).add(id);
+    last = now;
+  };
+  /**
+   * Whether board `id` is inside one that came with a share, however deep, and may belong to that share. Only for
+   * shares not open here (the list of them kept on this device is gone, say): an open one says itself which boards are its
+   * own (`shared`), so a board on it that it doesn't count is the person's own, and would be lost if it were held back.
+   * One that is also inside the person's other boards, however deep, doesn't (as for a share known here: see `own` in
+   * startSharing), and a card on it that opens one of their own boards (`seen`) doesn't take that board in, nor what is inside it.
+   */
+  const insideKept = (id: string) => {
+    const { boards } = store.workspace();
+    /** `from` and every board inside them, not going into those `not` says no to. */
+    const reach = (from: Iterable<string>, not: (id: string) => boolean) => {
+      const out = new Set(from);
+      for (const at of out) if (boards[at]) boardLinks(boards[at]).forEach((to) => !not(to) && out.add(to));
+      return out;
+    };
+    const inShare = (at: string) => kept.has(at) || shared(at);
+    const inside = reach([...kept].filter((at) => !shared(at)), (to) => seen.has(to) || shared(to));
+    return inside.has(id) && !reach(Object.keys(boards).filter((at) => !inside.has(at) && !inShare(at)), inShare).has(id);
+  };
   const remote: Remote = {
     // Boards first met in the copy a save goes over are the person's own too (code review 2026-12-23).
     write: (doc, combine) =>
@@ -48,8 +84,9 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
         if (!known && latest) Object.keys(readWorkspace(latest.data)?.ws.boards ?? {}).forEach((id) => seen.add(id));
         return combine(latest);
       }),
-    watch: (onChange, onError) =>
-      online.watch((doc) => {
+    watch: (onChange, onError) => {
+      const unsubscribe = store.subscribe(look);
+      const stop = online.watch((doc) => {
         const ws = doc && (!known || !loaded) ? readWorkspace(doc.data)?.ws : null;
         if (!known) {
           // No online copy yet: this device's boards become it (but not ones that came with a share).
@@ -61,15 +98,25 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
         try {
           onChange(doc);
         } finally {
+          look();
           loaded = true;
         }
-      }, onError),
+      }, onError);
+      return () => {
+        unsubscribe();
+        stop();
+      };
+    },
   };
   return {
     remote,
     /** Boards known to be the person's own (from changes a closed page left here). */
     own: (ids: string[]) => ids.forEach((id) => seen.add(id)),
-    isShared: (id: string) => shared(id) || (!known && (kept.has(id) || (loaded && !seen.has(id)))),
+    isShared: (id: string) => {
+      if (known) return shared(id);
+      look();
+      return shared(id) || kept.has(id) || (loaded && !seen.has(id) && !(made.has(id) && !insideKept(id)));
+    },
     known() {
       known = true;
     },
@@ -463,13 +510,13 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       }
       // Only boards in the share's data, never one of this person's own, and its starting board must
       // be one of them (security review fix: whatever is saved online can't take this person's boards).
-      const boards = got ? safeBoards(s, got.boards, doc.root) : {};
+      const boards = got && isId(doc.root) ? safeBoards(s, got.boards, doc.root) : {};
       // A version this app can't read (damaged, the old single-board format, another version) or
       // without its starting board: one it had before stays as it was (anyone it is shared with can
       // save anything in it); one never opened here can't be used (whole-app review H2: waiting on it
       // held back the person's own boards for good). Only one saved by a newer version of the app is
       // kept on the person's list for an updated app (job 98).
-      if (!boards[doc.root] || (s.root && doc.root !== s.root)) {
+      if (!isId(doc.root) || !boards[doc.root] || (s.root && doc.root !== s.root)) {
         if (!s.base) refuse(s, savedByNewer(doc.data));
         return;
       }

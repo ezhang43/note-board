@@ -1,5 +1,5 @@
 import { createBoard, deleteBlocks } from './board';
-import { BOARD_VERSION, readBoard, readBoardData } from './persist';
+import { BOARD_VERSION, isId, readBoard, readBoardData } from './persist';
 import { captureBoardCards, parseTrash, pruneTrash, type TrashedBoard } from './trash';
 import type { Board } from './types';
 
@@ -63,12 +63,12 @@ export function readWorkspace(raw: string | null, now = Date.now()): { ws: Works
   if (!isObject(data) || typeof data.version !== 'number' || data.version < OLDEST_WORKSPACE_VERSION || data.version > WORKSPACE_VERSION || !isObject(data.boards)) return null;
   const boards: Record<string, Board> = {};
   for (const [id, b] of Object.entries(data.boards)) {
-    const board = readBoardData(BOARD_VERSION, b);
+    const board = isId(id) ? readBoardData(BOARD_VERSION, b) : null;
     if (board) boards[id] = board;
   }
   const ids = Object.keys(boards);
   if (!ids.length) return null;
-  const home = typeof data.home === 'string' && boards[data.home] ? data.home : ids[0];
+  const home = isId(data.home) && boards[data.home] ? data.home : ids[0];
   const trash = parseTrash(data.trash, home, now);
   return { ws: trash ? { home, boards, trash } : { home, boards }, legacy: false };
 }

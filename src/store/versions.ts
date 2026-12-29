@@ -55,7 +55,8 @@ export const VERSION_SAVE_WAIT_MS = 3000;
  * save started straight away (offline, it is then queued on this device and kept over a reload), so
  * what is saved is how they are at the call; the version list is only read after, to drop the copy
  * again if the newest version already has these boards, and the oldest past the limit. Resolves
- * false if the save failed within the wait, true otherwise; `onLateFailure` runs if it fails later.
+ * false if the save failed within the wait, true otherwise; `onLateFailure` runs if it fails later
+ * (not once that person has signed out: it isn't news for whoever is next).
  */
 export async function saveSafetyVersion(store: Store, versions: VersionStore, now: () => number, onLateFailure?: () => void) {
   const version = versionOf(store.workspace(), now());
@@ -65,6 +66,7 @@ export async function saveSafetyVersion(store: Store, versions: VersionStore, no
     tellTooBig();
     return false;
   }
+  const person = current;
   const saving = (async () => versions.save(meta, data))(); // called now; a throw becomes a failed save
   let timer: ReturnType<typeof setTimeout> | undefined;
   const waited = new Promise<null>((done) => (timer = setTimeout(() => done(null), VERSION_SAVE_WAIT_MS)));
@@ -77,7 +79,7 @@ export async function saveSafetyVersion(store: Store, versions: VersionStore, no
   ]);
   clearTimeout(timer);
   if (saved !== null) return saved;
-  saving.catch(() => onLateFailure?.());
+  saving.catch(() => current === person && onLateFailure?.());
   return true;
 }
 
@@ -283,6 +285,7 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
   // Too big to save first (review 137-A M6): nothing is restored, and the bar says why.
   if (tooBig(versions, serializeWorkspace(store.workspace()))) throw new TooBigError();
   const pressed = store.getState();
+  const person = current;
   // The safety version's save starts first, at the press, so it is queued on this device even while
   // reading the chosen version waits (just offline). Saving may wait too: the restore goes ahead after
   // at most VERSION_SAVE_WAIT_MS. A save refused before the restore stops it; one refused after it is
@@ -295,10 +298,10 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
   });
   const data = await versions.get(id).catch(() => null); // unreadable: see below, once it is known the person is still here
   const saved = await saving;
-  // Unless, meanwhile, the person went back (or looked again), picked another version, or another
+  // Unless, meanwhile, the person signed out, went back (or looked again), picked another version, or another
   // board opened (by them, or by boards arriving from another device): it would replace the wrong board.
   const { ui, boards } = store.getState();
-  if (ui.preview !== pressed.ui.preview || boards.open !== pressed.boards.open) return [];
+  if (current !== person || ui.preview !== pressed.ui.preview || boards.open !== pressed.boards.open) return [];
   const got = data ? readWorkspace(data) : null;
   if (!got) throw new Error('That version could not be read.');
   if (!saved || refused) throw new Error('The boards as they are now could not be saved as a version.');
@@ -314,19 +317,33 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
  * Put a backup file in place (owner request): a single board's backup replaces the open board; a
  * backup of every board replaces every board. The board as it is now is saved
  * as a version first (when version history is on), as for restoring a version, so it is never
- * lost even after undo history is gone. Returns false, changing nothing, if `text` isn't a backup;
- * otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
+ * lost even after undo history is gone. If that fails, a backup of every board isn't put in place and
+ * this rejects (Gemini review, 2026-12-29: Ctrl+Z can't bring the other boards back); boards too big to
+ * keep are still replaced (the question said they can't be kept). `onLateFailure`: see saveSafetyVersion,
+ * told only when every board was replaced. Returns false, changing nothing, if `text` isn't a backup
+ * or the person signed in changed meanwhile; otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
  * boards the backup removes go with them (such a board isn't in Trash, so nothing else would say it is gone).
  */
-export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null) {
+export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null, onLateFailure?: () => void) {
   if (!store.isBackup(text)) return false;
   if (!store.getState().ui.sharesKnown) return 'loading'; // see restoreVersion
-  // Saving the version may fail (offline): the restore still goes ahead, and Ctrl+Z still undoes it.
-  if (versions) await saveSafetyVersion(store, versions, now);
+  let tell = false;
+  if (versions) {
+    const person = current;
+    const canKeep = !tooBig(versions, serializeWorkspace(store.workspace()));
+    const saved = await saveSafetyVersion(store, versions, now, () => tell && onLateFailure?.());
+    // Signed out, or someone else signed in, meanwhile: the backup mustn't go over their boards.
+    if (current !== person) return false;
+    // One board's backup still goes ahead: it is an ordinary change, which Ctrl+Z undoes.
+    const full = store.isFullBackup(text);
+    if (full && canKeep && !saved) throw new Error('The boards as they are now could not be saved as a version.');
+    tell = full;
+  }
   restoringBackup = true; // it saved its own safety version just now
   const before = store.workspace().boards;
   try {
     const kept = store.restoreBackup(text);
+    if (kept === 'loading') tell = false;
     const { boards } = store.workspace();
     // (one in a share stays online there, so it isn't gone)
     const inShare = new Set(store.getState().ui.shares.flatMap((s) => s.boards));

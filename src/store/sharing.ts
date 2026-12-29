@@ -7,7 +7,7 @@ import { boardLinks, readWorkspace, type Workspace } from '../model/workspace';
 import { NO_LINKS, type CollabBackend, type Links, type Member, type NewKeys, type Role, type ShareDoc } from './collab';
 import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
-import { noteOwn, readBase, readOwn, readRemembered, saveBase, saveRemembered } from './shareStorage';
+import { noteOwn, readBase, readOwn, readRemembered, saveBase, saveOwn, saveRemembered } from './shareStorage';
 import type { Store } from './store';
 import type { Remote, SaveState } from './sync';
 import { SYNC_DELAY } from './syncLimits';
@@ -36,7 +36,7 @@ export { baseKey, boardsInKeptShares, commentsSeenKey, ownBoardsKey, sharesKey }
  * load gives way to the online copy as usual (it may be another account's). Give sync `remote` in
  * place of the online copy: that is how this learns which boards the online copy has.
  */
-export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: string) => boolean, kept: Set<string>, ownCopy?: (ws: Workspace) => void) {
+export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: string) => boolean, kept: Set<string>, ownCopy?: (ws: Workspace, first: boolean) => void) {
   let known = false;
   /** The first online version (or "there is none") has been dealt with. */
   let loaded = false;
@@ -87,14 +87,14 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
     watch: (onChange, onError) => {
       const unsubscribe = store.subscribe(look);
       const stop = online.watch((doc) => {
-        const ws = doc && (!known || !loaded) ? readWorkspace(doc.data)?.ws : null;
+        const ws = doc && readWorkspace(doc.data)?.ws;
         if (!known) {
           // No online copy yet: this device's boards become it (but not ones that came with a share).
           if (!doc && !loaded) Object.keys(store.workspace().boards).forEach((id) => !kept.has(id) && seen.add(id));
           Object.keys(ws?.boards ?? {}).forEach((id) => seen.add(id));
         }
-        // The first online copy: no share may hold one of its boards (whole-app review H4, see Sharing.ownCopy).
-        if (ws && !loaded) ownCopy?.(ws);
+        // No share may hold one of its boards (whole-app review H4, see Sharing.ownCopy).
+        if (ws) ownCopy?.(ws, !loaded);
         try {
           onChange(doc);
         } finally {
@@ -785,17 +785,17 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
     isShared: (boardId: string) => shareOf(boardId) !== null,
     shareOf,
     /**
-     * The person's own boards online (`ws`), as first read on this device (whole-app review H4): a
+     * The person's own boards online (`ws`). As first read on this device (`first`, whole-app review H4): a
      * share's data holding a board with the id of one of them doesn't take it, even on a device that
      * didn't have it yet (anyone it is shared with can save anything in it). That board stays theirs.
      * Allowed: for whoever shared it, the board they shared and the boards inside it (that copy online
      * is from before sharing). Checked at every page load, so a board a share took before is given back.
      * A share whose starting board is one of them holds nothing here.
-     * The rest of `ws` is noted as theirs (`own`), so a card for one of them copied on a shared board never takes it in,
+     * Every time, the rest of `ws` is noted as theirs (`own`, kept on the device), so a card for one of them copied on a shared board never takes it in,
      * also when that is the only board with a card for it (found in the review of the Trash fix, 2026-12-30).
      */
-    ownCopy(ws: Workspace) {
-      for (const s of shares.values()) {
+    ownCopy(ws: Workspace, first: boolean) {
+      for (const s of first ? shares.values() : []) {
         if (!s.root || !s.base) continue;
         const allowed = s.owner ? boardsToShare(ws, s.root, new Set()) : [];
         const clash = clashingBoards(ws, s.base, allowed);
@@ -804,9 +804,14 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
         else s.base = Object.fromEntries(Object.entries(s.base).filter(([id]) => !clash.includes(id)));
         saveBase(opts.storage, s.id, s.root, s.base, s.baseRev);
       }
-      const shared = new Set([...shares.values()].flatMap(idsOf));
-      for (const id of Object.keys(ws.boards)) if (!shared.has(id)) own.add(id);
-      publish();
+      const agreed = new Set([...shares.values()].flatMap((s) => Object.keys(s.base ?? {})));
+      const more = Object.keys(ws.boards).filter((id) => !agreed.has(id) && !own.has(id));
+      if (more.length) {
+        more.forEach((id) => own.add(id));
+        saveOwn(opts.storage, backend.me.uid, own, ws, store.workspace());
+        groupCache = null; // it was worked out without them
+      }
+      if (first || more.length) publish();
     },
     /** Shares board `boardId` (and the boards inside it); resolves with the share's id. */
     async share(boardId: string): Promise<string> {

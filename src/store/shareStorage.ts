@@ -100,7 +100,12 @@ export function noteOwn(storage: StorageLike | null, uid: string, own: Set<strin
     }
   }
   if (!grew) return;
-  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own].filter((id) => ws.boards[id] || ws.trash?.[id])));
+  saveOwn(storage, uid, own, ws);
+}
+
+/** Keeps `own` on the device, less the boards that are in none of `places` any more. */
+export function saveOwn(storage: StorageLike | null, uid: string, own: Set<string>, ...places: Workspace[]): void {
+  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own].filter((id) => places.some((ws) => ws.boards[id] || ws.trash?.[id]))));
 }
 
 export interface SavedBase {

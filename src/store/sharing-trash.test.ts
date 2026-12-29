@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageLike } from '../model/persist';
 import { memoryServer, type Person } from './collab';
-import { serializeWorkspace } from '../model/workspace';
-import { startSharing } from './sharing';
+import { readWorkspace, serializeWorkspace } from '../model/workspace';
+import { ownBoardsGuard, startSharing } from './sharing';
 import { createStore, type Store } from './store';
+import type { RemoteDoc } from './sync';
 
 // A board restored from Trash is the person's own: its card may go back on a shared board, but the
 // board never joins the share, where everyone on it could see it (Gemini review, 2026-12-29).
@@ -140,23 +141,64 @@ describe('a private board restored from Trash, whose only card was on a shared b
 });
 
 describe('a private board whose only card is on a shared board, on a device that never saw it in Trash', () => {
-  it('stays private when that card is copied and pasted there', async () => {
+  /** Bob's phone, open; `send` brings his own boards from online, wired as src/sync/session.ts does. */
+  async function openPhone() {
+    const phone = device('bob');
+    await settle();
+    let send: (doc: RemoteDoc | null) => void = () => {};
+    const { store, sharing } = phone;
+    const guard = ownBoardsGuard(store, { watch: (on) => ((send = on), () => {}), write: () => Promise.resolve() }, sharing.isShared, new Set(), sharing.ownCopy);
+    guard.known();
+    guard.remote.watch(
+      (doc) => {
+        const { ws } = readWorkspace(doc!.data)!;
+        store.replaceWorkspace({ home: ws.home, boards: { ...store.workspace().boards, ...ws.boards } });
+      },
+      () => {},
+    );
+    return { ...phone, arrive: (data: string) => send({ data, client: 'laptop' }) };
+  }
+  /** His own boards online: all but the shared ones. */
+  const ownOnline = (d: Device) => {
+    const all = d.store.workspace();
+    return serializeWorkspace({ home: all.home, boards: Object.fromEntries(Object.entries(all.boards).filter(([id]) => !d.sharing.isShared(id))) });
+  };
+  const copyCard = (s: Store, on: string, id: string) => {
+    s.openBoard(on);
+    s.select(Object.values(s.workspace().boards[on].cards).find((c) => c.kind === 'board' && c.boardId === id)!.id);
+    expect(s.copySelection()).toBe(true);
+    expect(s.paste()).toBe(true);
+  };
+
+  it('stays private when the page is reloaded before the pasted card is sent', async () => {
     const got = await diaryInTrash();
     got.bob.store.restoreTrashedBoard(got.diary);
     await settle();
-    const phone = device('bob');
+    const phone = await openPhone();
+    phone.arrive(ownOnline(got.bob));
     await settle();
-    // His own boards online: all but the shared ones, and Diary is out of Trash again.
-    const all = got.bob.store.workspace();
-    const own = { home: all.home, boards: Object.fromEntries(Object.entries(all.boards).filter(([id]) => !got.bob.sharing.isShared(id))) };
-    expect(own.boards[got.diary]).toBeDefined();
-    phone.sharing.ownCopy(own); // his own boards arrive, as in ownBoardsGuard
-    phone.store.replaceWorkspace({ home: own.home, boards: { ...phone.store.workspace().boards, ...own.boards } });
+    server.control.offline = true;
+    copyCard(phone.store, got.trip, got.diary);
+    phone.sharing.stop();
+    phone.store.flush();
+    server.control.offline = false;
+    const again = device('bob', phone.storage);
     await settle();
-    phone.store.openBoard(got.trip);
-    phone.store.select(Object.values(phone.store.workspace().boards[got.trip].cards).find((c) => c.kind === 'board' && c.boardId === got.diary)!.id);
-    expect(phone.store.copySelection()).toBe(true);
-    expect(phone.store.paste()).toBe(true);
+    expect(again.store.boardName(got.diary)).toBe('Diary');
+    expect(again.sharing.isShared(got.diary)).toBe(false);
+    expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
+  });
+
+  it.each([false, true])('stays private when that card is copied and pasted there (phone already open: %s)', async (open) => {
+    const got = await diaryInTrash();
+    const phone = await openPhone();
+    if (open) phone.arrive(ownOnline(got.bob)); // Diary isn't in it yet
+    got.bob.store.restoreTrashedBoard(got.diary);
+    await settle();
+    phone.arrive(ownOnline(got.bob));
+    await settle();
+    expect(phone.store.boardName(got.diary)).toBe('Diary');
+    copyCard(phone.store, got.trip, got.diary);
     await settle();
     expect(phone.sharing.isShared(got.trip)).toBe(true);
     expect(phone.sharing.isShared(got.diary)).toBe(false);

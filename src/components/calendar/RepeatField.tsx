@@ -1,4 +1,4 @@
-import type { DayKey } from '../../model/calendar';
+import { dayKey, type DayKey } from '../../model/calendar';
 import {
   customFrom,
   defaultEndDate,
@@ -22,12 +22,16 @@ export function RepeatField({
   repeat,
   status,
   startDate,
+  eventDay,
   labelled,
   onChange,
 }: {
   repeat: Repeat;
   status: 'loading' | 'ready' | 'error';
+  /** The first day of the event, or of its whole series: what "Weekly on Monday" and the like are named after. */
   startDate: DayKey;
+  /** The day of the event being changed, which the end date offered is counted from. */
+  eventDay: DayKey;
   labelled: boolean;
   onChange: (next: Repeat) => void;
 }) {
@@ -154,16 +158,16 @@ export function RepeatField({
                   type="radio"
                   name="cal-repeat-end"
                   checked={repeat.rule.end.kind === 'on'}
-                  onChange={() => updateCustom({ end: { kind: 'on', date: repeat.rule.end.kind === 'on' ? repeat.rule.end.date : defaultEndDate(startDate) } })}
+                  onChange={() => updateCustom({ end: { kind: 'on', date: repeat.rule.end.kind === 'on' ? repeat.rule.end.date : defaultEndDate(eventDay, dayKey(new Date())) } })}
                 />
                 <span>On</span>
               </label>
               <input
                 type="date"
                 aria-label="Repeat end date"
-                value={repeat.rule.end.kind === 'on' ? repeat.rule.end.date : defaultEndDate(startDate)}
+                value={repeat.rule.end.kind === 'on' ? repeat.rule.end.date : defaultEndDate(eventDay, dayKey(new Date()))}
                 onFocus={() => {
-                  if (repeat.rule.end.kind !== 'on') updateCustom({ end: { kind: 'on', date: defaultEndDate(startDate) } });
+                  if (repeat.rule.end.kind !== 'on') updateCustom({ end: { kind: 'on', date: defaultEndDate(eventDay, dayKey(new Date())) } });
                 }}
                 onChange={(e) => updateCustom({ end: { kind: 'on', date: e.currentTarget.value } })}
               />

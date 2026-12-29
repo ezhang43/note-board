@@ -138,6 +138,8 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     const twin = document.querySelectorAll(`[data-item-id="${CSS.escape(item.id)}"]`).length > 1;
     if (twin && typing instanceof HTMLElement && (typing.closest('[data-item-id] :is(input, textarea)') || typing.matches('.checklist-panel')) && !!typing.closest('.checklist-panel') !== !!el.closest('.checklist-panel')) return;
     el.focus({ preventScroll: true });
+    // In the Checklist panel, which scrolls, the panel follows the cursor to an item below or above what it shows (a new item from Enter at the bottom, owner 2026-12-20). The board pans by itself, so only the panel does this.
+    if (el.closest('.checklist-panel')) el.scrollIntoView({ block: 'nearest' });
     const [from, to] = Array.isArray(focusOffset) ? focusOffset : [focusOffset ?? el.value.length, focusOffset ?? el.value.length];
     el.setSelectionRange(from, to);
     storeOfCard(cardId).focusTaken(item.id);
@@ -152,10 +154,12 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       // Ctrl+Enter (⌘+Enter): tick or untick, like the Done box (owner request, 2026-10-15).
+      // Ctrl+Shift+Enter: the item's whole group (its top-level item and every sub-item), or all untick when all are ticked (owner request, 2026-12-05).
       e.preventDefault();
       const el = e.currentTarget;
       setPopped(!item.done);
-      storeOfCard(cardId).tickFromKeyboard(cardId, item.id, el.selectionStart);
+      if (e.shiftKey) storeOfCard(cardId).tickGroupFromKeyboard(cardId, item.id, el.selectionStart);
+      else storeOfCard(cardId).tickFromKeyboard(cardId, item.id, el.selectionStart);
     } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       const el = e.currentTarget;

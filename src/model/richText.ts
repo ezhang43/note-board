@@ -70,8 +70,8 @@ export interface Look {
 /** What typed on an empty plain line, then Enter, makes a divider. Not `DIVIDER`: that is the divider's saved plain text, and a typed `---` is words. */
 const DIVIDER_TYPED = '--';
 const TYPES: BlockType[] = ['p', 'h1', 'h2', 'bullet', 'number', 'hr'];
-/** The sizes in the size box's list, in px. */
-export const SIZE_STEPS = [10, 12, 14, 16, 18, 20, 24, 28, 32, 36];
+/** The sizes in the size box's list, in px (Google Docs-style range, widened 2026-12-13). */
+export const SIZE_STEPS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
 export const MIN_SIZE = SIZE_STEPS[0];
 export const MAX_SIZE = SIZE_STEPS[SIZE_STEPS.length - 1];
 /** The Journal's normal text, in px (owner request 2026-11-11; 16 before). */
@@ -599,6 +599,15 @@ export function stepSize(size: RunSize | undefined, dir: 1 | -1, type: BlockType
 export function nextSize(px: number, dir: 1 | -1): number {
   const next = dir > 0 ? SIZE_STEPS.find((s) => s > px) : [...SIZE_STEPS].reverse().find((s) => s < px);
   return next ?? (dir > 0 ? MAX_SIZE : MIN_SIZE);
+}
+
+/** Parses a size typed into the size box: whole px clamped to MIN_SIZE..MAX_SIZE, or null when not a valid number. */
+export function parseTypedSize(raw: string): number | null {
+  const s = raw.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(n)));
 }
 
 /** − and + on a selection: each part steps from its own size, as in Google Docs. */

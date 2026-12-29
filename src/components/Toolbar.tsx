@@ -20,6 +20,9 @@ import { RoleBadge } from './ViewOnly';
 import { CompletedButton, useCompletedFindTarget } from './CompletedPanel';
 import { VisualizerButton } from './VisualizerButton';
 import { HistoryButton } from './HistoryPanel';
+import { CalendarButton } from './CalendarPanel';
+import { ChecklistButton } from './ChecklistPanel';
+import { JournalButton } from './JournalButton';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
 import { ai, useAiSettings } from '../store/ai';
 import { collab } from '../sync/collabSession';
@@ -30,7 +33,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -215,7 +218,12 @@ export function FileMenu() {
           );
           // Asked about the board open then: if another opened meanwhile (it was deleted elsewhere, say), nothing happens.
           if (!yes || appStore.getState().boards.open !== boards.open) return;
-          const kept = await restoreFromBackup(appStore, activeVersionStore(), text);
+          let kept: Awaited<ReturnType<typeof restoreFromBackup>>;
+          try {
+            kept = await restoreFromBackup(appStore, activeVersionStore(), text, Date.now, collab.publishing(), () => collab.setNotice('The boards from before your restore couldn’t be saved in Version history.'));
+          } catch {
+            return void collab.setNotice('Couldn’t restore the backup, so nothing was changed: your boards as they are now couldn’t be kept in Version history first. Try again.');
+          }
           const notice = kept && keptNotice(kept, appStore.boardName);
           if (notice) collab.setNotice(notice);
           // Bring the restored board into view once it has been drawn.
@@ -510,18 +518,18 @@ export function AppearanceMenu({ labelled = false }: { labelled?: boolean }) {
   );
 }
 
-/** Clean up: moves every ticked item into the Completed panel. Faded when nothing is ticked. */
-export function CleanUpButton({ labelled = false }: { labelled?: boolean }) {
+/** Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. */
+export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
       type="button"
       className="tb-button faded-colour quiet"
-      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'Nothing is ticked yet'}
+      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'No finished items to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
     >
-      {labelled && <ArrangeIcon />}
+      <BroomIcon />
       Clean up
     </button>
   );
@@ -566,7 +574,7 @@ export function SnapButton() {
 function Logo() {
   return (
     <a className="toolbar-logo-link" href={`${import.meta.env.BASE_URL}about/`} target="_blank" rel="noopener noreferrer" aria-label="BusyAnts website" title="BusyAnts website">
-      <img className="toolbar-logo" src={`${import.meta.env.BASE_URL}busyants-icon.svg`} alt="" width={30} height={30} />
+      <img className="toolbar-logo" src={`${import.meta.env.BASE_URL}busyants-icon.svg`} alt="" width={40} height={40} />
     </a>
   );
 }
@@ -650,7 +658,8 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
   const folded = useMedia('(max-width: 1179px)');
   // A board shared with this person to view or comment on only (job 161): a badge, and no buttons that change it.
   const viewOnly = useViewOnly();
-  // On a phone the top bar only holds the board name; everything else is in the bottom bar (PhoneBar).
+  // On a phone the top bar holds the board name and, at its right end, the Checklist, Calendar and Journal
+  // buttons; everything else is in the bottom bar (PhoneBar).
   if (usePhone())
     return (
       <header className="toolbar phone">
@@ -659,6 +668,9 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
         <BoardPath />
         <BoardName />
         <RoleBadge />
+        <ChecklistButton topBar />
+        <CalendarButton topBar />
+        <JournalButton topBar />
       </header>
     );
 
@@ -697,15 +709,14 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
             <RedoIcon />
           </button>
 
-          <div className="toolbar-divider" aria-hidden="true" />
-          <span className="toolbar-label">Add</span>
+          {/* What adds to the board, together in one raised group (owner request 2026-12-26). */}
+          <div className="add-group" role="group" aria-label="Add">
+            <AddCardButton kind="note" label="Note" />
+            <AddCardButton kind="todo" label="Checklist" />
+            <NewColumnButton />
+            {!folded && <BrainDumpButton />}
+          </div>
 
-          <AddCardButton kind="note" label="Note" />
-          <AddCardButton kind="todo" label="Checklist" />
-          <NewColumnButton />
-          {!folded && <BrainDumpButton />}
-
-          <div className="toolbar-divider" aria-hidden="true" />
           <ColourControl />
           {!folded && <TidyButton />}
         </>

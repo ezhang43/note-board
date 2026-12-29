@@ -507,7 +507,7 @@ describe('links in a private record and joining through joins (job 161)', () => 
       'shared/s1/members/u2': { name: 'Ann', photo: null, role: 'edit', joinedAt: 0 },
       'shared/s1/joins/u2': { key: 'k' },
     });
-    await arrived(collabRemote(user).deleteShare('s1'));
+    await arrived(collabRemote(user).deleteShare('s1', 'u1'));
     expect([...fs.server.keys()].filter((k) => k.startsWith('shared/'))).toEqual([]);
   });
 
@@ -521,7 +521,7 @@ describe('links in a private record and joining through joins (job 161)', () => 
       docs[`shared/s1/comments/c${i}`] = { card: 'c_1', text: 'hi', author: 'm1', name: 'M', photo: null, at: 0, resolved: false };
     }
     put(docs);
-    await arrived(collabRemote(user).deleteShare('s1'));
+    await arrived(collabRemote(user).deleteShare('s1', 'u1'));
     expect([...fs.server.keys()].filter((k) => k.startsWith('shared/'))).toEqual([]);
     expect(Math.max(...fs.sizes)).toBeLessThanOrEqual(500);
   });

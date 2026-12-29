@@ -58,16 +58,16 @@ test('⌘+Shift+. / ⌘+Shift+, make the box larger / smaller too, one step at a
   const milk = l.getByLabel('Item text').first();
   const size = async () => parseFloat(await css(milk, 'font-size'));
   expect(await size()).toBe(14);
-  // One step of the size box's list a press (owner request 2026-11-19): 14 → 16 → 18, then back.
+  // One step of the size box's list a press (owner request 2026-11-19; widened 2026-12-13): 14 → 15 → 16, then back.
+  await page.keyboard.press('Meta+Shift+Period');
+  await expect.poll(size).toBe(15);
   await page.keyboard.press('Meta+Shift+Period');
   await expect.poll(size).toBe(16);
-  await page.keyboard.press('Meta+Shift+Period');
-  await expect.poll(size).toBe(18);
   await page.keyboard.press('Meta+Shift+Comma');
-  await expect.poll(size).toBe(16);
+  await expect.poll(size).toBe(15);
   await page.keyboard.press('Meta+Shift+Comma');
   await page.keyboard.press('Meta+Shift+Comma');
-  await expect.poll(size).toBe(12);
+  await expect.poll(size).toBe(13);
 });
 
 test('highlighting text shows the bar; it formats the whole box, and the Font menu changes the typeface', async ({ page }) => {

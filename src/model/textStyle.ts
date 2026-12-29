@@ -16,8 +16,9 @@ export type TextFont = 'sans' | 'serif' | 'rounded' | 'hand' | 'mono';
 /** One change from the format bar or a shortcut: `size` is a size in px from the list, `sizeStep` its − / +. */
 export type StyleChange = { bold: boolean } | { italic: boolean } | { size: number } | { sizeStep: 1 | -1 } | { font: TextFont };
 
-/** The usual size of a box's text in px at the A− / A+ Normal step (styles.css): a checklist's or link's title, and every other box. */
-export const TITLE_PX = 15;
+/** The usual size of a box's text in px at the A− / A+ Normal step (styles.css): a checklist's or link's title, a container's title, and every other box. */
+export const TITLE_PX = 16;
+export const COLUMN_TITLE_PX = 20;
 export const TEXT_PX = 14;
 /** The words saved before the size box, as a share of the box's usual size: still drawn exactly so. */
 const OLD_SCALE = { small: 0.85, large: 1.3 };
@@ -52,9 +53,10 @@ function changed(style: TextStyle | undefined, change: StyleChange, plain: numbe
   return tidy(next);
 }
 
-/** A box's usual size in px: a checklist's or link's title is 15, a note's text, an item and a container's title 14. */
+/** A box's usual size in px: a checklist's or link's title is 16, a container's title 20, a note's text and an item 14. */
 export function plainPx(board: Board, box: Box): number {
-  if ('columnId' in box || box.itemId) return TEXT_PX;
+  if ('columnId' in box) return COLUMN_TITLE_PX;
+  if (box.itemId) return TEXT_PX;
   return board.cards[box.cardId]?.kind === 'note' ? TEXT_PX : TITLE_PX;
 }
 
@@ -94,7 +96,7 @@ export function applyStyle(board: Board, boxes: Box[], change: StyleChange): Boa
   let out = boxes.reduce((b, box) => {
     if ('columnId' in box) {
       const col = b.columns[box.columnId];
-      const next = col && withStyle(col, changed(col.style, change, TEXT_PX));
+      const next = col && withStyle(col, changed(col.style, change, COLUMN_TITLE_PX));
       return col && next !== col ? { ...b, columns: { ...b.columns, [col.id]: next } } : b;
     }
     if (box.itemId) {

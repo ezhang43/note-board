@@ -1160,7 +1160,7 @@ describe('a share never takes one of the person’s own boards (whole-app review
     const writes: RemoteDoc[] = [];
     const online: Remote = { watch: (onChange) => ((send = onChange), () => {}), write: (doc) => (writes.push(doc), Promise.resolve()) };
     let sharing: ReturnType<typeof startSharing> | null = null;
-    const guard = ownBoardsGuard(store, online, (id) => sharing!.isShared(id), boardsInKeptShares(storage, uid), (ws) => sharing!.ownCopy(ws));
+    const guard = ownBoardsGuard(store, online, (id) => sharing!.isShared(id), boardsInKeptShares(storage, uid), (ws, first) => sharing!.ownCopy(ws, first));
     let sync: ReturnType<typeof startSync> | null = null;
     const startOwn = () => {
       sync ??= startSync(store, guard.remote, { client: `${uid}-new`, onReady: () => {}, onError: () => {}, isShared: guard.isShared });
@@ -1348,12 +1348,12 @@ describe('a share never takes one of the person’s own boards (whole-app review
               failUpload = () => reject(offline);
             })
           : real.updateShare(id, combine, client),
-      deleteShare: (id: string) =>
+      deleteShare: (id: string, ownerUid: string) =>
         held.del
           ? new Promise<void>((_, reject) => {
               failDelete = () => reject(new Error('offline'));
             })
-          : real.deleteShare(id),
+          : real.deleteShare(id, ownerUid),
     };
     const sharing = startSharing(store, wrapped, { client: 'alice-held', storage, onSaveState: (st) => states.push(st) });
     await settle();
@@ -1415,5 +1415,193 @@ describe('a share never takes one of the person’s own boards (whole-app review
     expect(onlineName(h.shareId, h.trip)).toBe('Trip 4');
     expect(h.states.at(-1)).toBe('saved');
     h.sharing.stop();
+  });
+});
+
+describe('a share deleted while the page was closed, noticed as a refusal (job share-delete-notes)', () => {
+  // The real server refuses to read a share that is gone (only the people on it may read it, and
+  // their records go with it); the pretend server says "gone" instead. This page sees the refusal.
+  // `always`: refused even while the share is there (a refusal for another reason). `unknown`: the
+  // server can't be asked whether it is still there (offline, say).
+  function refusingDevice(uid: string, storage: ReturnType<typeof memoryStorage>, how: { always?: boolean; unknown?: boolean } = {}) {
+    const store = createStore(storage, (fn) => fn());
+    const notices: string[] = [];
+    const real = server.backendFor(person(uid));
+    const watchShare: typeof real.watchShare = (id, onChange, onError) => {
+      if (server.shares.has(id) && !how.always) return real.watchShare(id, onChange, onError);
+      const t = setTimeout(() => onError(Object.assign(new Error('refused'), { code: 'permission-denied' })));
+      return () => clearTimeout(t);
+    };
+    const stillThere: typeof real.stillThere = how.unknown ? async () => Promise.reject(new Error('offline')) : real.stillThere;
+    const leave = vi.fn(real.leave);
+    const sharing = startSharing(store, { ...real, watchShare, stillThere, leave }, { client: `${uid}-page-again`, storage, onNotice: (t) => notices.push(t) });
+    return { store, sharing, notices, leave };
+  }
+
+  for (const unknown of [false, true]) {
+    it(`its owner refused while it ${unknown ? 'may still be there (can’t be asked)' : 'is still there'}: left alone, not to Trash, no clean-up, no note`, async () => {
+      const { alice, trip, shareId } = await aliceShares();
+      alice.sharing.stop();
+      alice.store.flush();
+      const again = refusingDevice('alice', alice.storage, { always: true, unknown });
+      await settle();
+      expect(again.notices).toEqual([]);
+      expect(again.store.workspace().boards[trip]).toBeDefined();
+      expect(again.store.workspace().trash?.[trip]).toBeUndefined();
+      expect(again.leave).not.toHaveBeenCalled();
+      expect(again.sharing.shareOf(trip)).toBe(shareId);
+      expect(server.shares.get(shareId)!.people.map((p) => p.uid)).toEqual(['alice']);
+    });
+  }
+
+  it('its owner isn’t told it is no longer shared with them; it goes to Trash and off the list, as for any delete', async () => {
+    const { alice, trip, shareId } = await aliceShares();
+    alice.sharing.stop();
+    alice.store.flush();
+    // The delete left waiting on the device goes once the page is closed; its list entry, taken off
+    // only after that write answers, stays.
+    server.shares.delete(shareId);
+    const again = refusingDevice('alice', alice.storage);
+    await settle();
+    expect(again.notices).toEqual([]);
+    expect(again.store.workspace().boards[trip]).toBeUndefined();
+    expect(again.store.workspace().trash?.[trip]).toBeDefined();
+    expect(shareInfo(again.store)).toEqual([]);
+    expect(again.sharing.shareOf(trip)).toBeNull();
+  });
+
+  it('someone it was shared with is still told it is no longer shared with them', async () => {
+    const { alice, bob, trip, shareId } = await together();
+    bob.sharing.stop();
+    bob.store.flush();
+    await alice.sharing.deleteShare(shareId);
+    await settle();
+    const again = refusingDevice('bob', bob.storage);
+    await settle();
+    expect(again.notices).toEqual(['“Trip” is no longer shared with you.']);
+    expect(again.store.workspace().boards[trip]).toBeUndefined();
+    expect(shareInfo(again.store)).toEqual([]);
+  });
+});
+
+describe('a share whose starting board has the name of something every object has (Gemini review, 2026-12-29)', () => {
+  it('can’t be used, and the person’s other shared boards work as usual', async () => {
+    const dan = person('dan');
+    const data = serializeShare('n1', { n1: { ...B.createBoard(), name: 'Good' } });
+    await server.server.createShare(dan, 'sbad', 'toString', 'k1', data, 'dan-page');
+    await server.server.createShare(dan, 'sgood', 'n1', 'k2', data, 'dan-page');
+    await server.server.join(person('bob'), 'sbad', 'k1');
+    await server.server.join(person('bob'), 'sgood', 'k2');
+    const bob = device('bob');
+    await settle();
+    expect(bob.store.getState().ui.sharesKnown).toBe(true);
+    expect(bob.store.boardName('n1')).toBe('Good');
+    expect(bob.store.getState().ui.shares.map((s) => s.id)).toEqual(['sgood']);
+    // Changing it still reaches everyone.
+    bob.store.openBoard('n1');
+    bob.store.addCard('note');
+    await settle();
+    expect(Object.keys(readWorkspace(server.shares.get('sgood')!.data)!.ws.boards.n1.cards)).toHaveLength(1);
+  });
+
+  it('nor by the person who shared it, on a new device', async () => {
+    const bob = person('bob');
+    const data = serializeShare('n1', { n1: { ...B.createBoard(), name: 'Good' } });
+    await server.server.createShare(bob, 'sbad', 'toString', 'k1', data, 'bob-page');
+    await server.server.createShare(bob, 'sgood', 'n1', 'k2', data, 'bob-page');
+    const other = device('bob');
+    await settle();
+    expect(other.store.getState().ui.sharesKnown).toBe(true);
+    expect(other.store.boardName('n1')).toBe('Good');
+    expect(other.store.getState().ui.shares.map((s) => s.id)).toEqual(['sgood']);
+  });
+});
+
+// Check of pull request 423 (Gemini review, 2026-12-29): wired as src/sync/session.ts does, with the server's list of
+// shares never answering (no connection), so own-board sync runs before it is known which boards are shared.
+describe('boards made or brought back offline, with a shared board open from this device', () => {
+  /** Bob's page opened again, with the online copy of his own boards as it was (`before`). */
+  function offlinePage(storage: ReturnType<typeof memoryStorage>, before: string) {
+    const store = createStore(storage, (fn) => fn());
+    const writes: string[][] = [];
+    let send: (doc: RemoteDoc | null) => void = () => {};
+    const online: Remote = { watch: (on) => ((send = on), () => {}), write: (doc) => (writes.push(Object.keys(readWorkspace(doc.data)!.ws.boards)), Promise.resolve()) };
+    const sharing: ReturnType<typeof startSharing> = startSharing(store, { ...server.backendFor(person('bob')), watchMyShares: () => () => {} }, { client: 'again', storage });
+    const guard = ownBoardsGuard(store, online, (id) => sharing.isShared(id), boardsInKeptShares(storage, 'bob'), (ws, first) => sharing.ownCopy(ws, first));
+    startSync(store, guard.remote, { client: 'again', onReady: () => {}, onError: () => {}, isShared: guard.isShared, onOwn: guard.own });
+    send({ data: before, client: 'phone' });
+    return { store, sharing, writes };
+  }
+  /** What Bob's own boards look like online: everything of his but the shared ones. */
+  const ownOnline = (bob: ReturnType<typeof device>) => {
+    const ws = bob.store.workspace();
+    return serializeWorkspace({ ...ws, boards: Object.fromEntries(Object.entries(ws.boards).filter(([id]) => !bob.sharing.isShared(id))) });
+  };
+  const cardFor = (s: Store, on: string, id: string) => Object.values(s.workspace().boards[on].cards).find((c) => c.kind === 'board' && c.boardId === id)!.id;
+  const close = (bob: ReturnType<typeof device>) => {
+    const before = ownOnline(bob);
+    bob.sharing.stop();
+    bob.store.flush();
+    server.control.offline = true;
+    return offlinePage(bob.storage, before);
+  };
+
+  it('a board of theirs restored from Trash, whose only card was on the shared board, is saved as theirs', async () => {
+    const { bob, trip } = await together();
+    const { home } = bob.store.getState().boards;
+    bob.store.openBoard(home);
+    const old = bob.store.addBoardCard();
+    expect(bob.store.copySelection()).toBe(true);
+    bob.store.openBoard(old);
+    bob.store.renameBoard('Old');
+    bob.store.openBoard(trip);
+    expect(bob.store.paste()).toBe(true);
+    bob.store.openBoard(home);
+    bob.store.deleteCard(cardFor(bob.store, home, old));
+    await settle();
+    bob.store.deleteBoard(old);
+    await settle();
+    const again = close(bob);
+    expect(again.store.workspace().trash?.[old]).toBeDefined();
+    expect(again.store.restoreTrashedBoard(old)).toBeUndefined();
+    await settle();
+    expect(again.store.boardName(old)).toBe('Old');
+    expect(again.sharing.isShared(old)).toBe(false);
+    expect(again.writes.at(-1)).toContain(old);
+    expect(again.writes.at(-1)).not.toContain(trip);
+  });
+
+  it('a board made on their own board, whose card is then moved onto the shared board, is saved as theirs', async () => {
+    const { bob, trip } = await together();
+    const { store, sharing, writes } = close(bob);
+    const { home } = store.getState().boards;
+    store.openBoard(home);
+    const mine = store.addBoardCard();
+    expect(store.copySelection()).toBe(true);
+    store.deleteSelection();
+    store.openBoard(trip);
+    expect(store.paste()).toBe(true);
+    store.openBoard(mine);
+    store.renameBoard('Mine');
+    await settle();
+    expect(sharing.isShared(mine)).toBe(false);
+    expect(writes.at(-1)).toContain(mine);
+    expect(writes.at(-1)).not.toContain(trip);
+  });
+
+  it('a board made on the shared board belongs to the share: never saved with their own', async () => {
+    const { bob, trip } = await together();
+    const { store, sharing, writes } = close(bob);
+    const { home } = store.getState().boards;
+    store.openBoard(trip);
+    const inside = store.addBoardCard();
+    store.openBoard(inside);
+    store.renameBoard('Part of the trip');
+    store.openBoard(home);
+    store.addCard('note');
+    await settle();
+    expect(sharing.isShared(inside)).toBe(true);
+    expect(writes.length).toBeGreaterThan(0);
+    for (const ids of writes) expect(ids).toEqual([home]);
   });
 });

@@ -209,10 +209,8 @@ test('the panel buttons still fit beside the other controls at 1280px', async ({
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
-  test('⋯ → Journal opens the panel over the whole screen, with today’s note', async ({ page }) => {
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
-    await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
+  test('the top bar’s Journal button opens the panel over the whole screen, with today’s note', async ({ page }) => {
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Journal', exact: true }).tap();
     await expect(panel(page)).toBeVisible();
     const r = await panel(page).boundingBox();
     expect(r!.width).toBeGreaterThanOrEqual(389);

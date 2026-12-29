@@ -6,7 +6,7 @@ import { shortcutKey } from '../model/keys';
 import { sizeKeyDir } from '../model/textStyle';
 import { appStore, storeOfCard } from '../store/appStore';
 import { collab } from '../sync/collabSession';
-import { handleArrowKey } from './keyboardNav';
+import { arrowOutOfItems, handleArrowKey } from './keyboardNav';
 import { isPhone } from './usePhone';
 import type { FormatAsk } from '../store/actions/format';
 import { itemOf, removeItemByKey } from './itemDom';
@@ -33,7 +33,12 @@ const PAN_STEP = 80;
 function typesOverWords(e: KeyboardEvent): boolean {
   const { itemSel, confirm, deleteCompleted } = appStore.getState().ui;
   return !!itemSel?.words && !itemSel.lists && !e.isComposing && !(e.ctrlKey || e.metaKey) && !confirm && deleteCompleted !== 'ask'
-    && !(e.target instanceof Element && e.target.closest('button, a, summary, select, [role="button"]'));
+    && !onControl(e);
+}
+
+/** The key was pressed on a focused button, link, menu summary or drop-down list, which it belongs to. */
+function onControl(e: KeyboardEvent): boolean {
+  return e.target instanceof Element && !!e.target.closest('button, a, summary, select, [role="button"]');
 }
 
 /** Board-wide keyboard shortcuts (⌘ works in place of Ctrl on a Mac). */
@@ -55,6 +60,15 @@ export function useShortcuts() {
       if (mod && (key === '=' || key === '+')) return run(e, () => appStore.zoomAtCentre(ZOOM_STEP));
       if (mod && (key === '-' || key === '_')) return run(e, () => appStore.zoomAtCentre(1 / ZOOM_STEP));
       if (mod && key === '0') return run(e, appStore.resetZoom);
+
+      // Ctrl+Shift+C: Clean up (owner request, 2026-12-05). Before every copy and typing rule below, so it never copies
+      // (also with items selected) and works while typing too, the keys typing nothing. Panels other than the Main checklist leave it alone.
+      if (mod && e.shiftKey && !e.altKey && key === 'c') {
+        if (panelCovers()) return;
+        if (inChecklist) return run(e, cleanUpChecklist);
+        if (e.composedPath().some((el) => el instanceof Element && el.matches(NOT_THE_BOARD))) return;
+        return run(e, () => appStore.cleanUp());
+      }
 
       // Keys pressed in a side panel never act on the board behind it (the Journal and Habits panels have their own
       // history above; undo, redo and zoom, handled above, work from every panel).
@@ -205,6 +219,11 @@ function inAnyPanelBut(e: KeyboardEvent, but: string): boolean {
 
 const noop = () => {};
 
+/** The Checklist panel's own Clean up (the button in its header): its ticked items (main and Later), on the Main checklist board. Not while an old version is shown. */
+function cleanUpChecklist() {
+  appStore.cleanUpChecklist();
+}
+
 /** Result of resolving an undo/redo chord: `null` (not undo/redo), `'browser'` (native text undo), or an action to run. */
 export type UndoResolution = 'browser' | (() => unknown) | null;
 
@@ -334,14 +353,15 @@ export function handleChecklistKeys(
       return true;
     }
 
-    // Ctrl+A in a checklist item whose text is already all selected: every item in that list
-    // (step 2 of the Ctrl+A ladder; step 1 is the browser selecting the text).
+    // Ctrl+A in a checklist item whose text is already all selected: it and its sub-items, its
+    // parent's group, or the whole list (step 2 of the Ctrl+A ladder; step 1 is the browser selecting the text).
     if (mod && key === 'a' && e.target instanceof HTMLTextAreaElement) {
       const field = e.target;
-      const cardId = field.closest('[data-item-id]') && field.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
-      if (cardId && field.selectionStart === 0 && field.selectionEnd === field.value.length) {
+      const itemId = field.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
+      const cardId = field.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
+      if (itemId && cardId && field.selectionStart === 0 && field.selectionEnd === field.value.length) {
         leaveField(field);
-        run(e, () => storeOfCard(cardId).selectWholeList(cardId));
+        run(e, () => storeOfCard(cardId).selectItemGroup(cardId, itemId));
         return true;
       }
     }
@@ -376,9 +396,21 @@ export function handleChecklistKeys(
       selStore.clearItemSelection();
       return true;
     }
+    // Up / Down: the cursor back into the list, instead of the browser scrolling the panel (owner request, 2026-12-26).
+    const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    const theirs = e.defaultPrevented || (e.target instanceof Element && !!e.target.closest(ARROWS_THEIRS));
+    if (step && !mod && !e.shiftKey && !e.isComposing && !state.ui.confirm && state.ui.deleteCompleted !== 'ask' && !theirs) {
+      run(e, () => arrowOutOfItems(sel, step, scope === 'panel'));
+      return true;
+    }
     // Ctrl+A again: every item in the list (panel holds one list) or every list in the column, then every item on the board.
     if (mod && key === 'a') {
       run(e, scope === 'panel' ? () => selStore.selectWholeList(sel.cardId) : appStore.selectAllStep);
+      return true;
+    }
+    // Ctrl+Enter: complete all of them (owner request, 2026-12-23). A held key does it once.
+    if (mod && key === 'enter' && !e.shiftKey && !e.altKey && !state.ui.confirm && !onControl(e)) {
+      run(e, () => !e.repeat && selStore.tickSelectedItems());
       return true;
     }
     if (key === 'tab' && !state.ui.confirm) {

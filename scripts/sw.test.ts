@@ -101,6 +101,19 @@ describe('the offline copy’s built files', () => {
     expect(w.all().has(`${SCOPE}assets/a1.js`)).toBe(true);
   });
 
+  it('the manifest and the icons keep their names, so they are the newest when online and the saved ones offline', async () => {
+    const manifest = `${SCOPE}manifest.webmanifest`;
+    const built = `${SCOPE}assets/a1.js`;
+    const w = worker({ page: '<p>page</p>', files: { [manifest]: 'old color', [built]: 'x' } });
+    await w.request(manifest);
+    await w.request(built);
+    w.setNetwork({ page: '<p>page</p>', files: { [manifest]: 'new color', [built]: 'never asked for again' } });
+    expect(await (await w.request(manifest))!.text()).toBe('new color');
+    expect(await (await w.request(built))!.text()).toBe('x');
+    w.setNetwork({ page: null, files: {} });
+    expect(await (await w.request(manifest))!.text()).toBe('new color');
+  });
+
   it('opened offline, nothing is cleared and the saved page is served', async () => {
     const net: { page: string | null; files: Record<string, string> } = { page: '<p>page</p>', files: { [`${SCOPE}assets/a1.js`]: 'x' } };
     const w = worker(net);

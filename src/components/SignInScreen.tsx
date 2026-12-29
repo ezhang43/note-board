@@ -30,7 +30,7 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
       <div className="sign-in-panel">
         <img className="sign-in-logo" src={`${base}busyants-icon.svg`} alt="" width={56} height={56} />
         <h1 className="sign-in-title">BusyAnts</h1>
-        {status === 'signed-out' && <p className="sign-in-pitch">Free, with no limits. Your notes stay safe.</p>}
+        {status === 'signed-out' && <p className="sign-in-pitch">Plan your week, trip or project on one calm board.</p>}
         {(status === 'checking' || status === 'loading') && <p className="sign-in-text">Opening your board…</p>}
         {status === 'signed-out' && (
           <>

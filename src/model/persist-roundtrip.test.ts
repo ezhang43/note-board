@@ -94,7 +94,7 @@ same<Highlight, (typeof HIGHLIGHTS)[number]>(true);
 same<ColorKey, (typeof COLOR_KEYS)[number]>(true);
 
 /** The saved shape: each field's path (ids as `*`, a card's as its kind, list entries as `[]`), then the allowed values. */
-function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safeItemFields: readonly string[] = [], safeNoteFields: readonly string[] = [], safeRichFields: readonly string[] = []): string[] {
+function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safeItemFields: readonly string[] = [], safeNoteFields: readonly string[] = [], safeRichFields: readonly string[] = [], safeSizeRange?: string): string[] {
   const paths = new Set<string>();
   const walk = (v: unknown, path: string) => {
     if (Array.isArray(v)) return v.length ? v.forEach((x) => walk(x, `${path}[]`)) : void paths.add(`${path}[]`);
@@ -109,7 +109,8 @@ function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safe
     }
   };
   walk(JSON.parse(raw), '');
-  const values = { kind: KINDS, color: [...COLOR_KEYS].sort(), 'rich type': BLOCK_TYPES, size: [...SIZES, `${SIZE_STEPS[0]}-${SIZE_STEPS[SIZE_STEPS.length - 1]}`], font: FONTS, highlight: HIGHLIGHTS, 'rich size': [...SIZES, `${SIZE_STEPS[0]}-${SIZE_STEPS[SIZE_STEPS.length - 1]}`] };
+  const sizeRange = safeSizeRange ?? `${SIZE_STEPS[0]}-${SIZE_STEPS[SIZE_STEPS.length - 1]}`;
+  const values = { kind: KINDS, color: [...COLOR_KEYS].sort(), 'rich type': BLOCK_TYPES, size: [...SIZES, sizeRange], font: FONTS, highlight: HIGHLIGHTS, 'rich size': [...SIZES, sizeRange] };
   return [...[...paths].sort(), ...Object.entries(values).map(([k, v]) => `${k}: ${v.filter((x) => !safe[k]?.includes(x)).join(' ')}`)];
 }
 
@@ -335,6 +336,12 @@ SAVED_SHAPES[7] = [
  */
 const READ_SAFELY: Record<number, Record<string, readonly string[]>> = { 4: { 'rich type': ['hr'] }, 6: { size: ['10-36'] } };
 /**
+ * Size range widened under version 7 from 10-36 to 8-72 (owner request 2026-12-13, Google Docs-style range):
+ * an older v7 copy keeps sizes 10-36 (including odd numbers) and drops only sizes outside 10-36 (8, 9, 48, 60, 72)
+ * to the usual size while keeping all words and other formatting, same trade-off accepted on 2026-11-19.
+ */
+const READ_SAFELY_SIZE_RANGE: Record<number, string> = { 7: '10-36' };
+/**
  * Checklist item fields added under a version number without raising it, on the same terms as READ_SAFELY.
  * - `folded` on a checklist item (owner request, 2026-11-09; no bump, the worker's recommended call, put
  *   to the owner in the pull request): an older copy reads an item field it doesn't know by leaving it out
@@ -371,6 +378,7 @@ describe('the saved version number goes up whenever the saved shape changes (rev
       READ_SAFELY_ITEM_FIELDS[WORKSPACE_VERSION],
       READ_SAFELY_NOTE_FIELDS[WORKSPACE_VERSION],
       READ_SAFELY_RICH_FIELDS[WORKSPACE_VERSION],
+      READ_SAFELY_SIZE_RANGE[WORKSPACE_VERSION],
     );
     expect(shape, 'The saved shape changed: raise WORKSPACE_VERSION and record the new shape under it').toEqual(SAVED_SHAPES[WORKSPACE_VERSION]);
   });

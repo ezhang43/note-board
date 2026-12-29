@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cspGuard, clearViolations, violations } from './csp-guard';
+import { quiet } from './quiet';
 
 // Content Security Policy (job 11) on the published build, served as GitHub Pages serves it: every
 // page carries it, nothing on them breaks it, and what sign-in, sync, the calendar and the Anthropic
@@ -28,15 +29,20 @@ test('all six pages carry the policy, before any script or stylesheet, and break
     const at = await page.evaluate(() => [...document.head.children].findIndex((el) => el.matches('meta[http-equiv="Content-Security-Policy"]')));
     expect(at, path).toBeGreaterThanOrEqual(0);
     expect(at, path).toBeLessThan(first);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
     expect(await violations(page), path).toEqual([]);
   }
 });
 
-test("the About page's own script (which picks the light or dark demo clip) still runs", async ({ page }) => {
+test("the About page's own script (which lights up the label of the part that is playing) still runs", async ({ page }) => {
   await cspGuard(page);
   await page.goto('about/');
-  await expect(page.locator('.demo video')).toHaveAttribute('src', /demo/);
+  const video = page.locator('.hero video');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+  const journal = page.locator('.parts > li', { hasText: 'Journal' });
+  const start = Number(await journal.getAttribute('data-start'));
+  await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, start + 2);
+  await expect(page.locator('.parts > li.on h2')).toHaveText('Journal');
 });
 
 test('the policy is in force: a request or a script from a site not on its list is refused', async ({ page }) => {

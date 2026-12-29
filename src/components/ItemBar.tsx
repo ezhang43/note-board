@@ -5,13 +5,15 @@ import { canvasRect, isGliding } from './canvasDom';
 import { caretLine } from './caret';
 import { ArrowIcon, CheckIcon, IndentIcon, TrashIcon, UndoIcon } from './icons';
 import { leaveField } from './lostCursor';
+import { pressKind, type Touch } from '../model/tapZoom';
+import { HOLD_MS } from './touchHold';
 
 type Typing = { field: HTMLInputElement | HTMLTextAreaElement; item: { cardId: string; itemId: string } | null };
 
-/** The text box on the board being typed in, if any, and its checklist item if it is one. */
+/** The text box on the board (or in the Checklist panel) being typed in, if any, and its checklist item if it is one. */
 function typingIn(): Typing | null {
   const field = document.activeElement;
-  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) || !field.closest('.canvas')) return null;
+  if (!(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) || !field.closest('.canvas, .checklist-panel')) return null;
   const itemId = field.closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
   const cardId = field.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
   return { field, item: itemId && cardId ? { cardId, itemId } : null };
@@ -33,6 +35,7 @@ export function ItemBar() {
   const [typing, setTyping] = useState<Typing | null>(null);
   const [cover, setCover] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
+  const press = useRef<Touch | null>(null); // where and when the finger on a button went down
   const canUndo = useAppState((s) => s.ui.canUndo);
   const viewOnly = useViewOnly();
 
@@ -43,10 +46,20 @@ export function ItemBar() {
     // The board is still sliding to a block's top (tapping into it): positions are not final, so look again next frame.
     if (isGliding()) return follow();
     const field = typingIn()?.field;
-    const canvas = canvasRect();
-    // The Checklist panel scrolls itself (the browser keeps its cursor in view): the board stays put.
-    if (!field || !canvas || field.closest('.checklist-panel')) return;
     const v = window.visualViewport;
+    // The Checklist panel scrolls itself and the board stays put, but the browser doesn't know this bar covers
+    // its bottom: scroll the panel just enough to keep the line being typed in above the bar and the keyboard.
+    const panel = field?.closest<HTMLElement>('.checklist-panel');
+    if (field && panel) {
+      if (v && v.scale > 1.01) return; // pinched in on purpose, as on the board
+      const p = panel.getBoundingClientRect();
+      const bottom = Math.min(p.bottom, bar.current?.getBoundingClientRect().top ?? Infinity, v ? v.offsetTop + v.height : Infinity);
+      const move = panToShow(caretLine(field), { left: p.left, right: p.right, top: Math.max(p.top, v?.offsetTop ?? 0), bottom }, 12);
+      if (move.y) panel.scrollTop -= Math.round(move.y);
+      return;
+    }
+    const canvas = canvasRect();
+    if (!field || !canvas) return;
     // The page is pinched in: the person is looking around on purpose, so leave the board alone.
     if (v && v.scale > 1.01) return;
     const area = {
@@ -99,6 +112,16 @@ export function ItemBar() {
     };
   }, []);
 
+  // While typing in the Checklist panel, its list gets room below the last item for this bar and the keyboard,
+  // so the last item can be scrolled up clear of them (the panel's bottom padding reads --item-bar-clear).
+  const inPanelNow = !!typing?.item && !!typing.field.closest('.checklist-panel');
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    if (inPanelNow) root.setProperty('--item-bar-clear', `${cover + (bar.current?.offsetHeight ?? 52)}px`);
+    return () => void root.removeProperty('--item-bar-clear');
+  }, [inPanelNow, cover]);
+
+  // After the room above is made, so the panel can scroll far enough.
   useLayoutEffect(() => {
     if (typing) keepCaretClear();
   }, [typing, cover]);
@@ -110,6 +133,15 @@ export function ItemBar() {
   // An item in the Checklist panel is on its own board, with its own undo (owner request, 2026-11-12).
   const st = storeOfCard(cardId);
   const inPanel = st !== appStore;
+  const run = (act: () => void, disabled: boolean) => {
+    if (disabled) return;
+    act();
+    // The cursor can land in another item, or the one it is in can move: look again once it is drawn.
+    // simple: one look about a frame after the tap. A Tick with motion on closes the list up 280ms later, which only moves the items
+    // below it up into the ticked item's place (already in view), so the cursor item stays in view. Upgrade if a button ever moves
+    // the cursor to an item that a late reflow carries out of view: look again when that settles.
+    follow();
+  };
   const button = (label: string, icon: ReactNode, act: () => void, disabled = false) => (
     <button
       type="button"
@@ -117,17 +149,23 @@ export function ItemBar() {
       title={label}
       aria-disabled={disabled || undefined}
       // Pressing a button keeps the cursor (and the phone keyboard) in the item.
-      onPointerDown={(e) => e.preventDefault()}
-      onMouseDown={(e) => e.preventDefault()}
-      // The cursor can land in another item, or the one it is in can move: look again once it is drawn.
-      // simple: one look about a frame after the tap. A Tick with motion on closes the list up 280ms later, which only moves the items
-      // below it up into the ticked item's place (already in view), so the cursor item stays in view. Upgrade if a button ever moves
-      // the cursor to an item that a late reflow carries out of view: look again when that settles.
-      onClick={() => {
-        if (disabled) return;
-        act();
-        follow();
+      onPointerDown={(e) => {
+        e.preventDefault();
+        if (e.pointerType === 'touch') press.current = { x: e.clientX, y: e.clientY, t: performance.now() };
       }}
+      onMouseDown={(e) => e.preventDefault()}
+      // Safari on an iPhone sends no click after that cancelled pointerdown (as for the tick box, job 224), so a finger tap acts on
+      // its touchend, and cancelling that touchend stops any click of the browser's own (no second action). Only a real tap acts:
+      // one finger, quick, not moved. A mouse, a pen or the keyboard still go through the click below.
+      onTouchEnd={(e) => {
+        const down = press.current;
+        press.current = null;
+        if (!down) return;
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        if (e.touches.length === 0 && e.changedTouches.length === 1 && pressKind(down, { x: t.clientX, y: t.clientY, t: performance.now() }, false, HOLD_MS) === 'tap') run(act, disabled);
+      }}
+      onClick={() => run(act, disabled)}
     >
       {icon}
     </button>

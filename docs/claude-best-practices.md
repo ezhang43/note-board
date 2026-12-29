@@ -4,6 +4,8 @@ Owner request, 2026-10-29: follow Anthropic's Claude Code best-practices pages, 
 changes, apply the change that day.
 
 - **Last checked: 2026-11-29** (every URL below was fetched that day; the changelog was skimmed to 2.1.332).
+  2026-12-16, partial check (changelog skimmed to 2.1.348; page fingerprints not refreshed): applied
+  `worktree.symlinkDirectories`, a root `REVIEW.md`, and a shorter `CLAUDE.md` rules 9 and 10 (rows below).
   The 2026-11-15 check was the last one with the installed Claude Code at 2.1.325.
 - Paraphrased, not quoted. Section names are the page's own headings, so the daily check can find them.
 - Anthropic's older engineering post, `https://www.anthropic.com/engineering/claude-code-best-practices`
@@ -167,16 +169,16 @@ Related resources.
 | Recommendation | Status | Notes |
 | - | - | - |
 | Hard rules as hooks/deny rules, not prose | Followed | `scripts/claude-hooks.mjs`: refuse `pkill`/`killall`, force pushes and pushes to `main`/`build/v1` (`bash`), type check after edits (`typecheck`, exit 2), a reminder before editing risky files (`risky`). Three hooks only. Credential folders of the connector are in `permissions.deny`. |
-| Only what Claude can't see; short CLAUDE.md | Followed | 68 lines, no emphasis words, trimmed 2026-10-29 (PR 215); "Code layout" shrunk to the three rules Claude can't see (Q1, answered "Shrink it"). |
+| Only what Claude can't see; short CLAUDE.md | Followed | 70 lines; rules 9 and 10 trimmed 2026-12-16 (about 2,240 to 1,900 words): procedure detail moved to the `crew` and `finish-step` skills, the owner's decisions kept with their dates. |
 | Exact check commands, and how to run one test file | Gap, fixed here | `CLAUDE.md` Commands now names the three checks and the one-file forms of Vitest and Playwright. |
-| Install command for new worktrees | Gap, fixed here | `CLAUDE.md` Commands: `npm ci` first in a fresh checkout or worktree. |
+| Install command for new worktrees | Followed | `node scripts/deps.mjs` (2026-12-16): worktrees Claude Code makes link `node_modules` from the main folder (`worktree.symlinkDirectories` in `.claude/settings.json`); the script keeps the link while the packages match, else drops the link only and runs `npm ci`. Vite's cache moved to `.vite` per checkout so linked worktrees don't share it. |
 | `CLAUDE.local.md` gitignored | Gap, fixed here | Added to `.gitignore`, with `.claude/settings.local.json` (the page says to ignore it yourself when created by hand). |
 | Compaction focus (from the costs page) | Gap, fixed here | New "When compacting" section in `CLAUDE.md`. |
 | Brainstorm/interview before a spec | Followed | `/grill-with-docs` writes answers into `SPEC.md` and `docs/decisions.md`. |
 | Procedures in skills; manual-only for side effects | Followed, one open question | `finish-step`, `check-pr`, `crew`, `spec-check` are skills. `grill-with-docs`, `review-animations`, `improve-codebase-architecture` are manual-only. See Q3. |
 | Tools via CLI | Followed | `gh` for GitHub; no project MCP servers committed. |
 | A pass/fail check and evidence | Followed | Rule 3 (unit and browser tests, tests written first), CI check "All tests", reports must say what ran. |
-| Independent reviewer, skip style | Followed | Rule 10 (`code-review` at a level by risk), `spec-check` skill and `spec-checker` agent. |
+| Independent reviewer, skip style | Followed | Rule 10 (`code-review` at a level by risk), `spec-check` skill and `spec-checker` agent. Root `REVIEW.md` (2026-12-16) gives `/code-review` our review-only rules: saved-board safety, untrusted loaded data, security, files to skip. It is read from `main`, so it takes effect once published. |
 | `Stop` hook to enforce a check | Not followed | Question Q4. |
 | Path-scoped `.claude/rules/` | Not followed | Question Q2. |
 | Deny rules for secrets | Followed | The repo holds no secrets (`.env.production` has public client IDs only); the connector's local credential folders are denied. See Q5 for an optional extra. |

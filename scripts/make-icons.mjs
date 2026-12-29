@@ -3,7 +3,7 @@
 // The files carry the app's name (they were icon-*.png before the ant): a new file name is what
 // makes installed apps, home screens and browser tabs fetch the picture again instead of keeping
 // an old one. If the icon changes again, give the files new names (and update index.html,
-// manifest.webmanifest, the toolbar logo and the offline copy's version in sw.js).
+// manifest.webmanifest and the toolbar logo).
 import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 

@@ -10,7 +10,8 @@ type Data = Record<string, unknown>;
 const fs = vi.hoisted(() => {
   const server = new Map<string, Data>();
   /** lostAt: that write is applied on the server but its answer never arrives (the connection drops). */
-  const state = { commits: 0, failAt: 0, lostAt: 0, sizes: [] as number[], offline: false, before: null as null | ((n: number) => void) };
+  /** heldAt: that write waits on the device (the connection lost) until `held` settles, then goes. */
+  const state = { commits: 0, failAt: 0, lostAt: 0, heldAt: 0, held: Promise.resolve(), sizes: [] as number[], offline: false, before: null as null | ((n: number) => void) };
   const kids = (path: string) => [...server.keys()].filter((k) => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'));
   /** Whether `me` may delete `path`, given the records before and after the whole write (as the rules see it). */
   const mayDelete = (path: string, me: string, before: Map<string, Data>, after: Map<string, Data>) => {
@@ -40,6 +41,8 @@ const fs = vi.hoisted(() => {
       state.commits = 0;
       state.failAt = 0;
       state.lostAt = 0;
+      state.heldAt = 0;
+      state.held = Promise.resolve();
       state.sizes.length = 0;
       state.offline = false;
       state.before = null;
@@ -50,6 +53,7 @@ const fs = vi.hoisted(() => {
       state.before?.(state.commits);
       state.sizes.push(writes.length);
       if (writes.length > 500) throw Object.assign(new Error('too many'), { code: 'invalid-argument' });
+      if (state.commits === state.heldAt) await state.held;
       if (state.commits === state.failAt) throw Object.assign(new Error('offline'), { code: 'unavailable' });
       const after = new Map(server);
       for (const [k, v] of writes) v ? after.set(k, v) : after.delete(k);
@@ -146,7 +150,7 @@ beforeEach(() => fs.reset());
 describe('deleting a shared board (Stop sharing)', () => {
   it('a small share goes all at once: the share, its links, people, joins and comments, then the owner’s list entry', async () => {
     seed(3, 20);
-    await owner.deleteShare('s1');
+    await owner.deleteShare('s1', 'u1');
     expect(sharedLeft()).toEqual([]);
     expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
     expect(fs.state.sizes).toEqual([20 + 4 * 2 + 2]);
@@ -158,7 +162,7 @@ describe('deleting a shared board (Stop sharing)', () => {
       fs.reset();
       seed(3, 20);
       fs.state.failAt = failAt;
-      const done = await owner.deleteShare('s1').then(
+      const done = await owner.deleteShare('s1', 'u1').then(
         () => true,
         () => false,
       );
@@ -176,7 +180,7 @@ describe('deleting a shared board (Stop sharing)', () => {
   it('without a connection it fails at once and deletes nothing (not from an out-of-date offline copy)', async () => {
     seed(3, 20);
     fs.state.offline = true;
-    await expect(owner.deleteShare('s1')).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(owner.deleteShare('s1', 'u1')).rejects.toMatchObject({ code: 'unavailable' });
     expect(fs.state.commits).toBe(0);
     expect(stillOpenWithAllComments(3, 20)).toBe(true);
     expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
@@ -189,7 +193,7 @@ describe('deleting a shared board (Stop sharing)', () => {
       if (n === 1) fs.server.set('shared/s1/members/dave', { name: 'Dave', photo: null, role: 'edit', joinedAt: 0 }), fs.server.set('shared/s1/joins/dave', { key: 'k' });
       if (n === 2) fs.server.set('shared/s1/comments/late', { card: 'c_1', text: 'hi', author: 'dave', name: 'Dave', photo: null, at: 0, resolved: false });
     };
-    await owner.deleteShare('s1');
+    await owner.deleteShare('s1', 'u1');
     expect(sharedLeft()).toEqual([]);
   });
 
@@ -198,7 +202,7 @@ describe('deleting a shared board (Stop sharing)', () => {
       fs.reset();
       seed(250, 700);
       fs.state.failAt = failAt;
-      const done = await owner.deleteShare('s1').then(
+      const done = await owner.deleteShare('s1', 'u1').then(
         () => true,
         () => false,
       );
@@ -221,7 +225,7 @@ describe('deleting a shared board (Stop sharing)', () => {
     seed(250, 700);
     // 1: links off; 2: the others off (500 records at most a batch: 2 batches); then comments.
     fs.state.failAt = 5;
-    await expect(owner.deleteShare('s1')).rejects.toBeTruthy();
+    await expect(owner.deleteShare('s1', 'u1')).rejects.toBeTruthy();
     expect(count('comments')).toBeLessThan(700);
     expect(fs.server.has('shared/s1')).toBe(true);
     expect(fs.kids('shared/s1/members')).toEqual(['shared/s1/members/u1']);
@@ -231,7 +235,7 @@ describe('deleting a shared board (Stop sharing)', () => {
   it('a big share that fails before any comment went keeps them all', async () => {
     seed(250, 700);
     fs.state.failAt = 1;
-    await expect(owner.deleteShare('s1')).rejects.toBeTruthy();
+    await expect(owner.deleteShare('s1', 'u1')).rejects.toBeTruthy();
     expect(stillOpenWithAllComments(250, 700)).toBe(true);
   });
 
@@ -244,9 +248,9 @@ describe('deleting a shared board (Stop sharing)', () => {
       fs.reset();
       seed(people, comments);
       fs.state.failAt = failAt;
-      await expect(owner.deleteShare('s1')).rejects.toBeTruthy();
+      await expect(owner.deleteShare('s1', 'u1')).rejects.toBeTruthy();
       fs.state.failAt = 0;
-      await owner.deleteShare('s1');
+      await owner.deleteShare('s1', 'u1');
       expect(sharedLeft()).toEqual([]);
       expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
     }
@@ -257,11 +261,11 @@ describe('deleting a shared board (Stop sharing)', () => {
     fs.server.set('shared/s1', { ...fs.server.get('shared/s1'), link: 'old-key-0123456789' });
     fs.server.set('shared/s1/private/links', { edit: null });
     fs.state.failAt = 5;
-    await expect(owner.deleteShare('s1')).rejects.toBeTruthy();
+    await expect(owner.deleteShare('s1', 'u1')).rejects.toBeTruthy();
     expect(fs.server.get('shared/s1')?.link).toBeNull();
     expect(fs.kids('shared/s1/members')).toEqual(['shared/s1/members/u1']);
     fs.state.failAt = 0;
-    await owner.deleteShare('s1');
+    await owner.deleteShare('s1', 'u1');
     expect(sharedLeft()).toEqual([]);
   });
 
@@ -271,10 +275,28 @@ describe('deleting a shared board (Stop sharing)', () => {
     fs.state.before = (n) => {
       if (n === 5) fs.server.set('shared/s1/comments/mine', { card: 'c_1', text: 'hi', author: 'u1', name: 'Eric', photo: null, at: 0, resolved: false });
     };
-    await owner.deleteShare('s1');
+    await owner.deleteShare('s1', 'u1');
     expect(sharedLeft()).toEqual([]);
     // Read again right before the last write, and gone with it: the share, its links, the owner's records.
     expect(fs.state.sizes.at(-1)).toBe(1 + 4);
+  });
+
+  it('a big share: a step left waiting by a lost connection goes once it is back, and the delete carries on to the end', async () => {
+    seed(250, 700);
+    let back = () => {};
+    // 1: links off; 2: the first of the others off waits until the connection is back.
+    fs.state.heldAt = 2;
+    fs.state.held = new Promise<void>((done) => (back = done));
+    let finished = false;
+    const deleting = owner.deleteShare('s1', 'u1').then(() => (finished = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fs.state.commits).toBe(2);
+    expect(finished).toBe(false);
+    expect(count('comments')).toBe(700);
+    back();
+    await deleting;
+    expect(sharedLeft()).toEqual([]);
+    expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
   });
 
   it('a delete the server made but whose answer was lost: trying again takes it off the owner’s list and is done', async () => {
@@ -285,11 +307,11 @@ describe('deleting a shared board (Stop sharing)', () => {
       fs.reset();
       seed(people, comments);
       fs.state.lostAt = lostAt;
-      await expect(owner.deleteShare('s1')).rejects.toBeTruthy();
+      await expect(owner.deleteShare('s1', 'u1')).rejects.toBeTruthy();
       expect(sharedLeft()).toEqual([]);
       expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
       fs.state.lostAt = 0;
-      await owner.deleteShare('s1');
+      await owner.deleteShare('s1', 'u1');
       expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
     }
   });
@@ -306,7 +328,7 @@ describe('deleting a shared board (Stop sharing)', () => {
       if (at === 0) goneByThen();
       // Lands just before this delete's write (the last one, for a big share).
       else fs.state.before = (n) => n === at && goneByThen();
-      await owner.deleteShare('s1');
+      await owner.deleteShare('s1', 'u1');
       expect(sharedLeft()).toEqual([]);
       expect(fs.server.has('boards/u1/shared/s1')).toBe(false);
     }
@@ -315,9 +337,25 @@ describe('deleting a shared board (Stop sharing)', () => {
   it('refused while the share is still there (the owner no longer on it): the owner’s list entry stays and it fails', async () => {
     seed(3, 20);
     fs.server.delete('shared/s1/members/u1');
-    await expect(owner.deleteShare('s1')).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(owner.deleteShare('s1', 'u1')).rejects.toMatchObject({ code: 'permission-denied' });
     expect(fs.server.has('shared/s1')).toBe(true);
     expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
+  });
+
+  it('someone on a share who isn’t its owner is refused: their list entry stays and nothing goes (job share-delete-notes)', async () => {
+    for (const [people, comments] of [
+      [3, 20],
+      [250, 700],
+    ]) {
+      fs.reset();
+      seed(people, comments);
+      fs.server.set('shared/s1', { ...fs.server.get('shared/s1'), owner: 'u9' });
+      const before = [...fs.server.keys()].sort();
+      // The app knows whose it is (from the share it read).
+      await expect(owner.deleteShare('s1', 'u9')).rejects.toMatchObject({ code: 'permission-denied' });
+      expect([...fs.server.keys()].sort()).toEqual(before);
+      expect(fs.server.has('boards/u1/shared/s1')).toBe(true);
+    }
   });
 
   it('a failure says whether something was already deleted: never for a small share, and for a big one once people or comments went', async () => {
@@ -331,7 +369,7 @@ describe('deleting a shared board (Stop sharing)', () => {
       fs.reset();
       seed(people, comments);
       fs.state.failAt = failAt;
-      const e = await owner.deleteShare('s1').then(
+      const e = await owner.deleteShare('s1', 'u1').then(
         () => null,
         (x: { partial?: boolean }) => x,
       );

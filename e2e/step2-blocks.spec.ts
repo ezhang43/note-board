@@ -260,7 +260,7 @@ test("Color opens with nothing selected (swatches faded, doing nothing); it tint
   await menu.getByRole('button', { name: 'Rose' }).click();
   await expect(header).not.toHaveCSS('background-color', usual);
   await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(list.getByLabel('Item text')).toHaveCSS('color', 'rgb(31, 29, 26)');
+  await expect(list.getByLabel('Item text')).toHaveCSS('color', 'rgb(28, 27, 25)');
   // Default takes the tint off (the menu stays open after picking).
   await menu.getByRole('button', { name: 'Default' }).click();
   await expect(header).toHaveCSS('background-color', usual);
@@ -277,12 +277,12 @@ test("Color opens with nothing selected (swatches faded, doing nothing); it tint
 
   await add(page, 'New container');
   const col = columns(page).first();
-  await expect(col).toHaveCSS('background-color', 'rgb(239, 236, 230)');
+  await expect(col).toHaveCSS('background-color', 'rgb(234, 220, 180)');
   await expect(color).not.toHaveAttribute('aria-disabled');
   await color.click();
   await expect(menu.locator('.swatch')).toHaveCount(24);
   await menu.getByRole('button', { name: 'Teal' }).click();
-  await expect(col).toHaveCSS('background-color', 'rgb(224, 242, 241)');
+  await expect(col).toHaveCSS('background-color', 'rgb(176, 230, 226)');
 });
 
 test('card trash can deletes it; column trash can asks first, then deletes the column and its cards', async ({ page }) => {
@@ -341,9 +341,9 @@ test('Auto-color, a button inside the Color menu, gives every column its own col
   await auto.click();
   const bgs = await columns(page).evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
   expect(new Set(bgs).size).toBe(3);
-  expect(bgs).not.toContain('rgb(239, 236, 230)');
+  expect(bgs).not.toContain('rgb(234, 220, 180)');
   await page.keyboard.press('Control+z');
-  for (const c of await columns(page).all()) await expect(c).toHaveCSS('background-color', 'rgb(239, 236, 230)');
+  for (const c of await columns(page).all()) await expect(c).toHaveCSS('background-color', 'rgb(234, 220, 180)');
 });
 
 test('everything is kept after reload', async ({ page }) => {
@@ -369,7 +369,7 @@ test('everything is kept after reload', async ({ page }) => {
   await expect(columns(page).first().getByLabel('Item text')).toHaveValue('Pack bags');
   const note = looseCards(page).first();
   await expect(note.getByLabel('Note text')).toHaveValue('Loose thought');
-  await expect(columns(page).first()).toHaveCSS('background-color', 'rgb(252, 231, 236)');
+  await expect(columns(page).first()).toHaveCSS('background-color', 'rgb(255, 196, 211)');
   // Same spot on the board and same size (the screen opens centered on the board, so not the same screen spot).
   expect(await boardPos(note)).toEqual(notePos);
   const size = await box(note);

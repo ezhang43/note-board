@@ -368,8 +368,7 @@ test.describe('on a phone-sized screen', () => {
     await page.setExtraHTTPHeaders({ 'x-demo-today': key(PINNED) });
     await page.goto(`/?demo-user=MonthPhone${tag()}`);
     await fontsLoaded(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await viewButton(page, 'Month').tap();
 
     await expect(panel(page).getByRole('button', { name: /Expand calendar|Collapse calendar/ })).toHaveCount(0);

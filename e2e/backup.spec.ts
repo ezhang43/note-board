@@ -65,3 +65,46 @@ test('Download as text saves the board as readable Markdown', async ({ page }) =
   expect(text.text).toContain('### Groceries');
   expect(text.text).toContain('- [ ] Milk');
 });
+
+test('a backup of every board isn’t put in place when the boards as they are can’t be kept in Version history first (Gemini review, 2026-12-29)', async ({ page }, info) => {
+  await page.getByLabel('Board name').fill('Home');
+  const backup = await download(page, 'Download backup');
+  const file = info.outputPath('backup.json');
+  writeFileSync(file, backup.text);
+  // A board made since, which only Version history could bring back.
+  await page.getByRole('button', { name: 'Boards', exact: true }).click();
+  await page.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name: 'New board' }).click();
+  await page.getByLabel('Board name').fill('Made since');
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith('note-board:version:')) throw new DOMException('full', 'QuotaExceededError');
+      save.call(this, key, value);
+    };
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await fileMenu(page, 'Restore from backup…');
+  await (await chooser).setFiles(file);
+  await page.getByRole('alertdialog', { name: 'Replace all your boards with the backup?' }).getByRole('button', { name: 'Replace all boards' }).click();
+  await expect(page.locator('.notice-banner')).toContainText('nothing was changed');
+  await expect(page.getByLabel('Board name')).toHaveValue('Made since');
+});
+
+test('a backup with damaged ids in it still opens, with everything else in place (Gemini review, 2026-12-29)', async ({ page }, info) => {
+  const crashes: string[] = [];
+  page.on('pageerror', (e) => crashes.push(e.message));
+  const file = info.outputPath('odd.json');
+  const blank = { snap: true, cards: {}, columns: {}, order: [] };
+  const odd = { a: { kind: 'note', text: 'Still here', x: 40, y: 40 }, b: { kind: 'board', boardId: 'constructor', x: 400, y: 40 } };
+  writeFileSync(file, JSON.stringify({ version: 7, home: 'home', boards: { home: { ...blank, name: 'Odd', cards: odd, order: ['toString', 'a', 'b'] }, two: { ...blank, name: 'Two' } } }));
+  const chooser = page.waitForEvent('filechooser');
+  await fileMenu(page, 'Restore from backup…');
+  await (await chooser).setFiles(file);
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Replace all boards' }).click();
+  await expect(page.getByLabel('Board name')).toHaveValue('Odd');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first().getByLabel('Note text')).toHaveValue('Still here');
+  await page.getByRole('button', { name: 'Boards', exact: true }).click();
+  await expect(page.getByRole('menu', { name: 'Boards' }).getByText('Two', { exact: true })).toBeVisible();
+  expect(crashes).toEqual([]);
+});

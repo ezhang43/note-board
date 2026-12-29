@@ -163,9 +163,19 @@ export function dropEmptyFolds(before: Board, board: Board): Board {
   return cards ? { ...board, cards } : board;
 }
 
-/** True if any item, at any level, is ticked. */
+/**
+ * What Clean up moves: a ticked item with nothing left open under it. Ticking an item's own box leaves its sub-items as they
+ * are, so an open one can be under a ticked one; both then stay in the list (owner request, 2026-12-26: nothing that isn't
+ * ticked is ever swept away). An open sub-item with no words doesn't count, as in `doneCount`.
+ */
+export function isFinished(item: TodoItem): boolean {
+  const noneOpen = (list: TodoItem[]): boolean => list.every((it) => (it.done || isBlank(it)) && noneOpen(it.children));
+  return item.done && noneOpen(item.children);
+}
+
+/** True if any item, at any level, is ticked and finished (see `isFinished`): there is something for Clean up to move. */
 export function hasTicked(items: TodoItem[]): boolean {
-  return items.some((it) => it.done || hasTicked(it.children));
+  return items.some((it) => isFinished(it) || hasTicked(it.children));
 }
 
 /**
@@ -505,6 +515,27 @@ export function setItemsDone(items: TodoItem[], ids: string[], done: boolean, to
 }
 
 /**
+ * The group an item belongs to (owner request, 2026-12-05, job 386): its top-level item and everything
+ * nested under that, at every depth, hidden in a fold or not. Null when the item isn't in the list.
+ */
+export function groupIds(items: TodoItem[], id: string): string[] | null {
+  const top = items.find((it) => subtreeIds(it).includes(id));
+  return top ? subtreeIds(top) : null;
+}
+
+/**
+ * Ctrl+Shift+Enter (job 386): when every item in the item's group is ticked, unticks them all; otherwise
+ * ticks them all (items already ticked keep their day). Ticks and days work as in `setItemsDone`. Null
+ * for an item that isn't there.
+ */
+export function toggleGroupDone(items: TodoItem[], id: string, today: string): TodoItem[] | null {
+  const group = groupIds(items, id);
+  if (!group) return null;
+  const allDone = group.every((g) => findItem(items, g)!.item.done);
+  return setItemsDone(items, group, !allDone, today);
+}
+
+/**
  * Copies of exactly the selected items, for the clipboard: each keeps only the sub-items that are
  * selected too (sub-items that weren't highlighted are left out).
  */
@@ -744,7 +775,7 @@ export function editItems(board: Board, cardId: string, change: (items: TodoItem
  * Where dragged items are dropped: into a list, or as a new list: loose on the board, or at the end
  * of a column (items dropped on a collapsed column).
  */
-export type ItemDestination = { cardId: string; drop: ItemDrop } | { newList: { id: string; x: number; y: number; columnId?: string } };
+export type ItemDestination = { cardId: string; drop: ItemDrop } | { newList: { id: string; x: number; y: number; columnId?: string; title?: string } };
 
 /**
  * Moves items (with their sub-items) from one list to a drop position, possibly in another list,
@@ -775,7 +806,7 @@ export function moveItems(board: Board, fromCardId: string, rootIds: string[], t
     // A list in a column has no width of its own (the column sets it), so then, and into a column, the default.
     // simple: the default stands in for a column's width; upgrade if the owner wants that carried over too.
     const w = columnId || !board.order.includes(fromCardId) ? null : src.w;
-    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: '', items: settle(moving), completedOpen: true };
+    const card: TodoCard = { id, kind: 'todo', color: src.color, collapsed: false, x, y, w, h: null, title: to.newList.title ?? '', items: settle(moving), completedOpen: true };
     // Into a column: at its end (addCard opens a collapsed column, as dropping a card into one does).
     const place = columnId ? { type: 'column' as const, columnId, index: Infinity } : { type: 'loose' as const, x, y };
     return addCard(leftBehind(board), card, place);

@@ -33,7 +33,7 @@
   padding: 8px 14px;
   background: var(--surface);
   border: 1px solid var(--danger);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   color: var(--danger);
   font-size: 14px;
 }
@@ -48,7 +48,7 @@
   position: fixed;
   left: 12px;
   right: 24px;
-  bottom: 16px;
+  bottom: 20px;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -69,41 +69,50 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  box-shadow: var(--shadow-control);
 }
 @media (hover: hover) {
   .help-button:hover { color: var(--ink); }
 }
+
+/* Round pills of one height, each with a ring of the board's color round it, so it stands clear of a block it lies over. */
+.corner-controls > .help-button { width: 46px; height: 46px; border-color: transparent; border-radius: var(--radius-pill); background: var(--pill); color: var(--ink); box-shadow: 0 0 0 3px var(--canvas); }
 
 /* Search, Completed, History, Timer and Calendar: labelled, in one pill. */
 .dock-tools {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 3px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  height: 46px;
+  padding: 3px 8px;
+  background: var(--block);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 3px var(--canvas);
 }
 .corner-controls .dock-tools .help-button.dock-tool {
   width: auto;
-  height: 32px;
+  height: 36px;
   gap: 6px;
   padding: 0 10px;
   border-color: transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--on-block);
   box-shadow: none;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
+.dock-tool svg { color: var(--block-icon); }
+.corner-controls .dock-tools .help-button.dock-tool:focus-visible { outline-color: var(--block-icon); }
 @media (hover: hover) {
-  .corner-controls .dock-tools .help-button.dock-tool:hover { background: var(--hover); }
+  .corner-controls .dock-tools .help-button.dock-tool:hover { background: color-mix(in srgb, var(--on-block) 14%, transparent); }
 }
+/* Its panel is open: turned inside out. */
+.corner-controls .dock-tools .help-button.dock-tool[aria-pressed='true'], .corner-controls .dock-tools .help-button.dock-tool[aria-pressed='true'] svg { background: var(--block-icon); color: var(--block); }
 
 /* Short of room: icons only (the word stays as the accessible name and tooltip); the timer keeps its time. */
 @container (max-width: 1120px) {
-  .corner-controls .dock-tools .help-button.dock-tool { width: 32px; padding: 0; gap: 0; font-size: 0; }
+  .corner-controls .dock-tools .help-button.dock-tool { width: 36px; padding: 0; gap: 0; font-size: 0; }
   .corner-controls .dock-tools .help-button.pomodoro-button.with-time { width: auto; padding: 0 8px; gap: 6px; }
 }
 /* Still short: two rows, the pill on top, right-aligned; the rest wraps below it. */
@@ -118,11 +127,10 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.08);
+  background: var(--pill);
+  border-radius: var(--radius-pill);
 }
+.corner-controls > .zoom-control { height: 46px; padding: 0 6px; box-shadow: 0 0 0 3px var(--canvas); }
 
 .zoom-control button {
   height: 32px;
@@ -130,13 +138,13 @@
   padding: 0;
   border: none;
   background: transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 @media (hover: hover) {
@@ -150,7 +158,7 @@
 
 .colour-menu {
   position: absolute;
-  top: 48px;
+  top: var(--menu-top);
   left: 0;
   z-index: 3;
   display: grid;
@@ -159,8 +167,8 @@
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(31, 29, 26, 0.14);
+  border-radius: var(--radius-pop);
+  box-shadow: var(--shadow-pop);
 }
 
 .swatch {
@@ -178,7 +186,7 @@
   grid-column: 1 / -1;
   height: 28px;
   border: 1px solid var(--control-edge);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--surface);
   font-size: 13px;
   cursor: pointer;

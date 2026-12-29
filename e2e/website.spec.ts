@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // about/, faq/, terms/ and privacy/ beside it.
 
 const PAGES = [
-  { path: '/about/', title: 'BusyAnts: a free board with no limits', h1: 'Free, with no limits. Your notes stay safe.' },
+  { path: '/about/', title: 'BusyAnts: plan your week, trip or project on one board', h1: 'Plan your week, trip or project on one calm board.' },
   { path: '/faq/', title: 'BusyAnts: questions and answers', h1: 'Questions and answers' },
   { path: '/terms/', title: 'BusyAnts: terms of use', h1: 'Terms of use' },
   { path: '/privacy/', title: 'BusyAnts: privacy policy', h1: 'Privacy policy' },
@@ -71,21 +71,23 @@ for (const p of PAGES) {
     expect(Math.round(box.x)).toBeGreaterThanOrEqual(16);
   });
 
-  test(`${p.path} follows the computer's dark setting, like the app`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto(p.path);
-    const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(light).toBe('rgb(255, 254, 250)');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    const dark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(dark).toBe('rgb(22, 21, 19)');
+  // Owner request 2026-12-27: the dark brown was too intense, so the website is one light beige look for everyone.
+  test(`${p.path} is the same light beige page whether the computer is set to light or dark`, async ({ page }) => {
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(p.path);
+      expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), scheme).toBe('rgb(251, 247, 239)');
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector('.site-header')!).backgroundColor), scheme).toBe('rgb(241, 230, 211)');
+      await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
+      await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F1E6D3');
+    }
   });
 }
 
 // Job #79 (owner decision 2026-10-16, "Done List" look): a second start button closes the page, after the comparison.
 test('the landing page says what BusyAnts is, shows a demo video of a board and has a start button at the top and at the end', async ({ page }) => {
   await page.goto('/about/');
-  await expect(page.getByText("BusyAnts is a visual board for notes and checklists. It works offline and on your phone, and it doesn't push AI on you.")).toBeVisible();
+  await expect(page.getByText('BusyAnts is a visual board for notes and checklists, with your journal and habits beside it. It works offline and on your phone.')).toBeVisible();
   await expect(page.locator('.hero video')).toBeVisible();
   const starts = page.getByRole('link', { name: 'Start your board, free' });
   await expect(starts).toHaveCount(2);
@@ -99,19 +101,21 @@ test('the landing page says what BusyAnts is, shows a demo video of a board and 
 });
 
 // Job #86 (owner, 2026-10-16): the closing honey block, the "Why I made BusyAnts" story removed, a sharper board picture.
-test('the About page ends with a honey block: a headline, one line and the start button, just above the footer', async ({ page }) => {
+test('the About page ends with a beige block: a headline, one line and the start button, just above the footer', async ({ page }) => {
   await page.goto('/about/');
   await expect(page.getByRole('heading', { name: 'Why I made BusyAnts' })).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText('I wake up most mornings');
   await expect(page.locator('.close')).toHaveCount(0);
   const block = page.locator('section.closing');
   await expect(block.getByRole('heading', { level: 2, name: 'Ready to clear your head?' })).toBeVisible();
-  await expect(block).toContainText('Free, no card, no limits. Works offline and on your phone.');
+  await expect(block.locator('.lead')).toHaveText('Free. Works offline and on your phone.');
+  await expect(page.locator('main')).not.toContainText(/payment/i); // owner request 2026-12-27
   const start = block.getByRole('link', { name: 'Start your board, free' });
   await expect(start).toHaveAttribute('href', '../');
-  // Honey (#FFCF3F, as at the top; light mode here), and the last thing in the page before the footer.
-  const honey = (l: ReturnType<Page['locator']>) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await honey(block)).toBe('rgb(255, 207, 63)');
+  // Beige, as at the top, with a honey button; and the last thing in the page before the footer.
+  const fill = (l: ReturnType<Page['locator']>) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await fill(block)).toBe('rgb(241, 230, 211)');
+  expect(await fill(start)).toBe('rgb(255, 207, 63)');
   expect(await block.evaluate((el) => el.nextElementSibling === null && el.parentElement!.nextElementSibling!.matches('footer.site-footer'))).toBe(true);
   // The button keeps a keyboard focus ring.
   await start.focus();
@@ -127,64 +131,59 @@ test('the About page ends with a honey block: a headline, one line and the start
   expect(link.x + link.width).toBeLessThanOrEqual(320 - 16);
 });
 
-test("the About page demo's poster picture is sharp: twice the pixels it is shown at, light and dark", async ({ page }) => {
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('/about/');
-    const video = page.locator('.hero video');
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.poster.split('/').pop()), scheme).toBe(scheme === 'dark' ? 'board-dark.webp' : 'board.webp');
-    const width = await video.evaluate(
-      (v: HTMLVideoElement) => new Promise<number>((r) => { const img = new Image(); img.onload = () => r(img.naturalWidth); img.onerror = () => r(0); img.src = v.poster; }),
-    );
-    expect(width, scheme).toBe(1920);
-    await expect(video).toHaveAttribute('width', '960');
-    await expect(video).toHaveAttribute('height', '600');
-  }
-});
-
-test('"Try it: tick one off" folds as a whole section: starts open, folds and unfolds, ticking still works', async ({ page }) => {
+// Owner request 2026-12-27: "the sample video ... must be absolutely pristine". Every pixel is a real one: the clip is
+// shown at 1200x750 and holds exactly twice that, and its first picture is the poster (saved without any loss).
+test('the demo is pin sharp: exactly twice the pixels it is shown at, and as clean as a lossless picture', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/about/');
-  const fold = page.locator('main details:has(ul.highlights)');
-  await expect(page.locator('main details')).toHaveCount(1);
-  await expect(fold.locator(':scope > summary > h2')).toHaveText('Try it: tick one off');
-  await expect(fold).toHaveAttribute('open', '');
-  const list = fold.locator('ul.highlights');
-  await expect(list).toBeVisible();
-  expect((await fold.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await fold.locator('summary').click();
-  await expect(fold).not.toHaveAttribute('open', '');
-  await expect(list).toBeHidden();
-  await fold.locator('summary').focus();
-  await page.keyboard.press('Enter');
-  await expect(fold).toHaveAttribute('open', '');
-  // Ticking inside it still strikes the item through, and it stays where it was.
-  const safe = page.getByRole('checkbox', { name: 'Your boards are safe' });
-  const phone = page.getByRole('checkbox', { name: 'Works well on a phone' });
-  await safe.check();
-  expect((await safe.boundingBox())!.y).toBeLessThan((await phone.boundingBox())!.y);
-  // Printing shows it open even when it is folded.
-  await fold.locator('summary').click();
-  await expect(list).toBeHidden();
-  await page.emulateMedia({ media: 'print' });
-  await expect(list).toBeVisible();
+  const video = page.locator('.hero video');
+  await expect(video).toHaveAttribute('width', '1200');
+  await expect(video).toHaveAttribute('height', '750');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight])).toEqual([2400, 1500]);
+  // On screen it is exactly 1200x750 (no border inside it), so nothing is stretched or squeezed.
+  const box = (await video.boundingBox())!;
+  expect([box.width, box.height]).toEqual([1200, 750]);
+  const worst = await video.evaluate(async (v: HTMLVideoElement) => {
+    v.pause();
+    await new Promise<void>((r) => { v.addEventListener('seeked', () => r(), { once: true }); v.currentTime = 0.001; });
+    const img = new Image();
+    img.src = v.poster;
+    await img.decode();
+    const pixels = (source: CanvasImageSource) => {
+      const c = new OffscreenCanvas(2400, 1500);
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(source, 0, 0, 2400, 1500);
+      return g.getImageData(0, 0, 2400, 1500).data;
+    };
+    const a = pixels(img);
+    const b = pixels(v);
+    let sum = 0;
+    let off = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      // The worst of red, green and blue, so a duller color counts as much as a softer edge.
+      const gap = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
+      sum += gap;
+      if (gap > 24) off++;
+    }
+    return { width: img.naturalWidth, mean: sum / (a.length / 4), off: off / (a.length / 4) };
+  });
+  expect(worst.width).toBe(2400);
+  expect(worst.mean).toBeLessThan(1.5); // of 255: no color shift
+  expect(worst.off).toBeLessThan(0.0005); // no fuzz round the letters, no dulled thin lines
 });
 
-// Job #164 (owner, 2026-10-22): the page leads with the four things the market research found people care about.
-test('the About page leads with four points: free with no limits, boards are safe, no AI pushed on you, works well on a phone', async ({ page }) => {
+// Owner request 2026-12-27: the video shows it all now, so these sections went.
+test('the About page no longer has Try it, the phone and AI sections, Quick answers, or the "More in BusyAnts" line', async ({ page }) => {
   await page.goto('/about/');
-  const highlights = page.locator('ul.highlights > li');
-  await expect(highlights).toHaveCount(4);
-  await expect(highlights.locator('h3')).toHaveText(['Free, with no limits', 'Your boards are safe', 'No AI pushed on you', 'Works well on a phone']);
-  await expect(highlights.nth(0)).toContainText('no limit on cards, containers or boards, and no ads');
-  await expect(highlights.nth(0)).toContainText('100 notes, images or links');
-  await expect(highlights.nth(1)).toContainText('newest 100 versions');
-  await expect(highlights.nth(1)).toContainText('download a backup');
-  await expect(highlights.nth(2)).toContainText('no AI of its own');
-  await expect(highlights.nth(2)).toContainText('until you add your own key');
-  await expect(highlights.nth(2)).toContainText('optional connector you set up yourself');
+  for (const id of ['try', 'phone', 'ai', 'faq']) await expect(page.locator(`#${id}`), id).toHaveCount(0);
+  for (const name of ['Try it: tick one off', 'Works well on a phone', 'No AI pushed on you', 'Quick answers']) await expect(page.getByRole('heading', { name }), name).toHaveCount(0);
+  await expect(page.locator('main input, main details')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('More in BusyAnts');
+  await expect(page.locator('main')).not.toContainText(/\bAI\b/);
 });
 
-test('the safety and phone points are a ticked done list: two columns on a computer, one on a phone, hairlines, no boxes or honey stripe', async ({ page }) => {
+test('the safety points are a ticked done list: two columns on a computer, one on a phone, hairlines, no boxes or honey stripe', async ({ page }) => {
   await page.goto('/about/');
   const items = page.locator('#safe ul.done-list > li');
   const style = (i: number) => items.nth(i).evaluate((el) => {
@@ -206,29 +205,14 @@ test('the safety and phone points are a ticked done list: two columns on a compu
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('the safety, phone and AI sections say only what the app does', async ({ page }) => {
+test('the safety section says only what the app does', async ({ page }) => {
   await page.goto('/about/');
   await expect(page.locator('#safe h2')).toHaveText('Your boards are safe');
   await expect(page.locator('#safe ul.done-list h3')).toHaveText(['Undo and redo', 'Version history', 'Backups you can download', 'Works offline', 'Saved in two places', 'Bring your notes in']);
   await expect(page.locator('#safe')).toContainText('newest 100 versions');
-  await expect(page.locator('#phone h2')).toHaveText('Works well on a phone');
-  await expect(page.locator('#phone ul.done-list > li')).toHaveCount(3);
-  await expect(page.locator('#ai h2')).toHaveText('No AI pushed on you');
-  // Honest about the connector: optional, set up by the person, on their own computer, only when asked.
-  const ai = page.locator('#ai');
-  await expect(ai).toContainText('no AI of its own');
-  await expect(ai).toContainText('does nothing until you add your own key');
-  await expect(ai).toContainText('sorted automatically');
-  await expect(ai).toContainText('straight from your browser to the AI provider');
-  await expect(ai).toContainText('optional connector');
-  await expect(ai).toContainText('You set it up yourself on your own computer');
-  await expect(ai).toContainText('only when you ask Claude to');
-  await ai.getByRole('link', { name: 'Privacy policy' }).click();
-  await expect(page).toHaveURL(/\/privacy\/#connector$/);
-  await expect(page.locator('details:has(#connector)')).toHaveAttribute('open', '');
 });
 
-test('the FAQ answers "Does BusyAnts use AI?" the same way', async ({ page }) => {
+test('the FAQ still answers "Does BusyAnts use AI?"', async ({ page }) => {
   await page.goto('/faq/#ai');
   const fold = page.locator('details:has(#ai)');
   await expect(fold).toHaveAttribute('open', '');
@@ -240,7 +224,7 @@ test('the FAQ answers "Does BusyAnts use AI?" the same way', async ({ page }) =>
 
 // Job #79 (owner decision 2026-10-16): the "Done List" look. The board picture is shown big under the hero text
 // (it was a small thumbnail beside it, and a dark blob on a phone in dark mode).
-test('the demo video is big, under the start button, framed so it stands out in light and dark', async ({ page }) => {
+test('the demo video is big, under the start button, framed so it stands out, and starts on the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/about/');
   await expect(page.locator('svg.ant')).toHaveCount(0);
@@ -252,7 +236,9 @@ test('the demo video is big, under the start button, framed so it stands out in 
   await expect(page.locator('.site-brand img')).toBeVisible();
   const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
   const start = page.getByRole('link', { name: 'Start your board, free' }).first();
-  expect((await box(shot)).width).toBeGreaterThan(900);
+  expect((await box(shot)).width).toBe(1200);
+  // The product shows without scrolling: a good part of the clip is on the first screen.
+  expect((await box(shot)).y).toBeLessThan(560);
   expect((await box(shot)).y).toBeGreaterThan((await box(start)).y + (await box(start)).height);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -261,51 +247,21 @@ test('the demo video is big, under the start button, framed so it stands out in 
     const b = await box(shot);
     expect(b.width).toBeGreaterThan(340);
     expect(b.x).toBeGreaterThanOrEqual(16);
-    expect(await shot.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThan(0);
+    // The thin black line (owner yes, 2026-12-27) is drawn round the clip, not inside it, so it takes no pixels from the picture.
+    const line = await shot.evaluate((el) => { const c = getComputedStyle(el); return [c.borderTopWidth, c.boxShadow]; });
+    expect(line[0], scheme).toBe('0px');
+    expect(line[1], scheme).toContain('rgb(42, 36, 27) 0px 0px 0px 1px');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 800 });
   }
 });
 
-test('the four points are a small to-do list you can really tick: ticked ones stay in place, struck through and faded', async ({ page }) => {
-  await page.goto('/about/');
-  await expect(page.getByRole('heading', { level: 2, name: 'Try it: tick one off' })).toBeVisible();
-  const box = (name: string) => page.getByRole('checkbox', { name });
-  const free = box('Free, with no limits');
-  const safe = box('Your boards are safe');
-  const ai = box('No AI pushed on you');
-  await expect(free).toBeChecked();
-  await expect(safe).not.toBeChecked();
-  await expect(ai).not.toBeChecked();
-  const y = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!.y;
-  // Ticked items stay where they are: the ticked one is still first, and there is no "Completed" heading.
-  expect(await y(free)).toBeLessThan(await y(safe));
-  await expect(page.locator('ul.highlights')).not.toContainText('Completed');
-  expect(await page.locator('ul.highlights').evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)$/);
-  const gapBefore = (await y(ai)) - (await y(safe)); // measured between rows, since the page may scroll
-  await safe.check();
-  await expect(safe).toBeChecked();
-  // Ticked: it stays in place, its title is struck through and faded, and the open ones keep their order.
-  expect((await y(ai)) - (await y(safe))).toBe(gapBefore);
-  expect(await y(safe)).toBeLessThan(await y(ai));
-  const title = page.locator('ul.highlights h3').nth(1);
-  expect(await title.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('line-through');
-  expect(Number(await page.locator('ul.highlights li').nth(1).evaluate((el) => getComputedStyle(el.querySelector('h3')!).opacity))).toBeLessThan(1);
-  // The keyboard works too.
-  await free.focus();
-  await page.keyboard.press('Space');
-  await expect(free).not.toBeChecked();
-  expect(await y(free)).toBeLessThan(await y(safe));
-});
-
-test('the to-do list and the table line up on shared left edges on a computer', async ({ page }) => {
+test('the sections and the table line up on one left edge on a computer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/about/');
   const x = async (sel: string) => Math.round((await page.locator(sel).first().boundingBox())!.x);
-  // The reading column: the list and its heading share a left edge.
-  expect(await x('h2:text("Try it: tick one off")')).toBe(await x('ul.highlights'));
-  // The wider table section: its heading and the table share a left edge.
-  expect(await x('h2:text("How BusyAnts stacks up")')).toBe(await x('table.compare'));
+  const edge = await x('table.compare');
+  for (const sel of ['#safe h2', '#safe ul.done-list', '#how h2', '#how ol.steps', '#compare h2', '#trust h2']) expect(await x(sel), sel).toBe(edge);
 });
 
 test('the About page compares BusyAnts with Milanote, Notion, Miro and Trello in a real table, dated and sourced', async ({ page }) => {
@@ -333,9 +289,18 @@ test('the About page compares BusyAnts with Milanote, Notion, Miro and Trello in
   for (const c of await cells.all()) await expect(c.locator('.sr-only, .word')).toHaveCount(1);
   await expect(table.locator('tbody tr td:nth-of-type(1) .sr-only')).toHaveText(Array(await rows.count()).fill('Yes'));
   await expect(page.locator('.compare-note')).toContainText('Compared with each app\'s free plan and public feature pages, October 2026.');
-  await expect(page.locator('.compare-note').getByRole('link', { name: 'ezhang43@gmail.com' })).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
-  // No competitor logos.
-  await expect(table.locator('img, svg')).toHaveCount(0);
+  await expect(page.locator('.compare-note').getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');
+  // Each app's own logo sits by its name (owner request 2026-12-27). The name is beside it in words, so the picture has no alt text.
+  const heads = table.locator('thead th[scope="col"]');
+  for (let i = 1; i <= 5; i++) {
+    const logo = heads.nth(i).locator('img');
+    await expect(logo).toHaveCount(1);
+    await expect(logo).toHaveAttribute('alt', '');
+    await expect.poll(() => logo.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    const b = (await logo.boundingBox())!;
+    expect(b.height).toBe(32); // one size, so none looks favored
+  }
+  await expect(page.locator('.compare-note')).toContainText('Names and logos belong to their owners.');
 });
 
 test('on a phone the comparison table turns into one block per feature, with every app named in it', async ({ page }) => {
@@ -351,6 +316,8 @@ test('on a phone the comparison table turns into one block per feature, with eve
     // header), and every answer fits on screen.
     const shown = await cells.evaluateAll((tds) => tds.map((td) => getComputedStyle(td, '::before').content));
     expect(shown).toEqual(names.map((n) => `"${n}" / ""`));
+    // ... with its logo.
+    expect((await cells.evaluateAll((tds) => tds.map((td) => getComputedStyle(td, '::before').backgroundImage))).every((b) => b.startsWith('url('))).toBe(true);
     for (const c of await cells.all()) {
       await expect(c).toBeVisible();
       const b = (await c.boundingBox())!;
@@ -359,8 +326,8 @@ test('on a phone the comparison table turns into one block per feature, with eve
   }
 });
 
-// Job #59 (owner request 2026-10-16): the bolder look, one system on all four pages: a honey slab (warm
-// brown in dark mode) holds the nav and the page title. Job #79: titles in Familjen Grotesk.
+// Job #59 (owner request 2026-10-16): one system on all four pages: a block across the top holds the nav and the page
+// title. Job #79: titles in Familjen Grotesk. Light beige since 2026-12-27 (it was honey, and dark brown in dark mode).
 type Rgb = [number, number, number];
 const toRgb = (css: string): Rgb => css.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number) as Rgb;
 const luminance = ([r, g, b]: Rgb) => {
@@ -374,7 +341,7 @@ const contrast = (a: Rgb, b: Rgb) => {
 
 for (const p of PAGES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`${p.path} has the bold slab in ${scheme} mode, standing out from the page, with readable text`, async ({ page }) => {
+    test(`${p.path} has a light beige block at the top in ${scheme} mode, with readable text`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(p.path);
       const c = await page.evaluate(() => {
@@ -388,11 +355,14 @@ for (const p of PAGES) {
           nav: css(nav, 'color'),
         };
       });
-      if (scheme === 'light') expect(toRgb(c.slab)).toEqual([255, 207, 63]);
+      // Light and soft: nearly as light as the page, and beige (warm, but far from the old honey and brown).
+      const [r, , b] = toRgb(c.slab);
+      expect(luminance(toRgb(c.slab))).toBeGreaterThan(0.75);
+      expect(r - b).toBeGreaterThan(15);
+      expect(r - b).toBeLessThan(45);
       expect(c.h1Font).toContain('Familjen Grotesk');
-      // The slab stands out from the page (honey on cream is a color jump, so it needs less lightness gap than
-      // brown on near-black), and the text on it passes WCAG AA.
-      expect(contrast(toRgb(c.slab), toRgb(c.page))).toBeGreaterThanOrEqual(scheme === 'dark' ? 1.5 : 1.3);
+      // It still shows against the page, and the text on it passes WCAG AA.
+      expect(contrast(toRgb(c.slab), toRgb(c.page))).toBeGreaterThanOrEqual(1.12);
       expect(contrast(toRgb(c.h1), toRgb(c.slab))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(toRgb(c.nav), toRgb(c.slab))).toBeGreaterThanOrEqual(4.5);
       // The page title sits on the slab, not on the plain page below it.
@@ -455,9 +425,7 @@ for (const path of ['/faq/', '/terms/', '/privacy/']) {
 }
 
 test('a link to one FAQ question opens that question', async ({ page }) => {
-  await page.goto('/about/');
-  await page.locator('.compare-note').getByRole('link', { name: 'how' }).click();
-  await expect(page).toHaveURL('/faq/#import');
+  await page.goto('/faq/#import');
   const fold = page.locator('details:has(#import)');
   await expect(fold).toHaveAttribute('open', '');
   await expect(fold.locator('p').first()).toBeVisible();
@@ -498,20 +466,22 @@ test('the Delete your account page shows its steps as numbered steps, all open',
 test('the legal pages name BusyAnts, the date, the law and a way to get in touch', async ({ page }) => {
   await page.goto('/terms/');
   const terms = page.locator('main');
-  await expect(terms).toContainText('Effective from October 16, 2026');
+  await expect(terms).toContainText('Effective from December 29, 2026');
   await expect(terms).toContainText('deleting in the app leaves feedback you sent, which is deleted when you ask by email');
   await expect(terms).toContainText('State of Maryland, United States');
-  await expect(terms.getByRole('link', { name: 'ezhang43@gmail.com' })).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
+  await expect(terms.getByRole('link', { name: 'support@busyants.work' })).toHaveAttribute('href', 'mailto:support@busyants.work');
 
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from November 20, 2026');
+  await expect(privacy).toContainText('Effective from December 29, 2026');
   await expect(privacy).toContainText('australia-southeast1 (Sydney, Australia)');
   await expect(privacy).toContainText('may be processed outside your own country');
   await expect(privacy).not.toContainText('us-central');
   await expect(privacy).toContainText('within 30 days');
   await expect(privacy).toContainText('Some US states give their residents extra privacy rights');
   // Sections fold shut (job #79), so the email link may sit in a closed one.
+  await expect(privacy.getByRole('link', { name: 'support@busyants.work', includeHidden: true })).toHaveAttribute('href', 'mailto:support@busyants.work');
+  await expect(privacy).toContainText('any weights you enter with their dates');
   await expect(privacy.getByRole('link', { name: 'ezhang43@gmail.com', includeHidden: true }).first()).toHaveAttribute('href', 'mailto:ezhang43@gmail.com');
   // The Google Calendar panel asks for calendar access, so the policy says what it does with it.
   await expect(privacy.getByRole('heading', { name: 'Google Calendar' })).toBeVisible();
@@ -559,18 +529,67 @@ test('the Privacy policy has a short, true section about the optional Claude con
 test('the Privacy policy says what an AI button sends, to whom, and with whose key', async ({ page }) => {
   await page.goto('/privacy/');
   const privacy = page.locator('main');
-  await expect(privacy).toContainText('Effective from November 20, 2026');
+  await expect(privacy).toContainText('Effective from December 29, 2026');
   const section = privacy.locator('details:has(h2:text("An AI key you enter"))');
   await section.locator('summary').click();
   await expect(section).toContainText('used only when you press an AI button or Test key, or when the Visualizer sorts your finished items by itself');
-  await expect(section).toContainText('An AI button sends the text of finished checklist items from your own boards (never from boards someone else shared with you) straight from your browser to Anthropic, with your own key');
+  await expect(section).toContainText('Sort with AI sends the text of finished checklist items from your own boards (never from boards someone else shared with you) straight from your browser to Anthropic, with your own key');
   await expect(section).toContainText('For a finished sub-item it also sends the text of the item it sits under, as context, even if that item is not ticked.');
+  // Tidy with AI sends a whole note, so the policy may not say that no notes are sent (found by the review of 2026-12-29).
+  await expect(section).toContainText('Tidy with AI sends the full text of the one note you selected');
+  await expect(section).not.toContainText('No board names, list names or notes are sent');
   await expect(section).toContainText('never passes through BusyAnts');
   await expect(section).not.toContainText('not sent anywhere else yet');
   await expect(section.getByRole('link', { name: 'privacy policy' })).toHaveAttribute('href', 'https://www.anthropic.com/legal/privacy');
   const services = privacy.locator('details:has(h2:text("who helps run it"))');
   await expect(services).toContainText('when you press an AI button with your own key');
+  await expect(services).toContainText('the full text of a note when you press Tidy with AI on it');
   await expect(services).not.toContainText('only if you use the optional Claude connector');
+});
+
+// Review of 2026-12-29: the pages had fallen behind Trash, the three kinds of share link and public pages.
+test('the Privacy policy and FAQ say what happens to a deleted board, who can change a shared one, and how calendar data is used', async ({ page }) => {
+  await page.goto('/privacy/');
+  const fold = (heading: string) => page.locator(`main details:has(h2:text("${heading}"))`);
+  const kept = fold('How long it is kept');
+  await expect(kept).toContainText('goes to Trash, which is kept online with your boards for 30 days');
+  await expect(kept).toContainText('press Delete now');
+  await expect(kept).toContainText('is deleted for everyone, and that person’s own copy goes to their Trash in the same way');
+  await expect(kept).not.toContainText('leaves your online copy at the next save');
+  await expect(kept).toContainText('your public pages');
+  const who = fold('Who can see your data');
+  await expect(who).toContainText('changed only by those who can edit it');
+  await expect(who).toContainText('A public page can be read by anyone who has its link');
+  await expect(fold('What is stored when you sign in')).toContainText('what each person may do on it (edit, comment or view)');
+  // What Google asks an app that reads a calendar to say.
+  const calendar = fold('Google Calendar');
+  await expect(calendar).toContainText('never used to develop, improve or train AI or machine learning models');
+  await expect(calendar).toContainText('Limited Use');
+  await expect(calendar.getByRole('link', { name: 'Google API Services User Data Policy', includeHidden: true })).toHaveAttribute('href', 'https://developers.google.com/terms/api-services-user-data-policy');
+
+  await page.goto('/faq/');
+  const answer = (id: string) => page.locator(`main details:has(#${id})`);
+  for (const role of ['Can edit', 'Can comment', 'Can view']) await expect(answer('sharing')).toContainText(role);
+  await expect(answer('sharing')).not.toContainText('and can change everything on it');
+  await expect(answer('sharing')).toContainText('Publish as a page');
+  await expect(answer('saved')).toContainText('publish one as a page');
+  await expect(answer('get-back')).toContainText('waits in Trash for 30 days');
+  await expect(answer('get-back')).toContainText('A board you had shared comes back as yours alone');
+  await expect(answer('ai')).toContainText('Tidy with AI');
+  await expect(answer('ai')).toContainText('the full text of that note');
+});
+
+// Review of 2026-12-29: the Terms described only edit links, as sharing was before comment links, view links and public pages.
+test('the Terms say what each kind of share link and a public page let people do', async ({ page }) => {
+  await page.goto('/terms/');
+  const sharing = page.locator('main details:has(h2:text-is("Sharing"))');
+  await expect(sharing).toContainText('A share link lets people edit, comment or only view.');
+  await expect(sharing).toContainText('With an edit link they can also change them, with a comment link they can only add comments, and with a view link they can do neither.');
+  await expect(sharing).not.toContainText('signs in can see and change that board');
+  await expect(sharing).toContainText('can turn its links off, change what someone can do and remove people');
+  await expect(sharing).toContainText('until you unpublish it, anyone with the page\'s link can see that board without signing in');
+  await expect(sharing).toContainText('Boards inside it stay private unless you publish them too');
+  await expect(sharing).toContainText('You\'re responsible for what you put on boards you share or publish.');
 });
 
 test('the app still opens at its own address, and a share link in the existing format still opens the app', async ({ page }) => {
@@ -631,9 +650,9 @@ test.describe('on a phone-sized screen', () => {
 // Job #87 (owner decisions, 2026-10-17): a silent looping demo video replaces the big board picture, and the About page
 // gains 3 steps, feature tiles, a trust band and a FAQ preview. The tests run with "reduce motion" on (see
 // playwright.config.ts), so the video ones turn it off for themselves.
-const SECTION_IDS = ['demo', 'try', 'safe', 'phone', 'ai', 'how', 'compare', 'trust', 'faq', 'start'];
+const SECTION_IDS = ['demo', 'safe', 'how', 'compare', 'trust', 'start'];
 
-test('the About page sections come in this order: demo, Try it, safe, phone, AI, 3 steps, comparison, trust band, FAQ preview, closing', async ({ page }) => {
+test('the About page sections come in this order: demo, safe, 3 steps, comparison, trust band, closing', async ({ page }) => {
   await page.goto('/about/');
   await expect(page.locator('main > *')).toHaveCount(SECTION_IDS.length);
   expect(await page.locator('main > *').evaluateAll((els) => els.map((e) => `${e.tagName}#${e.id}`))).toEqual(SECTION_IDS.map((id) => `SECTION#${id}`));
@@ -641,8 +660,6 @@ test('the About page sections come in this order: demo, Try it, safe, phone, AI,
   await expect(page.locator('#how ol.steps > li')).toHaveCount(3);
   expect(await page.locator('#safe ul.done-list > li').count()).toBeGreaterThanOrEqual(6);
   await expect(page.locator('#trust h2')).toHaveText('What you can count on');
-  await expect(page.locator('#faq h2')).toHaveText('Quick answers');
-  await expect(page.locator('#faq h3')).toHaveCount(3);
 });
 
 test('the demo video is silent, loops, plays by itself and has the board picture as its poster', async ({ page }) => {
@@ -653,38 +670,87 @@ test('the demo video is silent, loops, plays by itself and has the board picture
   await expect(video).toHaveAttribute('autoplay', '');
   await expect(video).toHaveAttribute('loop', '');
   await expect(video).toHaveAttribute('playsinline', '');
-  await expect(video).toHaveAttribute('width', '960');
-  await expect(video).toHaveAttribute('height', '600');
   await expect(video).toHaveAttribute('poster', /board.*\.webp/);
   // The clip shows a ticked item staying in place (the app's behavior since job 200), so the description must not say it moves.
   await expect(video).toHaveAttribute('aria-label', /ticking an item that stays in place, struck through/);
   expect((await video.getAttribute('aria-label'))!).not.toMatch(/Completed/);
+  // It shows the Journal and Habits too (owner request 2026-12-27).
+  await expect(video).toHaveAttribute('aria-label', /Journal/);
+  await expect(video).toHaveAttribute('aria-label', /Habits/);
+  // ... and switching between boards made for different things (owner request 2026-12-27).
+  await expect(video).toHaveAttribute('aria-label', /a trip, a project and a week/);
+  // ... and the main checklist and the calendar open at the same time (owner request 2026-12-29).
+  await expect(video).toHaveAttribute('aria-label', /the main checklist on the left and Google Calendar on the right, open together/);
   expect(await video.evaluate((v: HTMLVideoElement) => v.muted && v.loop)).toBe(true);
   expect(await video.evaluate((v: HTMLVideoElement) => v.poster)).toMatch(/board.*\.webp$/);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
   // The video stands alone: no separate still picture beside it.
   await expect(page.locator('.hero img.shot')).toHaveCount(0);
-  // Short, and kept small: every clip is under 300 KB (MP4 for Safari and iPhone, WebM for the rest).
-  const sources = await video.locator('source').evaluateAll((els: HTMLSourceElement[]) => els.map((s) => ({ src: s.src, type: s.type })));
+  // Sharpness comes first, but a computer's clip stays under 7.5 MB and a phone's under 3 MB (MP4 for Safari and iPhone, WebM for the rest).
+  const sources = await video.locator('source').evaluateAll((els: HTMLSourceElement[]) => els.map((s) => ({ src: s.src, type: s.type.split(';')[0] })));
   expect(sources.map((s) => s.type).sort()).toEqual(['video/mp4', 'video/mp4', 'video/webm', 'video/webm']);
   for (const s of sources) {
     const res = await page.request.get(s.src);
     expect(res.ok(), s.src).toBe(true);
-    expect((await res.body()).length, s.src).toBeLessThan(300 * 1024);
+    expect((await res.body()).length, s.src).toBeLessThan((s.src.includes('small') ? 3 : 7.5) * 1024 * 1024);
   }
   const duration = await video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => (v.duration ? r(v.duration) : v.addEventListener('loadedmetadata', () => r(v.duration), { once: true }))));
-  expect(duration).toBeGreaterThanOrEqual(10);
-  expect(duration).toBeLessThanOrEqual(15);
+  expect(duration).toBeGreaterThanOrEqual(25);
+  expect(duration).toBeLessThanOrEqual(60);
 });
 
-test("the demo video has a light and a dark version, picked by the computer's setting", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
+test('a phone gets a smaller copy of the clip, still sharper than its screen; a computer gets the full one', async ({ page }) => {
+  for (const [width, file, pixels] of [[1280, /^demo(?!-small).*\.webm$/, 2400], [390, /^demo-small.*\.webm$/, 1200]] as const) {
+    await page.setViewportSize({ width, height: 800 });
     await page.goto('/about/');
     const video = page.locator('.hero video');
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc.split('/').pop()), scheme).toMatch(scheme === 'dark' ? /^demo-dark.*\.webm$/ : /^demo(?!-dark).*\.webm$/);
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.poster.split('/').pop()), scheme).toMatch(scheme === 'dark' ? /^board-dark.*\.webp$/ : /^board(?!-dark).*\.webp$/);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc.split('/').pop()), String(width)).toMatch(file);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.videoWidth), String(width)).toBe(pixels);
+  }
+});
+
+// Owner requests 2026-12-27 and 2026-12-29: the clip shows a board, then other boards for other uses, the main checklist and the calendar
+// open together, the Journal and Habits. The five labels under it say what
+// is on, by themselves: they are words, not buttons (owner decision 2026-10-18: no buttons, it just plays).
+test('five labels under the clip name its parts, and the one that is playing lights up', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/about/');
+  const video = page.locator('.hero video');
+  const parts = page.locator('.hero ol.parts > li');
+  await expect(parts.locator('h2')).toHaveText(['Your board', 'More boards', 'Side by side', 'Journal', 'Habits']);
+  await expect(parts.getByRole('button')).toHaveCount(0);
+  await expect(parts.getByRole('link')).toHaveCount(0);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(2);
+  const starts = await parts.evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.start)));
+  const duration = await video.evaluate((v: HTMLVideoElement) => v.duration);
+  expect(starts[0]).toBe(0);
+  for (const [i, s] of starts.entries()) {
+    expect((starts[i + 1] ?? duration) - s).toBeGreaterThan(6); // each part gets a proper look
+    await video.evaluate((v: HTMLVideoElement, t) => { v.pause(); v.currentTime = t; }, s + 2);
+    await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([0, 1, 2, 3, 4].map((n) => n === i));
+  }
+  // The last label stays lit on the very last picture, so nothing blinks as the clip starts over.
+  await video.evaluate((v: HTMLVideoElement) => { v.loop = false; v.currentTime = v.duration; });
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime > v.duration - 0.05 && !v.seeking)).toBe(true);
+  await expect.poll(() => parts.evaluateAll((els) => els.map((e) => e.classList.contains('on')))).toEqual([false, false, false, false, true]);
+  // Side by side under the clip on a computer, one under another on a phone.
+  const y = async (i: number) => (await parts.nth(i).boundingBox())!.y;
+  expect(await y(4)).toBe(await y(0));
+  expect(await y(0)).toBeGreaterThan((await video.boundingBox())!.y + 750);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await y(1)).toBeGreaterThan(await y(0));
+});
+
+test('the five labels and the three steps never leave one alone on a second row, whatever the width', async ({ page }) => {
+  await page.goto('/about/');
+  for (const width of [640, 768, 820, 900, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    // Five labels: five across, three and two, or one under another. Three steps: three across, or one under another.
+    for (const [list, allowed] of [['.hero ol.parts > li', [1, 2, 5]], ['#how ol.steps > li', [1, 3]]] as const) {
+      const rows = await page.locator(list).evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+      expect(allowed, `${list} at ${width}px`).toContain(rows);
+      if (rows === 2) expect(await page.locator(list).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)).filter((t, _, all) => t === all[0]).length), `${list} at ${width}px`).toBe(3);
+    }
   }
 });
 
@@ -716,7 +782,7 @@ test('the demo and the new sections fit a phone: no sideways scrolling', async (
     const video = (await page.locator('.hero video').boundingBox())!;
     expect(video.x).toBeGreaterThanOrEqual(16);
     expect(video.x + video.width).toBeLessThanOrEqual(width - 16 + 1);
-    for (const id of ['how', 'safe', 'phone', 'ai', 'trust', 'faq']) {
+    for (const id of ['how', 'safe', 'compare', 'trust', 'start']) {
       const b = (await page.locator(`#${id}`).boundingBox())!;
       expect(b.x + b.width, id).toBeLessThanOrEqual(width);
     }
@@ -731,24 +797,10 @@ test('the steps, tiles and trust band make only claims the app and the Privacy p
   }
   const trust = page.locator('#trust');
   await expect(trust.locator('ul > li')).toHaveCount(4);
-  await expect(trust.locator('ul > li strong')).toHaveText(['Free', 'Private by default', 'Works offline', 'Yours to keep or delete']);
-  await expect(trust).toContainText('no limit on cards, containers or boards');
+  await expect(trust.locator('ul > li strong')).toHaveText(['Free to use', 'Private by default', 'Works offline', 'Yours to keep or delete']);
+  await expect(trust).toContainText('No limit on the number of cards, containers or boards');
   await expect(trust).toContainText('no ads');
   await expect(trust.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '../privacy/');
   // Sharing is by Google sign-in, so the steps say so.
   await expect(page.locator('#how')).toContainText('Sign in with Google');
-});
-
-test('the FAQ preview has three questions that are on the FAQ page, and a link to all of them', async ({ page }) => {
-  await page.goto('/about/');
-  const preview = page.locator('#faq');
-  const questions = await preview.locator('h3').allTextContents();
-  expect(questions).toEqual(['Is BusyAnts free?', 'How do I get a board back?', 'Does BusyAnts use AI?']);
-  const all = preview.getByRole('link', { name: 'See all questions' });
-  await expect(all).toHaveAttribute('href', '../faq/');
-  await all.click();
-  await expect(page).toHaveURL(/\/faq\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Questions and answers');
-  const faqHeadings = await page.locator('main h2').allTextContents();
-  for (const q of ['Is BusyAnts free?', 'How do I get a board back?', 'Does BusyAnts use AI?']) expect(faqHeadings).toContain(q);
 });

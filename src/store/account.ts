@@ -6,6 +6,7 @@ import { JOURNAL_KNOWN_KEY } from '../model/journal';
 import { AI_KEY_NAMES } from '../model/aiKey';
 import { AI_LABELS_NAME, aiLabelsOwner } from '../model/aiLabelsName';
 import { baseKey, commentsSeenKey, ownBoardsKey, sharesKey } from './sharing';
+import { unsentKey } from './ownUnsent';
 import type { Store } from './store';
 import { dataKey, LIST_KEY } from './versions';
 
@@ -109,8 +110,8 @@ function listedShares(list: string | null): string[] {
 export interface AccountBackend {
   /** Every share on this person's list, with who shared it (null: gone or no longer readable). */
   myShares(): Promise<ShareOwner[]>;
-  /** A board they shared: deleted for everyone, with its records of who has it. */
-  deleteShare(id: string): Promise<void>;
+  /** A board they shared (`ownerUid`: theirs): deleted for everyone, with its records of who has it. */
+  deleteShare(id: string, ownerUid: string): Promise<void>;
   /** A board shared with them: their record on it, and on their list, goes. */
   leave(id: string): Promise<void>;
   /**
@@ -174,7 +175,7 @@ export async function deleteAccountData(uid: string, backend: AccountBackend): P
     });
     partial = false;
     const plan = planShares(uid, shares);
-    for (const id of plan.deleteForEveryone) await step(() => backend.deleteShare(id));
+    for (const id of plan.deleteForEveryone) await step(() => backend.deleteShare(id, uid));
     for (const id of plan.leave) await step(() => backend.leave(id));
   } catch (e) {
     // Their pages carry on syncing and saving versions (a shared board already gone is kept there
@@ -194,7 +195,7 @@ export async function deleteAccountData(uid: string, backend: AccountBackend): P
  * The keys in this device's storage (`keys`, all of them) that hold person `uid`'s data once their
  * account is deleted: the boards, which board is open and where it was looked at, version history
  * kept on the device, copies kept of a save that couldn't be read (job #160), their list of shares (`kept`: its saved text) and each share's last agreed
- * version, their own-boards list, the note of changes held back (181-A H1), the Journal general notes this device remembers (2026-11-10), and their boards kept aside (job #145; which account the device's boards belong to stays, so they are never taken for the next account's). Never another account's, nor this device's settings (dark
+ * version, their changes not online yet (ownUnsent.ts), their own-boards list, the note of changes held back (181-A H1), the Journal general notes this device remembers (2026-11-10), and their boards kept aside (job #145; which account the device's boards belong to stays, so they are never taken for the next account's). Never another account's, nor this device's settings (dark
  * mode, text size, the tour, the focus timer, the calendar's width). The Google Calendar access kept
  * on the device (job 107) goes too: it isn't a setting (one per device, so a demo person's has no prefix);
  * so do the person's own AI key and whose it is (job 12b, also unprefixed; the AI model, limit and count are settings and stay),
@@ -212,6 +213,6 @@ export function accountKeys(keys: string[], uid: string, shareIds: string[], kep
     if (key === AI_LABELS_NAME) return ownLabels;
     if (!key.startsWith(prefix)) return false;
     const k = key.slice(prefix.length);
-    return exact.has(k) || k.startsWith(dataKey('')) || k.startsWith(UNREADABLE_KEY);
+    return exact.has(k) || k.startsWith(unsentKey(uid)) || k.startsWith(dataKey('')) || k.startsWith(UNREADABLE_KEY);
   });
 }

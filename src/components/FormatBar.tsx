@@ -83,8 +83,9 @@ export function FormatBar() {
   const [hovering, setHovering] = useState(false);
   const fontButton = useRef<HTMLButtonElement>(null);
   const fontMenu = useRef<HTMLDivElement>(null);
-  // Where Alt+F10 came from, so Escape can put the cursor and the highlighted text back.
+  // Where Alt+F10 (or a click on the size input) came from, so Escape or Enter can put the cursor and highlight back.
   const back = useRef<{ el: HTMLElement; start: number | null; end: number | null } | null>(null);
+  const fromKeyboard = useRef(false);
 
   // After any board, view or selection change.
   const refresh = () => setTarget(focusInBar() ? (t) => t && refollow(t) : findTarget());
@@ -142,6 +143,7 @@ export function FormatBar() {
       const el = document.activeElement;
       const field = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el : null;
       back.current = el instanceof HTMLElement ? { el, start: field?.selectionStart ?? null, end: field?.selectionEnd ?? null } : null;
+      fromKeyboard.current = true;
       first.focus();
     };
     // Text selection inside a field changes without any store change.
@@ -225,10 +227,22 @@ export function FormatBar() {
     if (fontsOpen && focusInBar()) (fontMenu.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? fontMenu.current?.querySelector('button'))?.focus();
   }, [fontsOpen]);
 
-  /** Shut the size list; from the keyboard, the keyboard goes back to the size number, as the Font menu's does to Font. */
+  const restoreBack = () => {
+    const to = back.current;
+    back.current = null;
+    fromKeyboard.current = false;
+    if (to && to.el !== document.body && to.el.isConnected) {
+      to.el.focus();
+      if (to.start !== null && to.end !== null) (to.el as HTMLTextAreaElement).setSelectionRange(to.start, to.end);
+    } else if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
+  /** Shut the size list; from Alt+F10 the keyboard stays on the size number, otherwise focus goes back to the text. */
   const closeSizes = () => {
-    if (focusInBar()) document.querySelector<HTMLElement>('.format-bar .jt-size-box')?.focus();
     setSizesOpen(false);
+    if (fromKeyboard.current) document.querySelector<HTMLElement>('.format-bar .jt-size-box')?.focus();
+    else if (focusInBar()) restoreBack();
   };
   useEscapeLayer(visible, (e) => {
     if (!(e.target instanceof Element && e.target.closest('.format-bar'))) return false;
@@ -241,14 +255,7 @@ export function FormatBar() {
       closeSizes();
       return true;
     }
-    const to = back.current;
-    back.current = null;
-    if (to && to.el !== document.body && to.el.isConnected) {
-      to.el.focus();
-      if (to.start !== null && to.end !== null) (to.el as HTMLTextAreaElement).setSelectionRange(to.start, to.end);
-    } else if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
+    restoreBack();
     return true;
   });
 
@@ -264,27 +271,47 @@ export function FormatBar() {
   const top = up ? above : Math.max(72, Math.min(target.bottom + 6, window.innerHeight - BAR_H - 8));
   const style: CSSProperties = { left: Math.max(8, target.left), top };
   const apply = (ask: FormatAsk) => storeOfCard(boxCard(target.boxes[0])).formatBoxes(target.boxes, ask);
-  // Pressing a button must not take the cursor (or the highlighted text) away from the box.
-  const keep = (e: React.MouseEvent) => e.preventDefault();
+  // Pressing a button must not take the cursor (or the highlighted text) away from the box; clicking the size input
+  // takes focus so the user can type a size, remembering where to put the cursor back on Enter or Escape.
+  const keep = (e: React.MouseEvent) => {
+    if (e.target instanceof HTMLInputElement) {
+      if (!focusInBar()) {
+        fromKeyboard.current = false;
+        const el = document.activeElement;
+        const field = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el : null;
+        back.current = el instanceof HTMLElement ? { el, start: field?.selectionStart ?? null, end: field?.selectionEnd ?? null } : null;
+      }
+      return;
+    }
+    e.preventDefault();
+  };
   // Keyboard inside the bar: Tab goes round, arrows walk along (Escape is handled by useEscapeLayer above).
   const onKeyDown = (e: ReactKeyEvent<HTMLDivElement>) => {
     const here = document.activeElement as HTMLElement;
-    // Tab goes round every button; in the open Font menu the arrows go up and down it, otherwise left and right along the bar.
-    const buttons = (within: ParentNode) => [...within.querySelectorAll<HTMLButtonElement>('button')];
+    // Tab goes round every control; in the open Font menu the arrows go up and down it, otherwise left and right along the bar.
+    const controls = (within: ParentNode) => [...within.querySelectorAll<HTMLElement>('button, input')];
     const inMenu = !!fontMenu.current?.contains(here);
     let step = 0;
-    let walk = buttons(e.currentTarget);
+    let walk = controls(e.currentTarget);
     if (e.key === 'Tab') step = e.shiftKey ? -1 : 1;
     else if (inMenu) {
-      walk = buttons(fontMenu.current!);
+      walk = controls(fontMenu.current!);
       step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     } else {
       walk = walk.filter((b) => !fontMenu.current?.contains(b) && !b.closest('.jt-sizes')); // the bar, not its open lists
-      step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        if (here instanceof HTMLInputElement) {
+          const allSel = here.selectionStart === 0 && here.selectionEnd === here.value.length;
+          const atEdge = e.key === 'ArrowLeft' ? here.selectionStart === 0 && here.selectionEnd === 0 : here.selectionStart === here.value.length && here.selectionEnd === here.value.length;
+          if (allSel || atEdge) step = e.key === 'ArrowRight' ? 1 : -1;
+        } else {
+          step = e.key === 'ArrowRight' ? 1 : -1;
+        }
+      }
     }
     if (!step) return;
     e.preventDefault();
-    walk[(walk.indexOf(here as HTMLButtonElement) + step + walk.length) % walk.length]?.focus();
+    walk[(walk.indexOf(here) + step + walk.length) % walk.length]?.focus();
   };
 
   return (
@@ -317,6 +344,11 @@ export function FormatBar() {
           apply({ size: n });
           closeSizes();
         }}
+        onBlurPick={(n) => {
+          apply({ size: n });
+          setSizesOpen(false);
+        }}
+        onDone={closeSizes}
       />
       <span className="fb-divider" />
       <div className="fb-font">

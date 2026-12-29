@@ -95,3 +95,15 @@ describe('titleTime', () => {
     expect(titleTime(d)).toBe(d);
   });
 });
+
+describe('the character before a time', () => {
+  it('stays in the title, and a time after a bare number or a comma is still found', () => {
+    expect(titleTime(draft('Tea,8pm'))).toMatchObject({ title: 'Tea', startTime: '20:00' });
+    expect(titleTime(draft('Bus 8 9pm'))).toMatchObject({ title: 'Bus 8', startTime: '21:00' });
+    expect(titleTime(draft('Dinner/8pm Bob'))).toMatchObject({ title: 'Dinner/ Bob', startTime: '20:00' });
+    expect(titleTime(draft('8pm Dinner'))).toMatchObject({ title: 'Dinner', startTime: '20:00' });
+  });
+  it('is never a letter, a digit, a colon or a dot', () => {
+    for (const title of ['Room:8pm', 'v1.8pm', 'x_8pm']) expect(titleTime(draft(title)).title).toBe(title);
+  });
+});

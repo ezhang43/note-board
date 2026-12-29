@@ -1,7 +1,8 @@
 import { appStore } from '../store/appStore';
 import { boardsInKeptShares, ownBoardsGuard, startSharing, type Sharing } from '../store/sharing';
 import type { Publishing } from '../store/publicPage';
-import { startSync, type SaveState } from '../store/sync';
+import { markOpen, openPages, unsentStore } from '../store/ownUnsent';
+import type { startSync, SaveState } from '../store/sync';
 import { activeVersionStore, startVersions } from '../store/versions';
 import { claimDevice, deleteAccountData, heldKey, OWNER_KEY } from '../store/account';
 import { account, finishDeletion, takeDeletedNote } from './account';
@@ -39,6 +40,9 @@ let publishing: Publishing | null = null;
 const SHARED_WAIT_MS = 5000;
 /** Identifies this open page, so it can ignore its own uploads when they come back. */
 const client = crypto.randomUUID();
+markOpen(client);
+/** On signing out, a save on its way gets this long to finish (it is kept on this device otherwise). */
+const SIGN_OUT_WAIT_MS = 2000;
 /** This page opened just after the person deleted their account: the sign-in screen says so. */
 let deleted = takeDeletedNote();
 /** Deleting the account is under way: signing out part-way shows nothing till the page reloads. */
@@ -92,6 +96,8 @@ watchUser((user) => {
   feedback.reset();
   // The Brain dump's text is this person's (code review, 2026-11-15): never shown to whoever is next.
   appStore.forgetBrainDump();
+  // And the cards and checklist items they copied, which could still be pasted (Gemini review, 2026-12-29).
+  appStore.forgetCopied();
   // So is the calendar, which is their Google Calendar (code review, 2026-11-29): its panel closes, and its events, search,
   // message and Ctrl+Z steps are forgotten (the calendar store listens), so none is shown to whoever is next or sent to Google
   // with their access. Told, not called: importing the calendar store here would put it in the sign-in screen's download.
@@ -109,18 +115,21 @@ watchUser((user) => {
 async function start(user: User, quiet = false) {
   if (!quiet) update('loading');
   const mine = turn;
-  const db = await database().catch((e: unknown) => {
-    // Couldn't be downloaded (offline, and not kept from an earlier visit), or didn't start: nothing starts.
-    console.error(e);
-    return null;
-  });
+  const [db, pages] = await Promise.all([
+    database().catch((e: unknown) => {
+      // Couldn't be downloaded (offline, and not kept from an earlier visit), or didn't start: nothing starts.
+      console.error(e);
+      return null;
+    }),
+    openPages(),
+  ]);
   if (!db) {
     if (mine === turn) update('error');
     return;
   }
   // Signed out, or someone else signed in, while it was on its way: that start is the one that counts.
   if (mine !== turn) return;
-  const { boardRemote, collabRemote, publicPageRemote, startPublishing, versionsRemote } = db;
+  const { boardRemote, collabRemote, publicPageRemote, startPublishing, startSync, versionsRemote } = db;
   // Boards another account left on this device are kept aside, never shown or uploaded (job #145).
   try {
     claimDevice(appStore, localStorage, user.uid, held);
@@ -136,13 +145,16 @@ async function start(user: User, quiet = false) {
   // Started by the timer below before the shared boards are known, own-board sync leaves alone the
   // boards that may be shared until they are (main session check, 2026-10-06). The boards of the
   // shares kept on this device are read once, before anything changes them.
-  const guard = ownBoardsGuard(appStore, boardRemote(user.uid), (id) => active.isShared(id), boardsInKeptShares(localStorage, user.uid), (ws) => active.ownCopy(ws));
+  const guard = ownBoardsGuard(appStore, boardRemote(user.uid), (id) => active.isShared(id), boardsInKeptShares(localStorage, user.uid), (ws, first) => active.ownCopy(ws, first));
   const startOwnBoards = () => {
     if (started || sharing !== active) return;
     started = true;
     sync = startSync(appStore, guard.remote, {
       client,
       isShared: guard.isShared,
+      unsent: unsentStore(localStorage, user.uid, client),
+      openPages: pages,
+      onOwn: guard.own,
       heldBase: localStorage.getItem(heldKey(user.uid)),
       onHeld: (base) => {
         try {
@@ -155,10 +167,10 @@ async function start(user: User, quiet = false) {
       onReady: () => {
         // Version history starts once the online board is in, so its arrival isn't taken for an edit.
         versions = startVersions(appStore, versionsRemote(user.uid));
-        publishing?.boardsReady();
         update('ready');
         joinFromAddress(appStore, active);
       },
+      onFresh: () => publishing?.boardsReady(),
       onSaveState: (state) => {
         saveState = state;
         listeners.forEach((l) => l());
@@ -265,12 +277,26 @@ for (const event of ['online', 'offline'] as const) {
   window.addEventListener(event, () => {
     online = navigator.onLine;
     if (online) {
+      sync?.retry();
+      pickUp();
       sharing?.retry();
       publishing?.retry();
     }
     listeners.forEach((l) => l());
   });
 }
+
+// Another tab may have closed with changes it hadn't sent: this one sends them.
+function pickUp() {
+  const mine = sync;
+  if (mine) void openPages().then((pages) => mine === sync && mine.pickUp(pages));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  pickUp();
+  // The tab that just closed may still count as open for a moment.
+  setTimeout(pickUp, 2000);
+});
 
 /** The small note by the zoom control (null while the "couldn't save" banner shows instead). */
 function saveNote(): string | null {
@@ -308,6 +334,8 @@ export const session = {
     sync?.flush();
     sharing?.flush();
     publishing?.flush();
-    void signOutUser();
+    const sending = sync?.sending();
+    if (!sending) return void signOutUser();
+    void Promise.race([sending, new Promise((done) => setTimeout(done, SIGN_OUT_WAIT_MS))]).then(() => signOutUser());
   },
 };

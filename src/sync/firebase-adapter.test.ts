@@ -18,6 +18,8 @@ const fs = vi.hoisted(() => {
     /** Paths whose single delete is refused. */
     refuseDelete: new Set<string>(),
     /** A batch commit this says no to is refused, as the rules would (job 161: joining with the wrong role). */
+    /** A read of this document from the server that fails, with this code. */
+    refuseRead: null as null | { path: string; code: string },
     refuseBatch: null as null | ((ops: { op: string; path: string; value?: Data }[]) => boolean),
     listeners: [] as { path: string; next: (s: unknown) => void; error: (e: unknown) => void }[],
   };
@@ -51,7 +53,10 @@ vi.mock('firebase/firestore', () => ({
   waitForPendingWrites: () => Promise.resolve(),
   getDoc: async (path: string) => fs.snap(path),
   getDocs: async (path: string) => ({ docs: fs.kids(path).map(fs.snap) }),
-  getDocFromServer: async (path: string) => fs.snap(path),
+  getDocFromServer: async (path: string) => {
+    if (fs.state.refuseRead?.path === path) throw Object.assign(new Error('refused'), { code: fs.state.refuseRead.code });
+    return fs.snap(path);
+  },
   getDocsFromServer: async (path: string) => ({ docs: fs.kids(path).map(fs.snap) }),
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
@@ -97,7 +102,8 @@ vi.mock('firebase/firestore', () => ({
   },
 }));
 
-const { collabRemote, boardRemote, versionsRemote } = await import('./database');
+const { collabRemote, boardRemote, publicPageRemote, versionsRemote } = await import('./database');
+const { clientText, readClient } = await import('../model/saves');
 const user = { uid: 'u1', displayName: 'Eric', photoURL: null } as unknown as Parameters<typeof collabRemote>[0];
 
 beforeEach(() => {
@@ -106,6 +112,7 @@ beforeEach(() => {
   fs.state.deletes = [];
   fs.state.refuseDelete.clear();
   fs.state.refuseBatch = null;
+  fs.state.refuseRead = null;
   fs.state.listeners = [];
 });
 
@@ -119,6 +126,45 @@ function seedShare(link: string | null = 'k', members = ['u1', 'u2'], rev = 3) {
   fs.docs.set('shared/s1', { owner: 'u1', root: 'b1', link, data: 'old', client: 'other', rev });
   members.forEach((m) => fs.docs.set(`shared/s1/members/${m}`, { name: m }));
 }
+
+describe('public pages: whether a board is still online (asked before its page is taken down for good)', () => {
+  const board = { name: 'x', snap: true, cards: {}, columns: {}, order: [] };
+  const boards = (...ids: string[]) => JSON.stringify({ version: 7, home: ids[0], boards: Object.fromEntries(ids.map((id) => [id, board])) });
+  const online = (id: string) => publicPageRemote(user).stillOnline!(id);
+
+  it('finds it among their own boards or in a share they are on, and says when it is in neither', async () => {
+    fs.docs.set('boards/u1', { data: boards('home', 'trip') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    fs.docs.set('shared/s1', { owner: 'u1', root: 'team', data: boards('team', 'inside') });
+    expect(await online('trip')).toBe(true);
+    expect(await online('inside')).toBe(true);
+    expect(await online('gone')).toBe(false);
+  });
+
+  it('counts boards it can’t read, or that aren’t there at all, as still having it', async () => {
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { data: 'not boards' });
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { deleting: 'done' });
+    expect(await online('trip')).toBe(true);
+    fs.docs.set('boards/u1', { data: boards('home') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    fs.docs.set('shared/s1', { owner: 'u1', root: 'team', data: 'saved by a newer app' });
+    expect(await online('trip')).toBe(true);
+  });
+
+  it('a share that is gone or closed to them doesn’t have it; without a connection it fails', async () => {
+    fs.docs.set('boards/u1', { data: boards('home') });
+    fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
+    expect(await online('trip')).toBe(false);
+    fs.state.refuseRead = { path: 'shared/s1', code: 'permission-denied' };
+    expect(await online('trip')).toBe(false);
+    fs.state.refuseRead = { path: 'shared/s1', code: 'unavailable' };
+    await expect(online('trip')).rejects.toThrow();
+    fs.state.refuseRead = { path: 'boards/u1', code: 'unavailable' };
+    await expect(online('trip')).rejects.toThrow();
+  });
+});
 
 describe('roles on a shared board (job 161, PR 2)', () => {
   it('removing someone changes the comment and view links that are on too, and leaves those off alone', async () => {
@@ -357,7 +403,7 @@ describe('deleting a shared board (G16)', () => {
     fs.docs.set('shared/s1/private/links', { edit: 'k' });
     fs.docs.set('shared/s1/joins/u2', { key: 'k' });
     fs.docs.set('shared/s1/comments/c1', { text: 'hi' });
-    await collabRemote(user).deleteShare('s1');
+    await collabRemote(user).deleteShare('s1', 'u1');
     // All in one batch (job share-delete-comments): a failure deletes nothing, never just the comments.
     expect(fs.state.commits).toHaveLength(1);
     expect(fs.state.commits[0].ops.map((o) => `${o.op} ${o.path}`).sort()).toEqual([
@@ -379,7 +425,7 @@ describe('deleting a shared board (G16)', () => {
     seedShare();
     fs.docs.set('boards/u1/shared/s1', { joinedAt: 1 });
     fs.state.refuseDelete.add('boards/u1/shared/s1');
-    await expect(collabRemote(user).deleteShare('s1')).resolves.toBeUndefined();
+    await expect(collabRemote(user).deleteShare('s1', 'u1')).resolves.toBeUndefined();
     expect(fs.docs.has('shared/s1')).toBe(false);
   });
 });
@@ -601,5 +647,62 @@ describe('comments on cards (job 161, PR 4)', () => {
     expect(list[0]).toEqual({ id: 'm1', card: 'k_1', text: 'hi', author: 'u2', name: 'Sam', photo: 'https://lh3.googleusercontent.com/a/p', at: 5, resolved: true, resolvedAt: 9 });
     expect(list[1]).toMatchObject({ id: 'm2', photo: null, resolved: false, resolvedAt: null });
     expect(list[1].at).toEqual(expect.any(Number));
+  });
+});
+
+describe('saving a person’s own boards over the newest online copy (launch review, 2026-12-23)', () => {
+  const at = (ms: number) => ({ toMillis: () => ms });
+  const mine = { data: 'mine', client: 'me', save: 5 };
+
+  it('reads and saves in one transaction, on top of what is there, and says when that was saved', async () => {
+    fs.docs.set('boards/u1', { data: 'theirs', client: 'phone:3 old:1', updatedAt: at(70) });
+    const seen: unknown[] = [];
+    const out = await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'both'));
+    expect(seen).toEqual([{ data: 'theirs', saves: { phone: 3, old: 1 } }]);
+    expect(out).toEqual({ data: 'both', readAt: 70 });
+    expect(fs.state.commits).toEqual([{ kind: 'transaction', ops: [{ op: 'set', path: 'boards/u1', value: { data: 'both', client: 'me:5 phone:3 old:1', updatedAt: 'SERVER_TIME' } }] }]);
+  });
+
+  it('saves nothing when the online boards already hold it all, or can’t be read', async () => {
+    fs.docs.set('boards/u1', { data: 'same', client: 'phone', updatedAt: at(70) });
+    expect(await boardRemote('u1').write(mine, () => 'same')).toEqual({ data: 'same', readAt: 70 });
+    await expect(boardRemote('u1').write(mine, () => null)).rejects.toMatchObject({ code: 'unreadable' });
+    expect(fs.state.commits).toEqual([]);
+  });
+
+  it('names the closed pages whose changes it carries too', async () => {
+    fs.docs.set('boards/u1', { data: 'theirs', client: 'phone:3 old:1', updatedAt: at(70) });
+    await boardRemote('u1').write({ ...mine, also: { old: 7 } }, () => 'both');
+    expect(fs.docs.get('boards/u1')).toMatchObject({ client: 'me:5 old:7 phone:3' });
+  });
+
+  it('with none online yet, saves this page’s', async () => {
+    const seen: unknown[] = [];
+    await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'mine'));
+    expect(seen).toEqual([null]);
+    expect(fs.docs.get('boards/u1')).toMatchObject({ data: 'mine', client: 'me:5' });
+  });
+
+  it('a deleting marker is replaced even by the same boards, under the page’s plain name (the rules want it)', async () => {
+    fs.docs.set('boards/u1', { data: 'same', client: 'me', deleting: 'started', updatedAt: at(70) });
+    const seen: unknown[] = [];
+    await boardRemote('u1').write(mine, (latest) => (seen.push(latest), 'same'));
+    expect(seen).toEqual([{ data: 'same', deleting: 'started' }]);
+    expect(fs.docs.get('boards/u1')).toEqual({ data: 'same', client: 'me', updatedAt: 'SERVER_TIME' });
+  });
+
+  it('a version arriving says when it was saved, by which page, and which saves it holds', () => {
+    const got: unknown[] = [];
+    boardRemote('u1').watch((d) => got.push(d), () => {});
+    listener('boards/u1').next(docSnap({ data: 'x', client: 'phone:3 me:2', updatedAt: at(9) }, false));
+    expect(got).toEqual([{ data: 'x', client: 'phone', saves: { phone: 3, me: 2 }, at: 9 }]);
+  });
+
+  it('remembers the latest save of the last 40 pages, and reads a plain name as it is', () => {
+    let text = '';
+    for (let i = 0; i < 60; i++) text = clientText(`p${i}`, i, readClient(text).saves);
+    expect(Object.keys(readClient(text).saves!)).toHaveLength(40);
+    expect(readClient(clientText('p59', 99, readClient(text).saves)).saves!.p59).toBe(99);
+    expect(readClient('Claude connector')).toEqual({ client: 'Claude connector' });
   });
 });

@@ -6,7 +6,7 @@ import { cleanUp, completedCardOf, dayKey, restoreEntry } from '../../model/comp
 import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from '../../model/constants';
 import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRects } from '../../model/layout';
 import { readImport } from '../../model/importFile';
-import { checklistCardOf, findChecklistBoard } from '../../model/mainChecklist';
+import { LATER_TITLE, checklistCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { webAddress } from '../../model/media';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
@@ -14,7 +14,7 @@ import { returnPushes } from '../../model/placement';
 import { boardRights, restorable, VIEW_ONLY_NOTE } from '../../model/sharing';
 import { CHECKLIST_FONT_KEY, FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
 import { COLOR_THEME_KEY, THEME_KEY, type ColorTheme } from '../../model/theme';
-import type { Board, Card, CardKind, Point, View } from '../../model/types';
+import type { Board, Card, CardKind, Point, TodoItem, View } from '../../model/types';
 import type { VersionMeta } from '../../model/versions';
 import type { Match } from '../../model/search';
 import { pinchView } from '../../model/pinch';
@@ -76,10 +76,14 @@ export function addCardsInLanes(ctx: StoreContext, cards: Card[]) {
     ctx.updateView((v) => panBy(v, Math.round((want.x - origin.x) * z), Math.round((want.y - origin.y) * z)));
 }
 
-export function blockActions(ctx: StoreContext) {
+/** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
+export interface Copied {
+  blocks: { entries: ClipEntry[]; pastes: number } | null;
+  items: TodoItem[] | null;
+}
+
+export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null, items: null }) {
   const { commit, updateUi, updateView, requestSettle, measured, liveSelection, layout } = ctx;
-  /** Copied blocks, and how many times they have been pasted. */
-  let clipboard: { entries: ClipEntry[]; pastes: number } | null = null;
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
@@ -262,7 +266,7 @@ export function blockActions(ctx: StoreContext) {
           ? Object.fromEntries(Object.entries(now.trash).filter(([id]) => id !== home && !boards[id]))
           : undefined;
         const trash = keptTrash && Object.keys(keptTrash).length ? keptTrash : undefined;
-        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards });
+        ctx.replaceWorkspace(trash ? { home, boards, trash } : { home, boards }, true);
         updateUi({ historyOpen: false });
         return result.kept;
       }
@@ -409,9 +413,11 @@ export function blockActions(ctx: StoreContext) {
         if (!completedCardOf(b)) return null;
         // If its list is gone, the new list goes at the free spot nearest the middle of the screen.
         const place = { type: 'loose', ...spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, ctx.screenCentre(), measured) } as const;
-        // On the Main checklist board, an item whose list is gone goes back into the panel's list (job 274 check).
+        // On the Main checklist board, an item whose list is gone goes back into its section's list (job 274 check).
         const shared = ctx.state.ui.shares.flatMap((sh) => sh.boards);
-        const into = ctx.state.boards.open === findChecklistBoard(ctx.workspace(), shared) ? checklistCardOf(b)?.id : undefined;
+        const onChecklist = ctx.state.boards.open === findChecklistBoard(ctx.workspace(), shared);
+        const entry = onChecklist ? completedCardOf(b)?.groups.flatMap((g) => g.entries).find((e) => e.item.id === itemId) : undefined;
+        const into = onChecklist ? (entry?.fromTitle === LATER_TITLE ? (laterCardOf(b)?.id ?? checklistCardOf(b)?.id) : checklistCardOf(b)?.id) : undefined;
         const result = restoreEntry(b, itemId, place, undefined, into);
         cardId = result.cardId;
         return cardId ? result.board : null;
@@ -530,13 +536,18 @@ export function blockActions(ctx: StoreContext) {
     copySelection(): boolean {
       const entries = copyBlocks(ctx.state.board, liveSelection(ctx.state.board));
       if (!entries.length) return false;
-      clipboard = { entries, pastes: 0 };
+      copied.blocks = { entries, pastes: 0 };
       return true;
     },
     paste(): boolean {
-      if (!clipboard) return false;
-      clipboard.pastes += 1;
-      return placeCopies(clipboard.entries, clipboard.pastes);
+      if (!copied.blocks) return false;
+      copied.blocks.pastes += 1;
+      return placeCopies(copied.blocks.entries, copied.blocks.pastes);
+    },
+    /** On sign-out, or when another person signs in: what the last person copied is theirs (Gemini review, 2026-12-29). */
+    forgetCopied() {
+      copied.blocks = null;
+      copied.items = null;
     },
     /** Ctrl+D: copies of the selection, 40px down and right. Leaves the clipboard alone. */
     duplicate(): boolean {

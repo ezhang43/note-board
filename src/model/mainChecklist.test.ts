@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addCard, createBoard } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
 import { cleanUp } from './completed';
-import { CHECKLIST_NAME, CHECKLIST_TITLE, checklistCardOf, findChecklistBoard, hiddenChecklist } from './mainChecklist';
+import { CHECKLIST_NAME, CHECKLIST_TITLE, LATER_TITLE, checklistCardOf, findChecklistBoard, hiddenChecklist, laterCardOf } from './mainChecklist';
 import type { Board, TodoCard } from './types';
 import { readWorkspace, serializeWorkspace, type Workspace } from './workspace';
 
@@ -75,5 +75,30 @@ describe('main checklist', () => {
     const text = serializeWorkspace(w);
     expect(serializeWorkspace(readWorkspace(text)!.ws)).toBe(text);
     expect(findChecklistBoard(readWorkspace(text)!.ws, [])).toBeNull();
+  });
+
+  it('finds the Later checklist separately from the main one and keeps the board hidden with both', () => {
+    let b = newChecklistBoard();
+    expect(laterCardOf(b)).toBeNull();
+    const later: TodoCard = { ...(createCard('todo') as TodoCard), title: LATER_TITLE };
+    b = addCard(b, later, { type: 'loose', x: 0, y: 300 });
+    expect(laterCardOf(b)?.id).toBe(later.id);
+    expect(checklistCardOf(b)?.id).not.toBe(later.id);
+    expect(hiddenChecklist(ws({ b }), [])).toBe('b');
+    // A board with only Later (typed into Later before the main list) still keeps Later separate and hidden.
+    const onlyLater = addCard({ ...createBoard(), name: CHECKLIST_NAME }, later, { type: 'loose', x: 0, y: 0 });
+    expect(laterCardOf(onlyLater)?.id).toBe(later.id);
+    expect(checklistCardOf(onlyLater)).toBeNull();
+    expect(hiddenChecklist(ws({ b: onlyLater }), [])).toBe('b');
+    // A second Later card or an extra generic list unhides the board so nothing is out of sight.
+    const secondLater: TodoCard = { ...(createCard('todo') as TodoCard), title: LATER_TITLE };
+    expect(hiddenChecklist(ws({ b: addCard(b, secondLater, { type: 'loose', x: 300, y: 0 }) }), [])).toBeNull();
+    expect(hiddenChecklist(ws({ b: addCard(b, createCard('todo'), { type: 'loose', x: 300, y: 0 }) }), [])).toBeNull();
+    // Serializes and reads back with no new board fields.
+    const w = ws({ b });
+    const text = serializeWorkspace(w);
+    const back = readWorkspace(text);
+    expect(laterCardOf(back!.ws.boards.b)?.id).toBe(later.id);
+    expect(hiddenChecklist(back!.ws, [])).toBe('b');
   });
 });

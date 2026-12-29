@@ -183,8 +183,7 @@ test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   test('the arrow, name, the header + (beside the X) and the trash are each at least 44px to press', async ({ page }) => {
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Journal', exact: true }).tap();
     await add(page).tap();
     await expect(rename(page)).toBeFocused();
     await page.keyboard.press('Enter');

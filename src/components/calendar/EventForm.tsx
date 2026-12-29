@@ -153,6 +153,7 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
       repeat={currentRepeat}
       status={seriesRepeat.status}
       startDate={repeatAnchor}
+      eventDay={draft.startDate}
       labelled={more}
       onChange={(repeat) => {
         setNote(null);
@@ -271,14 +272,21 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
           </p>
         )}
         <div className="cal-actions">
+          {event && (
+            <button type="button" className="tb-button cal-delete" disabled={busy} onClick={() => next('delete', draft, {}, 'start')}>
+              Delete
+            </button>
+          )}
           <button type="submit" className="tb-button cal-save" disabled={busy}>
             {saving ? 'Saving…' : 'Save'}
           </button>
-          {more ? (
+          {/* A change has no Cancel (owner request 2026-12-22): the ×, Escape or a click outside closes it. */}
+          {!event && more && (
             <button type="button" className="tb-button" onClick={finish}>
               Cancel
             </button>
-          ) : (
+          )}
+          {!more && (
             <button
               type="button"
               className="tb-button"
@@ -288,11 +296,6 @@ export function EventForm({ event, start, opener, onClose }: { event: CalEvent |
               }}
             >
               More options
-            </button>
-          )}
-          {event && (
-            <button type="button" className="tb-button cal-delete" disabled={busy} onClick={() => next('delete', draft, {}, 'start')}>
-              Delete
             </button>
           )}
         </div>

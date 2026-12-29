@@ -19,10 +19,10 @@ import { DayEvents, WeekList } from './calendar/WeekList';
 // not in Version history. A change's Undo message (job 217) or, with the panel open, Ctrl+Z (owner request 2026-11-17) undoes it.
 
 /**
- * Opens the panel: a round button by the zoom control (the toolbar is full at 1280px), a tile in ⋯
- * on a phone (`labelled`; its name there is still "Google Calendar"). Only there for someone signed in (or a demo person, locally).
+ * Opens the panel: a round button by the zoom control (the toolbar is full at 1280px), an icon at the right of the phone's top bar
+ * (`topBar`; its name there is "Calendar"). Only there for someone signed in (or a demo person, locally).
  */
-export function CalendarButton({ labelled = false, onOpen }: { labelled?: boolean; onOpen?: () => void }) {
+export function CalendarButton({ topBar = false }: { topBar?: boolean }) {
   const open = useAppState((s) => s.ui.sidePanel === 'calendar');
   // Google's sign-in script, loaded ahead so the click can open its window straight away.
   useEffect(() => calendar.prepare(), []);
@@ -30,21 +30,20 @@ export function CalendarButton({ labelled = false, onOpen }: { labelled?: boolea
   return (
     <button
       type="button"
-      className={labelled ? 'tb-button' : 'help-button dock-tool'}
-      aria-label="Google Calendar"
-      title="Google Calendar"
+      className={topBar ? 'tb-button quiet icon-only phone-top-button' : 'help-button dock-tool'}
+      aria-label={topBar ? 'Calendar' : 'Google Calendar'}
+      title={topBar ? 'Calendar' : 'Google Calendar'}
       aria-pressed={open}
       onClick={() => {
         // Straight from the click, so Google's window asking for calendar access isn't blocked.
         if (!open) void calendar.open();
         appStore.toggleSidePanel('calendar');
-        onOpen?.();
         // The keyboard goes into the panel it opened, so its keys (N, T, the arrows) work straight away.
         if (!open) requestAnimationFrame(() => document.querySelector<HTMLElement>('.side-panel')?.focus({ preventScroll: true }));
       }}
     >
       <CalendarDaysIcon />
-      Calendar
+      {!topBar && 'Calendar'}
     </button>
   );
 }

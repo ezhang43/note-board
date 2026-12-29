@@ -1,5 +1,236 @@
 # Changelog
 
+## A board restored from Trash stays private (2026-12-30)
+
+- If you deleted one of your own boards and restored it from Trash, and its only card was on a board shared with others, your private board could become part of the shared one, where everyone on it could see it. Now a restored board is always private. Its card still goes back where it was, and opens the board only for you.
+- Copying that card on the shared board, on another of your devices, could share the board too. That is fixed as well.
+
+## A clear edge around the board on the About page (2026-12-27)
+
+- In light mode the board in the About page's demo video now has a thin black line around it. Its honey toolbar is the same color as the page behind it, so the top of the board was hard to see.
+- Dark mode is unchanged.
+
+## The About page shows the calmer top (2026-12-27)
+
+- The demo video on the About page was recorded again, in light and dark. In dark, the toolbar is now the deep shade with the honey Add buttons. In both, the title rows of containers and checklists are one height.
+- The still pictures shown before the video starts were retaken to match.
+- The page's words are unchanged, and the files are about as big as before.
+
+## The About page shows the Honey Block look (2026-12-27)
+
+- The demo video on the About page was recorded again, in light and dark, with the new look: the honey toolbar, the black pill, the big titles and the flat blocks of color.
+- The still pictures shown before the video starts were retaken to match.
+- The page's words are unchanged, and the files are about as big as before.
+
+## The About page shows the board as it looks now (2026-12-26)
+
+- The demo video on the About page was recorded again, in light and dark, with the finer board finish: the calmer toolbar, the softer corners and shadows, and Clean up under a list's last item.
+- The still pictures shown before the video starts were retaken to match.
+- The video no longer flickers. The old one showed a blurry picture for a moment every five seconds.
+- The page's words are unchanged, and the files are about as big as before.
+
+## A finer finish for the whole board (2026-12-26)
+
+- **Calmer toolbar.** The box around every button is gone. Note, Checklist, Container and Brain dump sit together in one raised group, the other tools are plain until you point at them, and Share is the only filled button.
+- **Ticking no longer makes a list jump.** Clean up now sits under a list's last item, with a small broom, instead of in the title row, so ticking an item never moves the title or the other items.
+- **One set of corners and shadows.** Cards, containers, menus, side panels and pop-ups now share the same corner sizes and soft, warm shadows (deeper ones in dark mode), and a card's corners follow its container's.
+- **Tidier menus.** Every toolbar menu opens just under the toolbar, icons and words line up, and the ⋯ menu is one plain list. The question before deleting a container keeps each button's words on one line.
+- **More room inside containers.** Cards sit 12px from a container's edges instead of 16px, so their text gets a little more width.
+- **Dragging feels like lifting.** A dragged card or container rises on a soft shadow, with a slim amber edge.
+- The small resize mark in a corner shows only while you point at or select a card or container (always on a touch screen), the bottom-right controls are all the same height, and highlighted text and the text cursor use the theme's colors.
+- Colors, fonts, tick boxes and everything the buttons do are unchanged, and so are your saved boards.
+
+## A calmer top, and somewhere to grab the window (2026-12-27)
+
+- In dark mode the toolbar is now a deep shade of your color theme instead of the bright one. The bright color stays on the Add buttons. Light mode keeps its honey toolbar.
+- The installed app's window frame has the board's color, not the toolbar's, so you can see the strip to drag the window by.
+- The title rows of checklists and containers are the same height. Containers are a little shorter for it; nothing gets taller, so your boards stay as you left them.
+
+## Changelog entries can't run together (2026-12-27)
+
+- Behind the scenes: a test now checks that every waiting changelog note has its title and date. The note for the new look was missing its title, and would have landed under the entry before it.
+
+## Up and Down with checklist items highlighted (2026-12-26)
+
+- With several checklist items highlighted, ↑ and ↓ now move the cursor to the item above or below the highlight. Before, the cursor was gone and the whole Checklist panel scrolled.
+- The Checklist panel now scrolls along when ↑ or ↓ takes the cursor past what it shows.
+
+## Main checklist follows a new item off the bottom (2026-12-20)
+
+- Pressing Enter on the last item of the Main checklist, when the list is longer than the panel, now scrolls the panel down so the new line is visible. The same happens whenever the cursor moves to an item out of view.
+
+## Clean up keeps what isn't ticked (2026-12-26)
+
+- Clean up no longer takes an unticked sub-item along with its ticked parent. The sub-item stays in the list, under its parent, and only the finished items around it move to the Completed panel. The same on boards and in the Checklist panel.
+- "Delete completed items" (Ctrl+Shift+Backspace) follows the same rule, so it never deletes an item that isn't ticked.
+
+## Work on two devices is combined (2026-12-23)
+
+- Editing on your phone while it is offline no longer wipes out what you did on your computer meanwhile (or the other way round). Your boards, cards, checklist items and Trash from both are put together when the phone is back online.
+- If you changed the very same note on both, the one saved last is kept. A board or card deleted on one device but edited on the other is kept.
+- Edits made offline, or just before closing the page, are kept on that device and sent the next time the app opens there.
+- A Journal page started on two devices on the same day becomes one page with the words of both.
+- Boards already saved stay as they are: nothing is moved or converted.
+
+## Ctrl+A from a sub-item picks its parent's group (2026-12-23)
+
+- With the cursor in a sub-item that has nothing nested under it, pressing **Ctrl+A** a second time now selects its parent and everything under that parent, instead of jumping to the whole list. The next press selects the whole list.
+
+## Ctrl+A picks an item's sub-items first (2026-12-23)
+
+- In a checklist item with sub-items, pressing **Ctrl+A** a second time now selects that item and everything nested under it. The next press selects the whole list, then it carries on as before.
+- In an item with nothing nested under it, or one that is folded, the second press still selects the whole list. It works the same on the board and in the Checklist panel.
+
+## Ctrl+Enter completes every selected item (2026-12-23)
+
+- With several checklist items selected (Ctrl+A, dragging or Shift+click), pressing **Ctrl+Enter** now ticks them all at once. They stay selected, and one Ctrl+Z brings them back.
+- If some are already ticked, the rest are ticked too. If all of them are, Ctrl+Enter unticks them. It works on the board and in the Main checklist.
+
+## The website's demo shows different boards (2026-12-27)
+
+- The demo video on the About page now switches between three boards: a weekend trip, a work project and a week. Each is picked from the Boards menu, the way you would do it.
+- A fourth label under the video, "More boards", lights up while that part plays.
+
+## The website's demo shows the checklist and the calendar together (2026-12-29)
+
+- The demo video on the About page has a new part: the main checklist opens on the left and Google Calendar on the right, both at once, with the board still in use between them.
+- A fifth label under the video, "Side by side", lights up while that part plays.
+
+## Event form: Delete on the left, Save and Cancel on the right (2026-12-22)
+
+- When you change a calendar event, **Delete** is now at the left of the bottom row and **Save** and **Cancel** are at the right, to mirror Google Calendar. What the buttons do hasn't changed.
+
+## Changing an event: no Cancel button (2026-12-22)
+
+- When you change a calendar event, the bottom row now has only **Delete** at the left and **Save** at the right. To leave without saving, use the **×**, press Escape or click outside the form.
+
+## Three fixes from the big review (2026-12-29)
+
+- **Repeating events:** choosing Ends "On" for a series that began a while ago now offers a date after today. It used to offer one a month after the series began, and saving that took away today's and all later events.
+- **Weight:** with Habits left open past midnight, "Today" is now the new day. A new weight used to replace yesterday's.
+- **Older iPhones:** two search patterns that iPhones before iOS 16.4 can't read are gone. Either one left the whole app blank there.
+
+## Honey Block: a bold new look (2026-12-26)
+
+- The board app now looks like the BusyAnts website: a solid honey bar across the top (in dark mode too), a black pill with Note, Checklist, Container and Brain dump, a white Share pill, big titles in the website's title font, and flat blocks of stronger color without outlines or shadows.
+- Tick boxes are clear squares that fill with solid honey and a black tick. The tools at the bottom right are round pills. Menus, side panels, the sign-in screen and the phone layout match.
+- The other color themes (Ocean, Forest, Lavender, Rose, Slate) each get a bar in their own color.
+- Your boards don't change: same content, same positions, and nothing gets taller. A container title you set to 16 or 18 by hand before now looks a little smaller than the others (20): pick 20 in the size box to match them.
+
+## Clearer wording before launch (2026-12-23)
+
+- The About page and sign-in screen now lead with what BusyAnts is for: **Plan your week, trip or project on one calm board.**
+- "No limits" is gone, because all your boards together do have an online size limit. The pages now say there is no limit on the number of cards or boards, and that BusyAnts is free to use today.
+- The Privacy policy now says that habits and any weights you enter are stored with your boards.
+- General questions go to support@busyants.work. Account deletion and data requests still go to the address that works today.
+
+## The installed app's window takes the new color (2026-12-27)
+
+- If you had already installed BusyAnts or opened it before, its window frame kept the old cream color after the new look. It now picks up the honey color the next time you open the app online.
+- The app still opens without internet, as before.
+
+## The Privacy policy and FAQ match the app again (2026-12-29)
+
+- **Tidy with AI:** the pages now say it sends the full text of the note you picked to Anthropic. The Privacy policy used to say no notes are sent.
+- **Deleted boards:** the pages now say a deleted board stays online in Trash for 30 days, and how to remove it sooner.
+- **Sharing:** the FAQ explains the three kinds of link (Can edit, Can comment, Can view) and publishing a board as a page.
+- **Google Calendar:** the Privacy policy says your calendar is never sold, read by the maker or used to train AI, and links Google's own rules.
+
+## Public pages are no longer taken down by mistake (2026-12-29)
+
+- Publishing a new board and having BusyAnts open on a second device, or opening it there from its offline copy, could turn the page's link off for good. A device now takes a page down only when its board is really gone, and checks that online first.
+- If a shared, published board couldn't be deleted (for example offline), its page was turned off anyway. The page now stays until the delete goes through.
+
+## The Terms describe every way of sharing (2026-12-29)
+
+- The Sharing paragraph now covers comment links, view links and public pages. It used to describe only links that let people edit.
+- The date at the top is now December 29, 2026, as the page promises when its terms change.
+
+## Full test runs happen on GitHub, not on the owner's computer (2026-12-22)
+
+- Nothing changes in the app. Claude sessions on the owner's Windows computer no longer run the full unit or browser tests there. GitHub runs them on each pull request, and cloud sessions can run them on their own machine.
+
+## A lighter website with a sharper, fuller demo (2026-12-27)
+
+- The website is now a soft, light beige on every page, instead of bright honey and dark brown. It looks the same whether your computer is set to light or dark.
+- The demo video was made again from scratch and is pin sharp: it holds exactly twice the pixels it is shown at.
+- The demo now shows the Journal and Habits as well as the board. Three labels under it say which part is playing.
+- The comparison table shows each app's logo.
+- The page is shorter. Gone are "Try it: tick one off", the phone section, the AI section, Quick answers, "More in BusyAnts" and the words about payment.
+
+## Five fixes for lost or exposed work (2026-12-29)
+
+- Restoring a backup of every board now stops, and says so, if your boards as they are now can't be kept in Version history first. Before, it went ahead and boards made since the backup could be gone for good.
+- A board you make with no connection is kept, even when BusyAnts hasn't yet heard which boards are shared with you. Before, it could be gone once you closed the page.
+- A shared board or backup file with damaged data in it no longer stops your boards from loading. Only the damaged part is left out.
+- Cards and checklist items copied in BusyAnts can't be pasted any more after signing out or switching account.
+- Behind the scenes: changes to seven more files that save, combine or publish boards now always get the extra check before they go live.
+
+
+## Main checklist "Later" section (2026-12-14)
+
+- The Main checklist now has a separate collapsible **Later** divider section directly below the last bullet (open by default, with a fold arrow, its own done count, and a divider rule).
+- Items can be typed directly into **Later** or dragged freely between the main checklist and **Later** (including into an empty or collapsed **Later** section), and Up/Down arrows move across both sections.
+- The header done count stays for the main checklist only; **Clean up** (and Ctrl+Shift+C) clears ticked items from both the main checklist and **Later** in one undo step, and the Completed panel labels them `"Checklist"` and `"Later"` so unticking sends each back to its own section.
+
+## Faster worker setup, review rules and a shorter CLAUDE.md (2026-12-16)
+
+- New crew workers skip the full package install: worktrees Claude Code makes now link `node_modules` from the main folder, and `node scripts/deps.mjs` (in place of `npm ci`) keeps the link only while the packages match. Otherwise it removes just the link and installs the worktree's own copy, so one worker can never rewrite another's packages.
+- Vite's cache now lives in a `.vite` folder in each checkout instead of inside `node_modules`, so linked worktrees don't share it.
+- New `REVIEW.md` tells `/code-review` what matters most here: anything that could lose a saved board, data loaded from outside, security, and which files to skip. It takes effect once it is on `main`.
+- `CLAUDE.md` rules 9 and 10 are shorter: the how-to detail moved into the `crew` and `finish-step` skills. Every owner decision is still there, with its date.
+
+## Share and public-page links evenly random (2026-12-16)
+
+- New share links, public-page links and share ids now use 32 lowercase letters and digits, each equally likely. Before, the letters a to d came up a little more often (a code review finding; not something anyone could have used to guess a link).
+- The new keys leave out 0, o, 1 and l, which are easy to mix up. Links already made keep working exactly as before.
+
+## Ctrl+Shift+C cleans up (2026-12-05)
+
+- Pressing Ctrl+Shift+C (⌘+Shift+C on a Mac) now does what Arrange > Clean up does: every ticked checklist item on the open board moves into Completed, as one undo step. With nothing ticked, nothing happens.
+- It works while you are typing in a checklist item or a note too, and your cursor stays where it was. It never copies; Ctrl+C is unchanged.
+- With the Checklist panel in use, it cleans up that panel's list instead (the same as its Clean up button). The keyboard shortcuts list shows the new key.
+
+## More font sizes (2026-12-13)
+
+- Expanded the text size picker (in both the Journal and board/checklist text boxes) to a Google Docs-style range that includes odd sizes: 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 48, 60, and 72 px.
+- The `−` / `+` buttons and `Ctrl+Shift+,` / `Ctrl+Shift+.` shortcuts step through the expanded list and disable at 8 and 72.
+
+## The Main checklist gets the phone item bar (2026-12-06)
+
+- On a phone, typing in the Main checklist panel now shows the same row of buttons above the keyboard as a checklist on a board: Undo, Outdent, Indent, Move up, Move down, Tick, Delete and Done. Before, it never appeared there.
+- Each button acts on the Main checklist's own list (Undo is its own undo), and the cursor and keyboard stay in the item. The panel scrolls so the line you are typing in stays above the row and the keyboard.
+- Boards already saved are not touched; nothing about saving changed.
+- The row's buttons now also work for a finger tap in Safari's engine on an iPhone, which sent no click after the press that keeps the keyboard up, so the buttons did nothing there on any list.
+
+## Checklist, Calendar and Journal in the phone's top bar (2026-12-06)
+
+- On a phone, the Checklist, Calendar and Journal now open from icon buttons at the right end of the top bar, in that order, instead of from tiles in the ⋯ panel. Calendar shows only when you are signed in.
+- The button of the open panel looks pressed, and tapping it again closes the panel. The board name and the path shrink first, so the buttons are never pushed off, down to the smallest phone width.
+- The three tiles are gone from ⋯; the tiles that remain (Search, Share, History, Completed, Timer, Habits) re-flow with no empty slot. The computer layout does not change.
+
+## Deleting a shared board: the right note afterwards (2026-12-05)
+
+- If you deleted a board you shared and closed the page before the delete had finished, the next time you open the app the board now simply goes into your Trash and off your list of shared boards. Before, you were wrongly told "“Trip” is no longer shared with you." (the note meant for people taken off a board). People it was shared with still see that note. If the server refuses you for another reason while the board is still there, nothing happens to it on your device.
+- Behind the scenes, deleting a shared board online now counts an "already deleted" answer only for a board you own. Someone who is only on a shared board can't make it vanish from their own list by trying to delete it; they get the usual "couldn't be deleted" refusal and nothing changes. (The app only offers deleting for boards you shared, so nobody could reach this before.)
+
+## Deleting a shared board: wording and the demo server (2026-12-05)
+
+- The local demo server (`npm run dev` with `?demo-user=`) now does what the real app does when a shared board is deleted a second time after it is already gone: the second delete counts as done and takes the board off the owner's list, instead of failing.
+- The spec now says exactly what happens when the connection drops while a very big shared board is being deleted: a step already being sent waits and then the delete carries on; a lost connection while it reads or turns the links off stops it with the "couldn't be deleted" note once the device notices; if the page is closed first, the waiting step still goes next time the app is open with a connection: when that was the last step, the board is gone and the owner sees "is no longer shared with you", otherwise it stays part-closed until it is deleted again.
+- Code comments in the shared-board delete now say when each known shortcut should be upgraded, and the comment on the "is it still there?" check says how it really works.
+
+## Tick a whole checklist group with one key (2026-12-05)
+
+- Ctrl+Shift+Enter (⌘+Shift+Enter on a Mac) while typing in a checklist item now ticks that item's whole group: its top-level item and every sub-item under it, at every depth, even sub-items folded away.
+- Press it again when everything in the group is ticked and it unticks them all. It is one undo step, and works on board checklists and in the Checklist panel.
+- Ctrl+Enter alone still ticks just the one item. The keyboard shortcuts list shows the new key.
+
+## Type font sizes (2026-12-14)
+
+- The text size box (in both the Journal's **Aa** menu and the board/checklist format bar) now lets you type any whole font size directly on the keyboard in addition to picking from the dropdown.
+- Pressing **Enter** or clicking away applies the typed size (clamped to 8–72 px); **Escape** or invalid text reverts without changing the text.
+
 ## The Journal opens folded (2026-12-04)
 
 - The first time you open the Journal after loading the app, every general note and every earlier day is folded, and only today's page is open, with the cursor in it.

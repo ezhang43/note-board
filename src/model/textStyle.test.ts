@@ -76,12 +76,12 @@ describe('formatting a whole text box (owner request)', () => {
 
 // The size box (owner request 2026-11-19): the Journal's number box, on every whole-box format.
 describe('the size box', () => {
-  it("knows each box's usual px: 15 for a checklist's or link's title, 14 for the rest", () => {
+  it("knows each box's usual px: 16 for a checklist's or link's title, 20 for a container's, 14 for the rest", () => {
     const b = board();
-    expect(plainPx(b, { cardId: 'L' })).toBe(15);
+    expect(plainPx(b, { cardId: 'L' })).toBe(16);
     expect(plainPx(b, A)).toBe(14);
     expect(plainPx(b, { cardId: 'N' })).toBe(14);
-    expect(plainPx(b, { columnId: 'col' })).toBe(14);
+    expect(plainPx(b, { columnId: 'col' })).toBe(20);
   });
 
   it('shows no size as the usual px, a number as itself, and the old Small / Large as the nearest whole px', () => {
@@ -93,28 +93,30 @@ describe('the size box', () => {
     expect(shownPx({ size: 'large' }, 15)).toBe(20); // 19.5px
   });
 
-  it('− and + step through 10 … 36, each box from its own size, and stop at the ends', () => {
+  it('− and + step through 8 … 72, each box from its own size, and stop at the ends', () => {
     let b = applyStyle(board(), [Bx], { size: 20 });
     b = applyStyle(b, [A, Bx], { sizeStep: 1 });
-    expect(styleOf(b, A)).toEqual({ size: 16 });
+    expect(styleOf(b, A)).toEqual({ size: 15 });
     expect(styleOf(b, Bx)).toEqual({ size: 24 });
     b = applyStyle(b, [A], { sizeStep: -1 });
     expect(styleOf(b, A)).toBeUndefined(); // back on 14, the usual size: nothing saved
-    b = applyStyle(applyStyle(b, [A], { size: 36 }), [A], { sizeStep: 1 });
-    expect(styleOf(b, A)).toEqual({ size: 36 });
-    b = applyStyle(applyStyle(b, [A], { size: 10 }), [A], { sizeStep: -1 });
-    expect(styleOf(b, A)).toEqual({ size: 10 });
+    b = applyStyle(applyStyle(b, [A], { size: 72 }), [A], { sizeStep: 1 });
+    expect(styleOf(b, A)).toEqual({ size: 72 });
+    b = applyStyle(applyStyle(b, [A], { size: 8 }), [A], { sizeStep: -1 });
+    expect(styleOf(b, A)).toEqual({ size: 8 });
   });
 
-  it('a title steps from its usual 15 to 16 or 14', () => {
+  it("a title steps from its usual size: a list's 16 to 18 or 15, a container's 20 to 24 or 18", () => {
     const b = board();
-    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: 1 }), { cardId: 'L' })).toEqual({ size: 16 });
-    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: -1 }), { cardId: 'L' })).toEqual({ size: 14 });
+    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: 1 }), { cardId: 'L' })).toEqual({ size: 18 });
+    expect(styleOf(applyStyle(b, [{ cardId: 'L' }], { sizeStep: -1 }), { cardId: 'L' })).toEqual({ size: 15 });
+    expect(styleOf(applyStyle(b, [{ columnId: 'col' }], { sizeStep: 1 }), { columnId: 'col' })).toEqual({ size: 24 });
+    expect(styleOf(applyStyle(b, [{ columnId: 'col' }], { sizeStep: -1 }), { columnId: 'col' })).toEqual({ size: 18 });
   });
 
   it('the old Small and Large step from the number they show, and are kept as they are until changed', () => {
     const b = oldWords();
-    expect(styleOf(applyStyle(b, [A], { sizeStep: 1 }), A)).toBeUndefined(); // 12 → 14, the usual size
+    expect(styleOf(applyStyle(b, [A], { sizeStep: 1 }), A)).toEqual({ size: 13 }); // 12 → 13
     expect(styleOf(applyStyle(b, [Bx], { sizeStep: -1 }), Bx)).toEqual({ size: 16 }); // 18 → 16
     expect(styleOf(applyStyle(b, [A], { bold: true }), A)).toEqual({ size: 'small', bold: true });
     expect(sizesOf(b, [A])).toBe(12);
@@ -131,23 +133,24 @@ describe('the size box', () => {
 });
 
 describe('a saved size', () => {
-  it('reads numbers from 10 to 36 and the old words, and drops anything else', () => {
+  it('reads numbers from 8 to 72 and the old words, and drops anything else', () => {
     expect(parseStyle({ size: 20 })).toEqual({ size: 20 });
-    expect(parseStyle({ size: 10 })).toEqual({ size: 10 });
-    expect(parseStyle({ size: 36, bold: true })).toEqual({ size: 36, bold: true });
+    expect(parseStyle({ size: 8 })).toEqual({ size: 8 });
+    expect(parseStyle({ size: 15 })).toEqual({ size: 15 });
+    expect(parseStyle({ size: 72, bold: true })).toEqual({ size: 72, bold: true });
     expect(parseStyle({ size: 'small' })).toEqual({ size: 'small' });
     expect(parseStyle({ size: 'large' })).toEqual({ size: 'large' });
-    for (const bad of [9, 37, 0, -14, Number.NaN, Infinity, '20', 'huge', null, true]) expect(parseStyle({ size: bad, italic: true }), String(bad)).toEqual({ italic: true });
+    for (const bad of [7, 73, 0, -14, Number.NaN, Infinity, '20', 'huge', null, true]) expect(parseStyle({ size: bad, italic: true }), String(bad)).toEqual({ italic: true });
   });
 
   it('a number survives save and load', () => {
-    let b = applyStyle(board(), [A], { size: 28 });
-    b = applyStyle(b, [{ cardId: 'L' }], { size: 12 });
-    b = applyStyle(b, [{ columnId: 'col' }], { size: 36 });
+    let b = applyStyle(board(), [A], { size: 48 });
+    b = applyStyle(b, [{ cardId: 'L' }], { size: 9 });
+    b = applyStyle(b, [{ columnId: 'col' }], { size: 72 });
     const back = parseBoard(serializeBoard(b));
-    expect(styleOf(back, A)).toEqual({ size: 28 });
-    expect(styleOf(back, { cardId: 'L' })).toEqual({ size: 12 });
-    expect(styleOf(back, { columnId: 'col' })).toEqual({ size: 36 });
+    expect(styleOf(back, A)).toEqual({ size: 48 });
+    expect(styleOf(back, { cardId: 'L' })).toEqual({ size: 9 });
+    expect(styleOf(back, { columnId: 'col' })).toEqual({ size: 72 });
   });
 
   it('boards saved before keep their words, unchanged', () => {

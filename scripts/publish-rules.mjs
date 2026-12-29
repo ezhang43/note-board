@@ -10,6 +10,12 @@ const RISKY = [
   /^src\/store\/sync\.ts$/,
   /^src\/store\/gestureBusy\.ts$/,
   /^src\/store\/versions\.ts$/,
+  // Changes not online yet, combining them with the online boards, and what counts as saved.
+  /^src\/store\/(ownUnsent|syncLimits)\.ts$/,
+  /^src\/model\/(mergeWorkspace|saves)\.ts$/,
+  // Public pages: what anyone with the link sees, and when a page is taken down.
+  /^src\/(store|model)\/publicPage\.ts$/,
+  /^src\/store\/publicServer\.ts$/,
   /^src\/store\/actions\/boards\.ts$/,
   // Hidden-board panels: deleting habits, Journal notes and weights, undo/redo on those boards, creating them, and undo across boards.
   /^src\/store\/actions\/(journal|habits|checklistPanel|completedPanel|weight)\.ts$/,

@@ -5,6 +5,9 @@ import * as C from '../../model/checklist';
 import { dayKey, deleteTicked, tickedCount } from '../../model/completed';
 import { boardLists, columnLists, deleteAcross, multiAsText, rangeAcross, setDoneAcross, visibleItems, type ListSelection } from '../../model/multiSelect';
 import { setEstimate } from '../../model/estimate';
+import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
+import { spotForNewBlock } from '../../model/layout';
+import { CHECKLIST_TITLE, LATER_TITLE } from '../../model/mainChecklist';
 import { snapIf } from '../../model/geometry';
 import type { Point, TodoItem } from '../../model/types';
 import type { StoreContext } from '../core';
@@ -205,7 +208,20 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
 
   const actions = {
     // ---------- selecting items in one list or several (Ctrl+A ladder, owner request) ----------
-    /** Ctrl+A in an item whose text is all selected: every item shown in that list. */
+    /**
+     * Ctrl+A in an item whose text is all selected: the item and every sub-item shown under it (owner request,
+     * 2026-12-23). When none show (it has none, or is folded): its parent with everything shown under that, or
+     * the whole list for a top-level item.
+     */
+    selectItemGroup(cardId: string, itemId: string) {
+      const card = ctx.state.board.cards[cardId];
+      const at = card?.kind === 'todo' ? C.findItem(card.items, itemId) : null;
+      let ids = at ? C.shownIds([at.item], at.depth) : [];
+      if (at?.parent && ids.length === 1) ids = C.shownIds([at.parent], at.depth - 1);
+      if (ids.length > 1) selectLists([{ cardId, ids }]);
+      else actions.selectWholeList(cardId);
+    },
+    /** Every item shown in that list. */
     selectWholeList(cardId: string) {
       const card = ctx.state.board.cards[cardId];
       if (card?.kind !== 'todo') return;
@@ -342,6 +358,20 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       return done;
     },
     /**
+     * Ctrl+Enter with items selected, not typing (owner request, 2026-12-23): ticks them all, or unticks them all
+     * when every one is already ticked. One undo step; they stay selected.
+     */
+    tickSelectedItems() {
+      const sel = ctx.state.ui.itemSel;
+      if (!sel) return;
+      const all = (sel.lists ?? [sel]).flatMap(({ cardId, ids }) => {
+        const card = ctx.state.board.cards[cardId];
+        return card?.kind === 'todo' ? ids.map((id) => ({ cardId, id, done: C.findItem(card.items, id)?.item.done })) : [];
+      });
+      const from = all.find((i) => i.done === false) ?? all[0]; // an open one, so a mixed selection is completed
+      if (from) actions.toggleItem(from.cardId, from.id, true);
+    },
+    /**
      * Sets (or with null clears) how long a note (`itemId` null) or a checklist item should take, in
      * whole minutes: one undo step; nothing for the same estimate or one out of range (job saved-estimate-doneon).
      */
@@ -357,6 +387,26 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
     tickFromKeyboard(cardId: string, itemId: string, caret: number) {
       if (!actions.toggleItem(cardId, itemId, true)) return; // refused (read-only, an old version): the cursor stays
       updateUi({ focusItem: itemId, focusOffset: caret });
+    },
+    /**
+     * Ctrl+Shift+Enter while typing in an item (owner request, 2026-12-05, job 386): ticks the item's whole
+     * group (its top-level item and every sub-item under it, folded away or not), or unticks them all when
+     * every one is already ticked. One undo step; the cursor stays at `caret` as for Ctrl+Enter. A group of
+     * one item is ticked like Ctrl+Enter does. Several items selected don't matter: only the typed-in item's group changes.
+     * Returns whether it ticked (true) or unticked (false) the group; null if nothing changed.
+     */
+    tickGroupFromKeyboard(cardId: string, itemId: string, caret: number): boolean | null {
+      const card = ctx.state.board.cards[cardId];
+      if (card?.kind !== 'todo') return null;
+      const group = C.groupIds(card.items, itemId);
+      if (!group) return null;
+      const ticking = !group.every((g) => C.findItem(card.items, g)!.item.done);
+      const changed = !!commit((b) => C.editItems(b, cardId, (items) => C.toggleGroupDone(items, itemId, dayKey(new Date()))));
+      if (!changed) return null; // refused (read-only, an old version): the cursor stays
+      if (group.length === 1) announce(`${ticking ? 'Ticked' : 'Unticked'}: ${C.findItem(card.items, itemId)!.item.text.trim() || 'item'}`);
+      else announce(`${ticking ? 'Ticked' : 'Unticked'}: ${count(ticking ? group.filter((g) => !C.findItem(card.items, g)!.item.done).length : group.length, 'item')}`);
+      updateUi({ focusItem: itemId, focusOffset: caret });
+      return ticking;
     },
     /**
      * Trash can: deletes the item and everything under it (or every selected item, if it is one of them).
@@ -525,6 +575,20 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       if (!d) return;
       const h = d.hint;
       if (!h) return updateUi({ itemDrag: null });
+      if ('panelSection' in h) {
+        const id = newId('k');
+        const title = h.panelSection === 'later' ? LATER_TITLE : CHECKLIST_TITLE;
+        commit((b) => {
+          const spot = spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined);
+          const board = C.moveItems(b, d.cardId, d.roots, { newList: { id, x: spot.x, y: spot.y, title } });
+          const dst = board.cards[id];
+          const shown = new Set(dst?.kind === 'todo' ? C.shownIds(dst.items) : []);
+          const keep = d.roots.length > 1 ? d.allIds.filter((x) => shown.has(x)) : null;
+          const ui = { itemDrag: null, itemSel: keep ? { cardId: id, anchor: d.roots[0], ids: keep } : null };
+          return { board, ui: board.cards[d.cardId] ? ui : { ...ui, selection: [id] } };
+        });
+        return;
+      }
       if ('newList' in h) {
         const id = newId('k');
         const snap = (v: number) => snapIf(ctx.state.board.snap, v);

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { add, cards, fontsLoaded } from './helpers';
 import { clearViolations, cspGuard, violations } from './csp-guard';
+import { quiet } from './quiet';
 
 // Content Security Policy (job 11): the flows tested here, in `npm run dev`, break none of the page's
 // rules on where scripts, frames and requests may come from. The published build is checked in
@@ -211,7 +212,7 @@ test('the website pages', async ({ page }) => {
   for (const path of ['/about/', '/faq/', '/terms/', '/privacy/', '/delete-account/']) {
     await page.goto(path);
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
     expect(await violations(page), path).toEqual([]);
   }
 });

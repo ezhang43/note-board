@@ -33,7 +33,8 @@ The board works the same without any AI.
 
 ### Free, private and the person's own
 
-Every feature is free, with no limit on cards, containers or boards, and no ads.
+BusyAnts is free to use today, with no limit on the number of cards, containers or boards, and no ads.
+A paid plan may come later, so nothing promises that everything stays free.
 Only the person sees their boards unless they share one, or choose to publish one as a read-only public page.
 Publishing is always a deliberate step for one board, and the person can take the page down.
 Sharing never lets another person's board change, lock or restore the person's own boards.

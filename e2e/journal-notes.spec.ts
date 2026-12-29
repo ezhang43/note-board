@@ -100,8 +100,7 @@ test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   test('the full-screen panel has them on top, with a header at least 44px tall', async ({ page }) => {
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Journal', exact: true }).tap();
     await unfoldGeneralNotes(page);
     await expect(header(page)).toHaveAttribute('aria-expanded', 'true');
     expect((await header(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);

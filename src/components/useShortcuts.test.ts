@@ -25,11 +25,13 @@ function makeFakePanelStore() {
     formatBoxes: vi.fn(),
     selectedBoxes: vi.fn(() => [] as ReturnType<typeof appStore.selectedBoxes>),
     selectWholeList: vi.fn(),
+    selectItemGroup: vi.fn(),
     enterOverWords: vi.fn(),
     deleteWords: vi.fn(),
     deleteSelectedItems: vi.fn(),
     clearItemSelection: vi.fn(),
     tabSelectedItems: vi.fn(),
+    tickSelectedItems: vi.fn(),
     copyItems: vi.fn(),
     cutItems: vi.fn(),
     pasteItems: vi.fn(() => false),
@@ -296,7 +298,7 @@ describe('handleChecklistKeys', () => {
   it('handles Ctrl+A step 2 in a checklist item textarea when all text is already selected', () => {
     const panelStore = makeFakePanelStore();
     vi.spyOn(appStore, 'storeFor').mockReturnValue(panelStore as unknown as FakeStore);
-    const boardSelectAll = vi.spyOn(appStore, 'selectWholeList').mockImplementation(() => {});
+    const boardSelectGroup = vi.spyOn(appStore, 'selectItemGroup').mockImplementation(() => {});
     mockAppState();
 
     const makeItemField = (cardId: string) => {
@@ -316,19 +318,19 @@ describe('handleChecklistKeys', () => {
     const boardTa = makeItemField('board-card');
     boardTa.setSelectionRange(0, 3); // partial selection -> browser handles
     expect(handleChecklistKeys(makeKeyEvent(boardTa, 'a', { ctrlKey: true }), 'a', true, 'board', 'editing')).toBe(false);
-    expect(boardSelectAll).not.toHaveBeenCalled();
+    expect(boardSelectGroup).not.toHaveBeenCalled();
 
-    boardTa.setSelectionRange(0, 5); // full selection -> selects whole list
+    boardTa.setSelectionRange(0, 5); // full selection -> the item with its sub-items
     const eBoard = makeKeyEvent(boardTa, 'a', { ctrlKey: true });
     expect(handleChecklistKeys(eBoard, 'a', true, 'board', 'editing')).toBe(true);
     expect(eBoard.defaultPrevented).toBe(true);
-    expect(boardSelectAll).toHaveBeenCalledWith('board-card');
+    expect(boardSelectGroup).toHaveBeenCalledWith('board-card', 'i1');
 
     const panelTa = makeItemField('cl-card');
     panelTa.setSelectionRange(0, 5);
     const ePanel = makeKeyEvent(panelTa, 'a', { ctrlKey: true });
     expect(handleChecklistKeys(ePanel, 'a', true, 'panel', 'editing')).toBe(true);
-    expect(panelStore.selectWholeList).toHaveBeenCalledWith('cl-card');
+    expect(panelStore.selectItemGroup).toHaveBeenCalledWith('cl-card', 'i1');
   });
 
   it('routes item-selection keys and word-highlight typing to appStore on the board and storeOfCard in the panel', () => {
@@ -472,5 +474,31 @@ describe('handleChecklistKeys', () => {
     handleChecklistKeys(makeKeyEvent(canvas, 'Delete'), 'delete', false, 'board', 'items');
     expect(panelStore.deleteSelectedItems).not.toHaveBeenCalled();
     expect(boardDelete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Ctrl+Enter with checklist items selected (owner request, 2026-12-23)', () => {
+  const press = (target: HTMLElement, scope: 'board' | 'panel', init: KeyboardEventInit = {}) =>
+    handleChecklistKeys(makeKeyEvent(target, 'Enter', { ctrlKey: true, ...init }), 'enter', true, scope, 'items');
+
+  it('ticks them through the store they are in; a held key ticks once; a button keeps its own Enter', () => {
+    const panelStore = makeFakePanelStore();
+    vi.spyOn(appStore, 'storeFor').mockReturnValue(panelStore as unknown as FakeStore);
+    const board = vi.spyOn(appStore, 'tickSelectedItems').mockImplementation(() => {});
+    const div = document.createElement('div');
+    const button = document.createElement('button');
+    document.body.append(div, button);
+
+    mockAppState({ itemSel: { cardId: 'board-card', anchor: 'i1', ids: ['i1', 'i2'] } });
+    expect(press(div, 'board')).toBe(true);
+    expect(board).toHaveBeenCalledTimes(1);
+    press(div, 'board', { repeat: true });
+    press(button, 'board');
+    expect(board).toHaveBeenCalledTimes(1);
+
+    mockAppState({ itemSel: { cardId: 'cl-card', anchor: 'i1', ids: ['i1', 'i2'] } });
+    expect(press(div, 'panel')).toBe(true);
+    expect(panelStore.tickSelectedItems).toHaveBeenCalledTimes(1);
+    expect(board).toHaveBeenCalledTimes(1);
   });
 });

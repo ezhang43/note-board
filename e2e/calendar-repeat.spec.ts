@@ -185,8 +185,7 @@ test.describe('phone layout', () => {
 
   test('Repeat dropdown and Custom controls use 16px text and fit without overflow', async ({ page }) => {
     const errors = await openAs(page, false);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await dayRegion(page, 0).getByRole('button', { name: `Add event on ${label(PINNED)}` }).tap();
     const repeat = form(page).getByLabel('Repeat');
     await expect(repeat).toBeVisible();
@@ -199,4 +198,24 @@ test.describe('phone layout', () => {
     expect(overflow).toBe(false);
     expect(errors).toEqual([]);
   });
+});
+
+// Found by the review of 2026-12-29: the date offered was a month after the series' first day (here 45 days ago), so saving it
+// took today's and every later event away.
+test('"Ends on" for a series that began long ago offers a date after today, and saving it keeps the events up to then', async ({ page }) => {
+  const errors = await openAs(page);
+  await dayRegion(page, 0).getByRole('button', { name: /Team stand-up/ }).dblclick();
+  const more = form(page).getByRole('button', { name: 'More options' });
+  if (await more.isVisible()) await more.click();
+  await expect(form(page).getByLabel('Repeat', { exact: true })).toBeEnabled();
+  await form(page).getByLabel('Repeat', { exact: true }).selectOption('custom');
+  await expect(form(page).getByLabel('Repeat end date')).toHaveValue('2026-12-15');
+  await form(page).getByRole('radio', { name: 'On', exact: true }).check();
+  await expect(form(page).getByLabel('Repeat end date')).toHaveValue('2026-12-15');
+  await form(page).getByRole('button', { name: 'Save' }).click();
+  await panel(page).getByRole('button', { name: 'All events in the series' }).click();
+  await expect(form(page)).toHaveCount(0);
+  await answered(page);
+  for (const n of [0, 1, 2]) await expect(dayRegion(page, n).getByRole('button', { name: /Team stand-up/ })).toBeVisible();
+  expect(errors).toEqual([]);
 });

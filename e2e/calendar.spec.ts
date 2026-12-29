@@ -267,7 +267,7 @@ test('a repeating event: “Only this event” changes just that one, “All eve
   await expect(asked(page, WHICH).getByRole('button', { name: 'All events in the series' })).toHaveCount(0);
   await asked(page, WHICH).getByRole('button', { name: 'Cancel' }).click();
   await expect(form(page)).toBeVisible();
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // Deleting: two buttons of the same width, no Keep (job #209); Escape keeps the event; only this one, then the whole series.
   await edit(page, standUp(5));
@@ -393,7 +393,7 @@ test('guests can be added and removed; “Send update emails to guests?” is as
   expect(sent.at(-1)).toContain('sendUpdates=all');
   await edit(page, lunch);
   await expect(form(page).getByRole('listitem')).toHaveCount(0);
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // Escape on the question goes back to the form without saving.
   await edit(page, today.getByRole('button', { name: /Dentist visit/ }));
@@ -967,7 +967,7 @@ test('when Google refuses a change, the usual note shows and the form stays open
   await asked(page, WHICH).getByRole('button', { name: 'All events in the series' }).click();
   await expect(form(page).getByText('That change didn’t reach Google Calendar. Try again later.')).toBeVisible();
   await expect(form(page).getByLabel('Title')).toHaveValue('Daily sync');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   await expect(day(page, daysFromToday(1)).getByRole('button', { name: /Team stand-up/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -1044,11 +1044,11 @@ test('the month grid shows each day’s event names; clicking one opens it; “+
   // Clicking a name opens that event: Dentist's change form, then back to the month.
   await edit(page, todayCell.getByRole('button', { name: /Dentist/ }));
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // A repeating event opens its change form too (job #85).
   await edit(page, todayCell.getByRole('button', { name: /Team stand-up/ }));
   await expect(form(page).getByLabel('Title')).toHaveValue('Team stand-up');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
 
   // The wide Month panel has room for four lines; a fifth event today makes the last say "+2 more".
   for (const [title, start, end] of [['Swim', '07:00', '07:45'], ['Run', '06:00', '06:30'], ['Stretch', '05:00', '05:30']]) {
@@ -1186,7 +1186,7 @@ test('clicking an event whose card is already open opens its edit form; a read-o
   await dentist.click();
   await expect(card(page)).toHaveCount(0);
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // Someone else's event: the second click does nothing new, the card stays.
   const club = day(page, daysFromToday(2)).getByRole('button', { name: /Book club/ });
   await club.click();
@@ -1206,13 +1206,13 @@ test('clicking an event whose card is already open opens its edit form; a read-o
   await expect(card(page)).toBeVisible();
   await chip.click();
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   const listed = day(page, now).getByRole('button', { name: /Dentist/ });
   await listed.click();
   await expect(card(page)).toBeVisible();
   await listed.click();
   await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-  await form(page).getByRole('button', { name: 'Cancel' }).click();
+  await form(page).getByRole('button', { name: 'Close' }).click();
   // The same event shown twice (its chip in the grid, its line in the day's list) counts as the same event.
   await chip.click();
   await expect(card(page)).toBeVisible();
@@ -1567,8 +1567,7 @@ test.describe('on a wide phone-layout screen (month cells 70px or wider)', () =>
 
   test('month cells show start times and up to three lines', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await panel(page).getByRole('button', { name: 'Month', exact: true }).tap();
     const now = nowDate();
     const todayCell = panel(page).getByRole('grid').getByRole('gridcell', { name: new RegExp(`^${label(now)}`) });
@@ -1588,27 +1587,23 @@ test.describe('on a wide phone-layout screen (month cells 70px or wider)', () =>
 test.describe('on a phone-sized screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
-  test('Google Calendar is in the ⋯ menu', async ({ page }) => {
+  test('Google Calendar opens from the top bar’s Calendar button', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await expect(panel(page)).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
     await expect(day(page, nowDate()).getByRole('button', { name: /Dentist/ })).toBeVisible();
   });
 
   test('the week list is a date column with the events to its right', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await expect(day(page, nowDate()).locator('.cal-event')).toHaveCount(2);
     await expectDateThenEvents(page);
   });
 
   test('an event opens its card as a sheet from the bottom', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await day(page, nowDate()).getByRole('button', { name: /Dentist/ }).tap();
     await expect(card(page).getByRole('heading', { name: 'Dentist' })).toBeVisible();
     const box = (await card(page).boundingBox())!;
@@ -1622,8 +1617,7 @@ test.describe('on a phone-sized screen', () => {
   // Owner decision 2026-11-17: an Undo that didn't get through offers Try again, tapped like any button; its words fit.
   test('an Undo that doesn’t get through says so in full, and Try again (a tap) brings the event back once online', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     await day(page, nowDate()).getByRole('button', { name: /Dentist/ }).tap();
     await card(page).getByRole('button', { name: 'Delete event' }).tap();
     const toast = page.locator('.undo-toast');
@@ -1971,8 +1965,7 @@ test.describe('the overlay on a phone', () => {
 
   test('is a sheet from the bottom, with 16px fields so the page does not zoom', async ({ page }) => {
     await openAs(page);
-    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+    await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
     const today = nowDate();
     await plus(page, today).tap();
     await expect(form(page).getByRole('heading', { name: 'New event' })).toBeVisible();
@@ -2650,12 +2643,12 @@ test.describe('calendar keys', () => {
     await expect(card(page)).toBeVisible();
     await page.keyboard.press('e');
     await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-    await form(page).getByRole('button', { name: 'Cancel' }).click();
+    await form(page).getByRole('button', { name: 'Close' }).click();
     await today.getByRole('button', { name: /Dentist/ }).click();
     await card(page).focus();
     await page.keyboard.press('Enter');
     await expect(form(page).getByLabel('Title')).toHaveValue('Dentist');
-    await form(page).getByRole('button', { name: 'Cancel' }).click();
+    await form(page).getByRole('button', { name: 'Close' }).click();
     await today.getByRole('button', { name: /Dentist/ }).click();
     await page.keyboard.press('Control+d');
     await expect(card(page)).toHaveCount(0);
@@ -2839,8 +2832,7 @@ test.describe('calendar search', () => {
 
     test('works on a phone-sized screen', async ({ page }) => {
       const errors = await openAs(page);
-      await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-      await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Google Calendar' }).tap();
+      await page.locator('header.toolbar.phone').getByRole('button', { name: 'Calendar', exact: true }).tap();
       await expect(searchButton(page)).toBeVisible();
       await searchButton(page).tap();
       await box(page).fill('Lunch');
@@ -3172,7 +3164,7 @@ test('meetings not said no to are green (own reminders stay blue): an unanswered
     await lunch.focus();
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Tab');
-    expect(await lunch.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineWidth, getComputedStyle(el).outlineColor])).toEqual(['solid', '2px', 'rgb(138, 90, 0)']);
+    expect(await lunch.evaluate((el) => [getComputedStyle(el).outlineStyle, getComputedStyle(el).outlineWidth, getComputedStyle(el).outlineColor])).toEqual(['solid', '2px', 'rgb(28, 27, 25)']);
   }
   expect(errors).toEqual([]);
 });

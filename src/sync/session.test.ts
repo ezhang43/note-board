@@ -24,9 +24,11 @@ const m = vi.hoisted(() => ({
   accountRemote: vi.fn(),
   remover: null as (() => Promise<void>) | null,
   /** The Brain dump's text (view state, not saved) and whether its dialog is open. */
-  appStore: { brainDump: { text: '', open: false }, sidePanel: null as string | null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; forgetBrainDump?: () => void; closeSidePanel?: (panel: string) => void },
+  /** `copied`: cards copied in the app (kept in memory). */
+  appStore: { brainDump: { text: '', open: false }, sidePanel: null, copied: null } as { brainDump: { text: string; open: boolean }; sidePanel: string | null; copied: string | null; forgetBrainDump?: () => void; forgetCopied?: () => void; closeSidePanel?: (panel: string) => void },
 }));
 m.appStore.forgetBrainDump = () => void (m.appStore.brainDump = { text: '', open: false });
+m.appStore.forgetCopied = () => void (m.appStore.copied = null);
 m.appStore.closeSidePanel = (panel) => {
   if (m.appStore.sidePanel === panel) m.appStore.sidePanel = null;
 };
@@ -61,7 +63,7 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void m.storage.delete(k),
 });
 vi.stubGlobal('window', { addEventListener: () => {} });
-vi.stubGlobal('document', {});
+vi.stubGlobal('document', { addEventListener: () => {} });
 vi.stubGlobal('navigator', { onLine: true });
 
 /** A fresh copy of session.ts, as on a page just opened, with the database code held back. */
@@ -81,6 +83,7 @@ async function openPage() {
       accountRemote: m.accountRemote,
       clearOfflineCopy: vi.fn(),
       sendFeedback: vi.fn(),
+      startSync: m.startSync,
     };
   });
   const { session } = await import('./session');
@@ -237,6 +240,21 @@ describe('"Couldn’t save online" belongs to the account it happened to (job 17
   }
 });
 
+// Review of 2026-12-29: taking a page down is for good, so public pages are checked against the online boards, never this device's older copy.
+it('public pages wait for the online boards themselves, not the offline copy the page opens from', async () => {
+  await openPage();
+  m.onUser!({ uid: 'ann' });
+  await arrive();
+  reporters();
+  const { startPublishing } = await import('./database');
+  const boardsReady = vi.mocked(startPublishing).mock.results.at(-1)!.value.boardsReady;
+  const own = (m.startSync.mock.calls.at(-1) as unknown as [unknown, unknown, { onReady: () => void; onFresh: () => void }])[2];
+  own.onReady();
+  expect(boardsReady).not.toHaveBeenCalled();
+  own.onFresh();
+  expect(boardsReady).toHaveBeenCalledOnce();
+});
+
 // Review 137-A H5: another page deleted the account (its marker says 'done'). It may have got only as
 // far as the sign-in, or be just about to delete it; and a sign-out in one tab signs out every tab of
 // the browser, the deleting one too. So the page asks Google whether the sign-in is still there.
@@ -321,4 +339,17 @@ describe('the account deleted on another page', () => {
     await m.remover!();
     expect(m.accountRemote).toHaveBeenCalledWith(user, expect.anything(), syncOpts.client);
   });
+});
+
+describe('copied cards belong to the person who copied them (Gemini review, 2026-12-29)', () => {
+  for (const signsOut of [true, false]) {
+    it(`are forgotten ${signsOut ? 'on sign-out' : 'when another person signs in'}`, async () => {
+      await openPage();
+      m.onUser!({ uid: 'ann' });
+      await arrive();
+      m.appStore.copied = 'Ann’s private note';
+      m.onUser!(signsOut ? null : { uid: 'bob' });
+      expect(m.appStore.copied).toBeNull();
+    });
+  }
 });

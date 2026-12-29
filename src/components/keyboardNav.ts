@@ -1,5 +1,6 @@
 import { nearestInDirection, type Direction } from '../model/geometry';
-import { appStore } from '../store/appStore';
+import { appStore, storeOfCard } from '../store/appStore';
+import type { ItemSelection } from '../store/store';
 import { caretOnFirstLine, caretOnLastLine } from './caret';
 import { leaveField } from './lostCursor';
 import { isTextField } from './textField';
@@ -25,6 +26,8 @@ function focusField(el: Field, atEnd: boolean) {
   el.focus({ preventScroll: true });
   const at = atEnd ? el.value.length : 0;
   el.setSelectionRange(at, at);
+  // The Checklist panel scrolls, so it follows the cursor to an item above or below what it shows (the board pans by itself).
+  if (el.closest('.checklist-panel')) el.scrollIntoView({ block: 'nearest' });
 }
 
 /** Pans the board so the element is fully on screen (with a little room around it). */
@@ -68,16 +71,44 @@ function arrowThroughFields(el: Field, step: -1 | 1): boolean {
     focusField(next, step === -1);
     return true;
   }
-  const column = card.closest('[data-col-id]');
-  if (!column) return false;
-  const cards = Array.from(column.querySelectorAll<HTMLElement>('[data-card-id]'));
+  const container = card.closest('[data-col-id], .checklist-panel');
+  if (!container) return false;
+  const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-card-id]'));
+  const inPanel = container.matches('.checklist-panel');
   for (let i = cards.indexOf(card) + step; i >= 0 && i < cards.length; i += step) {
     const f = fieldsOf(cards[i]);
     if (!f.length) continue;
-    goToCard(cards[i], step === 1 ? f[0] : f[f.length - 1], step === -1);
+    const target = step === 1 ? f[0] : f[f.length - 1];
+    if (inPanel) focusField(target, step === -1);
+    else goToCard(cards[i], target, step === -1);
     return true;
   }
   return false;
+}
+
+/**
+ * Up / Down with checklist items highlighted (owner request, 2026-12-26): the cursor comes back, in the item above the
+ * first highlighted one or below the last, as if the list were one long text. With nothing further that way it goes
+ * into the highlighted item at that end, so it is never lost. Returns whether it moved.
+ * simple: while the Main checklist board is itself open its list is on the board and in the panel, and a highlight made
+ * in the panel gives the cursor to the board's copy; tell the two apart in the selection if that ever bothers anyone.
+ */
+export function arrowOutOfItems(sel: ItemSelection, step: -1 | 1, inPanel: boolean): boolean {
+  const root = inPanel ? document.querySelector('.checklist-panel') : canvas();
+  const lists = sel.lists ?? [sel];
+  const rows = Array.from(root?.querySelectorAll<HTMLElement>('[data-item-id]') ?? []).filter((row) => {
+    const cardId = row.closest<HTMLElement>('[data-card-id]')?.dataset.cardId;
+    return lists.some((l) => l.cardId === cardId && l.ids.includes(row.dataset.itemId!));
+  });
+  const edge = step === -1 ? rows[0] : rows[rows.length - 1];
+  const field = edge?.querySelector('textarea');
+  if (!field) return false;
+  const cardId = edge.closest<HTMLElement>('[data-card-id]')!.dataset.cardId!;
+  if (!inPanel) appStore.select(cardId);
+  storeOfCard(cardId).clearItemSelection();
+  focusField(field, step === 1);
+  arrowThroughFields(field, step);
+  return true;
 }
 
 /**

@@ -9,11 +9,12 @@
    * allowed. A bigger text size (A+, or a format size) still makes them bigger; the smaller one stops at 16.
    */
   .note-text { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
-  .card-title { font-size: max(16px, calc(15px * var(--fs, 1) * var(--ts, 1))); }
+  .card-title { font-size: max(16px, calc(16px * var(--fs, 1) * var(--ts, 1))); }
   .todo-item { --line: max(22px, calc(20px * var(--fs, 1) * var(--ts, 1))); --tfs: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
   .item-text { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
-  .column-title { font-size: max(16px, calc(14px * var(--fs, 1) * var(--ts, 1))); }
+  .column-title { font-size: max(16px, calc(20px * var(--fs, 1) * var(--ts, 1))); }
   .pomodoro-length input { font-size: 16px; }
+  .jt-size-box { font-size: 16px; }
 
   /* A pinch on the bars would zoom the whole page (it got stuck at 5x): they take no page gestures. */
   .toolbar.phone, .phone-bar, .item-bar { touch-action: none; }
@@ -37,7 +38,7 @@
    */
   .canvas .card:not(.selected, :focus-within) > .card-header > .icon-button,
   .canvas .card:not(.selected, :focus-within) > .card-header > .estimate-chip.add,
-  .canvas .card:not(.selected, :focus-within) > .card-header > .title-cell > .list-clean-up,
+  .canvas .card:not(.selected, :focus-within) > .list-foot > .list-clean-up,
   .canvas .column:not(.selected) .column-header:not(:focus-within) .column-actions > .icon-button { visibility: hidden; }
 
   /* The welcome tour. */

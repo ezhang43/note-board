@@ -197,3 +197,17 @@ describe('minutesLabel', () => {
     expect(minutesLabel(5)).toBe('5 min');
   });
 });
+
+describe('an estimate stands alone', () => {
+  const one = (line: string) => parseBrainDump(line)[0];
+  it('is found at the start, after a space, a bracket or an emoji, and the words around it are kept whole', () => {
+    expect(one('30m Gym')).toMatchObject({ title: 'Gym', minutes: 30 });
+    expect(one('Gym 30m')).toMatchObject({ title: 'Gym', minutes: 30 });
+    expect(one('Gym (45m) then shower')).toMatchObject({ title: 'Gym then shower', minutes: 45 });
+    expect(one('Run 🏃30m')).toMatchObject({ title: 'Run 🏃', minutes: 30 });
+    expect(one('Read 20m, write 1h 30m')).toMatchObject({ title: 'Read 20m, write', minutes: 90 });
+  });
+  it('is not found inside a word or a longer number', () => {
+    for (const line of ['Buy 3mm screws', 'Room a1h', 'Version 2.5.1h', 'Ref é30m']) expect(one(line)).toEqual({ title: line, kind: 'note' });
+  });
+});

@@ -42,6 +42,14 @@ function isObject(x: unknown): x is Obj {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
 
+/**
+ * Text that may be used as an id. Not the names every JavaScript object already has ("toString",
+ * "constructor", "__proto__"…): looking one up finds that instead of nothing, which made loading crash
+ * (Gemini review, 2026-12-29). The app never makes such ids, but a backup file, or anyone who may edit
+ * a shared board, can hold them; what has one is dropped, like anything else that can't be read.
+ */
+export const isId = (v: unknown): v is string => typeof v === 'string' && !(v in Object.prototype);
+
 const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
 const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 /** A saved text format, to spread in: nothing when missing or unreadable. */
@@ -62,7 +70,7 @@ const dayField = (v: unknown) => (readDay(v) !== undefined ? { doneOn: v as stri
 function parseItems(v: unknown, depth = 0): TodoItem[] {
   if (!Array.isArray(v) || depth > 10) return [];
   return v.filter(isObject).flatMap((it) =>
-    typeof it.id === 'string'
+    isId(it.id)
       ? [{ id: it.id, text: str(it.text, ''), done: bool(it.done, false), children: parseItems(it.children, depth + 1), ...styleField(it.style), ...(it.folded === true && { folded: true as const }), ...estimateField(it.estimate), ...dayField(it.doneOn) }]
       : [],
   );
@@ -76,18 +84,18 @@ function parseGroups(v: unknown): CompletedGroup[] {
     const entries = g.entries.filter(isObject).flatMap((e) => {
       const [item] = parseItems([e.item]);
       if (!item) return [];
-      const fromParentId = typeof e.fromParentId === 'string' ? e.fromParentId : null;
-      return [{ item, fromCardId: str(e.fromCardId, ''), fromTitle: str(e.fromTitle, ''), fromParentId }];
+      const fromParentId = isId(e.fromParentId) ? e.fromParentId : null;
+      return [{ item, fromCardId: isId(e.fromCardId) ? e.fromCardId : '', fromTitle: str(e.fromTitle, ''), fromParentId }];
     });
     return entries.length ? [{ date: g.date, entries }] : [];
   });
 }
 
 export function parseCard(id: string, c: unknown): Card | null {
-  if (!isObject(c)) return null;
+  if (!isId(id) || !isObject(c)) return null;
   const kind = c.kind;
   if (kind !== 'note' && kind !== 'todo' && kind !== 'link' && kind !== 'completed' && kind !== 'board') return null;
-  if (kind === 'board' && typeof c.boardId !== 'string') return null;
+  if (kind === 'board' && !isId(c.boardId)) return null;
   const base = {
     id,
     color: isColorKey(c.color) ? c.color : kind === 'completed' || kind === 'board' ? 'stone' : DEFAULT_COLOR[kind],
@@ -123,7 +131,7 @@ export function parseCard(id: string, c: unknown): Card | null {
 }
 
 function parseColumn(id: string, c: unknown): Column | null {
-  if (!isObject(c)) return null;
+  if (!isId(id) || !isObject(c)) return null;
   return {
     id,
     title: str(c.title, ''),
@@ -133,7 +141,7 @@ function parseColumn(id: string, c: unknown): Column | null {
     h: size(c.h),
     color: isColorKey(c.color) ? c.color : null,
     collapsed: bool(c.collapsed, false),
-    cardIds: Array.isArray(c.cardIds) ? c.cardIds.filter((x): x is string => typeof x === 'string') : [],
+    cardIds: Array.isArray(c.cardIds) ? c.cardIds.filter(isId) : [],
     ...styleField(c.style),
   };
 }
@@ -161,7 +169,7 @@ function parseBlocks(b: Obj): Pick<Board, 'cards' | 'columns' | 'order'> {
 
   const placed = new Set<string>();
   const order: string[] = [];
-  const savedOrder = Array.isArray(b.order) ? b.order.filter((x): x is string => typeof x === 'string') : [];
+  const savedOrder = Array.isArray(b.order) ? b.order.filter(isId) : [];
   const place = (id: string) => {
     if (placed.has(id)) return;
     if (columns[id]) {

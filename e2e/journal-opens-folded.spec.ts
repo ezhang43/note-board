@@ -23,9 +23,8 @@ const storageSnapshot = (page: Page) =>
 const openJournal = async (page: Page) => {
   const button = page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true });
   if (await button.isVisible()) return button.click();
-  // On a phone the Journal tile is in the More panel.
-  await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
-  await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Journal', exact: true }).tap();
+  // On a phone the Journal button is in the top bar.
+  await page.locator('header.toolbar.phone').getByRole('button', { name: 'Journal', exact: true }).tap();
 };
 const closeJournal = (page: Page) => page.keyboard.press('Escape').then(() => page.keyboard.press('Escape'));
 

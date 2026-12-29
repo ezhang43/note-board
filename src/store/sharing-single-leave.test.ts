@@ -152,7 +152,7 @@ describe('leaving a share sends one leave', () => {
     await settle();
     await joined;
     const left = sharing.leave('sgood');
-    await owner.deleteShare('sgood');
+    await owner.deleteShare('sgood', 'dan');
     await settle();
     answer();
     await left;

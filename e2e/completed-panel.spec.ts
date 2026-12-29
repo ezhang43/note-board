@@ -84,7 +84,7 @@ test('sub-items show under their item, and the newest day comes first', async ({
   await page.keyboard.press('Enter');
   await page.keyboard.type('socks');
   await page.keyboard.press('Tab');
-  await tick(list, 'pack');
+  await tick(list, 'socks'); // ticks "pack" too: an item with an open sub-item would stay in the list
   await (await cleanUpButton(page)).click();
   await toggleCompleted(page);
   await expect(panel(page).locator('.completed-text')).toHaveText(['pack', 'socks']);

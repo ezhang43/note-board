@@ -69,4 +69,4 @@ owner didn't agree to.
 The interview is done when the frontier is empty: every branch has been visited and nothing has been
 quietly assumed. Summarize the agreed design in a short list and ask the owner to confirm it. Do not
 start building until they do. Building then follows the project rules: tests first (written and seen
-to fail), then the code, then both test suites, the changelog and a commit.
+to fail), then the code, then the tests (CLAUDE.md rule 3), the changelog and a commit.

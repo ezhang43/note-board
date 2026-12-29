@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { quiet } from './quiet';
 
 // Job 29: the website pages on the published build (served under /note-board/, as GitHub Pages does).
 
 test('the website pages are published beside the app, with working links', async ({ page }) => {
   for (const [path, h1] of [
-    ['about/', 'Free, with no limits. Your notes stay safe.'],
+    ['about/', 'Plan your week, trip or project on one calm board.'],
     ['faq/', 'Questions and answers'],
     ['terms/', 'Terms of use'],
     ['privacy/', 'Privacy policy'],
@@ -23,13 +24,17 @@ test('the website pages are published beside the app, with working links', async
   await expect(video).toHaveAttribute('autoplay', '');
   expect(await video.evaluate((v: HTMLVideoElement) => v.loop && v.muted)).toBe(true);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => /\/note-board\/assets\/demo-.*\.(webm|mp4)$/.test(v.currentSrc) && v.readyState >= 2)).toBe(true);
-  // Its poster (light and dark) is a real file in the build, not a broken address.
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('about/');
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = v.poster; })), scheme).toBeGreaterThan(0);
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.poster), scheme).toMatch(scheme === 'dark' ? /board-dark-.*\.webp$/ : /board-(?!dark).*\.webp$/);
-  }
+  // Its poster and the five logos in the table are real files in the build, not broken addresses.
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => new Promise<number>((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = v.poster; }))).toBe(2400);
+  await expect.poll(() => page.locator('table.compare thead img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true, true]);
+  // On a phone the logos come from the stylesheet, so their addresses must work under /note-board/ too.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const logos = await page.locator('table.compare tbody tr').first().locator('td').evaluateAll((tds) => Promise.all(tds.map(async (td) => {
+    const i = new Image();
+    i.src = getComputedStyle(td, '::before').backgroundImage.slice(5, -2);
+    return i.decode().then(() => i.naturalWidth > 0, () => false);
+  })));
+  expect(logos).toEqual([true, true, true, true, true]);
   await page.getByRole('link', { name: 'Start your board, free' }).first().click();
   await expect(page).toHaveURL(/\/note-board\/$/);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
@@ -64,7 +69,7 @@ test('every published page carries the GoatCounter loader, and nothing is reques
     expect(html, path).toContain('https://gc.zgo.at/count.js');
     expect(html, path).toContain('https://busyants.goatcounter.com/count');
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
+    await quiet(page);
   }
   expect(counted).toEqual([]);
 });

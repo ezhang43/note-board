@@ -2,7 +2,7 @@ import { addCard, columnOf } from './board';
 import { createBoardCard, newId, type MakeId } from './cards';
 import { CARD_W, NEW_BLOCK_H } from './constants';
 import { spotForNewBlock, type MeasuredHeight } from './layout';
-import { BOARD_VERSION, parseCard, readBoardData } from './persist';
+import { BOARD_VERSION, isId, parseCard, readBoardData } from './persist';
 import type { Board, BoardCard, Point } from './types';
 import type { Workspace } from './workspace';
 
@@ -52,12 +52,12 @@ function parseTrashedCards(raw: unknown, targetBoardId: string): TrashedCard[] |
   if (!Array.isArray(raw)) return null;
   const out: TrashedCard[] = [];
   for (const item of raw) {
-    if (!isObject(item) || typeof item.boardId !== 'string' || !item.boardId || !isObject(item.card) || typeof item.card.id !== 'string' || !item.card.id) {
+    if (!isObject(item) || !isId(item.boardId) || !item.boardId || !isObject(item.card) || typeof item.card.id !== 'string' || !item.card.id) {
       continue;
     }
     const card = parseCard(item.card.id, item.card);
     if (!card || card.kind !== 'board' || card.boardId !== targetBoardId) continue;
-    const inCol = typeof item.columnId === 'string' && typeof item.index === 'number' && Number.isInteger(item.index) && item.index >= 0;
+    const inCol = isId(item.columnId) && typeof item.index === 'number' && Number.isInteger(item.index) && item.index >= 0;
     out.push(inCol ? { boardId: item.boardId, card, columnId: item.columnId as string, index: item.index as number } : { boardId: item.boardId, card });
   }
   return out;
@@ -74,7 +74,7 @@ export function parseTrash(raw: unknown, home: string, now = Date.now()): TrashM
   for (const id of Object.keys(raw).sort()) {
     // An entry whose board is also live is kept (the owner's shared board, still here on another device
     // until its share is seen to go): it can't be restored while the board is live.
-    if (!id || id === home) continue;
+    if (!id || !isId(id) || id === home) continue;
     const entry = raw[id];
     if (!isObject(entry)) continue;
     if (typeof entry.deletedAt !== 'number' || !Number.isFinite(entry.deletedAt)) continue;

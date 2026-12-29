@@ -37,7 +37,12 @@ import type { AccountBackend } from '../store/account';
 import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBackend, type Links, type NewKeys, type Role, type ShareDoc } from '../store/collab';
 export { startPublishing } from '../store/publicPage';
 import type { PublicPageBackend } from '../store/publicPage';
-import { ONLINE_LIMIT, type Remote } from '../store/sync';
+import { clientText, readClient } from '../model/saves';
+import { readWorkspace } from '../model/workspace';
+// Sync of the person's own boards comes with it: the sign-in screen has no use for it.
+export { startSync } from '../store/sync';
+import type { Remote } from '../store/sync';
+import { ONLINE_LIMIT } from '../store/syncLimits';
 import type { VersionStore } from '../store/versions';
 import { app } from './firebase';
 
@@ -161,6 +166,8 @@ export async function clearOfflineCopy() {
 }
 
 /** The signed-in person's board, stored as one Firestore document: boards/{uid}. */
+const savedAt = (d: DocumentData | undefined) => (typeof d?.updatedAt?.toMillis === 'function' ? (d.updatedAt.toMillis() as number) : undefined);
+
 export function boardRemote(uid: string): Remote {
   const ref = doc(db, 'boards', uid);
   return {
@@ -191,16 +198,27 @@ export function boardRemote(uid: string): Remote {
           onChange(
             data === null
               ? null
-              : { data, client: String(d?.client ?? ''), ...(pending ? { pending: true } : {}), ...(snap.metadata.fromCache ? { cached: true } : {}) },
+              : { data, ...readClient(String(d?.client ?? '')), ...(savedAt(d) === undefined ? {} : { at: savedAt(d) }), ...(pending ? { pending: true } : {}), ...(snap.metadata.fromCache ? { cached: true } : {}) },
           );
         },
         onError,
       );
     },
-    write({ data, client }) {
-      // Offline, this is queued and resolves once sent; it rejects if Firestore refuses it
-      // (too big, or not allowed by the rules).
-      return setDoc(ref, { data, client, updatedAt: serverTimestamp() });
+    write({ client, save, also }, combine) {
+      // A transaction: the newest boards online are read and saved over in one go, and it runs again
+      // if another device saved in between. It fails without a connection, rather than being kept and
+      // sent later over newer boards, as a plain save is (launch review, 2026-12-23).
+      return runTransaction(db, async (tx) => {
+        const d = (await tx.get(ref)).data();
+        const { saves } = readClient(String(d?.client ?? ''));
+        const latest = typeof d?.data === 'string' ? d.data : null;
+        const data = combine(latest === null ? null : { data: latest, ...(saves ? { saves } : {}), ...(d?.deleting ? { deleting: d.deleting } : {}) });
+        if (data === null) throw Object.assign(new Error('Not saved: the online boards can’t be read.'), { code: 'unreadable' });
+        const readAt = savedAt(d);
+        // Over a deleting marker, the rules want the page's plain name (firestore.rules), and it is always replaced.
+        if (data !== latest || d?.deleting) tx.set(ref, { data, client: d?.deleting ? client : clientText(client, save, { ...also, ...Object.fromEntries(Object.entries(saves ?? {}).map(([page, n]) => [page, Math.max(n, also?.[page] ?? 0)])) }), updatedAt: serverTimestamp() });
+        return { data, ...(readAt === undefined ? {} : { readAt }) };
+      });
     },
   };
 }
@@ -344,11 +362,14 @@ export function collabRemote(user: User): CollabBackend {
     return batch.commit();
   }
   /**
-   * Whether share `id`, which this person owns, is still there, asked of the server (for a delete
-   * it may have made already): only members may read a share, but its owner may delete a joins
-   * record nobody has (which changes nothing) while it is there, and not once it is gone (job
-   * share-delete-leftovers; checked in rules/share-roles.test.ts). A transaction, so offline it
-   * fails rather than wait.
+   * Whether share `id` is still there, asked of the server (for a delete this person may have made
+   * already). Only members may read a share, so it isn't read: a transaction tries to delete
+   * `shared/{id}/joins/-`, a record that never exists (no uid is "-"), so the delete changes nothing.
+   * firestore.rules allow that delete only for the share's owner, and only while the share exists:
+   * allowed means still there (true); refused means gone, or not this person's to delete (false;
+   * the app asks only about shares it owns). Job share-delete-leftovers; both cases are checked on
+   * the emulator in rules/share-roles.test.ts. Any other failure
+   * (offline, say) is thrown: a transaction fails rather than wait for the connection.
    */
   async function stillThere(id: string) {
     try {
@@ -361,6 +382,7 @@ export function collabRemote(user: User): CollabBackend {
   }
   return {
     me,
+    stillThere,
     watchMyShares(onChange, onError) {
       // With metadata changes, so the list confirmed by the server arrives after the offline copy's.
       return onSnapshot(
@@ -556,7 +578,7 @@ export function collabRemote(user: User): CollabBackend {
         changeLinks(tx, id, now, above(role), keys, now.links.roles ? {} : { comment: null, view: null });
       });
     },
-    async deleteShare(id) {
+    async deleteShare(id, ownerUid) {
       // Its member, joins and links records go with it (security review fix), so if its id were ever
       // used again they wouldn't let anyone into the new one; so do its comments. The rules let the
       // owner delete comments, joins and others' member records only while the share is there (or
@@ -566,19 +588,25 @@ export function collabRemote(user: User): CollabBackend {
       // - All of it in one batch when it fits (at most 500 writes): all or nothing.
       // - Otherwise (hundreds of comments or people) it is closed first: every link off, then everyone
       //   else taken off it, and only then do its comments go, the rest last. Failing part-way leaves
-      //   it seen by its owner alone, and Stop sharing again finishes it.
+      //   it still shared with every comment (before everyone else is off) or seen by its owner alone
+      //   (after), and Stop sharing again finishes it.
       // simple: in that big case the others see "no longer shared with you" rather than "was deleted
       // by the person who shared it". Upgrade (a "closing" mark on the share, a rules change) if
       // shares that big become common.
       // The lists are read from the server (code review): without a connection it fails at once
       // ("couldn't be deleted"), rather than deleting from an out-of-date offline copy that would
       // leave comments behind that nobody can delete once the share is gone. simple: a connection
-      // lost after the read, before a write is sent, leaves that write waiting on this device until
-      // it is back (then it goes as a whole); the note waits too.
+      // lost after a read, before a delete write is sent, leaves that write waiting on this device
+      // until it is back; it then goes (each write as a whole), and the big case carries on from there
+      // while the page is open. The note waits too. (A read, or the links-off step, that loses the
+      // connection fails instead, with the note.) Upgrade (a time limit, then stillThere to tell
+      // whether the write landed) if people report a delete left waiting.
       // simple: someone joining or commenting in the moment between the last read and the write
       // that deletes the share is left behind (unreadable once the share is gone). The big case reads
       // the people again once the links are off, and the comments again right before that last write,
       // which takes the ones still there with it (a comment the owner posts from another device, say).
+      // Upgrade (a "closing" mark on the share that the rules check before anyone joins or comments,
+      // a rules change) if comments or people left behind this way are ever reported.
       const read = (kind: 'members' | 'comments') => getDocsFromServer(collection(db, 'shared', id, kind)).then((s) => s.docs);
       const refs = (list: { ref: DocumentReference }[]) => list.map((d) => d.ref);
       const othersOf = (members: { id: string; ref: DocumentReference }[]) => members.filter((m) => m.id !== me.uid).flatMap((m) => [m.ref, joinRef(id, m.id)]);
@@ -612,8 +640,10 @@ export function collabRemote(user: User): CollabBackend {
         // Refused, and the share is gone (asked of the server, stillThere): it was already deleted,
         // by a delete whose answer never came or one sent from a tab closed before it was (job
         // share-delete-leftovers). Only the owner's list entry is left.
-        // (Not known, offline say: counted as still there, and this failure stands.)
-        const gone = (e as { code?: string }).code === 'permission-denied' && !(await stillThere(id).catch(() => true));
+        // (Not known, offline say: counted as still there, and this failure stands.) Only for a share
+        // the app knows is this person's (`ownerUid`, read from the share): stillThere is refused for
+        // anyone else too, so their refusal stands (job share-delete-notes).
+        const gone = (e as { code?: string }).code === 'permission-denied' && ownerUid === me.uid && !(await stillThere(id).catch(() => true));
         if (!gone) throw some ? Object.assign(e as object, { partial: true }) : e;
         await deleteDoc(mineRef(id));
         return;
@@ -717,6 +747,29 @@ export function publicPageRemote(user: User): PublicPageBackend {
       batch.delete(indexRef(boardId));
       batch.set(tombRef(pid), { unpublishedAt: serverTimestamp() });
       await batch.commit();
+    },
+    async stillOnline(boardId) {
+      /** Boards that can't be read here (saved by a newer app, say) may have it. */
+      const has = (data: unknown) => {
+        const got = typeof data === 'string' ? readWorkspace(data) : null;
+        return !got || got.legacy || !!got.ws.boards[boardId];
+      };
+      const own = await getDocFromServer(doc(db, 'boards', user.uid));
+      if (!own.exists() || has(own.data().data)) return true;
+      const shares = await getDocsFromServer(collection(db, 'boards', user.uid, 'shared'));
+      const there = await Promise.all(
+        shares.docs.map(async (s) => {
+          try {
+            const share = await getDocFromServer(doc(db, 'shared', s.id));
+            return share.exists() && has(share.data().data);
+          } catch (e) {
+            // Deleted, or closed to them: its boards aren't theirs any more.
+            if ((e as { code?: string }).code === 'permission-denied') return false;
+            throw e;
+          }
+        }),
+      );
+      return there.includes(true);
     },
   };
 }

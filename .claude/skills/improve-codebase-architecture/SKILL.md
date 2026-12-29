@@ -74,4 +74,4 @@ Side effects happen inline as decisions crystallize:
 - **Naming a deepened module after a concept not in `SPEC.md`?** Add the term to `SPEC.md` if the owner would see it; otherwise a code comment is enough.
 - **Owner rejects the candidate with a load-bearing reason?** Offer to record it in `docs/decisions.md`, so future architecture reviews don't re-suggest it. Only offer when a future reviewer would need the reason; skip ephemeral ones ("not worth it right now").
 - **Want to explore alternative interfaces for the deepened module?** Call the Skill tool with "codebase-design" and use its design-it-twice parallel sub-agent pattern.
-- Any refactor that follows still obeys CLAUDE.md: tests first, `npm test` and `npm run test:e2e` pass, a CHANGELOG entry, one step at a time.
+- Any refactor that follows still obeys CLAUDE.md: tests first, `npm test` and `npm run test:e2e` pass (full runs on GitHub or a cloud machine, rule 3), a CHANGELOG entry, one step at a time.

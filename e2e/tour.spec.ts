@@ -126,8 +126,8 @@ test('it works in dark mode', async ({ page }) => {
   await open(page);
   await expect(tour(page)).toBeVisible();
   const bg = await tour(page).evaluate((el) => getComputedStyle(el).backgroundColor);
-  // The Honey Workshop dark panel colour (Option B, 2026-12-04).
-  expect(bg).toBe('rgb(32, 30, 27)');
+  // The dark panel color.
+  expect(bg).toBe('rgb(38, 34, 22)');
 });
 
 test.describe('on a phone', () => {

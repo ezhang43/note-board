@@ -1,1 +1,0 @@
-- 2026-12-20 The panel scrolls just enough to show the item the cursor moves to ("nearest"), not to center it, so the list doesn't jump while typing. Only the Checklist panel does this; checklists on the board are unchanged.

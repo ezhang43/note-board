@@ -59,7 +59,9 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
     last = now;
   };
   /**
-   * Whether board `id` is inside one that came with a share, however deep, and may belong to that share.
+   * Whether board `id` is inside one that came with a share, however deep, and may belong to that share. Only for
+   * shares not open here (the list of them kept on this device is gone, say): an open one says itself which boards are its
+   * own (`shared`), so a board on it that it doesn't count is the person's own, and would be lost if it were held back.
    * One that is also inside the person's other boards, however deep, doesn't (as for a share known here: see `own` in
    * startSharing), and a card on it that opens one of their own boards (`seen`) doesn't take that board in, nor what is inside it.
    */
@@ -71,8 +73,8 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
       for (const at of out) if (boards[at]) boardLinks(boards[at]).forEach((to) => !not(to) && out.add(to));
       return out;
     };
-    const inside = reach(kept, (to) => seen.has(to));
     const inShare = (at: string) => kept.has(at) || shared(at);
+    const inside = reach([...kept].filter((at) => !shared(at)), (to) => seen.has(to) || shared(to));
     return inside.has(id) && !reach(Object.keys(boards).filter((at) => !inside.has(at) && !inShare(at)), inShare).has(id);
   };
   const remote: Remote = {

@@ -3,7 +3,7 @@ import { serializeBoard } from '../model/persist';
 import { serializeWorkspace } from '../model/workspace';
 import type { VersionStore } from './versions';
 import { createStore } from './store';
-import { localVersionStore, restoreFromBackup, startVersions, VERSION_SAVE_WAIT_MS } from './versions';
+import { localVersionStore, restoreFromBackup, restoreVersion, startVersions, VERSION_SAVE_WAIT_MS } from './versions';
 
 // Restoring from a backup file (review pass, job 156). Both tests pass today.
 
@@ -141,6 +141,32 @@ describe('restoring a backup while things change (Gemini review of pull request 
       await vi.advanceTimersByTimeAsync(0);
       expect(late).not.toHaveBeenCalled();
       bob.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an earlier version isn’t put back once the person has signed out while it was opening', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, home, backup } = start();
+      s.renameBoard('As it is now');
+      let refuse = () => {};
+      let give = () => {};
+      const slow: VersionStore = {
+        ...localVersionStore(memory()),
+        save: () => new Promise<void>((_, no) => (refuse = () => no(new Error('refused')))),
+        get: () => new Promise((yes) => (give = () => yes(backup))),
+      };
+      const ann = startVersions(s, slow);
+      const done = restoreVersion(s, slow, 'v1');
+      await vi.advanceTimersByTimeAsync(VERSION_SAVE_WAIT_MS);
+      ann.stop();
+      refuse();
+      await vi.advanceTimersByTimeAsync(0);
+      give();
+      expect(await done).toEqual([]);
+      expect(s.boardName(home)).toBe('As it is now');
     } finally {
       vi.useRealTimers();
     }

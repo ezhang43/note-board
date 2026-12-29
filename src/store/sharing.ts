@@ -40,7 +40,7 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   let known = false;
   /** The first online version (or "there is none") has been dealt with. */
   let loaded = false;
-  /** Every board id in an online version seen here, or uploaded from here on first load. */
+  /** Every board id in an online version seen here, uploaded from here on first load, or brought back by a backup since. */
   const seen = new Set<string>();
   /** Boards made on this page since the first online version: none of them can have come with a share. */
   const made = new Set<string>();
@@ -48,13 +48,14 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   let last = state();
   /**
    * Notes the boards made since it last looked. Boards from elsewhere come one arrival at a time, each counted by the
-   * store; so is a backup of every board put in place here, but the boards in it are the person's own like any made here.
+   * store; so is a backup of every board put in place here, but the boards it brings back are the person's own.
    */
   const look = () => {
     const now = state();
-    const ours = now.outside === last.outside || now.backups !== last.backups;
+    const restored = now.backups !== last.backups;
     if (now.boards === last.boards) return void (last = now);
-    if (loaded && !known && ours) for (const id of Object.keys(now.boards)) if (!last.boards[id]) made.add(id);
+    if (loaded && !known && (restored || now.outside === last.outside))
+      for (const id of Object.keys(now.boards)) if (!last.boards[id] && !kept.has(id)) (restored ? seen : made).add(id);
     last = now;
   };
   /**
@@ -64,18 +65,15 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
    */
   const insideKept = (id: string) => {
     const { boards } = store.workspace();
-    /** `from` and every board inside them, not going into those in `not`. */
-    const reach = (from: Iterable<string>, not: Set<string>) => {
+    /** `from` and every board inside them, not going into those `not` says no to. */
+    const reach = (from: Iterable<string>, not: (id: string) => boolean) => {
       const out = new Set(from);
-      for (const at of out) if (boards[at]) boardLinks(boards[at]).forEach((to) => !not.has(to) && out.add(to));
+      for (const at of out) if (boards[at]) boardLinks(boards[at]).forEach((to) => !not(to) && out.add(to));
       return out;
     };
-    const inside = reach(kept, seen);
-    return inside.has(id) && !reach(Object.keys(boards).filter((at) => !inside.has(at)), kept).has(id);
-  };
-  const madeHere = (id: string) => {
-    look();
-    return made.has(id) && !insideKept(id);
+    const inside = reach(kept, (to) => seen.has(to));
+    const inShare = (at: string) => kept.has(at) || shared(at);
+    return inside.has(id) && !reach(Object.keys(boards).filter((at) => !inside.has(at) && !inShare(at)), inShare).has(id);
   };
   const remote: Remote = {
     // Boards first met in the copy a save goes over are the person's own too (code review 2026-12-23).
@@ -112,7 +110,11 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
     remote,
     /** Boards known to be the person's own (from changes a closed page left here). */
     own: (ids: string[]) => ids.forEach((id) => seen.add(id)),
-    isShared: (id: string) => shared(id) || (!known && (kept.has(id) || (loaded && !seen.has(id) && !madeHere(id)))),
+    isShared: (id: string) => {
+      if (known) return shared(id);
+      look();
+      return shared(id) || kept.has(id) || (loaded && !seen.has(id) && !(made.has(id) && !insideKept(id)));
+    },
     known() {
       known = true;
     },

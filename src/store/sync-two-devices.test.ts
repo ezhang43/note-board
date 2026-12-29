@@ -867,7 +867,7 @@ describe('third review findings', () => {
 
 describe('a board made here before it is known which boards are shared (Gemini review, 2026-12-29)', () => {
   /** A page whose shares aren't known yet unless `known`; `kept`: boards of a share kept on this device. */
-  function page(storage: ReturnType<typeof memory>, client: string, { raw = null as string | null, known = false, kept = new Set<string>(), online = false } = {}) {
+  function page(storage: ReturnType<typeof memory>, client: string, { raw = null as string | null, known = false, kept = new Set<string>(), shared = new Set<string>(), online = false } = {}) {
     const store = createStore(null, (fn) => fn());
     if (raw) store.replaceWorkspace(readWorkspace(raw)!.ws);
     let send: (d: RemoteDoc | null) => void = () => {};
@@ -882,7 +882,7 @@ describe('a board made here before it is known which boards are shared (Gemini r
         return { data };
       },
     };
-    const guard = ownBoardsGuard(store, remote, () => false, kept);
+    const guard = ownBoardsGuard(store, remote, (id) => shared.has(id), kept);
     if (known) guard.known();
     const sync = startSync(store, guard.remote, { client, isShared: guard.isShared, unsent: unsentStore(storage, 'u', client), openPages: new Set([client]), onOwn: guard.own, onReady: () => {}, onError: () => {} });
     return { store, sync, out, arrive: (d: RemoteDoc) => ((doc = d), send(d)), know: () => (guard.known(), sync.sharedChanged()) };
@@ -1001,6 +1001,36 @@ describe('a board made here before it is known which boards are shared (Gemini r
     await settle(SYNC_DELAY * 2);
     expect(b.store.workspace().boards.old?.name).toBe('From the backup');
     expect(b.out.at(-1)?.boards.old?.name).toBe('From the backup');
+  });
+
+  it('a board brought back by a backup is theirs, also when a shared board has a card for it', async () => {
+    const first = start();
+    const team = addCard({ ...createBoard(), name: 'Team' }, createBoardCard('old', 'link'), { type: 'loose', x: 0, y: 0 });
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), online: true });
+    a.arrive(copy());
+    a.store.restoreBackup(serializeWorkspace({ ...first, boards: { ...first.boards, team, old: { ...createBoard(), name: 'From the backup' } } }));
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards.old?.name).toBe('From the backup');
+    expect(a.out.at(-1)?.boards.team).toBeUndefined();
+  });
+
+  it('made inside a board that came with a share, it isn’t sent as the person’s own when another shared board has a card for it too', async () => {
+    const first = start();
+    const team = withNote({ ...createBoard(), name: 'Team' }, 's1', 'shared');
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), shared: new Set(['design']), online: true });
+    a.arrive(copy());
+    a.store.replaceBoards({ design: withNote({ ...createBoard(), name: 'Design' }, 'd1', 'shared too') });
+    a.store.openBoard('team');
+    const inside = a.store.addBoardCard();
+    expect(a.store.copySelection()).toBe(true);
+    a.store.openBoard('design');
+    expect(a.store.paste()).toBe(true);
+    a.store.openBoard(inside);
+    a.store.renameBoard('Part of the share');
+    a.store.storeFor('home').setNoteText('n1', 'mine');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.length).toBeGreaterThan(0);
+    for (const ws of a.out) expect(Object.keys(ws.boards).sort()).toEqual(['home', 'trip']);
   });
 
   it('a board that arrives with a share meanwhile isn’t taken for one made here', async () => {

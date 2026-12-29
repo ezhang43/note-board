@@ -285,6 +285,7 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
   // Too big to save first (review 137-A M6): nothing is restored, and the bar says why.
   if (tooBig(versions, serializeWorkspace(store.workspace()))) throw new TooBigError();
   const pressed = store.getState();
+  const person = current;
   // The safety version's save starts first, at the press, so it is queued on this device even while
   // reading the chosen version waits (just offline). Saving may wait too: the restore goes ahead after
   // at most VERSION_SAVE_WAIT_MS. A save refused before the restore stops it; one refused after it is
@@ -297,10 +298,10 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
   });
   const data = await versions.get(id).catch(() => null); // unreadable: see below, once it is known the person is still here
   const saved = await saving;
-  // Unless, meanwhile, the person went back (or looked again), picked another version, or another
+  // Unless, meanwhile, the person signed out, went back (or looked again), picked another version, or another
   // board opened (by them, or by boards arriving from another device): it would replace the wrong board.
   const { ui, boards } = store.getState();
-  if (ui.preview !== pressed.ui.preview || boards.open !== pressed.boards.open) return [];
+  if (current !== person || ui.preview !== pressed.ui.preview || boards.open !== pressed.boards.open) return [];
   const got = data ? readWorkspace(data) : null;
   if (!got) throw new Error('That version could not be read.');
   if (!saved || refused) throw new Error('The boards as they are now could not be saved as a version.');

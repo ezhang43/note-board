@@ -3,7 +3,7 @@
 Owner request, 2026-10-29: follow Anthropic's Claude Code best-practices pages, and when a page
 changes, apply the change that day.
 
-- **Last checked: 2026-11-29** (every URL below was fetched that day; the changelog was skimmed to 2.1.332).
+- **Last checked: 2026-12-30** (all 17 URLs below were fetched and fingerprinted; changelog skimmed through 2.1.358; `llms.txt` checked for new pages).
   2026-12-16, partial check (changelog skimmed to 2.1.348; page fingerprints not refreshed): applied
   `worktree.symlinkDirectories`, a root `REVIEW.md`, and a shorter `CLAUDE.md` rules 9 and 10 (rows below).
   The 2026-11-15 check was the last one with the installed Claude Code at 2.1.325.
@@ -32,26 +32,34 @@ changes, apply the change that day.
 
 | # | Page | URL | Fingerprint |
 | - | - | - | - |
-| 1 | Best practices for Claude Code | https://code.claude.com/docs/en/best-practices.md | 75d3f1ba9787 |
-| 2 | How Claude remembers your project (CLAUDE.md, rules, memory) | https://code.claude.com/docs/en/memory.md | 7e52db857de4 |
-| 3 | Extend Claude with skills | https://code.claude.com/docs/en/skills.md | 1397959cc863 |
-| 4 | Create custom subagents | https://code.claude.com/docs/en/sub-agents.md | ea4073e89b1c |
-| 5 | Automate actions with hooks (guide) | https://code.claude.com/docs/en/hooks-guide.md | 603ffb7d10e9 |
-| 6 | Hooks reference | https://code.claude.com/docs/en/hooks.md | 2d47606a5192 |
-| 7 | Settings files and precedence | https://code.claude.com/docs/en/settings.md | 7587a3251756 |
-| 8 | Configure permissions | https://code.claude.com/docs/en/permissions.md | 78c17f32b6e4 |
-| 9 | Manage costs effectively | https://code.claude.com/docs/en/costs.md | a77557a9985a |
-| 10 | Common workflows | https://code.claude.com/docs/en/common-workflows.md | 9d4463036241 |
-| 11 | Orchestrate teams of Claude Code sessions (agent teams), added 2026-11-29 | https://code.claude.com/docs/en/agent-teams.md | 742a5e15697d |
-| 12 | Keep Claude working toward a goal (`/goal`), added 2026-11-29 | https://code.claude.com/docs/en/goal.md | a967e8db7460 |
-| 13 | Use Claude Code in the cloud (Claude Code on the web), added 2026-11-29 | https://code.claude.com/docs/en/claude-code-on-the-web.md | 8222fb9d031f |
-| 14 | How Claude Code uses prompt caching, added 2026-11-29 | https://code.claude.com/docs/en/prompt-caching.md | 3fa54a7efe54 |
-| 15 | Explore the context window, added 2026-11-29 | https://code.claude.com/docs/en/context-window.md | c61686187b58 |
-| 16 | Run agents in parallel, added 2026-11-29 | https://code.claude.com/docs/en/agents.md | de72ed10bf45 |
-| 17 | Run parallel sessions with worktrees, added 2026-11-29 | https://code.claude.com/docs/en/worktrees.md | 8b40418c6127 |
+| 1 | Best practices for Claude Code | https://code.claude.com/docs/en/best-practices.md | e2bcb8d2a6a3 |
+| 2 | How Claude remembers your project (CLAUDE.md, rules, memory) | https://code.claude.com/docs/en/memory.md | 3447c3cbd3c8 |
+| 3 | Extend Claude with skills | https://code.claude.com/docs/en/skills.md | d6488dd72290 |
+| 4 | Create custom subagents | https://code.claude.com/docs/en/sub-agents.md | 1b612cc21c76 |
+| 5 | Automate actions with hooks (guide) | https://code.claude.com/docs/en/hooks-guide.md | 1116ad08513c |
+| 6 | Hooks reference | https://code.claude.com/docs/en/hooks.md | 80d52791e338 |
+| 7 | Settings files and precedence | https://code.claude.com/docs/en/settings.md | 0f94eb4bb232 |
+| 8 | Configure permissions | https://code.claude.com/docs/en/permissions.md | ca1ee8630f27 |
+| 9 | Manage costs effectively | https://code.claude.com/docs/en/costs.md | fda98ee100ef |
+| 10 | Common workflows | https://code.claude.com/docs/en/common-workflows.md | 87ccb8fdb6a0 |
+| 11 | Orchestrate teams of Claude Code sessions (agent teams), added 2026-11-29 | https://code.claude.com/docs/en/agent-teams.md | efc422b0055f |
+| 12 | Keep Claude working toward a goal (`/goal`), added 2026-11-29 | https://code.claude.com/docs/en/goal.md | 3d396460373a |
+| 13 | Use Claude Code in the cloud (Claude Code on the web), added 2026-11-29 | https://code.claude.com/docs/en/claude-code-on-the-web.md | 23ab3bb2d415 |
+| 14 | How Claude Code uses prompt caching, added 2026-11-29 | https://code.claude.com/docs/en/prompt-caching.md | ac56c8a81f17 |
+| 15 | Explore the context window, added 2026-11-29 | https://code.claude.com/docs/en/context-window.md | 721e79d458d9 |
+| 16 | Run agents in parallel, added 2026-11-29 | https://code.claude.com/docs/en/agents.md | 90daa13b09c8 |
+| 17 | Run parallel sessions with worktrees, added 2026-11-29 | https://code.claude.com/docs/en/worktrees.md | 7f7fc04b823a |
 
 Pages 11 to 15 were added on 2026-11-29 (owner approved); pages 16 and 17 were added later that day (owner
 approved). All loaded, none 404.
+
+**Full check, 2026-12-30.** All 17 fingerprints refreshed (all changed since 2026-11-29; Page 16 was wording-only, the rest had material updates reflected below) and summaries added for Pages 11–15. Changelog skimmed 2.1.349 to 2.1.358:
+- **2.1.358 (Dec 24)**: Windows auto mode now inspects indirect Git Bash `rm` targets (e.g. `cd out && rm -rf *`).
+- **2.1.354 (Dec 21)**: Claude **Opus 5.6** and **Sonnet 5.6** (1M context) are now defaults (saved 5.5 picks migrate; effort resets to `medium`); startup/`/status` warning when `MEMORY.md` exceeds 200 lines or 25 KB; `/doctor prompt-audit` now audits saved memories too; `/code-review --base` bug fixed; background worktree and busy-Windows worktree fixes; `sandbox.filesystem.ask` added; `/goal` limit raised to 8,000 chars; `/usage` overcounting fixed.
+- **2.1.353 (Dec 18)**: `/code-review` skips compiler/typechecker errors to focus on runtime bugs; MCP server skills GA; user-level `disableAllHooks`/`disableSkillShellExecution` win over project `.claude/settings.json`; auto mode shows Claude `permissions.deny` rules so it hits them less.
+- **2.1.352 (Dec 17)**: `/code-review --stack` added and minor findings hidden by default (`--include-nits`); per-parameter MCP deny/ask rules (`mcp__server__tool(param:val)`); faster Windows Grep/Glob and dev-server cleanup.
+- **2.1.349 (Dec 16)**: interactive sessions no longer auto-load uninstalled plugins from project `enabledPlugins` when `extraKnownMarketplaces` is set (install them or run `/reload-plugins` on a new machine); concurrent subagent cap raised from 20 to 64 (32 on ≤4 GB RAM).
+- Four new owner questions added from this check: **Q15** (exec-form hooks for Windows PowerShell safety), **Q16** (track 4 new `llms.txt` pages), **Q17** (`worktree.baseRef`), and **Q18** (TypeScript LSP plugin). Nothing in `.claude/settings.json` or `scripts/claude-hooks.mjs` was changed automatically.
 
 **Weekly check, 2026-11-29 (later run).** The fingerprints of pages 1 to 10 were refreshed: all ten had
 changed since 2026-11-15, but the diffs were wording, example and feature-doc edits. Every heading list
@@ -136,18 +144,21 @@ Related resources.
   Claude back to work; capped at eight blocked stops in a row; `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` raises it), or a fresh-context reviewer
   (`/code-review`, or a subagent told to review against the spec and skip style). `/verify` runs the real
   app.
-- Hooks (shell, HTTP, MCP tool, prompt or agent): only `command`/`http` are deterministic; add
-  `onFailure: "block"` when a crashing hook should also stop the action. Example hooks: format after
-  edit, block edits to protected folders. Don't overdo it; keep the enforced set small (forty is a smell).
+- Hooks (shell, HTTP, MCP tool, prompt or agent): `command`, `http` and `mcp_tool` are deterministic; add
+  `onFailure: "block"` when a crashing hook should also stop the action. Under `--bare`, hooks passed via
+  `--settings` do not run, and structured output matching a JSON schema can end a turn even if a `Stop` hook
+  blocks. Example hooks: format after edit, block edits to protected folders. Don't overdo it; keep the
+  enforced set small (forty is a smell).
 - Permissions: `deny` rules hold in every mode, including auto and `bypassPermissions` (the `.env`
-  example). A `Read` deny catches `cat .env` but not a script that opens it. The sandbox (`/sandbox`) is
-  the OS-level limit. Where a rule lives decides who gets it: `settings.local.json` and
-  `~/.claude/settings.json` are personal; committed `.claude/settings.json` is the team's (its allow rules
-  wait for the trust dialog); managed settings are the organization's.
-- Defaults: auto mode (a classifier reviews risky actions; deny rules and `PreToolUse` hooks run first;
-  `autoMode` config only works in `~/.claude/settings.json`, keep `"$defaults"` in each list). Effort:
-  `medium` default; raise to `high`/`xhigh` for subtle bugs, lower for quick back-and-forth, `max` rarely,
-  `ultrathink` for one prompt. Subagents cost tokens and can be slower; use them for parallel work, noisy
+  example); `Edit(./path/**)` deny also blocks some shell edits. A `Read` deny catches `cat .env` but not
+  a script that opens it. The sandbox (`/sandbox`) is the OS-level limit. Where a rule lives decides who
+  gets it: `settings.local.json` and `~/.claude/settings.json` are personal; committed `.claude/settings.json`
+  is the team's (its allow rules wait for the trust dialog); managed settings are the organization's.
+- Defaults: new interactive terminal and VS Code sessions start in auto mode (a classifier reviews risky
+  actions; deny rules and `PreToolUse` hooks run first; `autoMode` config only works in `~/.claude/settings.json`,
+  keep `"$defaults"` in each list). Effort: `medium` default; raise to `high`/`xhigh` for subtle bugs, lower
+  for quick back-and-forth, `max` rarely, `ultrathink` for one prompt. `idleCompaction` compacts idle sessions
+  (~200K+ tokens on 1h cache). Subagents cost tokens and can be slower; use them for parallel work, noisy
   output, an independent reviewer, or fewer tools. Use `model: haiku` for simple ones, `tools:
   Read, Grep, Glob` for a read-only reviewer. Use `/usage`, `/clear` between unrelated tasks, `/compact`
   with a focus.
@@ -155,7 +166,8 @@ Related resources.
   changes), `/clear` after two failed corrections, `/btw`, `/rename` plus `--resume`.
 - Unattended runs, five questions: does it know what done looks like; can it check its own work; what may
   it touch; what stops it (`--max-turns`, `--max-budget-usd`, spend limit); where does the result go and
-  who signs off. Scripts: `claude -p` with `--bare`, `--allowedTools`, `--permission-mode dontAsk`.
+  who signs off. Scripts: `claude -p` with `--bare`, `--allowedTools`, `--permission-mode dontAsk` (clean up
+  `claude -p --worktree` manually with `git worktree unlock` then `remove`).
   Scheduled work: `/loop` in-session, `/schedule` cloud tasks (protect `main` with a branch rule the task
   cannot bypass). Parallel work: one worktree per session (`claude -w`), `.worktreeinclude` for needed
   gitignored files, keep the install command in CLAUDE.md for new checkouts, `/batch` for big mechanical
@@ -217,10 +229,13 @@ edit with `/memory`; Troubleshoot memory issues.
 - `AGENTS.md` is read only when no CLAUDE.md exists (unless configured); auto memory is the model's own
   notes, browsable with `/memory`.
 
-**What we do:** root `CLAUDE.md` of 68 lines in headed sections, concrete rules, no imports, no
-`AGENTS.md`, no auto-memory reliance (project rules live in `CLAUDE.md` and `docs/decisions.md`). Gaps
-fixed here: `CLAUDE.local.md` ignored, compaction note. Open: Q2, Q9. Not applicable: `CLAUDE.md`
-doesn't set commit-message rules, so `includeGitInstructions`/`attribution` stay untouched.
+**What we do:** root `CLAUDE.md` of 70 lines in headed sections, concrete rules, no imports, no
+`AGENTS.md`, no auto-memory reliance (project rules live in `CLAUDE.md` and `docs/decisions.md`). Note from
+2026-12-30 check: `CLAUDE_CONFIG_DIR` (2.1.347+) no longer auto-loads `~/.claude/CLAUDE.md` or
+`~/.claude/rules/`; `MEMORY.md` enforces its 200-line / 25 KB cap on writes and warns at startup / `/status`;
+external symlinks in `.claude/rules/` need approval and UNC symlinks are ignored. Gaps fixed earlier:
+`CLAUDE.local.md` ignored, compaction note. Open: Q2, Q9. Not applicable: `CLAUDE.md` doesn't set
+commit-message rules, so `includeGitInstructions`/`attribution` stay untouched.
 
 ## 3. Extend Claude with skills
 
@@ -247,79 +262,101 @@ Evaluate and iterate; Share skills; Troubleshooting.
   unused skills; `skill-creator` runs evals. A project skill named `verify` or `simplify` is run before
   each commit by the built-in commit instructions (not for docs or tests).
 
-**What we do:** 12 project skills in `.claude/skills/`. Checked today: frontmatter validates
+**What we do:** 12 project skills in `.claude/skills/`. Checked: frontmatter validates
 (`claude plugin validate .claude/skills` passed), every description is under 830 characters, none holds
-angle brackets. Only `emil-design-eng` (674 lines) is over 500; it is a third-party skill we vendor
-unchanged (MIT license file kept), see Q10. Not done: `/skill-doctor`, and `paths` scoping for the
-design skills (optional, would change when they load).
+angle brackets, and none clashes with reserved names (`synced`, `anthropic-skills*`, `ship`/`ship-local`/`steward`).
+2026-12-30 updates noted: MCP server skills are GA (their local frontmatter and `!` commands are ignored),
+compaction re-attaches up to 5,000 tokens per skill / 25,000 total, `PreToolUse` skips `!` shell injections
+(use `PreSkillShellCommand`), and new frontmatter includes `disallowed-tools`, `background`, `shell`, `arguments`.
+Only `emil-design-eng` (674 lines) is over 500; it is a third-party skill we vendor unchanged (MIT license
+file kept), see Q10. Not done: `/skill-doctor`, and `paths` scoping for the design skills (optional, would
+change when they load).
 
 ## 4. Create custom subagents
 
 **Headings:** Built-in subagents; Quickstart; Configure subagents (scope, files, frontmatter reference,
 model, effort, capabilities and tools, hooks); Work with subagents (automatic delegation, explicit
 invocation, foreground/background, common patterns, subagents vs main conversation, nesting, concurrent
-limit, context); Fork the current conversation; Example subagents.
+limit, context, subagent names); Fork the current conversation (observe and steer running forks, how forks
+differ, turn fork mode off); Example subagents.
 
-**Summary:** only `name` and `description` are required; the description drives automatic delegation;
-the body is the whole system prompt. Give each agent only the tools it needs (a read-only reviewer gets
-`Read, Grep, Glob`); `model: haiku` for simple jobs; `isolation: worktree` for an isolated copy. Use the
-main conversation for iterative or latency-sensitive work; subagents for verbose output, tool limits, or
-self-contained tasks that return a summary. Claude Code watches `.claude/agents/` and picks up edits
-within seconds (new `agents` directory needs a restart).
+**Summary:** only `name` and `description` are required; the description drives automatic delegation (startup
+warns if combined custom descriptions exceed 15,000 tokens); the body is the whole system prompt. Give each
+agent only the tools it needs (a read-only reviewer gets `Read, Grep, Glob`; omitting `Agent` stops nesting,
+which otherwise goes up to 3 layers); `model: haiku` for simple jobs; `isolation: worktree` for an isolated
+copy. Custom subagents start in the background by default while fork mode is on, and the concurrent cap is
+64 (32 with ≤4 GB RAM). New frontmatter includes `omitClaudeMd`, `autoCompactWindow`, `background`, `memory`,
+`initialPrompt`; project subagent hooks need exact-folder trust; `claude plugin validate .claude/agents` checks
+frontmatter. Claude Code watches `.claude/agents/` and picks up edits within seconds.
 
 **What we do:** one agent, `spec-checker`, read-only by design (`Read, Grep, Glob, Bash`; Bash is needed
-for git diffs), with a clear "use after tests pass" description. The same checklist exists as the
-`spec-check` skill because background workers cannot start subagents; both files say to keep them
-identical. Open: Q6.
+for git diffs; omits `Agent`, so no nesting), with a clear "use after tests pass" description. The same
+checklist exists as the `spec-check` skill because background workers cannot start subagents; both files
+say to keep them identical. Open: Q6.
 
 ## 5. Automate actions with hooks (guide) and 6. Hooks reference
 
 **Headings (guide):** Set up your first hook; What you can automate (notifications, auto-format, block
 edits to protected files, re-inject context after compaction, audit config changes, reload environment,
-auto-approve prompts); How hooks work; Prompt-based, agent-based and HTTP hooks; Limitations and
-troubleshooting (hook not firing, Stop hook block cap, JSON has no effect). **Reference headings:** Hook
-lifecycle; Configuration; Hook input and output; Hook events; Prompt-based hooks; Agent-based hooks; Run
-hooks in the background; Security considerations; Windows PowerShell tool; Debug hooks.
+auto-approve prompts); How hooks work; Hooks and permission modes; Prompt-based, agent-based and HTTP hooks;
+Limitations and troubleshooting (hook not firing, hook error in output, `/hooks` shows none, check what a
+hook did, Stop hook block cap, JSON has no effect). **Reference headings:** Hook lifecycle; Configuration;
+Hook input and output; Hook events (including `Setup`, `UserPromptExpansion`, `PreSkillShellCommand`,
+`MessageDisplay`, `PostToolBatch`, `PermissionDenied`, `TaskCreated`, `StopFailure`, `Interrupt`,
+`DirectoryAdded`, `PreModelSwitch`, `PostModelSwitch`, `Elicitation`, `ElicitationResult`); Prompt-based hooks;
+Agent-based hooks; Run hooks in the background; Security considerations; Windows PowerShell tool; Debug hooks.
 
 **Summary:** command hooks talk through stdin JSON, stdout, stderr and exit codes; exit code 2 blocks and
-sends stderr back to Claude. `PreToolUse` runs before permission checks and a `deny` holds in every mode.
-Default command timeout is 10 minutes; set `timeout` per hook. `Stop` fires whenever Claude finishes
-responding, with a block cap. Interactive sessions hold back all settings hooks until the folder is
-trusted; `-p` and SDK sessions treat the folder as trusted. Security practices: validate input, quote
-shell variables, block path traversal, use absolute paths, skip sensitive files. `/hooks` lists hooks;
-`--debug-file` logs them.
+sends stderr back to Claude. `PreToolUse` runs before permission checks and a `deny` holds in every mode;
+skill/command/subagent hooks cannot `"allow"` in auto mode. `Bash` and `Bash|PowerShell` matchers also cover
+`Monitor` tool commands. Page 6 now prefers **exec form** (`"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/..."]`)
+for path placeholders and warns that shell-form `$CLAUDE_PROJECT_DIR` expands to `$null` on Windows when the
+shell falls back to PowerShell without Git Bash. New options include `if` permission-rule filters, `asyncRewake`,
+and `onFailure: "block"` on `command`/`http`/`mcp_tool`. Default command timeout is 10 minutes (shorter on
+`UserPromptSubmit`/`Interrupt`/`PreModelSwitch`/`PostModelSwitch` at 30s and `MessageDisplay` at 10s). Security
+practices: validate input, quote shell variables (or use exec form), block path traversal, use absolute paths,
+skip sensitive files. `/hooks` lists hooks; `--debug-file` logs them.
 
 **What we do:** Followed: our three hooks use exit 2 with a stderr reason, set explicit timeouts (10 s,
-10 s, 60 s), use `"$CLAUDE_PROJECT_DIR"` quoted, parse stdin defensively, and keep decision logic in
-pure, unit-tested functions (`scripts/claude-hooks.test.ts`). One deliberate difference: a hook that
-cannot read its input exits 0 (fails open) so a hook bug never blocks all work. Q11 covers
-`onFailure: "block"`.
+10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision
+logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`). One deliberate difference: a hook that
+cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`).
+New open item from 2026-12-30: our hooks still use shell form `"$CLAUDE_PROJECT_DIR"` — see **Q15** on switching
+to exec form.
 
 ## 7. Settings files and precedence
 
-**Headings:** Settings files and who they affect; Change a setting; Settings precedence (lists merge);
-Troubleshoot a setting that doesn't apply; Settings in cloud sessions.
+**Headings:** Settings files and who they affect; Change a setting; Settings precedence (lists merge;
+exceptions to managed settings precedence); Troubleshoot a setting that doesn't apply; Settings in cloud sessions.
 
 **Summary:** commit `.claude/settings.json` so everyone gets the same permissions, hooks and plugins;
-personal overrides go in `.claude/settings.local.json` (Claude Code adds it to your global git excludes
-when it writes it; ignore it yourself if you create it by hand). Precedence: managed, then command line,
-local, project, user; list settings merge. A few keys (such as `autoMode`) are ignored from a project
-file. Cloud sessions read the committed file only.
+personal overrides go in `.claude/settings.local.json` (kept at the main git root across worktrees except on
+Windows, where it stays per directory/worktree; gitignore it if created by hand). Precedence: managed, then
+command line, local, project, user; list settings merge, and restrictive lower-scope keys can win over managed
+settings for specific safeguards. `permissions.defaultMode` values `auto`/`bypassPermissions` and telemetry
+env vars are ignored in project/local settings. Multi-repo cloud sessions read only `enabledPlugins` and
+`extraKnownMarketplaces`; cloud threads in Projects ignore `.claude/settings.json` permissions/hooks/`env`.
 
 **What we do:** Followed: shared hooks, deny rules and plugin list are committed, so cloud and local
-sessions match (`CLAUDE.md` "Claude Code setup" section and the plugins rule). Gap fixed here:
-`.claude/settings.local.json` added to `.gitignore`.
+sessions match (`CLAUDE.md` "Claude Code setup" section and the plugins rule). Note from 2.1.349: on a fresh
+machine, uninstalled plugins in `enabledPlugins` + `extraKnownMarketplaces` need installing or `/reload-plugins`.
+Gap fixed earlier: `.claude/settings.local.json` added to `.gitignore`.
 
 ## 8. Configure permissions
 
-**Headings:** Permission system; Manage permissions; Permission modes; Permission rule syntax; Tool-specific
-rules (Bash, Read and Edit, WebFetch, MCP, Agent, Cd); Extend permissions with hooks; Working directories;
-Sandboxing; Managed settings; Settings precedence; Project allow rules and workspace trust; Example
-configurations.
+**Headings:** Permission system; Manage permissions; Permission modes; Permission rule syntax (match by
+input parameter, tool name wildcards); Tool-specific rules (Bash, Read and Edit, WebFetch, MCP, Agent, Cd);
+Precedence among rules, hooks, and mods; Extend permissions with hooks (hook approvals in plan/auto mode);
+Working directories (block file-tool reads/writes outside working directories, move session); Sandboxing;
+Managed settings; Settings precedence; Project allow rules and workspace trust (local settings trust, what
+runs before trust); Example configurations.
 
-**Summary:** rules are `allow`, `ask`, `deny`, checked deny first; specifiers and wildcards narrow a rule;
-a `Read` deny also covers common file-reading commands but not arbitrary scripts; project `allow` rules
-wait for workspace trust; a hook's `deny` beats an `allow`.
+**Summary:** rules are `allow`, `ask`, `deny`, checked deny first; specifiers, wildcards and per-parameter
+rules (`Tool(param:value)` and `mcp__server__tool(param:value)`) narrow a rule; use `Read(path)` and
+`Edit(path)` (`Write`/`Glob`/`Grep` path rules don't match, and `.claudeignore` has no effect); `Read` deny
+also blocks `Edit`/`Write`, `@`-mentions, directory listings and resolved symlinks, though not arbitrary
+scripts; UNC/network paths always prompt; project `allow` rules wait for workspace trust; a hook's `deny`
+beats an `allow`.
 
 **What we do:** `permissions.deny` covers the connector's local credential folders. We add no `allow` or
 `ask` rules (session choices are left to each person). Any change here is excluded from automatic
@@ -327,35 +364,82 @@ changes (see the check procedure); Q5 and Q12 are the open ones.
 
 ## 9. Manage costs effectively
 
-**Headings:** Track your costs (`/usage`); Manage costs for your organization; Reduce token usage
-(Manage context proactively; Choose the right model; Reduce MCP server overhead; Code intelligence
-plugins; Offload processing to hooks and skills; Move instructions from CLAUDE.md to skills; Adjust
-extended thinking; Delegate verbose operations to subagents; Agent team costs; Write specific prompts; Work
-efficiently on complex tasks); Background token usage; Why usage climbs in a long session.
+**Headings:** Track your costs (`/usage`, spinner token count, analyze usage patterns with `/insights`);
+Manage costs for your organization; Reduce token usage (Manage context proactively; Choose the right model;
+Reduce MCP server overhead; Code intelligence plugins; Offload processing to hooks and skills; Move
+instructions from CLAUDE.md to skills; Adjust extended thinking; Delegate verbose operations to subagents;
+Agent team costs; Write specific prompts; Work efficiently on complex tasks); Background token usage; Why
+usage climbs in a long session.
 
-**Summary:** `/clear` between tasks; add a `# Compact instructions` section to CLAUDE.md or run
-`/compact` with a focus; Sonnet for most work, Opus for hard problems, Haiku for simple subagents; prefer
-CLI tools over MCP and turn off unused servers; hooks can pre-filter noisy output; move specialized
-instructions from CLAUDE.md to skills; agent teams cost about 7x; use plan mode for complex tasks,
-`Esc`/`/rewind` early, give verification targets, test incrementally.
+**Summary:** `/clear` between tasks; add a `# Compact instructions` section to CLAUDE.md or run `/compact`
+with a focus; **start with Opus for most coding** and switch to Sonnet for lighter, well-scoped tasks (reversing
+earlier Sonnet-first guidance), Haiku for simple subagents; prefer CLI tools over MCP and turn off unused
+servers; consider code-intelligence (LSP) plugins for typed languages; hooks can pre-filter noisy output; move
+specialized instructions from CLAUDE.md to skills; agent teams cost about 7x; `/usage` now shows main prompt
+cache stats and `f` quick-fixes, and `/insights` generates a workflow HTML report over up to 200 local sessions.
 
 **What we do:** Followed: workflows live in skills (`finish-step`, `crew`, `check-pr`), `gh` instead of
-MCP, review level matched to risk (rule 10) to keep token use down. Gap fixed here: the "When compacting"
-section. The rest are per-session habits, not repo files.
+MCP, review level matched to risk (rule 10) to keep token use down, and the crew already uses default/Opus
+for high-risk work and Sonnet for well-scoped low-risk jobs. Gap fixed earlier: the "When compacting"
+section. Open: Q18 (optional TypeScript LSP plugin). The rest are per-session habits, not repo files.
 
 ## 10. Common workflows
 
 **Headings:** Prompt recipes (understand a codebase; fix bugs; refactor; work with tests; create pull
 requests; documentation; images; reference files; run on a schedule; ask about capabilities); Resume
-previous conversations; Run parallel sessions with worktrees; Plan before editing; Delegate research to
-subagents; Pipe Claude into scripts.
+previous conversations (`claude --from-pr`); Run parallel sessions with worktrees; Plan before editing;
+Delegate research to subagents; Pipe Claude into scripts.
 
 **Summary:** recipes for everyday tasks; one worktree per parallel session; plan mode
 (`--permission-mode plan` or `Shift+Tab`) for changes you want to review before edits; delegate wide
-exploration to a subagent.
+exploration to a subagent. Note: `@`-mentions bypass `PreToolUse` hooks (use `Read` deny rules, or
+`CLAUDE_CODE_DISABLE_FILE_MENTIONS=1`, to block sensitive paths).
 
 **What we do:** Followed: worktree per job (crew skill), tests-first bug fixes (rule 3), PRs through
-`finish-step`. Plan mode and resume are per-session habits, not repo files.
+`finish-step`, and our connector credentials use `Read` deny rules (so `@`-mentions cannot read them).
+
+## 11. Orchestrate teams of Claude Code sessions (agent teams)
+
+**Summary:** experimental, off by default (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`). A lead coordinates
+teammates (can reuse `.claude/agents/` definitions), 5m cache TTL by default, ~7x tokens in plan mode, and
+no worktree isolation between teammates.
+
+**What we do:** not adopted (see note near the top); our crew uses isolated worktrees per worker.
+
+## 12. Keep Claude working toward a goal (`/goal`)
+
+**Summary:** wraps a session-scoped prompt `Stop` hook evaluated by `ANTHROPIC_DEFAULT_HAIKU_MODEL` (needs
+workspace trust and hooks enabled; goal text limit raised to 8,000 chars in 2.1.354). Defers during
+background work with periodic check-ins and retries transient errors.
+
+**What we do:** per-session tool, no repo setup needed.
+
+## 13. Use Claude Code in the cloud (Claude Code on the web)
+
+**Summary:** runs sessions in cloud containers or against a local folder via Desktop Remote Control (rolling
+out to x64 Windows, unsandboxed); adds `/big-bets` (beta) and `permissions.deny: ["SearchPlugins",
+"SuggestPluginInstall"]` to disable plugin suggestions. Caveat: local-bundle uploads on native Windows
+include uncommitted tracked files as-is.
+
+**What we do:** followed; cloud crew sessions follow `CLAUDE.md` rule 9 and the REST GitHub routes in
+`crew/SKILL.md`. No secrets are tracked in the repo.
+
+## 14. How Claude Code uses prompt caching
+
+**Summary:** changing effort keeps the prompt cache on Opus 5.5+/Sonnet 5.5+/Haiku 5.5 (default on
+subscriptions/API). Default TTLs: 1h for main conversation on subscriptions (5m on API/cloud/credits), 5m for
+subagents/forks/compaction; configurable via `promptCacheTtl` / `subagentPromptCacheTtl`.
+
+**What we do:** no repo change needed; confirms adjusting effort mid-session does not bust cache.
+
+## 15. Explore the context window
+
+**Summary:** explains what stays vs reloads across compaction: root `CLAUDE.md` is re-read, up to 5
+recently modified file paths survive (2.1.345+), and `/autocompact <tokens>` tunes the threshold; **path-scoped
+`.claude/rules/` and nested `CLAUDE.md` do not survive compaction automatically** (reload only on demand).
+
+**What we do:** reinforces **Q2** (keep core rules in root `CLAUDE.md` instead of splitting into path-scoped
+`.claude/rules/`).
 
 ## 16. Run agents in parallel
 
@@ -395,7 +479,10 @@ project root, so hook commands run the main checkout's script; the hook's `cwd` 
 **What we do:** followed. One worktree per job, each on its own test ports; `.claude/worktrees/` is already
 in `.gitignore`; the worker rules say "never touch the project folder, only your worktree", which matches the
 isolation checks. No `.worktreeinclude` is needed (nothing gitignored is required to build), and workers run
-`npm ci` first (`CLAUDE.md` Commands). The crew removes a worker's worktree once its pull request is merged.
+`node scripts/deps.mjs` first (`CLAUDE.md` Commands, keeping the linked `node_modules` while lockfiles match;
+Page 17 explicitly confirms Windows worktree removal deletes only the junction/symlink, never the target).
+The crew removes a worker's worktree once its pull request is merged. Note from 2026-12-30 check:
+`worktree.baseRef` defaults to `"fresh"` (`origin/HEAD`) rather than local `HEAD` — see **Q17**.
 Our hooks use `"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs"`, which per the page runs the project root's
 copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so an edit to
 the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
@@ -411,9 +498,9 @@ the hook script in a worktree does not run there until it lands in the main chec
   rules logic; the store is the only way to change board data) and drop the folder list. The owner just
   trimmed `CLAUDE.md` and kept this section, so this is the owner's call.
 - **Q2. Move UI-only rules into `.claude/rules/ui.md` with a `paths:` filter** (rule 6 look, rule 7
-  keyboard, rule 12 design and motion)? Recommend: not yet. `CLAUDE.md` is small (68 lines), and a
-  path-scoped rule would not load while planning or reviewing without opening a UI file, which could
-  silently skip an owner rule.
+  keyboard, rule 12 design and motion)? Recommend: not yet. `CLAUDE.md` is small (70 lines), a path-scoped
+  rule would not load while planning or reviewing without opening a UI file, and Page 15 confirms path-scoped
+  rules do not survive compaction automatically.
 - **Q3. Make `crew` and `check-pr` manual-only (`disable-model-invocation: true`)?** The page does this
   for skills with side effects. Recommend: no. `crew` is meant to start when the owner says "crew: ...",
   and workers call `finish-step`, which manual-only would block. `check-pr` only reads and reports.
@@ -463,3 +550,20 @@ the hook script in a worktree does not run there until it lands in the main chec
   ever reports it blocked, add `Skill(security-review)` to `permissions.allow` then. Excluded from
   automatic changes: it is a permissions change. **Owner answer 2026-11-16: wait and see.** Nothing
   changed; revisit only if a worker is seen stuck on it.
+- **Q15. Switch the three hooks in `.claude/settings.json` from shell form (`node "$CLAUDE_PROJECT_DIR/..."`)
+  to exec form (`"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`)?**
+  Page 6 now prefers exec form for path placeholders and warns that shell-form `$CLAUDE_PROJECT_DIR` expands
+  to `$null` on Windows if the shell falls back to PowerShell without Git Bash. Recommend: **yes** — switch
+  all three hooks to exec form and verify once on Windows (pairs with Q13). Excluded from automatic changes:
+  touches `.claude/settings.json` and the push guard.
+- **Q16. Add four relevant pages from `llms.txt` to the tracked table?** (`code-review-local.md`,
+  `code-review-customize.md`, `security-guidance.md`, `permission-modes.md` — covering `/code-review`,
+  `REVIEW.md`, our enabled `security-guidance` plugin, and auto-mode defaults). Recommend: **yes** for those
+  four; skip unused/enterprise pages.
+- **Q17. Set `worktree.baseRef` in `.claude/settings.json`?** Page 17 notes new `claude -w` worktrees default
+  to `"fresh"` (`origin/HEAD`), which is `main` here rather than `build/v1`. Recommend: **leave unset** if
+  worktrees are always created by the crew script (`origin/build/v1`), or set `"head"` if `claude -w` is run
+  directly while `origin/HEAD` lags `build/v1`. Excluded from automatic changes: touches `.claude/settings.json`.
+- **Q18. Add a TypeScript code-intelligence (LSP) plugin to `.claude/settings.json`?** Pages 1, 9 and 10
+  recommend LSP plugins for typed languages. Recommend: **skip for now** — the codebase is small and our
+  `PostToolUse` typecheck hook already catches type errors; revisit if `/usage` shows heavy read/search spend.

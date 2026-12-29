@@ -114,7 +114,7 @@ export interface StoreContext {
    * old version is shown.
    */
   commitTo(id: string, fn: (b: Board) => Board, merge?: string): void;
-  /** Undo or redo on board `id`'s own history, open or not; other boards are left alone. `typing`: the item the cursor is in on the open board (read from the page when left out, unused for other boards). */
+  /** Undo or redo on board `id`'s own history, open or not; other boards are left alone. `typing`: the item the cursor is in (read from the page when left out). */
   undoOn(id: string, which: 'undo' | 'redo', typing?: TypingAt): void;
   /**
    * Board `id`'s undo history (open or not), or undefined when it has none. A new object after every change that can
@@ -584,11 +584,11 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   const commitTo: StoreContext['commitTo'] = (id, fn, merge) => void commitBoard(id, fn, { merge });
 
   /**
-   * Undo or redo on board `id` (open or not). On the open board, `typing` is the checklist item the cursor is in
+   * Undo or redo on board `id` (open or not). `typing` is the checklist item the cursor is in
    * (read from the page unless given), with `caret`, where it is in the text. The item is asked to take the cursor
    * again, as the step can redraw or move its row (which loses the cursor); when the step takes it off the screen,
    * the cursor goes to the nearest item still drawn, never to the page, where Backspace would delete the card
-   * (job undo-keeps-cursor). Only the open board has a cursor.
+   * (job undo-keeps-cursor). On a non-open board (the Main checklist panel), the open board's selection stays put.
    */
   function undoOn(id: string, which: 'undo' | 'redo', typing?: TypingAt) {
     const before = boardOf(id);
@@ -599,11 +599,23 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     marked(which, step.history);
     histories.set(id, step.history);
     if (step.board !== before) edits++; // counted before it shows, for version history
+    const cursor = typing === undefined ? typingAt() : typing;
     if (id !== state.boards.open) {
-      if (step.board !== before) set({ ...state, ...withBoard(id, step.board) });
+      if (step.board !== before) {
+        const onBoard = !!cursor?.itemId && !!before.cards[cursor.cardId];
+        const to = onBoard ? cursorAfterStep(before, step.board, cursor!) : undefined;
+        const sel = state.ui.itemSel;
+        const panelSel = !!sel && (!!before.cards[sel.cardId] || !!sel.lists?.some((l) => !!before.cards[l.cardId]));
+        const panelDrag = !!state.ui.itemDrag && !!before.cards[state.ui.itemDrag.cardId];
+        const ui: Partial<Ui> = {
+          ...(panelSel ? { itemSel: null } : {}),
+          ...(panelDrag ? { itemDrag: null } : {}),
+          ...(to ? { focusItem: to.itemId, focusOffset: caretAfterStep(before, step.board, cursor!, to) } : to === null ? { focusItem: null, focusOffset: null } : {}),
+        };
+        set({ ...state, ...withBoard(id, step.board), ...(Object.keys(ui).length ? { ui: uiWith(ui) } : {}) });
+      }
       return;
     }
-    const cursor = typing === undefined ? typingAt() : typing;
     const to = step.board !== before && cursor?.itemId ? cursorAfterStep(before, step.board, cursor) : undefined;
     // No item of that list is drawn now (it was collapsed, or the card is gone): nothing stays selected, so Backspace on the page deletes nothing.
     // Moved to another list: that list is the one selected, as while typing in it, so Delete after Escape never takes the other card.

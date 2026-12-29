@@ -246,3 +246,67 @@ describe('Undo in the phone item bar', () => {
     expect(s.getState().ui.focusOffset).toBeNull();
   });
 });
+
+describe('Undo and redo in the Checklist panel (non-open Main checklist board)', () => {
+  it('restores the cursor to the previous item when undo removes the item being typed in, without changing board selection', () => {
+    const s = createStore(null, (fn) => fn());
+    s.setViewportSize({ width: 1200, height: 800 });
+    s.addCard('note');
+    const noteId = s.getState().ui.selection[0];
+    const started = s.startChecklist('first')!;
+    const panelStore = s.storeFor(started.board);
+    panelStore.itemEnter(started.card, started.item);
+    const second = s.getState().ui.focusItem!;
+    s.focusTaken(second);
+    typeIn(started.card, second, 0);
+    s.undoChecklist();
+    expect(s.getState().ui.focusItem).toBe(started.item);
+    expect(s.getState().ui.selection).toEqual([noteId]); // open board's selection stays untouched
+  });
+
+  it('keeps the cursor in a surviving item when undo edits another item in the panel', () => {
+    const s = createStore(null, (fn) => fn());
+    s.setViewportSize({ width: 1200, height: 800 });
+    const started = s.startChecklist('alpha')!;
+    const panelStore = s.storeFor(started.board);
+    panelStore.itemEnter(started.card, started.item);
+    const second = s.getState().ui.focusItem!;
+    panelStore.setItemText(started.card, second, 'beta');
+    panelStore.setItemText(started.card, second, 'beta2');
+    s.focusTaken(started.item);
+    typeIn(started.card, started.item, 2);
+    s.undoChecklist();
+    expect(s.getState().ui.focusItem).toBe(started.item);
+    expect(s.getState().ui.focusOffset).toBe(2);
+  });
+
+  it('redoChecklist and phone undoInItem also restore cursor and clear panel itemSel without touching board selection', () => {
+    const s = createStore(null, (fn) => fn());
+    s.setViewportSize({ width: 1200, height: 800 });
+    s.addCard('note');
+    const noteId = s.getState().ui.selection[0];
+    const started = s.startChecklist('one')!;
+    const panelStore = s.storeFor(started.board);
+    panelStore.itemEnter(started.card, started.item);
+    const two = s.getState().ui.focusItem!;
+    panelStore.setItemText(started.card, two, 'two');
+    panelStore.selectWholeList(started.card);
+    const beforeSel = s.getState().ui.selection;
+    s.focusTaken(two);
+    typeIn(started.card, two, 3);
+    s.undoChecklist();
+    expect(s.getState().ui.itemSel).toBeNull();
+    expect(s.getState().ui.selection).toEqual(beforeSel);
+    // Redo restores focus into the item brought back.
+    s.focusTaken(started.item);
+    typeIn(started.card, started.item, 3);
+    s.redoChecklist();
+    expect(s.getState().ui.focusItem).toBe(started.item);
+    // Phone item bar undoInItem on the non-open checklist board keeps the cursor in the surviving item.
+    s.select(noteId);
+    panelStore.undoInItem(started.card, started.item, 1);
+    expect(s.getState().ui.focusItem).toBe(started.item);
+    expect(s.getState().ui.focusOffset).toBe(1);
+    expect(s.getState().ui.selection).toEqual([noteId]);
+  });
+});

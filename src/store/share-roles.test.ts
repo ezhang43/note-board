@@ -26,12 +26,11 @@ async function settle() {
   for (let i = 0; i < 6; i++) await vi.advanceTimersByTimeAsync(1000);
 }
 
-function device(uid: string) {
-  const storage = memoryStorage();
+function device(uid: string, storage: StorageLike = memoryStorage()) {
   const store = createStore(storage, (fn) => fn());
   const states: string[] = [];
   const sharing = startSharing(store, server.backendFor(person(uid)), { client: `${uid}-page`, storage, onSaveState: (s) => states.push(s) });
-  return { store, sharing, states };
+  return { store, sharing, states, storage };
 }
 
 /** Alice shares a board "Trip" with a note. */
@@ -160,6 +159,45 @@ describe('joining with a role', () => {
     await joins(alice, shareId, 'dan', 'edit', dan);
     expect(roleOf(shareId, 'dan')).toBe('edit');
     expect(dan.store.getState().ui.shares[0].links.edit).toBe(links(shareId).edit);
+  });
+
+  it('opening an edit link on a fresh page upgrades a remembered viewer before People has answered', async () => {
+    const { alice, shareId } = await aliceShares();
+    const dan = await joins(alice, shareId, 'dan', 'view');
+    expect(roleOf(shareId, 'dan')).toBe('view');
+    // Fresh page on the same device: remembers the share as view-only synchronously before watchPeople delivers.
+    const editLink = alice.sharing.link(shareId, 'https://x.test/note-board/', 'edit')!;
+    const editKey = new URL(editLink).searchParams.get('join')!.split('.')[1];
+    const fresh = device('dan', dan.storage);
+    // Call join immediately on load (without settling watchPeople first).
+    const joining = fresh.sharing.join(shareId, editKey);
+    await settle();
+    await joining;
+    expect(roleOf(shareId, 'dan')).toBe('edit');
+    expect(fresh.store.getState().ui.shares[0].links.edit).toBe(links(shareId).edit);
+  });
+
+  it('a remembered editor lowered while away upgrades on a fresh edit link, and an active editor is never lowered by a view link', async () => {
+    const { alice, shareId } = await aliceShares();
+    const bob = await joins(alice, shareId, 'bob', 'edit');
+    // Lower Bob while his device is closed (his storage still remembers 'edit'); Alice makes a new edit link.
+    await alice.sharing.setRole(shareId, 'bob', 'view');
+    await alice.sharing.makeLink(shareId, 'view');
+    await settle();
+    expect(roleOf(shareId, 'bob')).toBe('view');
+    const newEditKey = new URL(alice.sharing.link(shareId, 'https://x.test/note-board/', 'edit')!).searchParams.get('join')!.split('.')[1];
+    const freshBob = device('bob', bob.storage);
+    const up = freshBob.sharing.join(shareId, newEditKey);
+    await settle();
+    await up;
+    expect(roleOf(shareId, 'bob')).toBe('edit');
+    // Opening a view link on a fresh page never lowers an editor.
+    const viewKey = new URL(alice.sharing.link(shareId, 'https://x.test/note-board/', 'view')!).searchParams.get('join')!.split('.')[1];
+    const freshBob2 = device('bob', freshBob.storage);
+    const stay = freshBob2.sharing.join(shareId, viewKey);
+    await settle();
+    await stay;
+    expect(roleOf(shareId, 'bob')).toBe('edit');
   });
 
   it('a link that doesn’t work, opened on a device that already has the board, still just opens it', async () => {

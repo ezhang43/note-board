@@ -100,12 +100,16 @@ export function noteOwn(storage: StorageLike | null, uid: string, own: Set<strin
     }
   }
   if (!grew) return;
-  saveOwn(storage, uid, own, ws);
+  saveOwn(storage, uid, own);
 }
 
-/** Keeps `own` on the device, less the boards that are in none of `places` any more. */
-export function saveOwn(storage: StorageLike | null, uid: string, own: Set<string>, ...places: Workspace[]): void {
-  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own].filter((id) => places.some((ws) => ws.boards[id] || ws.trash?.[id]))));
+/**
+ * Keeps `own` on the device.
+ * simple: ids of boards deleted for good stay in it (a version or a backup may bring one back, still private). They are
+ * a few characters each; upgrade if the list ever gets long.
+ */
+export function saveOwn(storage: StorageLike | null, uid: string, own: Set<string>): void {
+  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own]));
 }
 
 export interface SavedBase {

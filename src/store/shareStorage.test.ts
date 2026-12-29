@@ -113,8 +113,8 @@ describe('readOwn / noteOwn', () => {
     noteOwn(s, 'u1', own, ws, new Set(['shared', 'sharedSub']));
     expect(own.has('mine')).toBe(true);
     expect(own.has('sharedSub')).toBe(false);
-    // Prunes boards no longer in ws.boards when writing.
-    expect(JSON.parse(s.data.get(ownBoardsKey('u1'))!)).toEqual(['mine']);
+    // One no longer in ws.boards is kept: a version may bring it back, still private.
+    expect(JSON.parse(s.data.get(ownBoardsKey('u1'))!)).toEqual(['stale', 'mine']);
 
     s.setItem.mockClear();
     noteOwn(s, 'u1', own, ws, new Set(['shared', 'sharedSub']));

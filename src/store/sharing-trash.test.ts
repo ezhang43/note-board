@@ -130,6 +130,29 @@ describe('a private board restored from Trash, whose only card was on a shared b
     expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
   });
 
+  it('stays private when it was deleted for good, then brought back by a version just before a reload', async () => {
+    const got = await diaryInTrash();
+    const { store } = got.bob;
+    const { trash, ...live } = store.workspace();
+    store.deleteTrashedBoard(got.diary);
+    store.openBoard(got.home);
+    store.addBoardCard();
+    await settle();
+    store.restoreVersion({ ...live, boards: { ...live.boards, [got.diary]: trash![got.diary].board } });
+    server.control.offline = true;
+    const b = store.workspace().boards[got.trip];
+    const card = trash![got.diary].cards[0].card;
+    store.replaceBoards({ [got.trip]: { ...b, cards: { ...b.cards, copied: { ...card, id: 'copied' } }, order: [...b.order, 'copied'] } });
+    got.bob.sharing.stop();
+    store.flush();
+    server.control.offline = false;
+    const again = device('bob', got.bob.storage);
+    await settle();
+    expect(again.store.boardName(got.diary)).toBe('Diary');
+    expect(again.sharing.isShared(got.diary)).toBe(false);
+    expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
+  });
+
   it('stays private when restored on another device', async () => {
     const got = await diaryInTrash();
     const phone = device('bob');

@@ -808,7 +808,7 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
       const more = Object.keys(ws.boards).filter((id) => !agreed.has(id) && !own.has(id));
       if (more.length) {
         more.forEach((id) => own.add(id));
-        saveOwn(opts.storage, backend.me.uid, own, ws, store.workspace());
+        saveOwn(opts.storage, backend.me.uid, own);
         groupCache = null; // it was worked out without them
       }
       if (first || more.length) publish();

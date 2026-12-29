@@ -1160,7 +1160,7 @@ describe('a share never takes one of the person’s own boards (whole-app review
     const writes: RemoteDoc[] = [];
     const online: Remote = { watch: (onChange) => ((send = onChange), () => {}), write: (doc) => (writes.push(doc), Promise.resolve()) };
     let sharing: ReturnType<typeof startSharing> | null = null;
-    const guard = ownBoardsGuard(store, online, (id) => sharing!.isShared(id), boardsInKeptShares(storage, uid), (ws) => sharing!.ownCopy(ws));
+    const guard = ownBoardsGuard(store, online, (id) => sharing!.isShared(id), boardsInKeptShares(storage, uid), (ws, first) => sharing!.ownCopy(ws, first));
     let sync: ReturnType<typeof startSync> | null = null;
     const startOwn = () => {
       sync ??= startSync(store, guard.remote, { client: `${uid}-new`, onReady: () => {}, onError: () => {}, isShared: guard.isShared });
@@ -1527,7 +1527,7 @@ describe('boards made or brought back offline, with a shared board open from thi
     let send: (doc: RemoteDoc | null) => void = () => {};
     const online: Remote = { watch: (on) => ((send = on), () => {}), write: (doc) => (writes.push(Object.keys(readWorkspace(doc.data)!.ws.boards)), Promise.resolve()) };
     const sharing: ReturnType<typeof startSharing> = startSharing(store, { ...server.backendFor(person('bob')), watchMyShares: () => () => {} }, { client: 'again', storage });
-    const guard = ownBoardsGuard(store, online, (id) => sharing.isShared(id), boardsInKeptShares(storage, 'bob'), (ws) => sharing.ownCopy(ws));
+    const guard = ownBoardsGuard(store, online, (id) => sharing.isShared(id), boardsInKeptShares(storage, 'bob'), (ws, first) => sharing.ownCopy(ws, first));
     startSync(store, guard.remote, { client: 'again', onReady: () => {}, onError: () => {}, isShared: guard.isShared, onOwn: guard.own });
     send({ data: before, client: 'phone' });
     return { store, sharing, writes };

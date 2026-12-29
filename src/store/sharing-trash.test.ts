@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageLike } from '../model/persist';
 import { memoryServer, type Person } from './collab';
+import { serializeWorkspace } from '../model/workspace';
 import { startSharing } from './sharing';
 import { createStore, type Store } from './store';
 
@@ -102,6 +103,29 @@ describe('a private board restored from Trash, whose only card was on a shared b
     // And after one more reload, once it is out of Trash.
     const later = await reload(again, 'bob');
     expect(later.sharing.isShared(got.diary)).toBe(false);
+    expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
+  });
+
+  it.each(['version', 'backup'] as const)('stays private when a %s brings it back instead', async (how) => {
+    const got = await diaryInTrash();
+    got.bob.store.openBoard(got.home);
+    got.bob.store.addBoardCard();
+    await settle();
+    const { store, sharing } = await reload(got.bob, 'bob');
+    const now = store.workspace();
+    const { trash, ...live } = now;
+    const old = { ...live, boards: { ...live.boards, [got.diary]: trash![got.diary].board } };
+    if (how === 'version') store.restoreVersion(old);
+    else store.restoreBackup(serializeWorkspace(old));
+    // Its card is put on the shared board again.
+    store.openBoard(got.trip);
+    const card = trash![got.diary].cards[0].card;
+    const b = store.workspace().boards[got.trip];
+    store.replaceBoards({ [got.trip]: { ...b, cards: { ...b.cards, [card.id]: card }, order: [...b.order, card.id] } });
+    await settle();
+    expect(store.boardName(got.diary)).toBe('Diary');
+    expect(opensFrom(store, got.trip, got.diary)).toBe(true);
+    expect(sharing.isShared(got.diary)).toBe(false);
     expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
   });
 

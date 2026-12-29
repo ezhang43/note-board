@@ -218,7 +218,7 @@ export function FileMenu() {
           );
           // Asked about the board open then: if another opened meanwhile (it was deleted elsewhere, say), nothing happens.
           if (!yes || appStore.getState().boards.open !== boards.open) return;
-          const kept = await restoreFromBackup(appStore, activeVersionStore(), text);
+          const kept = await restoreFromBackup(appStore, activeVersionStore(), text, Date.now, collab.publishing());
           const notice = kept && keptNotice(kept, appStore.boardName);
           if (notice) collab.setNotice(notice);
           // Bring the restored board into view once it has been drawn.

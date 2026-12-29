@@ -31,8 +31,17 @@ export {
 // change appears on the public page only while the owner has the app open (and receives that edit). Upgrade
 // with a server-side trigger if live collaborator-to-public propagation while the owner is away is needed.
 
+/**
+ * How long a published board must stay missing here before its page is taken down. A page taken down can never
+ * come back, and a board can be missing for a moment without being deleted: just made on another device, or on its
+ * way into a share. (Deleting a board from the Boards menu takes its page down at once: deleteBoardSafely.)
+ */
+export const GONE_WAIT = 5 * 60_000;
+/** The same for a board that is in Trash, so known to be deleted. Not at once: one just restored and published again on another device may still be in Trash here. */
+export const TRASH_WAIT = 30_000;
+
 export interface PublishingOptions {
-  /** Wait until `boardsReady()` is called before sweeping deleted boards (prevents unpublishing on a fresh sign-in before online boards arrive). */
+  /** Take no page down until `boardsReady()` is called: the boards here may be none yet (a fresh sign-in) or this device's older offline copy. */
   waitForBoards?: boolean;
 }
 
@@ -40,9 +49,9 @@ export interface PublishingOptions {
  * Manages the signed-in owner's published boards:
  * - Mirrors `boards/{uid}/published` into `store.setPublished` (with `publishedKnown` once loaded).
  * - Watches board edits and pushes sanitized updates live after `SYNC_DELAY`.
- * - Sweeps and unpublishes any published board that no longer exists in `ws.boards` (deleted to Trash,
- *   removed via `shareDeleted`, or deleted before the published list arrived), once shares, own boards,
- *   and the published list are all known.
+ * - Sweeps and unpublishes any published board that has been missing from `ws.boards` for `GONE_WAIT`
+ *   (`TRASH_WAIT` once in Trash; deleted to Trash, removed via `shareDeleted`, or deleted before the published list arrived), once shares, the
+ *   online own boards, and the published list are all known.
  * - Keeps parent boards' `subBoards` links in sync when sub-boards are published, renamed, or unpublished.
  */
 export function startPublishing(store: Store, backend: PublicPageBackend, opts: PublishingOptions = {}) {
@@ -50,6 +59,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
   const lastSent = new Map<string, string>(); // pid → last serialized payload
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const unpublishing = new Set<string>(); // boardIds whose unpublish is currently in flight
+  const gone = new Map<string, { pid: string; timer: ReturnType<typeof setTimeout>; wait: number }>(); // boardId → until its page is taken down
   let known = false;
   let boardsLoaded = !opts.waitForBoards;
   let stopped = false;
@@ -140,21 +150,42 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
     }
   }
 
+  /** Whether `boardId`, published as `pid`, is not among the boards here, with everything loaded that could still bring it. */
+  const isGone = (boardId: string, pid: string) =>
+    !stopped && known && boardsLoaded && store.getState().ui.sharesKnown && published.get(boardId) === pid && !store.workspace().boards[boardId];
+
+  /**
+   * Takes down the page of a board gone from here, once the server says it is gone there too. A computer that
+   * slept, or a newer copy of the boards still held back, may only make it look gone; and an unpublish sent
+   * offline would wait and go through later, whatever had happened to the board by then.
+   */
+  async function takeDown(boardId: string, pid: string) {
+    if (!isGone(boardId, pid) || (await backend.stillOnline?.(boardId))) return;
+    if (isGone(boardId, pid)) await runUnpublish(boardId, pid);
+  }
+
   /**
    * Unpublishes any board in `published` that is no longer in `ws.boards` (deleted to Trash,
-   * deleted remotely via `shareDeleted`, or deleted before the published list loaded).
-   * Only runs once the published list, shared boards, and own boards have all loaded so a fresh
-   * sign-in never mistakenly unpublishes boards that haven't arrived yet.
+   * deleted remotely via `shareDeleted`, or deleted before the published list loaded) once it has
+   * been gone for `GONE_WAIT` (`TRASH_WAIT` when it is in Trash); one that turns up meanwhile is left alone.
    */
   function sweepDeleted() {
-    if (stopped || !known || !boardsLoaded || !store.getState().ui.sharesKnown) return;
-    const ws = store.workspace();
-    for (const [boardId, pid] of [...published.entries()]) {
-      if (!ws.boards[boardId] && !unpublishing.has(boardId)) {
-        void runUnpublish(boardId, pid).catch(() => {
-          // Offline or transient failure: remains in `published` and retries on `retry()` or next snapshot.
+    const waitFor = (boardId: string) => (store.workspace().trash?.[boardId] ? TRASH_WAIT : GONE_WAIT);
+    for (const [boardId, { pid, timer, wait }] of gone) {
+      if (isGone(boardId, pid) && wait === waitFor(boardId)) continue;
+      clearTimeout(timer);
+      gone.delete(boardId);
+    }
+    for (const [boardId, pid] of published) {
+      if (gone.has(boardId) || unpublishing.has(boardId) || !isGone(boardId, pid)) continue;
+      const wait = waitFor(boardId);
+      const timer = setTimeout(() => {
+        gone.delete(boardId);
+        void takeDown(boardId, pid).catch(() => {
+          // Offline or transient failure: remains in `published` and is tried again on `retry()` or the next change.
         });
-      }
+      }, wait);
+      gone.set(boardId, { pid, timer, wait });
     }
   }
 
@@ -229,7 +260,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       const pid = published.get(boardId);
       return pid ? publicPageLink(pageBase, pid) : null;
     },
-    /** Signals that the owner's online boards have finished loading, enabling deleted-board sweeps. */
+    /** Signals that the owner's boards here are the online ones (not only this device's offline copy), enabling deleted-board sweeps. */
     boardsReady() {
       boardsLoaded = true;
       sweepDeleted();
@@ -276,6 +307,8 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       stopWatch();
       unsubscribe();
       for (const boardId of [...timers.keys()]) clearTimer(boardId);
+      for (const { timer } of gone.values()) clearTimeout(timer);
+      gone.clear();
       published.clear();
       lastSent.clear();
       known = false;

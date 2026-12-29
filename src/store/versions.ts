@@ -315,16 +315,23 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
  * backup of every board replaces every board. The board as it is now is saved
  * as a version first (when version history is on), as for restoring a version, so it is never
  * lost even after undo history is gone. Returns false, changing nothing, if `text` isn't a backup;
- * otherwise the starting boards of shares left as they are (see store.restoreBackup).
+ * otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
+ * boards the backup removes go with them (such a board isn't in Trash, so nothing else would say it is gone).
  */
-export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now) {
+export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null) {
   if (!store.isBackup(text)) return false;
   if (!store.getState().ui.sharesKnown) return 'loading'; // see restoreVersion
   // Saving the version may fail (offline): the restore still goes ahead, and Ctrl+Z still undoes it.
   if (versions) await saveSafetyVersion(store, versions, now);
   restoringBackup = true; // it saved its own safety version just now
+  const before = store.workspace().boards;
   try {
-    return store.restoreBackup(text);
+    const kept = store.restoreBackup(text);
+    const { boards } = store.workspace();
+    // (one in a share stays online there, so it isn't gone)
+    const inShare = new Set(store.getState().ui.shares.flatMap((s) => s.boards));
+    for (const id of Object.keys(before)) if (!boards[id] && !inShare.has(id) && publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
+    return kept;
   } finally {
     restoringBackup = false;
   }
@@ -345,10 +352,11 @@ export async function deleteBoardSafely(store: Store, versions: VersionStore | n
   // Read again after the wait: only what was asked (not if deleting stopped being allowed, or the board started or stopped being shared).
   const share = ownedShare();
   if (!store.canDeleteBoard(id) || !!share !== sharedBefore) return false;
-  // Kick off unpublish without waiting on the commit (while offline, Firestore's persistent cache won't
-  // resolve until connectivity returns); the publisher's deleted-board sweep catches anything unfinished.
-  if (publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
   if (share && sharing) await sharing.deleteShare(share.id);
   else store.deleteBoard(id);
+  // Its public page goes only now that the board has: a page taken down can never come back, and deleting a
+  // shared board may fail. Not waited for (offline it is sent once the connection is back); the publisher's
+  // check for boards that are gone (sweepDeleted) catches anything unfinished.
+  if (publishing?.pidOf(id)) void publishing.unpublish(id).catch(() => {});
   return true;
 }

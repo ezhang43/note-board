@@ -238,6 +238,21 @@ describe('"Couldn’t save online" belongs to the account it happened to (job 17
   }
 });
 
+// Review of 2026-12-29: taking a page down is for good, so public pages are checked against the online boards, never this device's older copy.
+it('public pages wait for the online boards themselves, not the offline copy the page opens from', async () => {
+  await openPage();
+  m.onUser!({ uid: 'ann' });
+  await arrive();
+  reporters();
+  const { startPublishing } = await import('./database');
+  const boardsReady = vi.mocked(startPublishing).mock.results.at(-1)!.value.boardsReady;
+  const own = (m.startSync.mock.calls.at(-1) as unknown as [unknown, unknown, { onReady: () => void; onFresh: () => void }])[2];
+  own.onReady();
+  expect(boardsReady).not.toHaveBeenCalled();
+  own.onFresh();
+  expect(boardsReady).toHaveBeenCalledOnce();
+});
+
 // Review 137-A H5: another page deleted the account (its marker says 'done'). It may have got only as
 // far as the sign-in, or be just about to delete it; and a sign-out in one tab signs out every tab of
 // the browser, the deleting one too. So the page asks Google whether the sign-in is still there.

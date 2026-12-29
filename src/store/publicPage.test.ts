@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readPublicPage } from '../model/publicPage';
 import type { BoardCard, NoteCard } from '../model/types';
 import { NO_LINKS, type Person } from './collab';
-import { memoryPublicServer, startPublishing } from './publicPage';
+import { serializeWorkspace } from '../model/workspace';
+import { GONE_WAIT, memoryPublicServer, startPublishing, TRASH_WAIT } from './publicPage';
 import { createStore, type ShareInfo } from './store';
-import { SYNC_DELAY } from './sync';
-import { deleteBoardSafely } from './versions';
+import { startSync, SYNC_DELAY, type RemoteDoc } from './sync';
+import { deleteBoardSafely, restoreFromBackup } from './versions';
 
 const alice: Person = { uid: 'alice', name: 'Alice', photo: null };
 const bob: Person = { uid: 'bob', name: 'Bob', photo: null };
@@ -326,6 +327,227 @@ describe('publishing and unpublishing boards', () => {
     expect(store.getState().ui.published[boardId]).toBeUndefined();
 
     pub.stop();
+  });
+});
+
+// Review of 2026-12-29: a page taken down is gone for good (its link can never be used again), so it may only go
+// when its board is really gone, never because this device hasn't got the board yet.
+describe('a published page is never taken down by mistake', () => {
+  /** Whether someone without a sign-in can still open the page. */
+  const live = (server: ReturnType<typeof memoryPublicServer>, pid: string) => server.docs.has(pid);
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+  /** Alice's first device, with a board "Trip" published from it. */
+  async function firstDevice() {
+    const server = memoryPublicServer((fn) => fn());
+    const store = makeStore();
+    const before = serializeWorkspace(store.workspace());
+    const id = store.newBoard();
+    store.renameBoard('Trip');
+    const pub = startPublishing(store, server.backendFor(alice));
+    const pid = await pub.publish(id);
+    return { server, store, id, pid, pub, before, after: serializeWorkspace(store.workspace()) };
+  }
+  /** A second device of hers, with its own boards arriving from `say`. */
+  function secondDevice(server: ReturnType<typeof memoryPublicServer>) {
+    const store = makeStore();
+    const pub = startPublishing(store, server.backendFor(alice), { waitForBoards: true });
+    let say: (doc: RemoteDoc | null) => void = () => {};
+    const remote = { watch: (on: typeof say) => ((say = on), () => {}), write: () => Promise.resolve() };
+    startSync(store, remote, { client: 'second', onReady: () => {}, onError: () => {}, onFresh: () => pub.boardsReady() });
+    return { store, pub, say: (doc: RemoteDoc | null) => say(doc) };
+  }
+
+  it('a second device opened from its older offline copy leaves it alone, however long it is offline', async () => {
+    const a = await firstDevice();
+    const b = secondDevice(a.server);
+    b.say({ data: a.before, client: 'first', cached: true });
+    await wait(GONE_WAIT * 3);
+    expect(live(a.server, a.pid)).toBe(true);
+    b.say({ data: a.after, client: 'first' });
+    await wait(GONE_WAIT * 3);
+    expect(b.store.workspace().boards[a.id]?.name).toBe('Trip');
+    expect(live(a.server, a.pid)).toBe(true);
+  });
+
+  it('a second device already open leaves it alone while the new board is still on its way', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const b = secondDevice(server);
+    const store = makeStore();
+    b.say({ data: serializeWorkspace(store.workspace()), client: 'first' });
+    const id = store.newBoard();
+    store.renameBoard('Trip');
+    const pid = await startPublishing(store, server.backendFor(alice)).publish(id); // online at once; the board itself follows
+    await wait(GONE_WAIT - 1000);
+    expect(live(server, pid)).toBe(true);
+    b.say({ data: serializeWorkspace(store.workspace()), client: 'first' });
+    await wait(GONE_WAIT * 3);
+    expect(live(server, pid)).toBe(true);
+  });
+
+  it('a board in Trash is known to be deleted, so its page goes after a short wait, on whichever device is open', async () => {
+    const a = await firstDevice();
+    const b = secondDevice(a.server);
+    b.say({ data: a.after, client: 'first' });
+    a.pub.stop();
+    a.store.deleteBoard(a.id); // deleted without this page's help, as the Claude connector does
+    b.say({ data: serializeWorkspace(a.store.workspace()), client: 'connector' });
+    expect(b.store.workspace().trash?.[a.id]).toBeDefined();
+    await wait(TRASH_WAIT - 1000);
+    expect(live(a.server, a.pid)).toBe(true);
+    await wait(2000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('a board deleted straight here (not through the Boards menu) goes after the short wait too', async () => {
+    const a = await firstDevice();
+    a.store.deleteBoard(a.id);
+    await wait(TRASH_WAIT + 1000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('a board gone without being in Trash takes its page down after the long wait, which starts again if it comes back', async () => {
+    const a = await firstDevice();
+    const b = secondDevice(a.server);
+    b.say({ data: a.after, client: 'first', saves: { first: 1 } });
+    b.say({ data: a.before, client: 'first', saves: { first: 2 } });
+    expect(b.store.workspace().boards[a.id]).toBeUndefined();
+    a.pub.stop();
+    await wait(GONE_WAIT - 1000);
+    b.say({ data: a.after, client: 'first', saves: { first: 3 } });
+    await wait(5000);
+    b.say({ data: a.before, client: 'first', saves: { first: 4 } });
+    await wait(GONE_WAIT - 1000);
+    expect(live(a.server, a.pid)).toBe(true);
+    await wait(2000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('restoring a backup of every board takes down the pages of the boards it removes at once, and no others', async () => {
+    const a = await firstDevice();
+    const kept = a.store.newBoard();
+    a.store.renameBoard('Kept');
+    const keptPid = await a.pub.publish(kept);
+    const inShare = a.store.newBoard();
+    a.store.renameBoard('Ours');
+    const inSharePid = await a.pub.publish(inShare);
+    sharedBoard(a.store, inShare); // it goes on living in its share, whatever the backup holds
+    const ws = a.store.workspace();
+    const backup = serializeWorkspace({ home: ws.home, boards: { [ws.home]: ws.boards[ws.home], [kept]: ws.boards[kept] } });
+    await restoreFromBackup(a.store, null, backup, Date.now, a.pub);
+    await wait(0);
+    expect(a.store.workspace().boards[a.id]).toBeUndefined();
+    expect(live(a.server, a.pid)).toBe(false);
+    expect(live(a.server, keptPid)).toBe(true);
+    expect(live(a.server, inSharePid)).toBe(true);
+  });
+
+  // Gemini's review of 2026-12-29: a computer that slept, or a newer copy still held back, may only seem to have lost the board.
+  describe('the server is asked first', () => {
+    /** Alice's page "Trip", and a device of hers that hasn't got the board; `online` is what the server answers. */
+    async function without(online: () => Promise<boolean>) {
+      const a = await firstDevice();
+      a.pub.stop();
+      const store = makeStore();
+      const stillOnline = vi.fn(online);
+      const pub = startPublishing(store, { ...a.server.backendFor(alice), stillOnline });
+      return { ...a, store, pub, stillOnline };
+    }
+
+    it('a board the server still has keeps its page', async () => {
+      const d = await without(async () => true);
+      await wait(GONE_WAIT * 3);
+      expect(d.stillOnline).toHaveBeenCalledWith(d.id);
+      expect(live(d.server, d.pid)).toBe(true);
+    });
+
+    it('with no connection the page stays, and it goes once the server says the board is gone', async () => {
+      let online: () => Promise<boolean> = () => Promise.reject(new Error('offline'));
+      const d = await without(() => online());
+      await wait(GONE_WAIT * 3);
+      expect(d.stillOnline).toHaveBeenCalled();
+      expect(live(d.server, d.pid)).toBe(true);
+      online = async () => false;
+      d.pub.retry(); // the connection is back
+      await wait(GONE_WAIT + 1000);
+      expect(live(d.server, d.pid)).toBe(false);
+    });
+
+    it('a board that arrives while the server is asked keeps its page', async () => {
+      let answer: (there: boolean) => void = () => {};
+      const d = await without(() => new Promise((done) => (answer = done)));
+      await wait(GONE_WAIT + 1000);
+      expect(d.stillOnline).toHaveBeenCalled();
+      const ws = d.store.workspace();
+      d.store.replaceWorkspace({ ...ws, boards: { ...ws.boards, [d.id]: ws.boards[ws.home] } });
+      answer(false);
+      await wait(1000);
+      expect(live(d.server, d.pid)).toBe(true);
+    });
+  });
+
+  it('a board found in Trash after it went missing only waits the short time', async () => {
+    const a = await firstDevice();
+    const b = secondDevice(a.server);
+    b.say({ data: a.after, client: 'first', saves: { first: 1 } });
+    b.say({ data: a.before, client: 'first', saves: { first: 2 } });
+    a.pub.stop();
+    await wait(60_000);
+    a.store.deleteBoard(a.id);
+    b.say({ data: serializeWorkspace(a.store.workspace()), client: 'first', saves: { first: 3 } });
+    expect(b.store.workspace().trash?.[a.id]).toBeDefined();
+    await wait(TRASH_WAIT + 1000);
+    expect(live(a.server, a.pid)).toBe(false);
+  });
+
+  it('a page published again under a new link while its board is missing gets its own wait', async () => {
+    const a = await firstDevice();
+    a.pub.stop();
+    const store = makeStore();
+    let tell: (entries: { boardId: string; pid: string }[]) => void = () => {};
+    startPublishing(store, { ...a.server.backendFor(alice), watchMyPublished: (on) => ((tell = on), () => {}) });
+    tell([{ boardId: a.id, pid: a.pid }]);
+    await wait(GONE_WAIT - 1000);
+    const other = a.server.backendFor(alice);
+    await other.unpublish(a.id, a.pid);
+    const pid = 'second1234567890abcdefgh';
+    await other.publish(a.id, pid, '{}');
+    tell([{ boardId: a.id, pid }]); // both changes at once
+    await wait(GONE_WAIT - 1000);
+    expect(live(a.server, pid)).toBe(true);
+    await wait(2000);
+    expect(live(a.server, pid)).toBe(false);
+  });
+
+  /** A board of Alice's shared with others, and what deleting the share does. */
+  const sharedBoard = (store: ReturnType<typeof makeStore>, id: string) =>
+    store.setShares([{ id: 's1', root: id, boards: [id], owner: true, ownerUid: 'alice', role: 'edit', links: NO_LINKS, people: [] }], true);
+
+  it('a shared board that couldn’t be deleted keeps its page', async () => {
+    const a = await firstDevice();
+    sharedBoard(a.store, a.id);
+    const sharing = { deleteShare: () => Promise.reject(new Error('offline')) };
+    await expect(deleteBoardSafely(a.store, null, a.id, sharing as never, Date.now, a.pub)).rejects.toThrow('offline');
+    await wait(GONE_WAIT * 3);
+    expect(a.store.workspace().boards[a.id]).toBeDefined();
+    expect(live(a.server, a.pid)).toBe(true);
+  });
+
+  it('a shared board that is deleted takes its page down at once, and not before it is gone', async () => {
+    const a = await firstDevice();
+    sharedBoard(a.store, a.id);
+    let duringDelete: boolean | null = null;
+    const sharing = {
+      deleteShare: async () => {
+        await Promise.resolve();
+        duringDelete = live(a.server, a.pid);
+        a.store.setShares([], true);
+        a.store.shareDeleted(a.id);
+      },
+    };
+    expect(await deleteBoardSafely(a.store, null, a.id, sharing as never, Date.now, a.pub)).toBe(true);
+    await wait(0);
+    expect(duringDelete).toBe(true);
+    expect(live(a.server, a.pid)).toBe(false);
   });
 });
 

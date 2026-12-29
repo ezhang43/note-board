@@ -165,10 +165,10 @@ async function start(user: User, quiet = false) {
       onReady: () => {
         // Version history starts once the online board is in, so its arrival isn't taken for an edit.
         versions = startVersions(appStore, versionsRemote(user.uid));
-        publishing?.boardsReady();
         update('ready');
         joinFromAddress(appStore, active);
       },
+      onFresh: () => publishing?.boardsReady(),
       onSaveState: (state) => {
         saveState = state;
         listeners.forEach((l) => l());

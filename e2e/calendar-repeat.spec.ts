@@ -199,3 +199,23 @@ test.describe('phone layout', () => {
     expect(errors).toEqual([]);
   });
 });
+
+// Found by the review of 2026-12-29: the date offered was a month after the series' first day (here 45 days ago), so saving it
+// took today's and every later event away.
+test('"Ends on" for a series that began long ago offers a date after today, and saving it keeps the events up to then', async ({ page }) => {
+  const errors = await openAs(page);
+  await dayRegion(page, 0).getByRole('button', { name: /Team stand-up/ }).dblclick();
+  const more = form(page).getByRole('button', { name: 'More options' });
+  if (await more.isVisible()) await more.click();
+  await expect(form(page).getByLabel('Repeat', { exact: true })).toBeEnabled();
+  await form(page).getByLabel('Repeat', { exact: true }).selectOption('custom');
+  await expect(form(page).getByLabel('Repeat end date')).toHaveValue('2026-12-15');
+  await form(page).getByRole('radio', { name: 'On', exact: true }).check();
+  await expect(form(page).getByLabel('Repeat end date')).toHaveValue('2026-12-15');
+  await form(page).getByRole('button', { name: 'Save' }).click();
+  await panel(page).getByRole('button', { name: 'All events in the series' }).click();
+  await expect(form(page)).toHaveCount(0);
+  await answered(page);
+  for (const n of [0, 1, 2]) await expect(dayRegion(page, n).getByRole('button', { name: /Team stand-up/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});

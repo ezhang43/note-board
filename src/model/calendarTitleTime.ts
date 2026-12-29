@@ -6,8 +6,12 @@ import { moveDraftStartTime, type Draft } from './calendar';
 
 /** One time: hour, optional minutes, optional am / pm (groups: hour, minutes, am / pm). "8p" needs no space; "8 p" (as in "2 a day") isn't a time. */
 const TIME = String.raw`(\d{1,2})(?::([0-5]\d))?(\s*[ap]\.?m\.?|[ap]\.?)?`;
-/** An optional "at ", a time, and an optional "- time" after it; not inside a word or a longer number. */
-const FIND = new RegExp(String.raw`(?<![\w:.])(?:at\s+)?${TIME}(?:\s*[-–—]\s*${TIME})?(?!\w|:\d)`, 'gi');
+/**
+ * An optional "at ", a time, and an optional "- time" after it; not inside a word or a longer number. The character
+ * before it is matched too (the first group), rather than looked behind at: Safari before 16.4 can't read a
+ * lookbehind, which would leave the whole app blank there.
+ */
+const FIND = new RegExp(String.raw`(^|[^\w:.])(?:at\s+)?${TIME}(?:\s*[-–—]\s*${TIME})?(?!\w|:\d)`, 'gi');
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -26,7 +30,9 @@ function clock(hour: string, minutes: string | undefined, half: string): string 
 export function titleTime(d: Draft): Draft {
   if (d.allDay) return d;
   for (const m of d.title.matchAll(FIND)) {
-    const [text, h1, m1, half1, h2, m2, half2] = m;
+    const [all, lead, h1, m1, half1, h2, m2, half2] = m;
+    const text = all.slice(lead.length);
+    const at = m.index! + lead.length;
     // A range takes its am / pm from its end when the start has none ("8-9pm"), or am when that would end before it ("11-1pm").
     const end = h2 && half2 ? clock(h2, m2, half2) : null;
     let start = half1 ? clock(h1, m1, half1) : null;
@@ -38,7 +44,7 @@ export function titleTime(d: Draft): Draft {
     // "8pm-9" or "8pm-13pm": the end isn't a time, so only the start counts and the rest stays as words.
     const taken = h2 && !end ? text.slice(0, text.search(/\s*[-–—]/)) : text;
     // Brackets left empty and separators left at an end go too ("Dinner (8pm)", "Dinner - 8pm", "8pm: Dinner").
-    const title = (d.title.slice(0, m.index) + ' ' + d.title.slice(m.index! + taken.length))
+    const title = (d.title.slice(0, at) + ' ' + d.title.slice(at + taken.length))
       .replace(/[([]\s*[)\]]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dayLabel, type DayKey } from '../model/calendar';
+import { dayKey, dayLabel, type DayKey } from '../model/calendar';
 import { FIRST_WEIGHT_DAY, isWeightDay, parseKg, weightCard, weightChart, weightEntries, type HabitView } from '../model/habits';
 import type { Board } from '../model/types';
 import { appStore } from '../store/appStore';
@@ -38,7 +38,9 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   const entries = useMemo(() => weightEntries(board && weightCard(board)), [board]);
   const chart = weightChart(entries, view, shown, today);
   const [text, setText] = useState('');
-  const [date, setDate] = useState(today); // '' while the date is cleared or half typed
+  // The day picked ('' while it is cleared or half typed); null for today, whichever day that is by the time it is saved.
+  const [chosen, setChosen] = useState<DayKey | null>(null);
+  const date = chosen ?? today;
   const [picked, setEditing] = useState(false); // the strip was filled from a day that has a weight, to correct or remove
   const editing = picked && entries.some((e) => e.day === date); // (and it is over if that weight goes: Ctrl+Z, another device)
   const [note, setNote] = useState<Note>(null);
@@ -52,7 +54,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   const change = latest && chart.points.length > 1 ? Math.round((latest.kg - first.kg) * 10) / 10 : null;
   const many = chart.points.length > 14; // a dot for each day would crowd the line: only the latest keeps its dot
   /** "Today", or "Mon 19 Oct" (with the year when it isn't this one). */
-  const name = (d: DayKey) => (d === today ? 'Today' : d ? `${dayLabel(d)}${d.slice(0, 4) === today.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`}` : 'Pick a day');
+  const name = (d: DayKey, now = today) => (d === now ? 'Today' : d ? `${dayLabel(d)}${d.slice(0, 4) === now.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`}` : 'Pick a day');
 
   // Undo takes back only this change: it goes as soon as the board changes again (another habit ticked, another device).
   useEffect(() => {
@@ -72,7 +74,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
 
   const reset = () => {
     setText('');
-    setDate(today);
+    setChosen(null);
     setEditing(false);
   };
   const leave = (el: HTMLElement) => el.closest<HTMLElement>('.habits-panel')?.focus(); // the panel has the keyboard, so Ctrl+Z works
@@ -80,7 +82,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   /** Choose a day (the day button, or a row of History): a day with a weight fills the strip with it (the day button keeps a weight already typed, to replace that day's). */
   const choose = (day: DayKey, fill = false) => {
     const e = entries.find((x) => x.day === day);
-    setDate(day);
+    setChosen(day === dayKey(new Date()) && !e ? null : day); // (the date read now, as in save) a weight being corrected stays on its own day past midnight
     setNote(null);
     if (e) {
       if (fill || editing || !text.trim()) setText(e.kg.toFixed(1));
@@ -93,21 +95,22 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
 
   const save = () => {
     if (!text.trim()) return; // a blank does nothing
-    const day = date;
-    if (!isWeightDay(day, today)) return setNote({ text: 'Pick today or an earlier day.', ok: false });
+    const now = dayKey(new Date()); // read again: the computer may have slept past midnight since the card was drawn
+    const day = chosen ?? now;
+    if (!isWeightDay(day, now)) return setNote({ text: 'Pick today or an earlier day.', ok: false });
     const kg = parseKg(text);
     if (kg === null) return setNote({ text: BAD_KG, ok: false });
     const was = entries.find((e) => e.day === day);
     if (was?.kg === kg) {
       reset();
       return setNote({
-        text: `${name(day)}: ${kg.toFixed(1)} kg, no change`,
+        text: `${name(day, now)}: ${kg.toFixed(1)} kg, no change`,
         ok: true,
       });
     }
     if (appStore.saveWeight(text, day) === null) return setNote({ text: BAD_KG, ok: false });
     setNote({
-      text: `${name(day)}: ${was ? `${was.kg.toFixed(1)} → ${kg.toFixed(1)}` : `saved ${kg.toFixed(1)}`} kg`,
+      text: `${name(day, now)}: ${was ? `${was.kg.toFixed(1)} → ${kg.toFixed(1)}` : `saved ${kg.toFixed(1)}`} kg`,
       ok: true,
       undo: { before: board },
     });
@@ -120,7 +123,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     if (!was) return;
     appStore.removeWeight(date);
     setNote({
-      text: `${name(date)}: removed ${was.kg.toFixed(1)} kg`,
+      text: `${name(date, dayKey(new Date()))}: removed ${was.kg.toFixed(1)} kg`,
       ok: true,
       undo: { before: board },
     });

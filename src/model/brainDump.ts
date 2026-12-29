@@ -18,16 +18,17 @@ export type Draft = {
 
 // Hours ("1h", "2 hours", "1.5h", "1h30", "1h30m", "1h 30 min") or minutes ("30m", "45 min"),
 // standing alone: not glued into a word or number ("3mm", "a1h", "2.5.1h"), and "30 m" with a
-// space is not an estimate (it could be metres).
+// space is not an estimate (it could be metres). The character before it is matched too (the first group), rather
+// than looked behind at: Safari before 16.4 can't read a lookbehind, which would leave the whole app blank there.
 const ESTIMATE =
-  /(?<![\p{L}\p{N}.])(?:(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)(?:\s*(\d{1,2})\s*(?:m|mins?|minutes?)|([0-5]\d))?|(\d+)(?:m|\s*(?:mins?|minutes?)))(?![\p{L}\p{N}]|\.\d)/giu;
+  /(^|[^\p{L}\p{N}.])(?:(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)(?:\s*(\d{1,2})\s*(?:m|mins?|minutes?)|([0-5]\d))?|(\d+)(?:m|\s*(?:mins?|minutes?)))(?![\p{L}\p{N}]|\.\d)/giu;
 
 const MARKER = /^(?:[-*+•–]|\d{1,3}[.)])(?:\s+|$)/;
 const CHECKBOX = /^\[[ xX]\](?:\s+|$)/;
 
 /** Minutes for one ESTIMATE match, or null when it is not a usable estimate. */
 function minutesOf(m: RegExpMatchArray): number | null {
-  const [, hours, hourMins, bareMins, mins] = m;
+  const [, , hours, hourMins, bareMins, mins] = m;
   let total: number;
   if (hours !== undefined) {
     if (hours.includes('.') && (hourMins !== undefined || bareMins !== undefined)) return null; // "1.5h30"
@@ -55,7 +56,7 @@ function draftFor(line: string): Draft | null {
   let found: { at: number; end: number; minutes: number } | null = null;
   for (const m of text.matchAll(ESTIMATE)) {
     const minutes = minutesOf(m);
-    if (minutes !== null) found = { at: m.index, end: m.index + m[0].length, minutes };
+    if (minutes !== null) found = { at: m.index + m[1].length, end: m.index + m[0].length, minutes };
   }
   if (found) {
     let { at, end } = found;

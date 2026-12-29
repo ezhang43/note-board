@@ -303,9 +303,12 @@ export function customFrom(repeat: Repeat, startDate: DayKey): CustomRepeat {
   return { interval: 1, unit: 'week', days: [wd], end: { kind: 'never' } };
 }
 
-/** Default "Ends on" date when the person selects "On" (one month after startDate). */
-export function defaultEndDate(startDate: DayKey): DayKey {
-  return addMonths(safeDay(startDate), 1);
+/**
+ * The date offered when the person selects "Ends on": a month after the event being changed (not after the series'
+ * first day), or after today when that is later, so saving it never takes away events still to come.
+ */
+export function defaultEndDate(eventDay: DayKey, today: DayKey): DayKey {
+  return addMonths(isValidDay(eventDay) && eventDay > today ? eventDay : today, 1);
 }
 
 /** Plain-English description of a Repeat setting. */

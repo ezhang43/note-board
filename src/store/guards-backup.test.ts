@@ -3,7 +3,7 @@ import { serializeBoard } from '../model/persist';
 import { serializeWorkspace } from '../model/workspace';
 import type { VersionStore } from './versions';
 import { createStore } from './store';
-import { localVersionStore, restoreFromBackup, VERSION_SAVE_WAIT_MS } from './versions';
+import { localVersionStore, restoreFromBackup, startVersions, VERSION_SAVE_WAIT_MS } from './versions';
 
 // Restoring from a backup file (review pass, job 156). Both tests pass today.
 
@@ -87,5 +87,69 @@ describe('restoring a backup of every board when the boards as they are can’t 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('restoring a backup while things change (Gemini review of pull request 423, 2026-12-29)', () => {
+  const start = () => {
+    const s = createStore(null, (fn) => fn());
+    s.setShares([], true);
+    const { home } = s.getState().boards;
+    const backup = serializeWorkspace({ home, boards: { [home]: { ...s.getState().board, name: 'Ann’s backup' }, other: { ...s.getState().board, name: 'Ann’s other' } } });
+    return { s, home, backup };
+  };
+
+  it('stops when the person signs out, or another signs in, while the copy is being saved', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, home, backup } = start();
+      let refuse = () => {};
+      const slow = { ...localVersionStore(memory()), save: () => new Promise<void>((_, no) => (refuse = () => no(new Error('refused')))) };
+      const ann = startVersions(s, slow);
+      const late = vi.fn();
+      const done = restoreFromBackup(s, slow, backup, Date.now, null, late);
+      ann.stop();
+      const bob = startVersions(s, localVersionStore(memory()));
+      s.replaceWorkspace({ home, boards: { [home]: { ...s.getState().board, name: 'Bob’s' } } });
+      await vi.advanceTimersByTimeAsync(VERSION_SAVE_WAIT_MS);
+      expect(await done).toBe(false);
+      expect(s.getState().board.name).toBe('Bob’s');
+      expect(s.workspace().boards.other).toBeUndefined();
+      refuse();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late).not.toHaveBeenCalled();
+      bob.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says nothing about a copy refused later when nothing was restored', async () => {
+    vi.useFakeTimers();
+    try {
+      const { s, home, backup } = start();
+      let refuse = () => {};
+      const slow = { ...localVersionStore(memory()), save: () => new Promise<void>((_, no) => (refuse = () => no(new Error('refused')))) };
+      const late = vi.fn();
+      const done = restoreFromBackup(s, slow, backup, Date.now, null, late);
+      s.setShares([], false); // a shared board is being opened
+      await vi.advanceTimersByTimeAsync(VERSION_SAVE_WAIT_MS);
+      expect(await done).toBe('loading');
+      expect(s.boardName(home)).not.toBe('Ann’s backup');
+      refuse();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(late).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('boards too big for Version history are still replaced (the question says they can’t be kept)', async () => {
+    const { s, home, backup } = start();
+    const save = vi.fn(async () => {});
+    expect(await restoreFromBackup(s, { ...localVersionStore(memory()), limit: 10, save }, backup)).toEqual([]);
+    expect(save).not.toHaveBeenCalled();
+    expect(s.boardName(home)).toBe('Ann’s backup');
+    expect(s.boardName('other')).toBe('Ann’s other');
   });
 });

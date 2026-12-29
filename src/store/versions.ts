@@ -317,25 +317,30 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
  * lost even after undo history is gone. If that fails, a backup of every board isn't put in place and
  * this rejects (Gemini review, 2026-12-29: Ctrl+Z can't bring the other boards back); boards too big to
  * keep are still replaced (the question said they can't be kept). `onLateFailure`: see saveSafetyVersion,
- * told only when every board was replaced. Returns false, changing nothing, if `text` isn't a backup;
- * otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
+ * told only when every board was replaced. Returns false, changing nothing, if `text` isn't a backup
+ * or the person signed in changed meanwhile; otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
  * boards the backup removes go with them (such a board isn't in Trash, so nothing else would say it is gone).
  */
 export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null, onLateFailure?: () => void) {
   if (!store.isBackup(text)) return false;
   if (!store.getState().ui.sharesKnown) return 'loading'; // see restoreVersion
-  let full = false;
+  let tell = false;
   if (versions) {
+    const person = current;
     const canKeep = !tooBig(versions, serializeWorkspace(store.workspace()));
-    const saved = await saveSafetyVersion(store, versions, now, () => full && onLateFailure?.());
+    const saved = await saveSafetyVersion(store, versions, now, () => tell && onLateFailure?.());
+    // Signed out, or someone else signed in, meanwhile: the backup mustn't go over their boards.
+    if (current !== person) return false;
     // One board's backup still goes ahead: it is an ordinary change, which Ctrl+Z undoes.
-    full = store.isFullBackup(text);
+    const full = store.isFullBackup(text);
     if (full && canKeep && !saved) throw new Error('The boards as they are now could not be saved as a version.');
+    tell = full;
   }
   restoringBackup = true; // it saved its own safety version just now
   const before = store.workspace().boards;
   try {
     const kept = store.restoreBackup(text);
+    if (kept === 'loading') tell = false;
     const { boards } = store.workspace();
     // (one in a share stays online there, so it isn't gone)
     const inShare = new Set(store.getState().ui.shares.flatMap((s) => s.boards));

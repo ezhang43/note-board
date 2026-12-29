@@ -79,9 +79,17 @@ export function readOwn(storage: StorageLike | null, uid: string): string[] {
   return Array.isArray(got) ? got.filter((x): x is string => typeof x === 'string') : [];
 }
 
-/** Notes the boards that cards on this person's own boards open (see `own` in startSharing). */
+/**
+ * Notes the boards that cards on this person's own boards open (see `own` in startSharing), and those in their Trash:
+ * one restored from there is private, wherever its card goes back (it never joins the share of the board the card is on).
+ */
 export function noteOwn(storage: StorageLike | null, uid: string, own: Set<string>, ws: Workspace, taken: Set<string>): void {
   let grew = false;
+  for (const id of Object.keys(ws.trash ?? {})) {
+    if (taken.has(id) || own.has(id)) continue;
+    own.add(id);
+    grew = true;
+  }
   for (const [id, b] of Object.entries(ws.boards)) {
     if (taken.has(id)) continue;
     for (const c of Object.values(b.cards)) {
@@ -92,7 +100,7 @@ export function noteOwn(storage: StorageLike | null, uid: string, own: Set<strin
     }
   }
   if (!grew) return;
-  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own].filter((id) => ws.boards[id])));
+  writeStorage(storage, ownBoardsKey(uid), JSON.stringify([...own].filter((id) => ws.boards[id] || ws.trash?.[id])));
 }
 
 export interface SavedBase {

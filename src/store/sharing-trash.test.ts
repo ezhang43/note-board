@@ -115,6 +115,31 @@ describe('a private board restored from Trash, whose only card was on a shared b
   });
 });
 
+describe('a private board whose only card is on a shared board, on a device that never saw it in Trash', () => {
+  it('stays private when that card is copied and pasted there', async () => {
+    const got = await diaryInTrash();
+    got.bob.store.restoreTrashedBoard(got.diary);
+    await settle();
+    const phone = device('bob');
+    await settle();
+    // His own boards online: all but the shared ones, and Diary is out of Trash again.
+    const all = got.bob.store.workspace();
+    const own = { home: all.home, boards: Object.fromEntries(Object.entries(all.boards).filter(([id]) => !got.bob.sharing.isShared(id))) };
+    expect(own.boards[got.diary]).toBeDefined();
+    phone.sharing.ownCopy(own); // his own boards arrive, as in ownBoardsGuard
+    phone.store.replaceWorkspace({ home: own.home, boards: { ...phone.store.workspace().boards, ...own.boards } });
+    await settle();
+    phone.store.openBoard(got.trip);
+    phone.store.select(Object.values(phone.store.workspace().boards[got.trip].cards).find((c) => c.kind === 'board' && c.boardId === got.diary)!.id);
+    expect(phone.store.copySelection()).toBe(true);
+    expect(phone.store.paste()).toBe(true);
+    await settle();
+    expect(phone.sharing.isShared(got.trip)).toBe(true);
+    expect(phone.sharing.isShared(got.diary)).toBe(false);
+    expect(server.shares.get(got.shareId)!.data).not.toContain('Diary');
+  });
+});
+
 describe('a board deleted from inside a board this person shares', () => {
   it.each([false, true])('comes back from Trash as a private board (page reloaded meanwhile: %s)', async (reloaded) => {
     const { alice, trip, shareId } = await together();

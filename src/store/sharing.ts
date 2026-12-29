@@ -791,6 +791,8 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
      * Allowed: for whoever shared it, the board they shared and the boards inside it (that copy online
      * is from before sharing). Checked at every page load, so a board a share took before is given back.
      * A share whose starting board is one of them holds nothing here.
+     * The rest of `ws` is noted as theirs (`own`), so a card for one of them copied on a shared board never takes it in,
+     * also when that is the only board with a card for it (found in the review of the Trash fix, 2026-12-30).
      */
     ownCopy(ws: Workspace) {
       for (const s of shares.values()) {
@@ -802,6 +804,8 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
         else s.base = Object.fromEntries(Object.entries(s.base).filter(([id]) => !clash.includes(id)));
         saveBase(opts.storage, s.id, s.root, s.base, s.baseRev);
       }
+      const shared = new Set([...shares.values()].flatMap(idsOf));
+      for (const id of Object.keys(ws.boards)) if (!shared.has(id)) own.add(id);
       publish();
     },
     /** Shares board `boardId` (and the boards inside it); resolves with the share's id. */

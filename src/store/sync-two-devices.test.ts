@@ -864,3 +864,116 @@ describe('third review findings', () => {
     expect(s.texts()).toEqual(['newer laptop words', 'trip']);
   });
 });
+
+describe('a board made here before it is known which boards are shared (Gemini review, 2026-12-29)', () => {
+  /** A page whose shares aren't known yet unless `known`; `kept`: boards of a share kept on this device. */
+  function page(storage: ReturnType<typeof memory>, client: string, { raw = null as string | null, known = false, kept = new Set<string>(), online = false } = {}) {
+    const store = createStore(null, (fn) => fn());
+    if (raw) store.replaceWorkspace(readWorkspace(raw)!.ws);
+    let send: (d: RemoteDoc | null) => void = () => {};
+    let doc: RemoteDoc | null = null;
+    const out: Workspace[] = [];
+    const remote: Remote = {
+      watch: (fn) => ((send = fn), () => {}),
+      write: async (_mine, combine) => {
+        if (!online) throw { code: 'unavailable' };
+        const data = combine(doc)!;
+        out.push(readWorkspace(data)!.ws);
+        return { data };
+      },
+    };
+    const guard = ownBoardsGuard(store, remote, () => false, kept);
+    if (known) guard.known();
+    const sync = startSync(store, guard.remote, { client, isShared: guard.isShared, unsent: unsentStore(storage, 'u', client), openPages: new Set([client]), onOwn: guard.own, onReady: () => {}, onError: () => {} });
+    return { store, sync, out, arrive: (d: RemoteDoc) => ((doc = d), send(d)), know: () => (guard.known(), sync.sharedChanged()) };
+  }
+  const copy = (cached = false): RemoteDoc => ({ data: serializeWorkspace(start()), client: 'other', at: 1, ...(cached ? { cached: true as const } : {}) });
+
+  it('is kept when the page closes offline, and is there when the app opens again', async () => {
+    const storage = memory();
+    const a = page(storage, 'a');
+    a.arrive(copy(true));
+    const id = a.store.newBoard();
+    a.store.renameBoard('Made offline');
+    await settle(SYNC_DELAY * 2);
+    a.sync.stop();
+    const b = page(storage, 'b', { raw: serializeWorkspace(a.store.workspace()), known: true, online: true });
+    b.arrive(copy());
+    await settle(SYNC_DELAY * 2);
+    expect(b.store.workspace().boards[id]?.name).toBe('Made offline');
+    expect(b.out.at(-1)?.boards[id]?.name).toBe('Made offline');
+  });
+
+  it('is kept with its card when it is made inside one of their own boards', async () => {
+    const storage = memory();
+    const a = page(storage, 'a');
+    a.arrive(copy(true));
+    const id = a.store.addBoardCard();
+    a.store.openBoard(id);
+    a.store.renameBoard('Inside');
+    await settle(SYNC_DELAY * 2);
+    a.sync.stop();
+    const b = page(storage, 'b', { raw: serializeWorkspace(a.store.workspace()), known: true, online: true });
+    b.arrive(copy());
+    await settle(SYNC_DELAY * 2);
+    const boards = b.store.workspace().boards;
+    expect(boards[id]?.name).toBe('Inside');
+    expect(Object.values(boards).some((x) => Object.values(x.cards).some((c) => c.kind === 'board' && c.boardId === id))).toBe(true);
+  });
+
+  it('made inside a board that came with a share, it isn’t sent as the person’s own, nor is one inside it', async () => {
+    const first = start();
+    const team = withNote({ ...createBoard(), name: 'Team' }, 's1', 'shared');
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), online: true });
+    a.arrive(copy());
+    a.store.openBoard('team');
+    const inside = a.store.addBoardCard();
+    a.store.openBoard(inside);
+    a.store.renameBoard('Part of the share');
+    const deeper = a.store.addBoardCard();
+    a.store.openBoard(deeper);
+    a.store.renameBoard('Deeper');
+    a.store.storeFor('home').setNoteText('n1', 'mine');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.length).toBeGreaterThan(0);
+    for (const ws of a.out) expect(Object.keys(ws.boards).sort()).toEqual(['home', 'trip']);
+  });
+
+  it('made inside one of their own boards, it stays theirs when a card for it is also put on a board that came with a share', async () => {
+    const first = start();
+    const team = withNote({ ...createBoard(), name: 'Team' }, 's1', 'shared');
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), online: true });
+    a.arrive(copy());
+    const id = a.store.addBoardCard();
+    expect(a.store.copySelection()).toBe(true);
+    a.store.openBoard('team');
+    expect(a.store.paste()).toBe(true);
+    a.store.openBoard(id);
+    a.store.renameBoard('Mine');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards[id]?.name).toBe('Mine');
+    expect(a.out.at(-1)?.boards.team).toBeUndefined();
+  });
+
+  it('a board that arrives with a share meanwhile isn’t taken for one made here', async () => {
+    const a = page(memory(), 'a', { online: true });
+    a.arrive(copy());
+    a.store.replaceBoards({ theirs: withNote({ ...createBoard(), name: 'Theirs' }, 'x1', 'theirs') });
+    a.store.storeFor('home').setNoteText('n1', 'mine');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.length).toBeGreaterThan(0);
+    for (const ws of a.out) expect(ws.boards.theirs).toBeUndefined();
+  });
+
+  it('goes online straight away on a slow connection, before the shares are known', async () => {
+    const a = page(memory(), 'a', { online: true });
+    a.arrive(copy());
+    const id = a.store.newBoard();
+    a.store.renameBoard('Quick');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards[id]?.name).toBe('Quick');
+    a.know();
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards[id]?.name).toBe('Quick');
+  });
+});

@@ -2,7 +2,7 @@ import type { StorageLike } from '../model/persist';
 import { HOTKEYS_KEY } from '../model/hotkeys';
 import { COLOR_THEME_KEY, startingColorTheme } from '../model/theme';
 import { aiTidyActions } from './actions/aiTidy';
-import { blockActions } from './actions/blocks';
+import { blockActions, type Copied } from './actions/blocks';
 import { boardActions } from './actions/boards';
 import { checklistActions } from './actions/checklist';
 import { checklistPanelActions } from './actions/checklistPanel';
@@ -55,7 +55,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     api[which]();
     if (ctx.state.board !== before) announce(which === 'undo' ? 'Undid the last change' : 'Redid the last change');
   };
-  const itemClip = { items: null as import('../model/types').TodoItem[] | null };
+  const copied: Copied = { blocks: null, items: null };
   const base = {
     ...api,
     undo: step('undo'),
@@ -76,7 +76,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
       if (focusItem === id) ctx.updateUi({ focusItem: null, focusOffset: null });
       if (focusBlock === id) ctx.updateUi({ focusBlock: null });
     },
-    ...blockActions(ctx),
+    ...blockActions(ctx, copied),
     ...boards,
     ...journal,
     ...habits,
@@ -87,7 +87,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     ...templateActions(ctx),
     ...planActions(ctx),
     ...aiTidyActions(ctx),
-    ...checklistActions(ctx, itemClip),
+    ...checklistActions(ctx, copied),
     ...formatActions(ctx),
   };
   type Scoped = typeof base;
@@ -107,9 +107,9 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
       getState: () => s.state,
       undo: () => ctx.undoOn(id, 'undo'),
       redo: () => ctx.undoOn(id, 'redo'),
-      ...blockActions(s),
+      ...blockActions(s, copied),
       ...gestureActions(s),
-      ...checklistActions(s, itemClip),
+      ...checklistActions(s, copied),
       ...formatActions(s),
       // The panel's one list is never deleted from it, whatever is selected (block keys stay on the open board).
       deleteSelection: () => false,

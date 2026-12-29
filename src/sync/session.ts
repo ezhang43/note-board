@@ -96,6 +96,8 @@ watchUser((user) => {
   feedback.reset();
   // The Brain dump's text is this person's (code review, 2026-11-15): never shown to whoever is next.
   appStore.forgetBrainDump();
+  // And the cards and checklist items they copied, which could still be pasted (Gemini review, 2026-12-29).
+  appStore.forgetCopied();
   // So is the calendar, which is their Google Calendar (code review, 2026-11-29): its panel closes, and its events, search,
   // message and Ctrl+Z steps are forgotten (the calendar store listens), so none is shown to whoever is next or sent to Google
   // with their access. Told, not called: importing the calendar store here would put it in the sign-in screen's download.

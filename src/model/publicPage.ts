@@ -1,4 +1,4 @@
-import { BOARD_VERSION, readBoardData } from './persist';
+import { BOARD_VERSION, isId, readBoardData } from './persist';
 import type { Block, Rich } from './richText';
 import { parseJoin } from './sharing';
 import type { Board, Card, Column, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
@@ -305,7 +305,7 @@ export function readPublicPage(raw: string | null): PublicPagePayload | null {
   const subBoards: Record<string, PublicSubBoard> = {};
   if (isObject(data.subBoards)) {
     for (const [cardId, entry] of Object.entries(data.subBoards)) {
-      if (isObject(entry) && typeof entry.pid === 'string' && isPublicId(entry.pid) && typeof entry.name === 'string') {
+      if (isId(cardId) && isObject(entry) && typeof entry.pid === 'string' && isPublicId(entry.pid) && typeof entry.name === 'string') {
         subBoards[cardId] = { pid: entry.pid, name: redactJoinLinks(entry.name) };
       }
     }

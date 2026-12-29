@@ -314,15 +314,24 @@ export async function restoreVersion(store: Store, versions: VersionStore, id: s
  * Put a backup file in place (owner request): a single board's backup replaces the open board; a
  * backup of every board replaces every board. The board as it is now is saved
  * as a version first (when version history is on), as for restoring a version, so it is never
- * lost even after undo history is gone. Returns false, changing nothing, if `text` isn't a backup;
+ * lost even after undo history is gone. If that fails, a backup of every board isn't put in place and
+ * this rejects (Gemini review, 2026-12-29: Ctrl+Z can't bring the other boards back); boards too big to
+ * keep are still replaced (the question said they can't be kept). `onLateFailure`: see saveSafetyVersion,
+ * told only when every board was replaced. Returns false, changing nothing, if `text` isn't a backup;
  * otherwise the starting boards of shares left as they are (see store.restoreBackup). The public pages of
  * boards the backup removes go with them (such a board isn't in Trash, so nothing else would say it is gone).
  */
-export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null) {
+export async function restoreFromBackup(store: Store, versions: VersionStore | null, text: string, now: () => number = Date.now, publishing: Publishing | null = null, onLateFailure?: () => void) {
   if (!store.isBackup(text)) return false;
   if (!store.getState().ui.sharesKnown) return 'loading'; // see restoreVersion
-  // Saving the version may fail (offline): the restore still goes ahead, and Ctrl+Z still undoes it.
-  if (versions) await saveSafetyVersion(store, versions, now);
+  let full = false;
+  if (versions) {
+    const canKeep = !tooBig(versions, serializeWorkspace(store.workspace()));
+    const saved = await saveSafetyVersion(store, versions, now, () => full && onLateFailure?.());
+    // One board's backup still goes ahead: it is an ordinary change, which Ctrl+Z undoes.
+    full = store.isFullBackup(text);
+    if (full && canKeep && !saved) throw new Error('The boards as they are now could not be saved as a version.');
+  }
   restoringBackup = true; // it saved its own safety version just now
   const before = store.workspace().boards;
   try {

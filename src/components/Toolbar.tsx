@@ -218,7 +218,12 @@ export function FileMenu() {
           );
           // Asked about the board open then: if another opened meanwhile (it was deleted elsewhere, say), nothing happens.
           if (!yes || appStore.getState().boards.open !== boards.open) return;
-          const kept = await restoreFromBackup(appStore, activeVersionStore(), text, Date.now, collab.publishing());
+          let kept: Awaited<ReturnType<typeof restoreFromBackup>>;
+          try {
+            kept = await restoreFromBackup(appStore, activeVersionStore(), text, Date.now, collab.publishing(), () => collab.setNotice('The boards from before your restore couldn’t be saved in Version history.'));
+          } catch {
+            return void collab.setNotice('Couldn’t restore the backup, so nothing was changed: your boards as they are now couldn’t be kept in Version history first. Try again.');
+          }
           const notice = kept && keptNotice(kept, appStore.boardName);
           if (notice) collab.setNotice(notice);
           // Bring the restored board into view once it has been drawn.

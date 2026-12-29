@@ -1483,3 +1483,24 @@ describe('a share deleted while the page was closed, noticed as a refusal (job s
     expect(shareInfo(again.store)).toEqual([]);
   });
 });
+
+describe('a share whose starting board has the name of something every object has (Gemini review, 2026-12-29)', () => {
+  it('can’t be used, and the person’s other shared boards work as usual', async () => {
+    const dan = person('dan');
+    const data = serializeShare('n1', { n1: { ...B.createBoard(), name: 'Good' } });
+    await server.server.createShare(dan, 'sbad', 'toString', 'k1', data, 'dan-page');
+    await server.server.createShare(dan, 'sgood', 'n1', 'k2', data, 'dan-page');
+    await server.server.join(person('bob'), 'sbad', 'k1');
+    await server.server.join(person('bob'), 'sgood', 'k2');
+    const bob = device('bob');
+    await settle();
+    expect(bob.store.getState().ui.sharesKnown).toBe(true);
+    expect(bob.store.boardName('n1')).toBe('Good');
+    expect(bob.store.getState().ui.shares.map((s) => s.id)).toEqual(['sgood']);
+    // Changing it still reaches everyone.
+    bob.store.openBoard('n1');
+    bob.store.addCard('note');
+    await settle();
+    expect(Object.keys(readWorkspace(server.shares.get('sgood')!.data)!.ws.boards.n1.cards)).toHaveLength(1);
+  });
+});

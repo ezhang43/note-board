@@ -161,6 +161,15 @@ describe('readImport: HTML', () => {
   it('turns a heading with a paragraph under it into a note that starts with the heading', () => {
     expect(summary(read('a.htm', '<h3>Idea</h3><p>Think</p>').cards)).toEqual([['note', 'Idea\nThink']]);
   });
+
+  it('keeps lists inside tables and does not double deeply nested ul/ol elements', () => {
+    const html = '<table><tbody><tr><td><ul><li>Milk</li><li>Eggs</li></ul></td></tr></tbody></table><ul><li>Parent<ul><ul><li>Child</li></ul></ul></li></ul>';
+    const cards = read('a.html', html).cards;
+    expect(cards.every((c) => c.kind === 'todo')).toBe(true);
+    expect(cards).toHaveLength(2);
+    expect(outline(todo(cards[0]).items)).toEqual(['Milk', 'Eggs']);
+    expect(outline(todo(cards[1]).items)).toEqual([['Parent', ['Child']]]);
+  });
 });
 
 describe('readImport: files it cannot read, and limits', () => {

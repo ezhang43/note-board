@@ -136,8 +136,8 @@
  */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --find-mark: rgba(255, 213, 79, 0.45);
-  --find-current: rgba(255, 152, 0, 0.75);
+  --find-mark: rgba(218, 165, 32, 0.34);
+  --find-current: rgba(204, 92, 0, 0.68);
   --canvas: #15130d;
   --grid-dot: #332d1d;
   --grid-dot-faint: #252014;

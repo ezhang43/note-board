@@ -104,6 +104,28 @@ describe('bold colours (owner request, 2026-10-15)', () => {
     }
   });
 
+  it('dark mode search highlights (--find-mark and --find-current) keep WCAG AA (>= 4.5:1) contrast with light ink', () => {
+    const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
+    const darkBlock = /:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    const parseColor = (name: string) => {
+      const raw = new RegExp(`${name}:\\s*([^;]+);`).exec(darkBlock)?.[1]?.trim() ?? '';
+      const rgba = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?\s*\)/.exec(raw);
+      if (rgba) {
+        const hex = '#' + [1, 2, 3].map((i) => Number(rgba[i]).toString(16).padStart(2, '0')).join('');
+        return { hex, alpha: rgba[4] ? Number(rgba[4]) : 1 };
+      }
+      return { hex: raw, alpha: 1 };
+    };
+    for (const token of ['--find-mark', '--find-current']) {
+      const { hex, alpha } = parseColor(token);
+      expect(hex, `${token} defined in dark mode`).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const [surfaceName, bg] of [['card', DARK_CARD], ['column', '#3a3424']] as const) {
+        const over = mix(hex, bg, alpha);
+        expect(contrast(DARK_INK, over), `dark ${token} on ${surfaceName}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("a column and a card's coloured header keep the ink and the colour's own text readable on every colour, light and dark", () => {
     for (const key of COLOR_KEYS) {
       expect(contrast('#1C1B19', PALETTE[key].bg), `${key} title`).toBeGreaterThanOrEqual(7);

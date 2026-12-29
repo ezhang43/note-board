@@ -7,7 +7,7 @@ import { calendar, type Choice } from '../../store/calendar';
  * series, then "Send update emails to guests?" when there are guests. A one-off event is deleted
  * without asking (owner request, 2026-10-24, job #209); its Undo message brings it back (job 217).
  */
-export type Ask = { action: 'save' | 'delete'; step: 'which' | 'emails'; all?: boolean };
+export type Ask = { action: 'save' | 'delete'; step: 'which' | 'emails'; draft: Draft; all?: boolean };
 export type Next = (action: Ask['action'], d: Draft, choice: Choice, step: 'start' | Ask['step']) => void;
 
 /** Saving or deleting an event, asking first: used by the change form and the event's card alike. */
@@ -30,8 +30,8 @@ export function useChange(event: CalEvent | null, onDone: () => void) {
 
   /** Asks the next question, or saves / deletes with the answers given. */
   const next: Next = (action, d, choice, step) => {
-    if (step === 'start' && event?.series) return setAsk({ action, step: 'which' });
-    if (step !== 'emails' && emailGuests(event, action === 'save' ? d : null)) return setAsk({ action, step: 'emails', all: choice.all });
+    if (step === 'start' && event?.series) return setAsk({ action, step: 'which', draft: d });
+    if (step !== 'emails' && emailGuests(event, action === 'save' ? d : null)) return setAsk({ action, step: 'emails', all: choice.all, draft: d });
     setAsk(null);
     const waits = action === 'save' && choice.all === true && !!event?.series;
     void run(waits, () => (action === 'save' ? calendar.save(event, d, choice) : calendar.remove(event!.id, choice)));
@@ -41,7 +41,8 @@ export function useChange(event: CalEvent | null, onDone: () => void) {
 }
 
 /** The question open before a save or delete goes ahead: which events, then whether to email the guests. */
-export function Question({ event, draft, ask, repeatChanged = false, next, onCancel }: { event: CalEvent | null; draft: Draft; ask: Ask; repeatChanged?: boolean; next: Next; onCancel: () => void }) {
+export function Question({ event, ask, repeatChanged = false, next, onCancel }: { event: CalEvent | null; ask: Ask; repeatChanged?: boolean; next: Next; onCancel: () => void }) {
+  const { draft } = ask;
   const seriesOk = canChangeSeries(event, draft);
   const title = ask.step === 'emails' ? 'Send update emails to guests?' : ask.action === 'save' ? 'Save changes to which events?' : `Delete “${event?.title}”?`;
   const pick = (all: boolean) => () => next(ask.action, draft, { all }, 'which');

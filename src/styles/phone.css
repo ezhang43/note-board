@@ -49,13 +49,11 @@
   .history-head .icon-button, .cal-card-tools .icon-button, .cal-card-head .icon-button { width: 44px; height: 44px; }
   .pomodoro-actions .tb-button { height: 44px; }
 
-  /* Search: the box takes what the buttons leave; the count takes no room until there is one. */
+  /* Search: the box takes what the buttons leave; the count wraps onto its own line below. */
   .app.phone .find-bar { gap: 8px; }
   .app.phone .find-bar .icon-button { width: 44px; height: 44px; }
   .app.phone .find-bar input { height: 44px; }
-  .app.phone .find-count { min-width: 0; max-width: 34vw; }
   .app.phone .find-scope-option { height: 44px; font-size: 15px; }
-  .app.phone .find-count:empty { position: absolute; }
 
   /* The Boards and File menus. */
   .boards-menu button[role='menuitem'], .file-menu button { height: 44px; }

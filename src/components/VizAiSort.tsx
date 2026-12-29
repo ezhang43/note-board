@@ -142,7 +142,14 @@ export function VizAiSort({
     <div className="viz-ai">
       <div className="viz-ai-row">
         {running ? (
-          <button type="button" className="viz-ai-button" onClick={() => stop.current?.run.abort()}>
+          <button
+            type="button"
+            className="viz-ai-button"
+            onClick={() => {
+              tried.current.add(runKey);
+              stop.current?.run.abort();
+            }}
+          >
             Cancel
           </button>
         ) : (

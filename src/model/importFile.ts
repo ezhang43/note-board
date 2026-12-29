@@ -101,7 +101,7 @@ function cap(cards: Card[]): { cards: Card[]; note: string } {
 }
 
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NAV', 'HEAD', 'NOSCRIPT', 'TEMPLATE', 'IFRAME', 'SVG']);
-const BLOCK = /^(P|DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|ASIDE|BLOCKQUOTE|PRE|TABLE|TR|FORM|FIGURE|DL|DT|DD|HR|ADDRESS)$/;
+const BLOCK = /^(P|DIV|SECTION|ARTICLE|MAIN|HEADER|FOOTER|ASIDE|BLOCKQUOTE|PRE|TABLE|THEAD|TBODY|TFOOT|CAPTION|TR|FORM|FIGURE|DL|DT|DD|HR|ADDRESS)$/;
 
 /**
  * An HTML document as Markdown the reader understands: h1–h6 → "## title", ul/ol/li → "- [ ]"
@@ -169,7 +169,7 @@ export function htmlToMarkdown(doc: Document): string {
       const text = textOf(li);
       const box = Array.from(li.querySelectorAll('input')).find((b) => b.getAttribute('type')?.toLowerCase() === 'checkbox' && b.closest('li') === li);
       out.push(`${'    '.repeat(depth)}- [${box?.hasAttribute('checked') ? 'x' : ' '}] ${escapeMarkdown(text)}`);
-      for (const sub of Array.from(li.querySelectorAll('ul, ol'))) if (sub.parentElement?.closest('li') === li) list(sub, depth + 1);
+      for (const sub of Array.from(li.querySelectorAll('ul, ol'))) if (sub.parentElement?.closest('li, ul, ol') === li) list(sub, depth + 1);
     }
   };
 
@@ -186,6 +186,10 @@ export function htmlToMarkdown(doc: Document): string {
       flush();
       list(el, 0);
       out.push('');
+    } else if (tag === 'TD' || tag === 'TH') {
+      para.push({ text: ' ' });
+      el.childNodes.forEach(block);
+      para.push({ text: ' ' });
     } else if (BLOCK.test(tag) || tag === 'BODY' || tag === 'HTML') {
       flush();
       el.childNodes.forEach(block);

@@ -145,6 +145,19 @@ describe("the key", () => {
     expect(ai.getKey("u1")).toBe(KEY);
   });
 
+  it("setRemember(false) clears device storage even when this tab also has a session key (two-tab case)", () => {
+    const { ai, device } = make();
+    ai.setKey(KEY, { remember: false, uid: "u1" });
+    // Simulate a second tab saving a remembered key into shared localStorage.
+    device.setItem("note-board:ai-key", "sk-ant-api03-OTHER-wxyz9999");
+    device.setItem("note-board:ai-key-user", "u1");
+    expect(ai.isRemembered()).toBe(true);
+    expect(ai.setRemember(false)).toBe(true);
+    expect(ai.isRemembered()).toBe(false);
+    expect(device.getItem("note-board:ai-key")).toBeNull();
+    expect(ai.getKey("u1")).toBe(KEY);
+  });
+
   it("does not crash when storage is blocked: no key, and saving says no", () => {
     const ai = createAiStore({
       session: blocked(),

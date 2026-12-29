@@ -1,5 +1,36 @@
 # Changelog
 
+## Claude Code best-practices check (2026-12-30)
+
+- Behind the scenes: checked all 17 Claude Code documentation pages, `llms.txt`, and changelog entries through 2.1.358, refreshed `docs/claude-best-practices.md` with current fingerprints and notes, and recorded four new questions for the owner (exec-form hooks for Windows, four new pages to track, `worktree.baseRef`, and optional TypeScript LSP plugin). Nothing in the app or its settings changed.
+
+## Ctrl + and − size the Checklist panel's text (2026-12-06)
+
+- With the keyboard in the Checklist panel, Ctrl + and Ctrl − now make all its items bigger or smaller (the same steps as A− / A+), and Ctrl+0 puts them back to Normal. The board's zoom stays where it is.
+- The size is remembered on this computer. Outside the panel, the keys zoom the board as before.
+
+## Offline sharing errors, fresh-page edit links, and Checklist panel Undo cursor (2026-12-30)
+
+- **Share, Leave and Unpublish offline:** all three now report a connection error right away when you are offline instead of staying stuck busy.
+- **Higher-role links on a fresh page:** opening an edit or comment link to a board you already had lower access to on that device now upgrades your access right away on a fresh page load.
+- **Undo in the Checklist panel:** pressing Ctrl+Z or Ctrl+Y while typing in the Main checklist panel now keeps your cursor in the checklist item (or moves it to the nearest item if the item was removed), without disturbing your board selection.
+
+## Eleven everyday bug fixes from the December review (2026-12-30)
+
+- **Calendar:** typing a time in a repeating event's title (or an event with guests) now keeps the parsed time after answering the confirmation question.
+- **Visualizer:** pressing Cancel after switching the date range no longer starts a new automatic AI sort.
+- **Importing web pages:** lists inside HTML tables are now imported instead of dropped, and deeply nested lists are no longer doubled.
+- **Welcome tour in dark mode:** the backdrop now dims darkly instead of washing the screen with cream.
+- **Menus & keyboard:** pressing Down arrow right after opening Boards or File with the keyboard now moves into the menu instead of nudging the selected card; opening another toolbar menu now closes the Color menu.
+- **Search:** dark-mode search highlights now meet WCAG AA contrast; on a phone, the Search box keeps its full width when result text is long (the count wraps onto its own line), and opening a full-screen panel closes Search instead of covering it.
+- **Journal:** typing in today's note across midnight no longer folds the note shut mid-sentence.
+- **AI settings:** unchecking "Remember on this device" now clears the saved device key even when another tab also saved a key.
+
+## Google Play kit refreshed for the new look and privacy policy (2026-12-30)
+
+- Retook all Google Play phone and tablet screenshots (plus the feature graphic) so they show the Honey Block look and calmer dark top.
+- Updated `docs/play-store/data-safety.md` and `docs/play-store/README.md` to match the app and December 29 privacy policy: Delete account and the deletion page are live, Tidy with AI sends a selected note to Anthropic with the person's own key, Google Calendar stores an encrypted refresh token on Cloudflare, and deleted boards stay in Trash for 30 days.
+
 ## A board restored from Trash stays private (2026-12-30)
 
 - If you deleted one of your own boards and restored it from Trash, and its only card was on a board shared with others, your private board could become part of the shared one, where everyone on it could see it. Now a restored board is always private. Its card still goes back where it was, and opens the board only for you.

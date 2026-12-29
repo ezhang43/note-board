@@ -54,12 +54,13 @@ export function ownBoardsGuard(store: Store, online: Remote, shared: (boardId: s
   };
   /**
    * Whether board `id` is inside one that came with a share, however deep, and may belong to that share.
-   * One that a card on the person's other boards opens too doesn't (as for a share known here: see `own` in startSharing).
+   * One that a card on the person's other boards opens too doesn't (as for a share known here: see `own` in startSharing),
+   * and a card on it that opens one of their own boards (`seen`) doesn't take that board in, nor what is inside it.
    */
   const insideKept = (id: string) => {
     const { boards } = store.workspace();
     const inside = new Set(kept);
-    for (const at of inside) if (boards[at]) boardLinks(boards[at]).forEach((to) => inside.add(to));
+    for (const at of inside) if (boards[at]) boardLinks(boards[at]).forEach((to) => !seen.has(to) && inside.add(to));
     return inside.has(id) && !Object.keys(boards).some((at) => !inside.has(at) && boardLinks(boards[at]).includes(id));
   };
   const madeHere = (id: string) => {

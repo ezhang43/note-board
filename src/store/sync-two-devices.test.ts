@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCard, createBoard } from '../model/board';
-import { createCard } from '../model/cards';
+import { createBoardCard, createCard } from '../model/cards';
 import { serializeBoard } from '../model/persist';
 import type { Board, NoteCard } from '../model/types';
 import { readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
@@ -953,6 +953,19 @@ describe('a board made here before it is known which boards are shared (Gemini r
     await settle(SYNC_DELAY * 2);
     expect(a.out.at(-1)?.boards[id]?.name).toBe('Mine');
     expect(a.out.at(-1)?.boards.team).toBeUndefined();
+  });
+
+  it('made inside one of their own boards that a shared board has a card for, it is theirs', async () => {
+    const first = start();
+    const team = addCard({ ...createBoard(), name: 'Team' }, createBoardCard('trip', 'link'), { type: 'loose', x: 0, y: 0 });
+    const a = page(memory(), 'a', { raw: serializeWorkspace({ ...first, boards: { ...first.boards, team } }), kept: new Set(['team']), online: true });
+    a.arrive(copy());
+    a.store.openBoard('trip');
+    const id = a.store.addBoardCard();
+    a.store.openBoard(id);
+    a.store.renameBoard('Inside my trip');
+    await settle(SYNC_DELAY * 2);
+    expect(a.out.at(-1)?.boards[id]?.name).toBe('Inside my trip');
   });
 
   it('a board that arrives with a share meanwhile isn’t taken for one made here', async () => {

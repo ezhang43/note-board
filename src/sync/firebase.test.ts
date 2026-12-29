@@ -4,7 +4,13 @@ import { ONLINE_LIMIT } from '../store/sync';
 // Leaving a shared board online (main session check, 2026-10-06): all or nothing. Firebase itself
 // is replaced by a stand-in that records what would be written.
 
-const calls = vi.hoisted(() => ({ batches: [] as { deletes: string[]; sets: string[]; values: unknown[]; committed: boolean }[], deleteDoc: [] as string[], added: [] as { ref: string; data: unknown }[], fail: false }));
+const calls = vi.hoisted(() => ({
+  batches: [] as { deletes: string[]; sets: string[]; values: unknown[]; committed: boolean }[],
+  transactions: [] as { deletes: string[]; sets: string[]; values: unknown[]; committed: boolean }[],
+  deleteDoc: [] as string[],
+  added: [] as { ref: string; data: unknown }[],
+  fail: false,
+}));
 
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }));
 vi.mock('firebase/auth', () => ({
@@ -38,7 +44,17 @@ vi.mock('firebase/firestore', () => ({
   orderBy: vi.fn(),
   query: vi.fn(),
   onSnapshot: vi.fn(),
-  runTransaction: vi.fn(),
+  runTransaction: async (_db: unknown, fn: (tx: { delete: (ref: string) => void; set: (ref: string, value: unknown) => void }) => Promise<unknown>) => {
+    if (calls.fail) throw new Error('offline');
+    const tx = { deletes: [] as string[], sets: [] as string[], values: [] as unknown[], committed: false };
+    calls.transactions.push(tx);
+    const out = await fn({
+      delete: (ref: string) => void tx.deletes.push(ref),
+      set: (ref: string, value: unknown) => void (tx.sets.push(ref), tx.values.push(value)),
+    });
+    tx.committed = true;
+    return out;
+  },
   serverTimestamp: () => 'SERVER_TIME',
   setDoc: vi.fn(),
   updateDoc: vi.fn(),
@@ -58,6 +74,7 @@ const user = { uid: 'u1', displayName: 'Bob', photoURL: null } as unknown as Par
 beforeEach(() => {
   vi.mocked(firestore.onSnapshot).mockReset();
   calls.batches = [];
+  calls.transactions = [];
   calls.deleteDoc = [];
   calls.added = [];
   calls.fail = false;
@@ -78,12 +95,12 @@ describe('sending feedback online (job #69)', () => {
 });
 
 describe('leaving a shared board online', () => {
-  it('takes the person off it and off their list in one go', async () => {
+  it('takes the person off it and off their list in one transaction', async () => {
     await collabRemote(user).leave('s1');
     expect(calls.deleteDoc).toEqual([]);
-    expect(calls.batches).toHaveLength(1);
-    expect(calls.batches[0].deletes.sort()).toEqual(['boards/u1/shared/s1', 'shared/s1/joins/u1', 'shared/s1/members/u1']);
-    expect(calls.batches[0].committed).toBe(true);
+    expect(calls.transactions).toHaveLength(1);
+    expect(calls.transactions[0].deletes.sort()).toEqual(['boards/u1/shared/s1', 'shared/s1/joins/u1', 'shared/s1/members/u1']);
+    expect(calls.transactions[0].committed).toBe(true);
   });
 
   it('fails as a whole when it can’t be saved', async () => {

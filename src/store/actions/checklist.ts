@@ -7,7 +7,7 @@ import { boardLists, columnLists, deleteAcross, multiAsText, rangeAcross, setDon
 import { setEstimate } from '../../model/estimate';
 import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
 import { spotForNewBlock } from '../../model/layout';
-import { CHECKLIST_TITLE, LATER_TITLE } from '../../model/mainChecklist';
+import { CHECKLIST_TITLE, EVENING_TITLE, LATER_TITLE } from '../../model/mainChecklist';
 import { snapIf } from '../../model/geometry';
 import type { Point, TodoItem } from '../../model/types';
 import type { StoreContext } from '../core';
@@ -577,7 +577,7 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       if (!h) return updateUi({ itemDrag: null });
       if ('panelSection' in h) {
         const id = newId('k');
-        const title = h.panelSection === 'later' ? LATER_TITLE : CHECKLIST_TITLE;
+        const title = h.panelSection === 'evening' ? EVENING_TITLE : h.panelSection === 'later' ? LATER_TITLE : CHECKLIST_TITLE;
         commit((b) => {
           const spot = spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined);
           const board = C.moveItems(b, d.cardId, d.roots, { newList: { id, x: spot.x, y: spot.y, title } });

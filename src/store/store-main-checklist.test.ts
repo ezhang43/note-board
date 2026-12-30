@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { completedCardOf } from '../model/completed';
 import { CARD_W, GRID, NEW_BLOCK_H } from '../model/constants';
-import { CHECKLIST_NAME, LATER_TITLE, checklistCardOf, laterCardOf } from '../model/mainChecklist';
+import { CHECKLIST_NAME, EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, laterCardOf } from '../model/mainChecklist';
 import type { StorageLike } from '../model/persist';
 import type { TodoCard } from '../model/types';
 import { createBoard } from '../model/board';
@@ -344,6 +344,72 @@ describe('Checklist panel', () => {
     s.undoChecklist();
     expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['first', 'move to later']);
     expect(laterCardOf(s.workspace().boards[id])).toBeNull();
+  });
+
+  it('This Evening starts lazily, collapses/expands, supports drag & 1-click move, sweeps in Clean up, and restores on untick', () => {
+    const s = setup();
+    s.openChecklist();
+    expect(s.checklistBoard()).toBeNull();
+    const ev = s.startEvening('read 20 pages')!;
+    expect(ev).not.toBeNull();
+    const id = s.checklistBoard()!;
+    expect(eveningCardOf(s.workspace().boards[id])?.title).toBe(EVENING_TITLE);
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['read 20 pages']);
+    expect(s.hiddenBoards()).toContain(id);
+
+    // Toggle collapse and undo.
+    s.toggleEvening();
+    expect(eveningCardOf(s.workspace().boards[id])?.collapsed).toBe(true);
+    s.undoChecklist();
+    expect(eveningCardOf(s.workspace().boards[id])?.collapsed).toBe(false);
+
+    // 1-click move from daytime to This Evening (and back) in 1 undo step, even when This Evening is collapsed.
+    const main = s.startChecklist('call mom')!;
+    s.toggleEvening(); // collapse This Evening first
+    expect(eveningCardOf(s.workspace().boards[id])?.collapsed).toBe(true);
+    s.moveChecklistItemSection(main.card, main.item, 'evening');
+    expect(eveningCardOf(s.workspace().boards[id])?.collapsed).toBe(false); // unfolded so moved item is visible
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['read 20 pages', 'call mom']);
+    expect(checklistCardOf(s.workspace().boards[id])).toBeNull();
+    s.undoChecklist();
+    expect(checklistCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['call mom']);
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['read 20 pages']);
+
+    // Clean up sweeps all 3 lists (main, This Evening, Later) in 1 undo step and unticking returns to This Evening.
+    s.toggleEvening(); // expand again
+    const later = s.startLater('plan trip')!;
+    const p = s.storeFor(id);
+    p.toggleItem(main.card, main.item);
+    p.toggleItem(ev.card, ev.item);
+    p.toggleItem(later.card, later.item);
+    expect(s.cleanUpChecklist()).toBe(3);
+    const entries = completedCardOf(s.workspace().boards[id])!.groups[0].entries;
+    expect(entries.map((e) => [e.fromTitle, e.item.text])).toEqual([
+      ['Checklist', 'call mom'],
+      ['This Evening', 'read 20 pages'],
+      ['Later', 'plan trip'],
+    ]);
+    p.restoreCompleted(ev.item);
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toContain('read 20 pages');
+  });
+
+  it('dragging an item onto empty This Evening creates This Evening and moves it in 1 undo step', () => {
+    const s = setup();
+    s.openChecklist();
+    const main = s.startChecklist('day task')!;
+    const id = main.board;
+    const p = s.storeFor(id);
+    p.itemEnter(main.card, main.item);
+    const second = s.getState().ui.focusItem!;
+    p.setItemText(main.card, second, 'night task');
+    p.startItemDrag(main.card, second, { x: 10, y: 10 }, undefined, true);
+    p.moveItemDrag({ x: 10, y: 90 }, { panelSection: 'evening' });
+    p.dropItems();
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['day task']);
+    expect(eveningCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['night task']);
+    s.undoChecklist();
+    expect(eveningCardOf(s.workspace().boards[id])).toBeNull();
+    expect(checklistCardOf(s.workspace().boards[id])!.items.map((i) => i.text)).toEqual(['day task', 'night task']);
   });
 });
 

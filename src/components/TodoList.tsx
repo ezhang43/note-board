@@ -1,10 +1,10 @@
-import { BoardReadOnly, boxProps } from './textBox';
+import { BoardReadOnly, ChecklistPanelSection, boxProps } from './textBox';
 import { styleCss, TITLE_PX } from '../model/textStyle';
 import { openLinkOnCtrlClick } from './TextLinks';
 import { memo, use, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, ITEM_INDENT } from '../model/checklist';
 import type { TodoCard, TodoItem } from '../model/types';
-import { storeOfCard, useAppState } from '../store/appStore';
+import { appStore, storeOfCard, useAppState } from '../store/appStore';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { AutoSizeInput } from './AutoSizeInput';
 import { GrowTextarea } from './GrowTextarea';
@@ -82,6 +82,7 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
   /** The last key pressed was Ctrl+Shift+V (paste as plain text). */
   const plainPaste = useRef(false);
   const readOnly = use(BoardReadOnly);
+  const panelSection = use(ChecklistPanelSection);
   const wantsFocus = useAppState((s) => s.ui.focusItem === item.id);
   const focusOffset = useAppState((s) => (s.ui.focusItem === item.id ? s.ui.focusOffset : null));
   const picked = useAppState((s) => {
@@ -289,6 +290,28 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
             );
           })}
         </span>
+      )}
+      {/* 1-click daytime <-> This Evening triage inside the Main checklist panel (never rendered on board cards). */}
+      {panelSection !== null && depth === 0 && item.text.trim() !== '' && !readOnly && (
+        <button
+          type="button"
+          className="item-evening"
+          aria-label={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
+          title={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => appStore.moveChecklistItemSection(cardId, item.id, panelSection === 'evening' ? 'main' : 'evening')}
+        >
+          {panelSection === 'evening' ? (
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" />
+              <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
+            </svg>
+          ) : (
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M13 10a5.3 5.3 0 0 1-7-7 5.6 5.6 0 1 0 7 7z" />
+            </svg>
+          )}
+        </button>
       )}
       {/* Every item has a trash can on hover (owner's request; the spec had it on completed items only). */}
       {/* A press doesn't take the cursor out of a text box (on a touch screen the trash only shows while the item has it); once the item is gone the cursor goes to the item above, else below (job 222). */}

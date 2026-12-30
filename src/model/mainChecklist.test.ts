@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addCard, createBoard } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
 import { cleanUp } from './completed';
-import { CHECKLIST_NAME, CHECKLIST_TITLE, LATER_TITLE, checklistCardOf, findChecklistBoard, hiddenChecklist, laterCardOf } from './mainChecklist';
+import { CHECKLIST_NAME, CHECKLIST_TITLE, EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, hiddenChecklist, laterCardOf } from './mainChecklist';
 import type { Board, TodoCard } from './types';
 import { readWorkspace, serializeWorkspace, type Workspace } from './workspace';
 
@@ -100,5 +100,28 @@ describe('main checklist', () => {
     const back = readWorkspace(text);
     expect(laterCardOf(back!.ws.boards.b)?.id).toBe(later.id);
     expect(hiddenChecklist(back!.ws, [])).toBe('b');
+  });
+
+  it('finds the This Evening checklist separately from main and Later and keeps the board hidden with all three', () => {
+    let b = newChecklistBoard();
+    expect(eveningCardOf(b)).toBeNull();
+    const evening: TodoCard = { ...(createCard('todo') as TodoCard), title: EVENING_TITLE };
+    const later: TodoCard = { ...(createCard('todo') as TodoCard), title: LATER_TITLE };
+    b = addCard(b, evening, { type: 'loose', x: 0, y: 260 });
+    b = addCard(b, later, { type: 'loose', x: 0, y: 520 });
+    expect(eveningCardOf(b)?.id).toBe(evening.id);
+    expect(laterCardOf(b)?.id).toBe(later.id);
+    expect(checklistCardOf(b)?.id).not.toBe(evening.id);
+    expect(checklistCardOf(b)?.id).not.toBe(later.id);
+    expect(hiddenChecklist(ws({ b }), [])).toBe('b');
+    // Only This Evening on the board still keeps it separate and hidden.
+    const onlyEvening = addCard({ ...createBoard(), name: CHECKLIST_NAME }, evening, { type: 'loose', x: 0, y: 0 });
+    expect(eveningCardOf(onlyEvening)?.id).toBe(evening.id);
+    expect(checklistCardOf(onlyEvening)).toBeNull();
+    expect(laterCardOf(onlyEvening)).toBeNull();
+    expect(hiddenChecklist(ws({ b: onlyEvening }), [])).toBe('b');
+    // A second This Evening card unhides the board so nothing is out of sight.
+    const secondEvening: TodoCard = { ...(createCard('todo') as TodoCard), title: EVENING_TITLE };
+    expect(hiddenChecklist(ws({ b: addCard(b, secondEvening, { type: 'loose', x: 300, y: 0 }) }), [])).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { JOURNAL_KNOWN_KEY, JOURNAL_NOTES, NOTE_NAME_MAX, UNTITLED_NOTE, groupJournal, isGroupOpen, isoWeek, journalBody, journalDateLine, journalDayKey, journalEntries, journalLongDate, journalPeek, journalWords, noteName, openToday, parseJournalOpen, toggleGroup, type JournalOpen } from '../model/journal';
+import { buildSummaryRich, collectTodaySummary } from '../model/journalSummary';
 import { newId } from '../model/cards';
 import { dayKey } from '../model/completed';
 import { deepEqual } from '../model/merge';
@@ -7,6 +8,7 @@ import { dropPlace, placeAmong, sortShift, type ListDrag } from '../model/listDr
 import { HIGHLIGHTS, journalRich, sizePx, type Look, type Toggle } from '../model/richText';
 import { FONTS } from '../model/textStyle';
 import { appStore, useAppState } from '../store/appStore';
+import { pomodoro } from '../store/pomodoroStore';
 import { BOARD_SAVE_DELAY } from '../store/store';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CaretIcon, CollapseAllIcon, PlusIcon, TrashIcon } from './icons';
@@ -150,13 +152,21 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState<Look>(PLAIN);
   // "Saved" shows for a moment once a change in today's page has been written.
   const [saved, setSaved] = useState(false);
+  const [summaryNote, setSummaryNote] = useState('');
   const savedTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const summaryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flashSaved = () => {
     savedTimers.current.forEach(clearTimeout);
     setSaved(false);
     savedTimers.current = [setTimeout(() => setSaved(true), BOARD_SAVE_DELAY + 50), setTimeout(() => setSaved(false), BOARD_SAVE_DELAY + 1700)];
   };
-  useEffect(() => () => savedTimers.current.forEach(clearTimeout), []);
+  useEffect(
+    () => () => {
+      savedTimers.current.forEach(clearTimeout);
+      clearTimeout(summaryTimer.current);
+    },
+    [],
+  );
   // The Aa menu (style, size, font, highlight).
   const [styleOpen, setStyleOpen] = useState(false);
   // The size box's list (owner pick, 2026-10-30), open under the box.
@@ -278,6 +288,23 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     );
     if (isToday) {
       const words = journalWords(e.body);
+      const insertSummary = () => {
+        clearTimeout(summaryTimer.current);
+        const s = appStore.getState();
+        const ws = { home: s.boards.home, boards: { ...s.boards.others, [s.boards.open]: s.board } };
+        const shared = s.ui.shares.flatMap((sh) => sh.boards);
+        const summary = collectTodaySummary(ws, shared, today, pomodoro.get().todayFocus);
+        const nextRich = buildSummaryRich(value, summary);
+        if (!nextRich) {
+          setSummaryNote('Nothing logged for today yet.');
+          summaryTimer.current = setTimeout(() => setSummaryNote(''), 4000);
+          return;
+        }
+        setSummaryNote('');
+        appStore.setJournal(e.id, nextRich, false);
+        flashSaved();
+        queueMicrotask(() => first.current?.focusEnd());
+      };
       return (
         <section key={e.id} className={`journal-entry journal-page${shut ? ' shut' : ''}`}>
           <h3>
@@ -296,10 +323,18 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
           </h3>
           {editor}
           {!shut && (
-            <p className="journal-foot">
-              <span>{words === 1 ? '1 word' : `${words} words`}</span>
-              <span className={`journal-saved${saved ? ' on' : ''}`}>✓ Saved</span>
-            </p>
+            <div className="journal-foot">
+              <button type="button" className="journal-summary-btn" onClick={insertSummary}>
+                + Insert today’s summary
+              </button>
+              <span className="journal-foot-meta">
+                <span>{words === 1 ? '1 word' : `${words} words`}</span>
+                <span className={`journal-saved${saved ? ' on' : ''}`}>✓ Saved</span>
+              </span>
+              <span className="journal-summary-note" role="status">
+                {summaryNote}
+              </span>
+            </div>
           )}
         </section>
       );

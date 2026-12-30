@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { dayKey } from '../model/completed';
 import type { StorageLike } from '../model/persist';
 import * as model from '../model/pomodoro';
 import { DEFAULT_POMODORO, MAX_MINUTES, POMODORO_KEY, readPomodoro, type Phase, type Pomodoro } from '../model/pomodoro';
@@ -24,7 +25,10 @@ export function createPomodoro(storage: StorageLike | null, hooks: PomodoroHooks
     const now = Date.now();
     if (model.timeLeft(p, now) > LONGEST) p = { ...p, timer: DEFAULT_POMODORO.timer };
     // A round that ran out while the page was closed has simply moved on (no chime for it now).
-    return model.roundEnded(p, now) ? model.skip(p) : p;
+    if (!model.roundEnded(p, now)) return p;
+    const endedAt = p.timer.endsAt ?? now;
+    const recorded = p.timer.phase === 'focus' ? model.recordFocusRound(p, dayKey(new Date(endedAt))) : p;
+    return model.skip(recorded);
   }
 
   let state = saved();
@@ -62,7 +66,9 @@ export function createPomodoro(storage: StorageLike | null, hooks: PomodoroHooks
     // A copy that differs from what this page last saved or read is another tab's; a full disk leaves it as it was.
     if (storage && stored().timer.endsAt !== known) return show(saved());
     const ended = state.timer.phase;
-    set(model.skip(state));
+    const endedAt = state.timer.endsAt ?? Date.now();
+    const recorded = ended === 'focus' ? model.recordFocusRound(state, dayKey(new Date(endedAt))) : state;
+    set(model.skip(recorded));
     hooks.onRoundEnd?.(ended, state);
   }
   schedule();

@@ -181,4 +181,37 @@ describe('the focus timer on this device', () => {
     t.start();
     expect(t.get().timer.endsAt).not.toBeNull();
   });
+
+  it('records todayFocus only when a focus round naturally finishes, using endsAt and its original length', () => {
+    // Start a 25-min focus round at 23:20 local time -> ends at 23:45 the same day.
+    const start2320 = new Date(2026, 11, 30, 23, 20, 0).getTime();
+    vi.setSystemTime(start2320);
+    const storage = memory();
+    const t = createPomodoro(storage);
+    t.start();
+    // Skip and reset must NEVER log a focus round.
+    t.reset();
+    expect(t.get().todayFocus).toBeUndefined();
+    t.start();
+    t.skip();
+    expect(t.get().todayFocus).toBeUndefined();
+
+    // Start fresh on focus round 2 at 23:20, change focus length to 90 mid-round, then simulate sleep past midnight.
+    t.skip(); // short -> focus
+    t.start();
+    t.setLength('focus', 90);
+    // Jump clock to 08:00 the next morning before the timer callback fires (computer slept overnight).
+    vi.setSystemTime(new Date(2026, 11, 31, 8, 0, 0).getTime());
+    vi.advanceTimersByTime(25 * MIN);
+    // Filed under 2026-12-30 (when the round actually ended at 23:45), with original 25 minutes (not 90).
+    expect(t.get().todayFocus).toEqual({ day: '2026-12-30', rounds: 1, minutes: 25 });
+
+    // A round that finishes while the page is closed is also recorded under endsAt's day.
+    const storage2 = memory();
+    vi.setSystemTime(new Date(2026, 11, 31, 10, 0, 0).getTime());
+    createPomodoro(storage2).start();
+    vi.setSystemTime(new Date(2026, 11, 31, 11, 0, 0).getTime());
+    const reloaded = createPomodoro(storage2);
+    expect(reloaded.get().todayFocus).toEqual({ day: '2026-12-31', rounds: 1, minutes: 25 });
+  });
 });

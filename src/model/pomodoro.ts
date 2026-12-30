@@ -24,11 +24,19 @@ export interface PomodoroTimer {
   left: number | null;
 }
 
+export interface TodayFocus {
+  day: string;
+  rounds: number;
+  minutes: number;
+}
+
 export interface Pomodoro {
   settings: PomodoroSettings;
   timer: PomodoroTimer;
   /** Notifications were asked for already (on the first Start). */
   asked: boolean;
+  /** Completed focus rounds on this device for one local day (used by Journal’s “Insert today’s summary”). */
+  todayFocus?: TodayFocus;
 }
 
 /** Where this device keeps the timer and its settings. */
@@ -84,6 +92,14 @@ export function skip(p: Pomodoro): Pomodoro {
   return withTimer(p, { ...next, endsAt: null, left: null });
 }
 
+/** Records one completed focus round on `day` (YYYY-MM-DD); only called when a focus round runs to completion. */
+export function recordFocusRound(p: Pomodoro, day: string): Pomodoro {
+  if (p.timer.phase !== 'focus') return p;
+  const minutes = p.settings.focus;
+  const cur = p.todayFocus?.day === day ? p.todayFocus : { day, rounds: 0, minutes: 0 };
+  return { ...p, todayFocus: { day, rounds: cur.rounds + 1, minutes: cur.minutes + minutes } };
+}
+
 const goodMinutes = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= MIN_MINUTES && (n as number) <= MAX_MINUTES;
 
 /** A new length for focus or a break, in whole minutes; anything else changes nothing. */
@@ -127,5 +143,18 @@ export function readPomodoro(text: string | null): Pomodoro {
     timeOrNull(t.endsAt) &&
     timeOrNull(t.left);
   const timer = good ? ({ phase: t.phase, round: t.round, endsAt: t.endsAt, left: t.left } as PomodoroTimer) : DEFAULT_POMODORO.timer;
-  return { settings, timer, asked: data.asked === true };
+  const f = isObject(data.todayFocus) ? data.todayFocus : null;
+  const todayFocus: TodayFocus | undefined =
+    f &&
+    typeof f.day === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(f.day) &&
+    Number.isInteger(f.rounds) &&
+    (f.rounds as number) >= 1 &&
+    (f.rounds as number) <= 500 &&
+    Number.isInteger(f.minutes) &&
+    (f.minutes as number) >= 1 &&
+    (f.minutes as number) <= 10000
+      ? { day: f.day, rounds: f.rounds as number, minutes: f.minutes as number }
+      : undefined;
+  return todayFocus ? { settings, timer, asked: data.asked === true, todayFocus } : { settings, timer, asked: data.asked === true };
 }

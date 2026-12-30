@@ -1,0 +1,2 @@
+- 2026-12-31 “Insert today’s summary” commits through the existing `setJournal(id, rich, false)` action so it is always a single undoable step without altering saved board schemas, and skips the user’s own Habits board when scanning checklist completions so habit date rows (`2026-12-31`) appear cleanly under Habits instead of raw completed tasks.
+- 2026-12-31 Completed Focus timer rounds are counted per local day in `note-board:pomodoro` (`todayFocus`), purely per-device and only incremented when a focus round finishes naturally (not on Skip or Reset).

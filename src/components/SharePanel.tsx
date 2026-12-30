@@ -1,13 +1,14 @@
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { shownName } from '../model/board';
 import { canPublishBoard, publicPageLink } from '../model/publicPage';
+import { encodeQr, qrToSvgPath } from '../model/qr';
 import { UPDATED_NOTICE } from '../model/updated';
 import { above, lowers, ROLES, type Person, type Role } from '../store/collab';
 import { appStore, useAppState } from '../store/appStore';
 import { copyText } from '../store/env';
 import { collab, useNotice, usePublishing, useSharing } from '../sync/collabSession';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
-import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, ShareIcon } from './icons';
+import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, QrIcon, ShareIcon } from './icons';
 import { ask } from './ConfirmDialog';
 
 // Sharing a board (owner request, 2026-10-05: several people editing at once). The Share button
@@ -97,6 +98,8 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   // The link that was copied: a new link (after turning it off and on) is not "Copied" yet.
   const [copied, setCopied] = useState('');
+  // Which link's inline QR code is expanded (at most one at a time, generated locally offline).
+  const [qrFor, setQrFor] = useState<'share' | 'public' | null>(null);
   // Which role's link is shown (job 161).
   const [pick, setPick] = useState<Role>('edit');
   const me = collab.me();
@@ -182,7 +185,20 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                     >
                       {copied === link ? 'Copied' : 'Copy link'}
                     </button>
+                    <button
+                      type="button"
+                      className="tb-button share-qr-btn"
+                      aria-label={qrFor === 'share' ? 'Hide invite QR code' : 'Show invite QR code'}
+                      title="QR code"
+                      aria-expanded={qrFor === 'share'}
+                      onClick={() => setQrFor((cur) => (cur === 'share' ? null : 'share'))}
+                    >
+                      <QrIcon />
+                    </button>
                   </div>
+                  {qrFor === 'share' && (
+                    <QrBox url={link} label="QR code for invite" caption={`Scan with a phone camera · ${ROLE_NAME[pick]}`} />
+                  )}
                   <p className="share-hint">{LINK_HINT[pick]}</p>
                 </>
               ) : (
@@ -201,7 +217,15 @@ function SharePanel({ onClose }: { onClose: () => void }) {
               )}
               {!share.owner && !link && anyOn && <p className="share-hint">Only the person who shared it can make one.</p>}
               {share.owner && anyOn && (
-                <button type="button" className="tb-button quiet share-link-toggle" disabled={busy} onClick={() => run(() => sharing.linksOff(share.id))}>
+                <button
+                  type="button"
+                  className="tb-button quiet share-link-toggle"
+                  disabled={busy}
+                  onClick={() => {
+                    setQrFor((cur) => (cur === 'share' ? null : cur));
+                    void run(() => sharing.linksOff(share.id));
+                  }}
+                >
                   Turn links off
                 </button>
               )}
@@ -285,13 +309,29 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                 >
                   {copied === pubLink ? 'Copied' : 'Copy link'}
                 </button>
+                <button
+                  type="button"
+                  className="tb-button share-qr-btn"
+                  aria-label={qrFor === 'public' ? 'Hide public QR code' : 'Show public QR code'}
+                  title="QR code"
+                  aria-expanded={qrFor === 'public'}
+                  onClick={() => setQrFor((cur) => (cur === 'public' ? null : 'public'))}
+                >
+                  <QrIcon />
+                </button>
               </div>
+              {qrFor === 'public' && (
+                <QrBox url={pubLink} label="QR code for public page" caption="Scan with a phone camera · Public page" />
+              )}
               <p className="share-hint">Anyone with this unlisted link can view “{name}” live without signing in. Sub-boards stay private unless published too.</p>
               <button
                 type="button"
                 className="tb-button quiet share-link-toggle"
                 disabled={busy}
-                onClick={() => run(() => publishing.unpublish(open))}
+                onClick={() => {
+                  setQrFor((cur) => (cur === 'public' ? null : cur));
+                  void run(() => publishing.unpublish(open));
+                }}
               >
                 Unpublish
               </button>
@@ -376,6 +416,35 @@ export function Avatar({ person }: { person: Person }) {
     <span className="avatar" aria-hidden="true">
       {person.name.trim().charAt(0).toUpperCase() || '?'}
     </span>
+  );
+}
+
+/** Offline inline SVG QR code rendered on a crisp white quiet zone so phone cameras scan reliably in light and dark mode. */
+function QrBox({ url, label, caption }: { url: string; label: string; caption: string }) {
+  const encoded = useMemo(() => {
+    const qr = encodeQr(url);
+    return qr ? { total: qr.size + 8, d: qrToSvgPath(qr, 4) } : null;
+  }, [url]);
+  return (
+    <div className="share-qr" role="region" aria-label={label}>
+      {encoded ? (
+        <svg
+          className="share-qr-svg"
+          width="160"
+          height="160"
+          viewBox={`0 0 ${encoded.total} ${encoded.total}`}
+          shapeRendering="crispEdges"
+          role="img"
+          aria-label={label}
+        >
+          <rect width={encoded.total} height={encoded.total} fill="#ffffff" />
+          <path d={encoded.d} fill="#111111" />
+        </svg>
+      ) : (
+        <p className="share-hint">This link is too long for a QR code.</p>
+      )}
+      <p className="share-qr-caption">{caption}</p>
+    </div>
   );
 }
 

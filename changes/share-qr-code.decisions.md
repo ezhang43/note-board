@@ -1,0 +1,2 @@
+- 2026-12-31 QR codes are generated offline with a compact pure TypeScript ISO/IEC 18004 Byte-mode encoder (EC Level M, Versions 1–12 up to 287 UTF-8 bytes) so secret `?join=` share keys never touch a third-party service and no external npm package is added.
+- 2026-12-31 At most one QR code opens at a time in the Share panel, renders with dark `#111111` modules on a `#ffffff` 4-module quiet zone in both light and dark themes for camera reliability, and displays the active link's role (`Can edit` / `Can comment` / `Can view` / `Public page`) directly beneath the code.

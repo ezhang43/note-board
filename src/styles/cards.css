@@ -162,7 +162,7 @@
   padding-top: 0;
   padding-bottom: 0;
 }
-.card.in-column { width: auto; margin: 0 10px 10px; }
+.card.in-column { position: relative; width: auto; margin: 0 10px 10px; }
 .card.collapsed { padding-bottom: 0; }
 /* A collapsed loose card is as tall as a collapsed column (owner request); made taller, it keeps its header in the middle. */
 .card.loose.collapsed { justify-content: center; min-height: 60px; }
@@ -304,7 +304,6 @@
 .card-header:has(> .title-cell) > .card-meta { display: none; }
 .card-header:has(> .title-cell > .title-count) { align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
 .card-header:has(> .title-cell > .title-count) > .icon-button { margin-top: calc((var(--row) - var(--btn)) / 2); }
-.card-header:has(> .title-cell > .title-count) > .focus-chip { margin-top: calc((var(--row) - 26px) / 2); }
 .card-header:has(> .title-cell > .title-count) > .comment-slot { height: var(--row); align-items: center; }
 .card-header:has(> .title-cell > .title-count) .title-cell > .card-title { min-height: var(--row); align-content: center; }
 /* A little air under the button row, as the band under the old title gave (and so the first item's grip, whose press area reaches up 10px on a touch screen, stays off the header's buttons). */

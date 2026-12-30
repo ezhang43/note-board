@@ -359,12 +359,16 @@
 }
 
 /* ---------- Card Focus Reader / Editor Modal (Wave 1, 3-state density) ---------- */
+/* Positioned out of flex flow against .card (not .card-header, keeping .card-header static so top resize grips stay above it).
+   Takes 0px from titles, centered collapsed labels, note estimate chips, header drag zones, and touch targets. */
 .focus-chip {
-  position: relative;
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
   width: 26px;
   height: 26px;
   padding: 0;
@@ -374,18 +378,34 @@
   color: var(--ink-faint);
   cursor: pointer;
 }
+.card.collapsed > .card-header > .focus-chip {
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+}
+/* Expanded checklists keep their title on the left: place Focus clear of Collapse's left touch area (-10px). */
+.card[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip {
+  left: auto;
+  right: 90px;
+  top: calc((var(--title-row) - 27px) / 2);
+  background: var(--card-bg);
+}
+:root:not([data-theme='dark']) .card.tinted[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip {
+  background: var(--tint);
+}
 .focus-chip.ci::after { width: 14px; height: 14px; }
 .focus-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .canvas[data-big-text] .card-header > .focus-chip { display: none; }
 @media (hover: hover) {
-  .card-header > .focus-chip { opacity: 0; transition: opacity 120ms, transform 100ms var(--ease-out); }
+  .card-header > .focus-chip { opacity: 0; pointer-events: none; transition: opacity 120ms, transform 100ms var(--ease-out); }
   :is(.card:hover, .card.selected, .card:focus-within) > .card-header > .focus-chip,
-  .focus-chip:focus-visible { opacity: 1; }
-  .focus-chip:hover { background: var(--hover); color: var(--ink); }
+  .focus-chip:focus-visible { opacity: 1; pointer-events: auto; }
+  .card-header > .focus-chip:hover { box-shadow: inset 0 0 0 99px var(--hover); color: var(--ink); }
 }
 @media (pointer: coarse) {
-  .focus-chip::before { content: ''; position: absolute; inset: -9px -4px; }
-  .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; }
+  .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -6px; right: -12px; }
+  .card[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip::before { left: -12px; right: -2px; }
+  .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; pointer-events: none; }
 }
 
 .focus-backdrop {

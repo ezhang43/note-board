@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   draftFor,
-  endTimeOptions,
   isEmail,
   moveDraftStart,
   moveDraftStartTime,
-  startTimeOptions,
   validateDraft,
   withGuest,
   type CalEvent,
   type DayKey,
   type Draft,
 } from '../../model/calendar';
+import { endTimeOptions, startTimeOptions } from '../../model/calendarTimePicker';
 import { titleTime } from '../../model/calendarTitleTime';
 import { parseRecurrence, sameRepeat, validateRepeat, type Repeat } from '../../model/calendarRepeat';
 import { BAD_EMAIL, calendar } from '../../store/calendar';

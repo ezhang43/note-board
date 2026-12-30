@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { nearestTimeOption, parseTypedTime, timeText, type TimeOption } from '../model/calendar';
+import { nearestTimeOption, parseTypedTime, timeText, type TimeOption } from '../model/calendarTimePicker';
 import { useEscapeLayer } from './escapeLayer';
 
 // A time box like Google Calendar's (job 219, owner request 2026-10-29): a text box showing "2:00 PM"

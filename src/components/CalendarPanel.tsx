@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dayKey, draftFor, dragDraft, emailGuests, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft } from '../model/calendar';
+import { dayKey, draftFor, dragDraft, emailGuests, gapDraft, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft, type FreeGap } from '../model/calendar';
 import { appStore, useAppState } from '../store/appStore';
 import { calendar, useCalendar, type CalendarState } from '../store/calendar';
 import { useEscapeLayer } from './escapeLayer';
@@ -50,15 +50,18 @@ export function CalendarButton({ topBar = false }: { topBar?: boolean }) {
 
 /** At most one calendar overlay is open at a time: an event card, the add/edit form, or a drag-move guest prompt. */
 type Overlay =
-  | { kind: 'card'; event: CalEvent; opener: HTMLElement }
-  | { kind: 'form'; event: CalEvent | null; draft: Draft; opener: HTMLElement }
-  | { kind: 'move'; event: CalEvent; from: DayKey; to: DayKey; opener: HTMLElement };
+  | { id: number; kind: 'card'; event: CalEvent; opener: HTMLElement }
+  | { id: number; kind: 'form'; event: CalEvent | null; draft: Draft; opener: HTMLElement }
+  | { id: number; kind: 'move'; event: CalEvent; from: DayKey; to: DayKey; opener: HTMLElement };
 
 /** What the side panel shows for Google Calendar. */
 export function CalendarPanel() {
   const s = useCalendar();
   // The active overlay (event card, add/edit form, or drag-move prompt) and the button it opened from.
+  const overlaySeq = useRef(0);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const openOverlay = (next: { kind: 'card'; event: CalEvent; opener: HTMLElement } | { kind: 'form'; event: CalEvent | null; draft: Draft; opener: HTMLElement } | { kind: 'move'; event: CalEvent; from: DayKey; to: DayKey; opener: HTMLElement }) =>
+    setOverlay({ ...next, id: ++overlaySeq.current });
   // Set when a day is picked in the Month grid: its list sits under the grid, so it is scrolled into view (job #56).
   const reveal = useRef(false);
   const today = dayKey(new Date());
@@ -66,8 +69,15 @@ export function CalendarPanel() {
   // Shown, however it was opened: if another person signed in since it last fetched, the earlier one's calendar goes (code review 2026-11-29).
   useEffect(() => void calendar.recheck(), []);
   // The list it was opened from changed (another week or month, by keyboard too): the overlay goes with it.
+  // If a background reload replaces a clicked free-time gap button while the user is typing in a new-event form,
+  // fall back to that day's "+" button so half-typed input is never lost.
   useLayoutEffect(() => {
-    if (overlay && !overlay.opener.isConnected) setOverlay(null);
+    if (!overlay || overlay.opener.isConnected) return;
+    if (overlay.kind === 'form' && overlay.event === null) {
+      const dayAdd = document.querySelector<HTMLElement>(`.side-panel [data-day="${overlay.draft.startDate}"] .cal-add`);
+      if (dayAdd) return setOverlay({ ...overlay, opener: dayAdd });
+    }
+    setOverlay(null);
   });
 
   // ‹ ›, Today, T and the arrows move to another week or month: the card goes with the list it was opened from (the Week
@@ -80,19 +90,24 @@ export function CalendarPanel() {
   }, [s.jump]);
 
   // A form or card closes only itself: its answer from Google can come after another overlay has taken its place.
-  const closeIt = () => setOverlay((o) => (o === overlay ? null : o));
+  // Keyed by overlay.id so re-anchoring an opener on background reload never blocks closing.
+  const closeIt = () => {
+    const id = overlay?.id;
+    setOverlay((o) => (o?.id === id ? null : o));
+  };
   const edit = (event: CalEvent, opener: HTMLElement) => {
-    setOverlay({ kind: 'form', event, draft: draftFor(event), opener });
+    openOverlay({ kind: 'form', event, draft: draftFor(event), opener });
   };
   // Clicking an event whose card is already open edits it (job #131); a read-only one has nothing to edit, so its card just stays,
   // and so does one with a change still on its way to Google (owner request 2026-11-17).
   const pick = (event: CalEvent, opener: HTMLElement) => {
-    if (overlay?.kind !== 'card' || overlay.event.id !== event.id) setOverlay({ kind: 'card', event, opener });
+    if (overlay?.kind !== 'card' || overlay.event.id !== event.id) openOverlay({ kind: 'card', event, opener });
     else if (event.editable && !s.sending.includes(event.id)) edit(event, opener);
   };
   // The card shows the event as the list shows it now (a change that Google refused goes back in it too).
   const openEvent = overlay?.kind === 'card' ? (s.events?.find((e) => e.id === overlay.event.id) ?? overlay.event) : null;
-  const add = (day: DayKey, opener: HTMLElement) => setOverlay({ kind: 'form', event: null, draft: newDraft(day), opener });
+  const add = (day: DayKey, opener: HTMLElement) => openOverlay({ kind: 'form', event: null, draft: newDraft(day), opener });
+  const addGap = (day: DayKey, gap: FreeGap, opener: HTMLElement) => openOverlay({ kind: 'form', event: null, draft: gapDraft(day, gap.startTime, gap.endTime), opener });
   // Dragging an event onto another day (owner request, 2026-11-11): saved like an edit's Save, asking about the guests first.
   const drag: OnDrag = (down, event) => {
     // Not while its last change is still on its way to Google (a press still opens its card).
@@ -103,7 +118,7 @@ export function CalendarPanel() {
     beginEventDrag(down, (from, to) => {
       const draft = dragDraft(event, from, to);
       if (!draft) return;
-      if (emailGuests(event, draft)) setOverlay({ kind: 'move', event, from, to, opener });
+      if (emailGuests(event, draft)) openOverlay({ kind: 'move', event, from, to, opener });
       else {
         setOverlay(null);
         void calendar.move(event.id, from, to);
@@ -128,7 +143,7 @@ export function CalendarPanel() {
     if (goTo === null || s.search || s.loading) return;
     const event = s.events?.find((e) => e.id === goTo);
     const opener = event && document.querySelector<HTMLElement>(`.side-panel [data-event="${CSS.escape(goTo)}"]`);
-    if (event && opener) setOverlay({ kind: 'card', event, opener });
+    if (event && opener) openOverlay({ kind: 'card', event, opener });
     setGoTo(null);
   });
   const found = (event: CalEvent) => {
@@ -138,7 +153,19 @@ export function CalendarPanel() {
     void calendar.pickDay(event.start.slice(0, 10));
   };
   const dayList = (day: DayKey, columns = false) => (
-    <DayEvents key={day} day={day} today={day === today} past={day < today} columns={columns} events={s.events ?? []} reveal={reveal} onPick={pick} onDrag={drag} onAdd={(opener) => add(day, opener)} />
+    <DayEvents
+      key={day}
+      day={day}
+      today={day === today}
+      past={day < today}
+      columns={columns}
+      events={s.events ?? []}
+      reveal={reveal}
+      onPick={pick}
+      onDrag={drag}
+      onAdd={(opener) => add(day, opener)}
+      onAddGap={(gap, opener) => addGap(day, gap, opener)}
+    />
   );
 
   const weekly = s.view === 'week' && s.events !== null && !s.search?.text.trim();

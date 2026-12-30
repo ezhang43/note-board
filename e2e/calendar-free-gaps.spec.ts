@@ -45,8 +45,19 @@ test('Week view shows clickable free-time gaps between timed events and pre-fill
   await expect(today.getByRole('button', { name: /45m free/ })).toHaveCount(0);
 });
 
-test('past days do not show clickable free-time gap clutter', async ({ page }) => {
+test('past days do not show clickable free-time gap clutter even when they have separated timed events', async ({ page }) => {
   await openCalendar(page);
+  // Go to previous week (contains yesterday, Sat 14 Nov) and add a second event 2 hours after Team stand-up (9:00–9:15am).
+  await panel(page).getByRole('button', { name: 'Previous week' }).click();
   const yesterday = day(page, daysFromToday(-1));
+  await expect(yesterday).toBeVisible();
+  await expect(yesterday.getByRole('button', { name: /9 – 9:15am Team stand-up/ })).toBeVisible();
+
+  await yesterday.getByRole('button', { name: `Add event on ${label(daysFromToday(-1))}` }).click();
+  await page.keyboard.type('Past errand');
+  await form(page).getByRole('button', { name: 'Save' }).click();
+  await expect(yesterday.getByRole('button', { name: /12 – 1pm Past errand/ })).toBeVisible();
+
+  // Even with a 2h 45m gap between 9:15am and 12pm, past days stay calm with zero gap pills.
   await expect(yesterday.locator('.cal-gap')).toHaveCount(0);
 });

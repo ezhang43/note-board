@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gapDraft, gapDurationLabel, weekDayRows, type CalEvent } from './calendar';
+import { gapDraft, gapDurationLabel, gapTimeLabel, parseEvent, weekDayRows, type CalEvent } from './calendar';
 
 function timed(id: string, start: string, end: string, extra: Partial<CalEvent> = {}): CalEvent {
   return {
@@ -97,6 +97,39 @@ describe('weekDayRows', () => {
     ]);
   });
 
+  it('ignores events marked Free (transparent) and timed workingLocation events', () => {
+    const workingLoc = parseEvent({
+      id: 'wl',
+      summary: 'Office',
+      eventType: 'workingLocation',
+      start: { dateTime: `${day}T09:00:00` },
+      end: { dateTime: `${day}T17:00:00` },
+    })!;
+    const freeEv = parseEvent({
+      id: 'f1',
+      summary: 'Optional hold',
+      transparency: 'transparent',
+      start: { dateTime: `${day}T10:00:00` },
+      end: { dateTime: `${day}T10:45:00` },
+    })!;
+    expect(workingLoc.free).toBe(true);
+    expect(freeEv.free).toBe(true);
+    const list = [
+      workingLoc,
+      timed('a', `${day}T09:00`, `${day}T09:30`),
+      freeEv,
+      timed('b', `${day}T11:00`, `${day}T12:00`),
+    ];
+    const rows = weekDayRows(list, day);
+    expect(rows.map((r) => (r.kind === 'event' ? r.event.id : `${r.gap.startTime}-${r.gap.endTime}`))).toEqual([
+      'wl',
+      'a',
+      'f1',
+      '09:30-11:00',
+      'b',
+    ]);
+  });
+
   it('clamps multi-day timed events cleanly to the day boundaries', () => {
     const list = [
       timed('overnight', '2026-11-14T22:00', `${day}T08:00`),
@@ -117,6 +150,14 @@ describe('weekDayRows', () => {
     expect(weekDayRows([], day)).toEqual([]);
     const single = [timed('only', `${day}T10:00`, `${day}T11:00`)];
     expect(weekDayRows(single, day)).toEqual([{ kind: 'event', event: single[0] }]);
+  });
+});
+
+describe('gapTimeLabel', () => {
+  it('formats same-meridiem and cross-meridiem gap ranges like Google Calendar', () => {
+    expect(gapTimeLabel('09:15', '10:00')).toBe('9:15 – 10am');
+    expect(gapTimeLabel('11:00', '12:30')).toBe('11am – 12:30pm');
+    expect(gapTimeLabel('13:00', '14:30')).toBe('1 – 2:30pm');
   });
 });
 

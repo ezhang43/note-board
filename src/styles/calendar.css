@@ -52,16 +52,19 @@
 .cal-gap:active { transform: scale(0.99); }
 .cal-gap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cal-gap-dur { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cal-gap-add { font-size: 11px; font-weight: 600; opacity: 0.72; white-space: nowrap; }
+.cal-gap-add { font-size: 12px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; }
 @media (hover: hover) {
   .cal-gap:hover {
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--ink);
   }
-  .cal-gap:hover .cal-gap-add { opacity: 1; color: var(--accent-ink); }
+  .cal-gap:hover .cal-gap-add { color: var(--accent-ink); }
 }
-.app.phone .cal-gap { min-height: 36px; padding: 6px 10px; }
+.app.phone .cal-gap { min-height: 44px; padding: 8px 10px; }
+@media (pointer: coarse) {
+  .cal-gap { min-height: 44px; padding: 8px 10px; }
+}
 .cal-event {
   display: flex;
   align-items: baseline;

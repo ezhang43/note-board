@@ -38,6 +38,8 @@ export interface CalEvent {
   recurrence?: string[];
   /** Where the event takes place, when Google provides one (shown in the Month hover preview). */
   location?: string;
+  /** Marked Free (`transparency: 'transparent'`) or a `workingLocation` entry: does not block free-time gaps. */
+  free?: true;
 }
 
 /**
@@ -267,6 +269,7 @@ export function parseEvent(raw: unknown): CalEvent | null {
   const first = readWhen(e.originalStartTime);
   const recurrence = Array.isArray(e.recurrence) ? e.recurrence.filter((r): r is string => typeof r === 'string' && r.trim() !== '') : [];
   const location = typeof e.location === 'string' && e.location.trim() ? e.location.trim() : undefined;
+  const free = e.transparency === 'transparent' || e.eventType === 'workingLocation';
   return {
     id: e.id,
     title: typeof e.summary === 'string' && e.summary.trim() ? e.summary : UNTITLED,
@@ -283,6 +286,7 @@ export function parseEvent(raw: unknown): CalEvent | null {
     ...(isMeeting(e) && { meeting: true as const }),
     ...(recurrence.length > 0 && { recurrence }),
     ...(location && { location }),
+    ...(free && { free: true as const }),
   };
 }
 
@@ -389,11 +393,16 @@ export function cellTime(e: CalEvent, key: DayKey): string {
   return !e.allDay && e.start.startsWith(key) ? clockLabel(e.start.slice(11)) : '';
 }
 
+/** "9:15 – 10am" / "11:30am – 1pm" (first time keeps am/pm only when it differs). */
+export function gapTimeLabel(startTime: string, endTime: string): string {
+  const [from, to] = [clockLabel(startTime), clockLabel(endTime)];
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -2) : from} – ${to}`;
+}
+
 /** "10 – 11am", "11:30am – 1pm" (the first time keeps its am or pm only when it differs), or "All day". */
 export function timeLabel(e: CalEvent): string {
   if (e.allDay) return 'All day';
-  const [from, to] = [clockLabel(e.start.slice(11)), clockLabel(e.end.slice(11))];
-  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -2) : from} – ${to}`;
+  return gapTimeLabel(e.start.slice(11), e.end.slice(11));
 }
 
 /** A new event: an hour from 12:00 (noon) on the chosen day. */
@@ -425,22 +434,17 @@ export function gapDurationLabel(minutes: number): string {
   return m === 0 ? `${h}h free` : `${h}h ${m}m free`;
 }
 
-/** "9:15 – 10am" / "11am – 12:30pm" for a free-time gap's screen-reader label. */
-export function gapTimeLabel(startTime: string, endTime: string): string {
-  const [from, to] = [clockLabel(startTime), clockLabel(endTime)];
-  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -2) : from} – ${to}`;
-}
-
 /**
  * Interleaves `events` (already sorted for `day`, as returned by `eventsOnDay`) with clickable
- * free-time gaps of at least `minMinutes` (default 30) between non-declined timed events.
- * Overlapping/nested events are merged via a running busy watermark so phantom gaps never appear.
+ * free-time gaps of at least `minMinutes` (default 30) between non-declined busy timed events.
+ * Overlapping/nested events are merged via a running busy watermark so phantom gaps never appear;
+ * all-day, declined, Free (`transparent`) and `workingLocation` entries do not block gaps.
  */
 export function weekDayRows(dayEvents: CalEvent[], day: DayKey, minMinutes = 30): WeekDayRow[] {
   const rows: WeekDayRow[] = [];
   let busyEnd: number | null = null;
   for (const event of dayEvents) {
-    if (!event.allDay && event.answer !== 'declined') {
+    if (!event.allDay && event.answer !== 'declined' && !event.free) {
       const startDay = event.start.slice(0, 10);
       const endDay = event.end.slice(0, 10);
       const s = startDay < day ? 0 : startDay > day ? 1440 : mins(event.start.slice(11));

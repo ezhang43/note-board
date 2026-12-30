@@ -345,7 +345,6 @@ export function encodeQr(text: string): QrCode | null {
     }
   };
 
-  let bestMask = 0;
   let bestScore = Infinity;
   let bestModules = base;
   for (let mask = 0; mask < 8; mask++) {
@@ -359,11 +358,9 @@ export function encodeQr(text: string): QrCode | null {
     const s = penalty(candidate, size);
     if (s < bestScore) {
       bestScore = s;
-      bestMask = mask;
       bestModules = candidate;
     }
   }
-  void bestMask;
   return { version, size, modules: bestModules };
 }
 

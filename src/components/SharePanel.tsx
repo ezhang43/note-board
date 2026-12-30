@@ -98,8 +98,9 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   // The link that was copied: a new link (after turning it off and on) is not "Copied" yet.
   const [copied, setCopied] = useState('');
-  // Which link's inline QR code is expanded (at most one at a time, generated locally offline).
-  const [qrFor, setQrFor] = useState<'share' | 'public' | null>(null);
+  // The exact URL whose inline QR code is currently open (at most one at a time, generated locally offline).
+  // Keyed by URL (like `copied`) so switching roles, switching boards, or regenerating a link never shows a new QR unasked.
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
   // Which role's link is shown (job 161).
   const [pick, setPick] = useState<Role>('edit');
   const me = collab.me();
@@ -188,16 +189,16 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                     <button
                       type="button"
                       className="tb-button share-qr-btn"
-                      aria-label={qrFor === 'share' ? 'Hide invite QR code' : 'Show invite QR code'}
+                      aria-label="Invite QR code"
                       title="QR code"
-                      aria-expanded={qrFor === 'share'}
-                      onClick={() => setQrFor((cur) => (cur === 'share' ? null : 'share'))}
+                      aria-expanded={qrUrl === link}
+                      onClick={() => setQrUrl((cur) => (cur === link ? null : link))}
                     >
                       <QrIcon />
                     </button>
                   </div>
-                  {qrFor === 'share' && (
-                    <QrBox url={link} label="QR code for invite" caption={`Scan with a phone camera · ${ROLE_NAME[pick]}`} />
+                  {qrUrl === link && (
+                    <QrBox url={link} label={`QR code for ${ROLE_NAME[pick]} invite link`} caption={`Scan with a phone camera · ${ROLE_NAME[pick]}`} />
                   )}
                   <p className="share-hint">{LINK_HINT[pick]}</p>
                 </>
@@ -217,15 +218,7 @@ function SharePanel({ onClose }: { onClose: () => void }) {
               )}
               {!share.owner && !link && anyOn && <p className="share-hint">Only the person who shared it can make one.</p>}
               {share.owner && anyOn && (
-                <button
-                  type="button"
-                  className="tb-button quiet share-link-toggle"
-                  disabled={busy}
-                  onClick={() => {
-                    setQrFor((cur) => (cur === 'share' ? null : cur));
-                    void run(() => sharing.linksOff(share.id));
-                  }}
-                >
+                <button type="button" className="tb-button quiet share-link-toggle" disabled={busy} onClick={() => run(() => sharing.linksOff(share.id))}>
                   Turn links off
                 </button>
               )}
@@ -312,15 +305,15 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   className="tb-button share-qr-btn"
-                  aria-label={qrFor === 'public' ? 'Hide public QR code' : 'Show public QR code'}
+                  aria-label="Public page QR code"
                   title="QR code"
-                  aria-expanded={qrFor === 'public'}
-                  onClick={() => setQrFor((cur) => (cur === 'public' ? null : 'public'))}
+                  aria-expanded={qrUrl === pubLink}
+                  onClick={() => setQrUrl((cur) => (cur === pubLink ? null : pubLink))}
                 >
                   <QrIcon />
                 </button>
               </div>
-              {qrFor === 'public' && (
+              {qrUrl === pubLink && (
                 <QrBox url={pubLink} label="QR code for public page" caption="Scan with a phone camera · Public page" />
               )}
               <p className="share-hint">Anyone with this unlisted link can view “{name}” live without signing in. Sub-boards stay private unless published too.</p>
@@ -328,10 +321,7 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                 type="button"
                 className="tb-button quiet share-link-toggle"
                 disabled={busy}
-                onClick={() => {
-                  setQrFor((cur) => (cur === 'public' ? null : cur));
-                  void run(() => publishing.unpublish(open));
-                }}
+                onClick={() => run(() => publishing.unpublish(open))}
               >
                 Unpublish
               </button>
@@ -426,7 +416,7 @@ function QrBox({ url, label, caption }: { url: string; label: string; caption: s
     return qr ? { total: qr.size + 8, d: qrToSvgPath(qr, 4) } : null;
   }, [url]);
   return (
-    <div className="share-qr" role="region" aria-label={label}>
+    <div className="share-qr">
       {encoded ? (
         <svg
           className="share-qr-svg"
@@ -437,8 +427,8 @@ function QrBox({ url, label, caption }: { url: string; label: string; caption: s
           role="img"
           aria-label={label}
         >
-          <rect width={encoded.total} height={encoded.total} fill="#ffffff" />
-          <path d={encoded.d} fill="#111111" />
+          <rect width={encoded.total} height={encoded.total} fill="var(--qr-bg)" />
+          <path d={encoded.d} fill="var(--qr-fg)" />
         </svg>
       ) : (
         <p className="share-hint">This link is too long for a QR code.</p>

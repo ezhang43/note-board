@@ -250,12 +250,59 @@ describe('offline ISO/IEC 18004 QR code encoder', () => {
     }
   });
 
-  it('handles UTF-8 strings and rejects empty or oversized input cleanly', () => {
+  it('handles UTF-8 strings, exact 287/288-byte capacity limits, and empty input cleanly', () => {
     const qr = encodeQr('https://busyants.work/p/?id=café-✓');
     expect(qr).not.toBeNull();
     expect(verifyAndDecode(qr!)).toBe('https://busyants.work/p/?id=café-✓');
     expect(encodeQr('')).toBeNull();
-    expect(encodeQr('x'.repeat(300))).toBeNull();
+
+    // Exact V12-M capacity boundary: 287 UTF-8 bytes succeeds (size 65), 288 returns null.
+    const maxAscii = 'x'.repeat(287);
+    const qrMax = encodeQr(maxAscii);
+    expect(qrMax?.version).toBe(12);
+    expect(qrMax?.size).toBe(65);
+    expect(verifyAndDecode(qrMax!)).toBe(maxAscii);
+    expect(encodeQr('x'.repeat(288))).toBeNull();
+
+    // Multi-byte UTF-8 boundary: 143 × 'é' (286 bytes) + 'a' (1 byte) = 287 succeeds; 144 × 'é' (288 bytes) returns null.
+    const maxUtf8 = 'é'.repeat(143) + 'a';
+    expect(verifyAndDecode(encodeQr(maxUtf8)!)).toBe(maxUtf8);
+    expect(encodeQr('é'.repeat(144))).toBeNull();
+  });
+
+  it('matches the independent ISO/IEC 18004 V1-M data codewords for "Hello"', () => {
+    const qr = encodeQr('Hello')!;
+    expect(qr.version).toBe(1);
+    expect(qr.size).toBe(21);
+    // Independent hand-computed V1-M byte-mode codewords for "Hello":
+    // 0100 (byte) + 00000101 (len 5) + ASCII "Hello" + 0000 (term) + alternating 0xEC/0x11 pads.
+    const expectedData = [0x40, 0x54, 0x86, 0x56, 0xc6, 0xc6, 0xf0, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec, 0x11, 0xec];
+    // Read unmasked raw data codewords directly from the matrix using the matrix's own format mask.
+    const at = (r: number, c: number) => qr.modules[r * 21 + c] === 1;
+    let fmt = 0;
+    for (const [r, c] of [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8], [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]]) {
+      fmt = (fmt << 1) | (at(r, c) ? 1 : 0);
+    }
+    const mask = ((fmt ^ 0x5412) >>> 10) & 7;
+    const isFn = (r: number, c: number) => (r < 9 && c < 9) || (r < 9 && c >= 13) || (r >= 13 && c < 9) || r === 6 || c === 6;
+    const bits: number[] = [];
+    let up = true;
+    for (let col = 20; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (let i = 0; i < 21; i++) {
+        const r = up ? 20 - i : i;
+        for (const c of [col, col - 1]) {
+          if (!isFn(r, c)) bits.push(at(r, c) !== maskBit(mask, r, c) ? 1 : 0);
+        }
+      }
+      up = !up;
+    }
+    const got = Array.from({ length: 16 }, (_, i) => {
+      let b = 0;
+      for (let k = 0; k < 8; k++) b = (b << 1) | bits[i * 8 + k];
+      return b;
+    });
+    expect(got).toEqual(expectedData);
   });
 
   it('builds a compact single SVG path with a 4-module quiet zone', () => {

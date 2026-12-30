@@ -114,6 +114,9 @@
   --hl-green: #c8ecc0;
   --hl-blue: #cfe3fb;
   --hl-pink: #f9d2e3;
+  /* QR codes (Wave 1): always dark modules on a pure white quiet zone in both light and dark themes so phone cameras scan reliably. */
+  --qr-bg: #ffffff;
+  --qr-fg: #111111;
   /* Find: the matching words, the current match and the ring round a block or button that matches. */
   --find-mark: #ffe58a;
   --find-current: #ffb347;

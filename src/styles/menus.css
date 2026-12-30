@@ -280,6 +280,10 @@
   flex-direction: column;
   gap: 10px;
   width: 340px;
+  max-height: calc(100vh - var(--toolbar-height) - 24px);
+  max-height: calc(100dvh - var(--toolbar-height) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px 16px 16px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -288,7 +292,7 @@
   color: var(--ink);
   font-size: 14px;
 }
-.share-wrap.phone .share-panel { position: static; width: auto; box-shadow: none; margin-top: 6px; }
+.share-wrap.phone .share-panel { position: static; width: auto; max-height: none; overflow-y: visible; box-shadow: none; margin-top: 6px; }
 .share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .share-head h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-panel h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
@@ -351,6 +355,8 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
 }
+.share-people .role-menu { top: auto; bottom: calc(100% + 4px); }
+.share-wrap.phone .share-people .role-menu { top: calc(100% + 4px); bottom: auto; }
 .role-option {
   display: grid;
   grid-template-columns: 16px 1fr;

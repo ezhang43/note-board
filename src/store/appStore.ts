@@ -2,10 +2,7 @@ import { createContext, use, useSyncExternalStore } from 'react';
 import { collab } from '../sync/collabSession';
 import { demoStorage, demoUser } from '../sync/demo';
 import { createStore, type AppState } from './store';
-import { POMODORO_KEY, type Phase } from '../model/pomodoro';
-import { askToNotify, chime, notifyIfHidden } from './env';
 import { viewOnly } from '../model/sharing';
-import { createPomodoro } from './pomodoro';
 
 /** True when running on the dedicated signed-out public page (`p/index.html`): never touches localStorage. */
 const isPublicPage = () => typeof document !== 'undefined' && document.documentElement.dataset.publicPage === '1';
@@ -93,32 +90,6 @@ export function storeOfCard(cardId: string | null | undefined) {
 
 /** Whether the open board is read-only (view/comment share or signed-out public page): nothing on it can be changed. */
 export const useViewOnly = () => useAppState((s) => s.ui.publicView || viewOnly(s.ui.shares, s.boards.open));
-
-const ROUND_NAME: Record<Phase, string> = { focus: 'focus round', short: 'short break', long: 'long break' };
-
-/**
- * The focus timer on this device (owner request, 2026-10-06). Kept in the browser's own storage,
- * not the board's: never synced, and the same for every demo person.
- */
-export const pomodoro = createPomodoro(
-  (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  })(),
-  {
-    askToNotify,
-    onRoundEnd(ended, next) {
-      if (!next.settings.muted) chime();
-      const { phase } = next.timer;
-      notifyIfHidden(ended === 'focus' ? 'Focus round done' : 'Break over', `Next: a ${next.settings[phase]}-minute ${ROUND_NAME[phase]}.`);
-    },
-  },
-);
-// With the board open in two tabs, each follows what the other does with the timer.
-if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === POMODORO_KEY && pomodoro.reload());
 
 /** The store for the board this part of the screen shows (BoardScope): the Checklist panel's, or the app's own. */
 export function useBoardStore() {

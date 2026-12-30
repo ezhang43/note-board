@@ -67,16 +67,42 @@
 /* The Weight card above the habits ("weight B", owner pick 2026-10-22): the latest weight big and how it changed, a chart,
    one input strip (day, weight, Save), then a read-only History list. */
 .weight { padding: 12px 14px 8px; background: var(--canvas); border: 1px solid var(--card-edge); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.weight-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.weight-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.weight-title-group { display: inline-flex; align-items: center; gap: 8px; }
 .weight-title { font-size: 13px; font-weight: 600; }
+.weight-unit { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.weight-unit button {
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weight-unit button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.weight-unit button[aria-pressed='true'] { background: var(--honey); color: var(--honey-ink); }
+@media (hover: hover) {
+  .weight-unit button[aria-pressed='false']:hover { background: var(--hover); color: var(--ink); }
+}
+.app.phone .weight-unit button { height: 28px; padding: 0 10px; font-size: 12px; }
 .weight-change { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
 .weight-hero { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
 .weight-num { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 .weight-num b { color: var(--ink); font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 34px; }
 .weight-when { margin-left: auto; color: var(--ink-soft); font-size: 12px; }
+.weight-trend-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.weight-trend-val { font-weight: 500; }
+.weight-trend-rate { color: var(--ink-soft); }
+.weight-new-low { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--cal-green-soft); color: var(--cal-green-ink); font-size: 11px; font-weight: 600; }
 .weight-chart { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
 .weight-grid { stroke: var(--line); stroke-width: 1; }
-.weight-area { fill: var(--accent); opacity: 0.09; }
+.weight-area { fill: var(--cal-green); opacity: 0.1; }
+.weight-stem { stroke: var(--control-edge); stroke-width: 1.25; stroke-dasharray: 2 2; }
+.weight-trend-line { fill: none; stroke: var(--cal-green); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .weight-line { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .weight-point { fill: var(--accent); stroke: none; }
 .weight-point.faint { fill: transparent; }
@@ -130,8 +156,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-input='keys']) .weight-new { transition: background-color 150ms var(--ease-out); }
-  html:not([data-input='keys']) .weight-day, html:not([data-input='keys']) .weight-save, html:not([data-input='keys']) .weight-acts button { transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out); }
-  html:not([data-input='keys']) .weight-day:active, html:not([data-input='keys']) .weight-save:active, html:not([data-input='keys']) .weight-acts button:active { transform: scale(0.97); }
+  html:not([data-input='keys']) .weight-unit button, html:not([data-input='keys']) .weight-day, html:not([data-input='keys']) .weight-save, html:not([data-input='keys']) .weight-acts button { transition: transform 120ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+  html:not([data-input='keys']) .weight-unit button:active, html:not([data-input='keys']) .weight-day:active, html:not([data-input='keys']) .weight-save:active, html:not([data-input='keys']) .weight-acts button:active { transform: scale(0.97); }
 }
 /* A phone: 44px controls, 16px text in the box (so the page doesn't zoom), rows of 46px. */
 .app.phone .weight-num b { font-size: 34px; line-height: 40px; }

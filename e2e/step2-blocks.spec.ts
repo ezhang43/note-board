@@ -129,7 +129,6 @@ test('adding with a column selected puts the card at the end; with a card in a c
   await add(page, 'Checklist');
   await expect(col.locator('[data-card-id]')).toHaveCount(3);
   await expect(col.locator('[data-card-id]').nth(1)).toHaveAttribute('data-kind', 'todo');
-  await expect(col.locator('.column-count')).toHaveText('3');
   await expect(looseCards(page)).toHaveCount(0);
 });
 
@@ -229,7 +228,6 @@ test('collapse: a note shows its first line; a column hides its cards', async ({
 
   await col.getByRole('button', { name: 'Collapse container' }).click();
   await expect(col.locator('[data-card-id]')).toHaveCount(0);
-  await expect(col.locator('.column-count')).toHaveText('1');
   await col.getByRole('button', { name: 'Expand container' }).click();
   await expect(col.locator('[data-card-id]')).toHaveCount(1);
 });

@@ -573,13 +573,13 @@
   flex-shrink: 0;
   padding: 4px 8px 4px 12px; /* the title and buttons share one middle line */
   display: grid;
-  /* Title and count on the left, the two buttons on the right. */
+  /* Title on the left, the buttons on the right. */
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
 }
 .column.collapsed > .column-header { --head: max(60px, calc(var(--btn) + 28px), calc(24px * var(--fs, 1) + 24px)); }
-.column-heading { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.column-heading { display: flex; align-items: center; min-width: 0; }
 .column-actions { display: flex; justify-content: flex-end; gap: 4px; color: var(--ink-faint); /* the + too: one set with the arrow and the trash can */ }
 /*
  * With a mouse the buttons only show while pointing at the container, so the title has the whole row and they lie over its end,
@@ -596,14 +596,6 @@
 }
 .column-title { --pad: 4px 6px; font-size: calc(20px * var(--fs, 1) * var(--ts, 1)); max-width: 100%; flex-shrink: 1; min-width: 32px; }
 .column-title > input { text-overflow: ellipsis; }
-.column-count {
-  flex-shrink: 0;
-  font-family: var(--display);
-  font-size: calc(20px * var(--fs, 1));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--ink) 62%, transparent);
-}
 
 .column-empty {
   margin: 0 10px 10px;

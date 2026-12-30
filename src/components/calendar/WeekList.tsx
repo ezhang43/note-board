@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { addDays, dayLabel, eventsOnDay, sundayStart, timeLabel, weekDays, type CalEvent, type DayKey } from '../../model/calendar';
+import { addDays, dayLabel, eventsOnDay, gapTimeLabel, sundayStart, timeLabel, weekDays, type CalEvent, type DayKey } from '../../model/calendar';
+import { gapDurationLabel, weekDayRows, type FreeGap } from '../../model/calendarGaps';
 import { WEEKS_DRAWN, recenterOn, weekAtLine } from '../../model/weekList';
 import { calendar, useCalendar } from '../../store/calendar';
 import { ExternalIcon, PlusIcon } from '../icons';
@@ -15,6 +16,7 @@ export function DayEvents({
   onPick,
   onDrag,
   onAdd,
+  onAddGap,
 }: {
   day: DayKey;
   today: boolean;
@@ -27,9 +29,11 @@ export function DayEvents({
   onPick: (e: CalEvent, opener: HTMLElement) => void;
   onDrag: OnDrag;
   onAdd: (opener: HTMLElement) => void;
+  onAddGap?: (gap: FreeGap, opener: HTMLElement) => void;
 }) {
   const label = dayLabel(day);
   const list = eventsOnDay(events, day);
+  const rows = columns && !past && onAddGap ? weekDayRows(list, day) : list.map((event) => ({ kind: 'event' as const, event }));
   // An event whose change is still on its way to Google is marked busy (owner request 2026-11-17).
   const { sending } = useCalendar();
   const section = useRef<HTMLElement>(null);
@@ -49,22 +53,35 @@ export function DayEvents({
           <PlusIcon />
         </button>
       </h3>
-      {list.map((e) => (
-        <button
-          key={e.id}
-          type="button"
-          className={`cal-event${e.editable ? '' : ' read-only'}${answerLook(e)}`}
-          data-event={e.id}
-          aria-busy={sending.includes(e.id) || undefined}
-          aria-label={`${timeLabel(e)} ${e.title}${e.editable ? '' : ', read-only'}${answerSaid(e)}`}
-          onClick={(ev) => onPick(e, ev.currentTarget)}
-          onPointerDown={e.editable ? (ev) => onDrag(ev, e) : undefined}
-        >
-          <span className="cal-time">{timeLabel(e)}</span>
-          <span className="cal-title">{e.title}</span>
-          {!e.editable && <ExternalIcon />}
-        </button>
-      ))}
+      {rows.map((row) =>
+        row.kind === 'gap' ? (
+          <button
+            key={`gap:${row.gap.startTime}-${row.gap.endTime}`}
+            type="button"
+            className="cal-gap"
+            aria-label={`${gapDurationLabel(row.gap.minutes)}, ${gapTimeLabel(row.gap.startTime, row.gap.endTime)}. Schedule an event on ${label}`}
+            onClick={(ev) => onAddGap!(row.gap, ev.currentTarget)}
+          >
+            <span className="cal-gap-dur">{gapDurationLabel(row.gap.minutes)}</span>
+            <span className="cal-gap-add" aria-hidden="true">+ Schedule</span>
+          </button>
+        ) : (
+          <button
+            key={row.event.id}
+            type="button"
+            className={`cal-event${row.event.editable ? '' : ' read-only'}${answerLook(row.event)}`}
+            data-event={row.event.id}
+            aria-busy={sending.includes(row.event.id) || undefined}
+            aria-label={`${timeLabel(row.event)} ${row.event.title}${row.event.editable ? '' : ', read-only'}${answerSaid(row.event)}`}
+            onClick={(ev) => onPick(row.event, ev.currentTarget)}
+            onPointerDown={row.event.editable ? (ev) => onDrag(ev, row.event) : undefined}
+          >
+            <span className="cal-time">{timeLabel(row.event)}</span>
+            <span className="cal-title">{row.event.title}</span>
+            {!row.event.editable && <ExternalIcon />}
+          </button>
+        ),
+      )}
     </section>
   );
 }

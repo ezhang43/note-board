@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayKey, dayLabel, type DayKey } from '../model/calendar';
 import { FIRST_WEIGHT_DAY, isWeightDay, parseKg, weightCard, weightChart, weightEntries, type HabitView } from '../model/habits';
+import { isNewLow, weeklyTrendRate, weightTrendSeries } from '../model/weightTrend';
 import type { Board } from '../model/types';
 import { appStore } from '../store/appStore';
 
 /**
  * The Weight card above the habits (owner request, 2026-10-21; "weight B", owner pick 2026-10-22,
- * job 179). It reads top to bottom: the period's latest weight (big) and how it changed, the chart of
- * the week, month or year the panel shows, then one input strip (a day button, the weight in kg,
- * Save), then a read-only History list. Tapping a day in History, or choosing a day that already has
- * a weight, fills the strip with it to correct (Save) or remove (Remove); Cancel goes back to today.
- * After a save or a removal, one line in the strip says what happened, with an Undo link (a phone has
- * no Ctrl+Z). Saving and removing go through the store (one undoable change each), so it is saved and
- * synced like habits.
+ * job 179). It reads top to bottom: the period's latest weight (big) and how it changed, the EWMA
+ * trend summary, the chart of the week, month or year the panel shows, then one input strip (a day
+ * button, the weight in kg, Save), then a read-only History list. Tapping a day in History, or
+ * choosing a day that already has a weight, fills the strip with it to correct (Save) or remove
+ * (Remove); Cancel goes back to today. After a save or a removal, one line in the strip says what
+ * happened, with an Undo link (a phone has no Ctrl+Z). Saving and removing go through the store
+ * (one undoable change each), so it is saved and synced like habits.
  */
 const W = 300;
 const H = 108;
@@ -33,9 +34,15 @@ type Note = {
 } | null;
 
 const signed = (n: number) => (n === 0 ? '0.0' : `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}`);
+const round1 = (n: number) => {
+  const r = Math.round(n * 10) / 10;
+  return Object.is(r, -0) ? 0 : r;
+};
 
 export function WeightCard({ board, view, shown, today, onShow }: { board: Board | undefined; view: HabitView; shown: DayKey; today: DayKey; onShow: (day: DayKey) => void }) {
   const entries = useMemo(() => weightEntries(board && weightCard(board)), [board]);
+  const trendSeries = useMemo(() => weightTrendSeries(entries), [entries]);
+  const trendByDay = useMemo(() => new Map(trendSeries.map((e) => [e.day, e.trendKg])), [trendSeries]);
   const chart = weightChart(entries, view, shown, today);
   const [text, setText] = useState('');
   // The day picked ('' while it is cleared or half typed); null for today, whichever day that is by the time it is saved.
@@ -49,6 +56,21 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   const none = chart.points.length === 0;
   const first = chart.points[0];
   const latest = chart.points[chart.points.length - 1];
+  const hasTrend = chart.points.length >= 2;
+  const latestTrendKg = latest ? (trendByDay.get(latest.day) ?? latest.kg) : null;
+  const rateKgWk = latest ? weeklyTrendRate(trendSeries, latest.day) : null;
+  const rateShown = rateKgWk === null ? null : round1(rateKgWk);
+  const newLow = latest ? isNewLow(entries, latest.day) : false;
+
+  // Keep trend curve points inside the vertical drawing frame, while side labels & screen-reader text
+  // always reflect the actual logged readings in the period.
+  const dataValues = chart.points.map((p) => p.kg);
+  const dataMin = dataValues.length ? Math.min(...dataValues) : null;
+  const dataMax = dataValues.length ? Math.max(...dataValues) : null;
+  const yValues = hasTrend ? [...dataValues, ...chart.points.map((p) => trendByDay.get(p.day) ?? p.kg)] : dataValues;
+  const yMin = yValues.length ? Math.min(...yValues) : null;
+  const yMax = yValues.length ? Math.max(...yValues) : null;
+  const normY = (kg: number) => (yMin === null || yMax === null || yMax === yMin ? 0.5 : (kg - yMin) / (yMax - yMin));
   const px = (x: number) => LEFT + x * (RIGHT - LEFT);
   const py = (y: number) => BOTTOM - (INSET + (1 - 2 * INSET) * y) * (BOTTOM - TOP);
   const change = latest && chart.points.length > 1 ? Math.round((latest.kg - first.kg) * 10) / 10 : null;
@@ -103,10 +125,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     const was = entries.find((e) => e.day === day);
     if (was?.kg === kg) {
       reset();
-      return setNote({
-        text: `${name(day, now)}: ${kg.toFixed(1)} kg, no change`,
-        ok: true,
-      });
+      return setNote({ text: `${name(day, now)}: ${kg.toFixed(1)} kg, no change`, ok: true });
     }
     if (appStore.saveWeight(text, day) === null) return setNote({ text: BAD_KG, ok: false });
     setNote({
@@ -122,17 +141,16 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     const was = entries.find((e) => e.day === date);
     if (!was) return;
     appStore.removeWeight(date);
-    setNote({
-      text: `${name(date, dayKey(new Date()))}: removed ${was.kg.toFixed(1)} kg`,
-      ok: true,
-      undo: { before: board },
-    });
+    setNote({ text: `${name(date, dayKey(new Date()))}: removed ${was.kg.toFixed(1)} kg`, ok: true, undo: { before: board } });
     reset();
   };
 
   const labelDates = (anchor: number) => chart.todayX === null || Math.abs(px(chart.todayX) - anchor) >= 36; // the end dates give way to "Today" beside them
   const before = new Map(entries.map((e, i) => [e.day, i > 0 ? entries[i - 1].kg : null])); // the weight before each day's
-  const rows = [...chart.points].reverse().map((p) => ({ ...p, delta: before.get(p.day) == null ? null : Math.round((p.kg - before.get(p.day)!) * 10) / 10 }));
+  const rows = [...chart.points].reverse().map((p) => ({
+    ...p,
+    delta: before.get(p.day) == null ? null : Math.round((p.kg - before.get(p.day)!) * 10) / 10,
+  }));
 
   const strip = (
     <form
@@ -235,6 +253,11 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     </form>
   );
 
+  // Prevent side labels from colliding vertically when dataMax and dataMin are very close inside a wider trend range.
+  const maxLabelY = dataMax === null ? py(0.5) : py(normY(dataMax));
+  const minLabelY = dataMin === null ? py(0.5) : py(normY(dataMin));
+  const separateLabels = dataMax !== null && dataMin !== null && dataMax !== dataMin && Math.abs(minLabelY - maxLabelY) >= 12;
+
   return (
     <section className="weight" aria-label="Weight">
       <div className="weight-top">
@@ -254,27 +277,38 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
           <div className="weight-when">{latest.day === today ? 'Today' : dayLabel(latest.day)}</div>
         </div>
       )}
+      {!none && (hasTrend || newLow) && (
+        <div className="weight-trend-meta">
+          {hasTrend && latestTrendKg !== null && (
+            <span className="weight-trend-val">Trend {latestTrendKg.toFixed(1)} kg</span>
+          )}
+          {hasTrend && rateShown !== null && (
+            <span className="weight-trend-rate">{signed(rateShown)} kg/wk</span>
+          )}
+          {newLow && <span className="weight-new-low">★ New low</span>}
+        </div>
+      )}
       {!none && (
         <svg
           className="weight-chart"
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Weight chart, ${chart.points.length} ${chart.points.length === 1 ? 'entry' : 'entries'}, ${chart.min!.toFixed(1)} to ${chart.max!.toFixed(1)} kg`}
+          aria-label={`Weight chart, ${chart.points.length} ${chart.points.length === 1 ? 'entry' : 'entries'}, ${dataMin!.toFixed(1)} to ${dataMax!.toFixed(1)} kg`}
         >
           <line className="weight-grid" x1={LEFT} x2={RIGHT} y1={BOTTOM} y2={BOTTOM} />
           {chart.todayX !== null && <line className="weight-today-line" x1={px(chart.todayX)} x2={px(chart.todayX)} y1={TOP} y2={BOTTOM} />}
           <g className="weight-axis">
-            {chart.max === chart.min ? (
-              <text x={RIGHT + 6} y={py(0.5) + 4}>
-                {chart.max!.toFixed(1)}
+            {dataMax === dataMin ? (
+              <text x={RIGHT + 6} y={maxLabelY + 4}>
+                {dataMax!.toFixed(1)}
               </text>
             ) : (
               <>
-                <text x={RIGHT + 6} y={py(1) + 4}>
-                  {chart.max!.toFixed(1)}
+                <text x={RIGHT + 6} y={(separateLabels ? maxLabelY : Math.max(TOP + 6, maxLabelY - 6)) + 4}>
+                  {dataMax!.toFixed(1)}
                 </text>
-                <text x={RIGHT + 6} y={py(0) + 4}>
-                  {chart.min!.toFixed(1)}
+                <text x={RIGHT + 6} y={(separateLabels ? minLabelY : Math.min(BOTTOM - 2, minLabelY + 6)) + 4}>
+                  {dataMin!.toFixed(1)}
                 </text>
               </>
             )}
@@ -294,19 +328,43 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
               </text>
             )}
           </g>
-          {chart.points.length > 1 && <path className="weight-area" d={`M${px(first.x)},${BOTTOM} ${chart.points.map((p) => `L${px(p.x)},${py(p.y)}`).join(' ')} L${px(latest.x)},${BOTTOM} Z`} />}
-          {chart.points.length > 1 && <polyline className="weight-line" points={chart.points.map((p) => `${px(p.x)},${py(p.y)}`).join(' ')} />}
+          {hasTrend && (
+            <>
+              <path
+                className="weight-area"
+                d={`M${px(first.x)},${BOTTOM} ${chart.points.map((p) => `L${px(p.x)},${py(normY(trendByDay.get(p.day) ?? p.kg))}`).join(' ')} L${px(latest.x)},${BOTTOM} Z`}
+              />
+              {chart.points.map((p) => {
+                const tKg = trendByDay.get(p.day) ?? p.kg;
+                return (
+                  <line
+                    key={`stem:${p.day}`}
+                    className="weight-stem"
+                    x1={px(p.x)}
+                    x2={px(p.x)}
+                    y1={py(normY(p.kg))}
+                    y2={py(normY(tKg))}
+                  />
+                );
+              })}
+              <polyline
+                className="weight-trend-line"
+                points={chart.points.map((p) => `${px(p.x)},${py(normY(trendByDay.get(p.day) ?? p.kg))}`).join(' ')}
+              />
+            </>
+          )}
           {chart.points.map((p) => {
             const picked = editing && p.day === date;
+            const tKg = trendByDay.get(p.day) ?? p.kg;
             return (
               <circle
                 key={p.day}
                 className={`weight-point${p === latest ? ' latest' : ''}${picked ? ' selected' : ''}${many && p !== latest && !picked ? ' faint' : ''}`}
                 cx={px(p.x)}
-                cy={py(p.y)}
+                cy={py(normY(p.kg))}
                 r={picked ? 3.7 : p === latest ? 3.2 : 2.2}
               >
-                <title>{`${dayLabel(p.day)}: ${p.kg.toFixed(1)} kg`}</title>
+                <title>{hasTrend ? `${dayLabel(p.day)}: ${p.kg.toFixed(1)} kg (trend ${tKg.toFixed(1)} kg)` : `${dayLabel(p.day)}: ${p.kg.toFixed(1)} kg`}</title>
               </circle>
             );
           })}

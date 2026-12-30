@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { bashGuardHook, riskyChanges, riskyEditHook, typecheckHook } from './claude-hooks.mjs';
 
@@ -163,5 +167,46 @@ describe('bash guard hook', () => {
   it('ignores other tools and calls with no command', () => {
     expect(bashGuardHook({ tool_name: 'Edit', tool_input: { file_path: 'pkill' } }, worker)).toEqual({ code: 0, message: '' });
     expect(bashGuardHook({ tool_name: 'Bash', tool_input: {} }, worker)).toEqual({ code: 0, message: '' });
+  });
+});
+
+describe('.claude/settings.json exec-form hooks (Q15)', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  type HookEntry = { type: string; command: string; args?: string[]; timeout?: number };
+  type Group = { matcher: string; hooks: HookEntry[] };
+  const settings = () => JSON.parse(readFileSync(join(root, '.claude', 'settings.json'), 'utf8')) as { hooks: Record<string, Group[]> };
+
+  it('configures all three hooks in exec form with ${CLAUDE_PROJECT_DIR} in args', () => {
+    const { hooks } = settings();
+    const all = [...hooks.PreToolUse, ...hooks.PostToolUse].flatMap((g) => g.hooks);
+    expect(all).toHaveLength(3);
+    expect(all.map((h) => ({ command: h.command, args: h.args }))).toEqual([
+      { command: 'node', args: ['${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs', 'bash'] },
+      { command: 'node', args: ['${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs', 'risky'] },
+      { command: 'node', args: ['${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs', 'typecheck'] },
+    ]);
+  });
+
+  it('executes the bash guard hook directly from its exec-form command and args', () => {
+    const guard = settings().hooks.PreToolUse.find((g) => g.matcher === 'Bash|PowerShell')!.hooks[0];
+    expect(guard.args).toBeDefined();
+    const args = guard.args!.map((a) => a.replaceAll('${CLAUDE_PROJECT_DIR}', root));
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
+    delete env.CREW_COORDINATOR;
+
+    const refused = spawnSync(process.execPath, args, {
+      input: JSON.stringify({ tool_name: 'PowerShell', tool_input: { command: 'git push origin main' } }),
+      encoding: 'utf8',
+      env,
+    });
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain('crew coordinator');
+
+    const allowed = spawnSync(process.execPath, args, {
+      input: JSON.stringify({ tool_name: 'PowerShell', tool_input: { command: 'git push -u origin my-branch' } }),
+      encoding: 'utf8',
+      env,
+    });
+    expect(allowed.status).toBe(0);
   });
 });

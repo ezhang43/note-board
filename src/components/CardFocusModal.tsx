@@ -11,6 +11,7 @@ import { BoardReadOnly, boxProps } from './textBox';
 import { useCoverBoard } from './textField';
 import { NoteLinks, openLinkOnCtrlClick } from './TextLinks';
 import { TodoBody, TodoTitle } from './TodoList';
+import { usePhone } from './usePhone';
 
 /** Counts non-empty words in plain note text for the quiet focus footer. */
 function wordCount(text: string): number {
@@ -32,12 +33,15 @@ export function CardFocusModal() {
 function OpenFocusModal({ cardId }: { cardId: string }) {
   const card = useAppState((s) => s.board.cards[cardId]);
   const openBoard = useAppState((s) => s.boards.open);
-  const readOnly = useViewOnly();
+  const previewing = useAppState((s) => s.ui.preview !== null);
+  const readOnly = useViewOnly() || previewing;
   const theme = useAppState((s) => s.view.theme);
+  const phone = usePhone();
   const [openedBoard] = useState(openBoard);
   const backdrop = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const noteInput = useRef<HTMLTextAreaElement>(null);
+  const backdropPress = useRef(false);
 
   const valid = Boolean(card && (card.kind === 'note' || card.kind === 'todo') && openBoard === openedBoard);
   useEffect(() => {
@@ -50,10 +54,11 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
     return true;
   });
 
-  // Put focus inside the modal on open (in the Note textarea when editable, else on the dialog itself).
+  // Put focus inside the modal on open (in the Note textarea on desktop when editable; on phones, focus the dialog
+  // so opening a note to read doesn't immediately pop up the on-screen keyboard).
   useEffect(() => {
     if (!valid) return;
-    if (card?.kind === 'note' && !readOnly && noteInput.current) {
+    if (card?.kind === 'note' && !readOnly && !phone && noteInput.current) {
       const el = noteInput.current;
       el.focus({ preventScroll: true });
       el.setSelectionRange(el.value.length, el.value.length);
@@ -83,7 +88,11 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
       ref={backdrop}
       className="focus-backdrop"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) focusCard.close();
+        backdropPress.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (backdropPress.current && e.target === e.currentTarget) focusCard.close();
+        backdropPress.current = false;
       }}
     >
       <div
@@ -92,6 +101,8 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
         aria-modal="true"
         aria-label={dialogLabel}
         tabIndex={-1}
+        data-card-id={card.id}
+        data-kind={card.kind}
         className={`focus-modal${tint ? ' tinted' : ''}`}
         style={style}
       >

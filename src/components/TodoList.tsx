@@ -1,7 +1,7 @@
 import { BoardReadOnly, boxProps } from './textBox';
 import { styleCss, TITLE_PX } from '../model/textStyle';
 import { openLinkOnCtrlClick } from './TextLinks';
-import { memo, use, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, use, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, ITEM_INDENT } from '../model/checklist';
 import type { TodoCard, TodoItem } from '../model/types';
 import { storeOfCard, useAppState } from '../store/appStore';
@@ -30,7 +30,7 @@ export function TodoTitle({ card }: { card: TodoCard }) {
   // "3/5" after the title (owner request, 2026-11-03): worked out here, never saved. Plain text, so it is not editable, not focusable and not part of the title.
   // Screen readers get "3 of 5 done" as the title's description instead of the drawn numbers.
   const { done, total } = doneCount(card.items);
-  const countId = `done-count-${card.id}`;
+  const countId = useId();
   return (
     <>
       <AutoSizeInput

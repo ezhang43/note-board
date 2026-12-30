@@ -421,7 +421,7 @@
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
 }
-.focus-modal.tinted .focus-modal-head {
+:root:not([data-theme='dark']) .focus-modal.tinted .focus-modal-head {
   background: var(--tint);
   color: var(--tint-text);
   --ink-soft: var(--tint-text);
@@ -431,7 +431,6 @@
   background: var(--card-bg);
   border-top: 3px solid var(--tint-edge);
   color: var(--ink);
-  --ink-soft: var(--ink-soft);
 }
 .focus-modal-title {
   flex: 1;
@@ -457,7 +456,7 @@
 }
 .focus-modal-body .focus-note-text {
   min-height: 220px;
-  font-size: 15px;
+  font-size: calc(15px * var(--fs, 1) * var(--ts, 1));
   line-height: 1.6;
 }
 .focus-modal-foot {
@@ -484,6 +483,6 @@
   .focus-modal-head { padding: 12px 12px 10px 16px; }
   .focus-modal-close { width: 44px; height: 44px; }
   .focus-modal-body { padding: 14px 16px 18px; }
-  .focus-modal-body .focus-note-text { font-size: 16px; }
+  .focus-modal-body .focus-note-text { font-size: max(16px, calc(15px * var(--fs, 1) * var(--ts, 1))); }
   .focus-modal-foot { padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
 }

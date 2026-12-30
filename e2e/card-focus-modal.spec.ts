@@ -58,8 +58,12 @@ test('Checklist card can be edited, ticked, and extended with Enter inside Focus
   await page.keyboard.type('EU adapter');
   await expect(modal(page).locator('[data-item-id]')).toHaveCount(2);
 
-  // Tick the first item inside the modal.
+  // Tick the first item inside the modal, then undo and redo with Ctrl+Z / Ctrl+Y right inside the modal.
   await modal(page).getByRole('checkbox').first().click();
+  await expect(modal(page).locator('.title-count')).toHaveText('1/2');
+  await page.keyboard.press('Control+z');
+  await expect(modal(page).locator('.title-count')).toHaveText('0/2');
+  await page.keyboard.press('Control+y');
   await expect(modal(page).locator('.title-count')).toHaveText('1/2');
 
   // Close by clicking Close button.

@@ -378,9 +378,10 @@ specialized instructions from CLAUDE.md to skills; agent teams cost about 7x; `/
 cache stats and `f` quick-fixes, and `/insights` generates a workflow HTML report over up to 200 local sessions.
 
 **What we do:** Followed: workflows live in skills (`finish-step`, `crew`, `check-pr`), `gh` instead of
-MCP, review level matched to risk (rule 10) to keep token use down, and the crew already uses default/Opus
-for high-risk work and Sonnet for well-scoped low-risk jobs. Gap fixed earlier: the "When compacting"
-section. Open: Q18 (optional TypeScript LSP plugin). The rest are per-session habits, not repo files.
+MCP, review level matched to risk (rule 10) to keep token use down, `"typescript-lsp@claude-plugins-official": true`
+is enabled in `.claude/settings.json` (applied 2026-12-30 per Q18, with `typescript-language-server` installed
+globally), and the crew already uses default/Opus for high-risk work and Sonnet for well-scoped low-risk jobs.
+Gap fixed earlier: the "When compacting" section. The rest are per-session habits, not repo files.
 
 ## 10. Common workflows
 
@@ -480,8 +481,9 @@ in `.gitignore`; the worker rules say "never touch the project folder, only your
 isolation checks. No `.worktreeinclude` is needed (nothing gitignored is required to build), and workers run
 `node scripts/deps.mjs` first (`CLAUDE.md` Commands, keeping the linked `node_modules` while lockfiles match;
 Page 17 explicitly confirms Windows worktree removal deletes only the junction/symlink, never the target).
-The crew removes a worker's worktree once its pull request is merged. Note from 2026-12-30 check:
-`worktree.baseRef` defaults to `"fresh"` (`origin/HEAD`) rather than local `HEAD` — see **Q17**.
+The crew removes a worker's worktree once its pull request is merged. Per owner approval of **Q17**
+(2026-12-30), `.claude/settings.json` sets `"worktree": { "baseRef": "head" }` so direct `claude -w` and
+subagent worktrees branch from local `HEAD` (`build/v1`) instead of `origin/HEAD` (`main`).
 Our hooks use exec form with `${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs`, which per the page runs the
 project root's copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so
 an edit to the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
@@ -631,6 +633,10 @@ and relies on `permissions.deny` + `PreToolUse` hooks for hard boundaries that h
   to `"fresh"` (`origin/HEAD`), which is `main` here rather than `build/v1`. Recommend: **leave unset** if
   worktrees are always created by the crew script (`origin/build/v1`), or set `"head"` if `claude -w` is run
   directly while `origin/HEAD` lags `build/v1`. Excluded from automatic changes: touches `.claude/settings.json`.
+  **Owner answer 2026-12-30: yes. Applied:** `"worktree": { "baseRef": "head" }` added to `.claude/settings.json`.
 - **Q18. Add a TypeScript code-intelligence (LSP) plugin to `.claude/settings.json`?** Pages 1, 9 and 10
   recommend LSP plugins for typed languages. Recommend: **skip for now** — the codebase is small and our
   `PostToolUse` typecheck hook already catches type errors; revisit if `/usage` shows heavy read/search spend.
+  **Owner answer 2026-12-30: yes. Applied:** `"typescript-lsp@claude-plugins-official": true` added to
+  `.claude/settings.json`, and `typescript-language-server` + `typescript` installed globally on the Windows PC
+  (verified via `scripts/claude-hooks.test.ts`).

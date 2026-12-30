@@ -1,0 +1,1 @@
+- 2026-12-30 (owner approved Q17 and Q18 from `docs/claude-best-practices.md`): set `"worktree": { "baseRef": "head" }` and enabled `"typescript-lsp@claude-plugins-official": true` in `.claude/settings.json`, with `typescript-language-server` installed globally on the Windows computer.

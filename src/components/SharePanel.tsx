@@ -1,13 +1,14 @@
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { shownName } from '../model/board';
 import { canPublishBoard, publicPageLink } from '../model/publicPage';
+import { encodeQr, qrToSvgPath } from '../model/qr';
 import { UPDATED_NOTICE } from '../model/updated';
 import { above, lowers, ROLES, type Person, type Role } from '../store/collab';
 import { appStore, useAppState } from '../store/appStore';
 import { copyText } from '../store/env';
 import { collab, useNotice, usePublishing, useSharing } from '../sync/collabSession';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
-import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, ShareIcon } from './icons';
+import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, QrIcon, ShareIcon } from './icons';
 import { ask } from './ConfirmDialog';
 
 // Sharing a board (owner request, 2026-10-05: several people editing at once). The Share button
@@ -97,6 +98,9 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   // The link that was copied: a new link (after turning it off and on) is not "Copied" yet.
   const [copied, setCopied] = useState('');
+  // The exact URL whose inline QR code is currently open (at most one at a time, generated locally offline).
+  // Keyed by URL (like `copied`) so switching roles, switching boards, or regenerating a link never shows a new QR unasked.
+  const [qrUrl, setQrUrl] = useState<string | null>(null);
   // Which role's link is shown (job 161).
   const [pick, setPick] = useState<Role>('edit');
   const me = collab.me();
@@ -182,7 +186,20 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                     >
                       {copied === link ? 'Copied' : 'Copy link'}
                     </button>
+                    <button
+                      type="button"
+                      className="tb-button share-qr-btn"
+                      aria-label="Invite QR code"
+                      title="QR code"
+                      aria-expanded={qrUrl === link}
+                      onClick={() => setQrUrl((cur) => (cur === link ? null : link))}
+                    >
+                      <QrIcon />
+                    </button>
                   </div>
+                  {qrUrl === link && (
+                    <QrBox url={link} label={`QR code for ${ROLE_NAME[pick]} invite link`} caption={`Scan with a phone camera · ${ROLE_NAME[pick]}`} />
+                  )}
                   <p className="share-hint">{LINK_HINT[pick]}</p>
                 </>
               ) : (
@@ -285,7 +302,20 @@ function SharePanel({ onClose }: { onClose: () => void }) {
                 >
                   {copied === pubLink ? 'Copied' : 'Copy link'}
                 </button>
+                <button
+                  type="button"
+                  className="tb-button share-qr-btn"
+                  aria-label="Public page QR code"
+                  title="QR code"
+                  aria-expanded={qrUrl === pubLink}
+                  onClick={() => setQrUrl((cur) => (cur === pubLink ? null : pubLink))}
+                >
+                  <QrIcon />
+                </button>
               </div>
+              {qrUrl === pubLink && (
+                <QrBox url={pubLink} label="QR code for public page" caption="Scan with a phone camera · Public page" />
+              )}
               <p className="share-hint">Anyone with this unlisted link can view “{name}” live without signing in. Sub-boards stay private unless published too.</p>
               <button
                 type="button"
@@ -376,6 +406,35 @@ export function Avatar({ person }: { person: Person }) {
     <span className="avatar" aria-hidden="true">
       {person.name.trim().charAt(0).toUpperCase() || '?'}
     </span>
+  );
+}
+
+/** Offline inline SVG QR code rendered on a crisp white quiet zone so phone cameras scan reliably in light and dark mode. */
+function QrBox({ url, label, caption }: { url: string; label: string; caption: string }) {
+  const encoded = useMemo(() => {
+    const qr = encodeQr(url);
+    return qr ? { total: qr.size + 8, d: qrToSvgPath(qr, 4) } : null;
+  }, [url]);
+  return (
+    <div className="share-qr">
+      {encoded ? (
+        <svg
+          className="share-qr-svg"
+          width="160"
+          height="160"
+          viewBox={`0 0 ${encoded.total} ${encoded.total}`}
+          shapeRendering="crispEdges"
+          role="img"
+          aria-label={label}
+        >
+          <rect width={encoded.total} height={encoded.total} fill="var(--qr-bg)" />
+          <path d={encoded.d} fill="var(--qr-fg)" />
+        </svg>
+      ) : (
+        <p className="share-hint">This link is too long for a QR code.</p>
+      )}
+      <p className="share-qr-caption">{caption}</p>
+    </div>
   );
 }
 

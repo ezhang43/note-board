@@ -490,3 +490,15 @@ export function ExpandPanelIcon({ expanded }: { expanded: boolean }) {
   );
 }
 
+/** QR code icon for sharing links in SharePanel. */
+export function QrIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="1.8" {...common}>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM20 14h1M14 20h3M20 18v3h-1" />
+    </svg>
+  );
+}
+

@@ -280,6 +280,10 @@
   flex-direction: column;
   gap: 10px;
   width: 340px;
+  max-height: calc(100vh - var(--toolbar-height) - 24px);
+  max-height: calc(100dvh - var(--toolbar-height) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 14px 16px 16px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -288,7 +292,7 @@
   color: var(--ink);
   font-size: 14px;
 }
-.share-wrap.phone .share-panel { position: static; width: auto; box-shadow: none; margin-top: 6px; }
+.share-wrap.phone .share-panel { position: static; width: auto; max-height: none; overflow-y: visible; box-shadow: none; margin-top: 6px; }
 .share-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .share-head h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-panel h3 { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
@@ -351,6 +355,8 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
 }
+.share-people .role-menu { top: auto; bottom: calc(100% + 4px); }
+.share-wrap.phone .share-people .role-menu { top: calc(100% + 4px); bottom: auto; }
 .role-option {
   display: grid;
   grid-template-columns: 16px 1fr;
@@ -378,7 +384,39 @@
 }
 /* On a phone (the ⋯ sheet): 44px to press, and 16px text so the link box doesn't zoom the page. */
 .share-wrap.phone .role-button, .share-wrap.phone .role-option, .share-wrap.phone .share-link .tb-button { min-height: 44px; }
+.share-wrap.phone .share-link .share-qr-btn { min-width: 44px; }
 .share-wrap.phone .share-link input { height: 44px; font-size: 16px; }
+.share-qr-btn { flex: none; padding: 0 8px; }
+.share-qr-btn[aria-expanded='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.share-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  transform-origin: top center;
+}
+.share-qr-svg {
+  display: block;
+  width: 160px;
+  height: 160px;
+  border-radius: var(--radius-control);
+}
+.share-qr-caption {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-input='keys']) .share-qr { animation: qr-in 150ms var(--ease-out); }
+}
+@keyframes qr-in {
+  from { opacity: 0; transform: scale(0.96); }
+}
 .share-error { margin: 0; color: var(--danger); }
 /* Read-only boards (job 161): the badge beside the board's name, black on the toolbar's color. */
 .role-badge {

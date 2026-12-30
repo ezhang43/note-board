@@ -364,8 +364,8 @@
 .focus-chip {
   position: absolute;
   z-index: 2;
-  top: 6px;
-  left: 12px;
+  top: 5px;
+  left: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -403,7 +403,7 @@
   .card-header > .focus-chip:hover { box-shadow: inset 0 0 0 99px var(--hover); color: var(--ink); }
 }
 @media (pointer: coarse) {
-  .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -6px; right: -12px; }
+  .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -6px; right: -6px; }
   .card[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip::before { left: -12px; right: -2px; }
   .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; pointer-events: none; }
 }

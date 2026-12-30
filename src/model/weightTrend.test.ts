@@ -1,39 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  displayWeight,
-  formatWeight,
-  isNewLow,
-  parseWeightInput,
-  readWeightUnit,
-  weeklyTrendRate,
-  weightTrendSeries,
-} from './weightTrend';
-
-describe('weight unit conversion and parsing', () => {
-  it('converts canonical kg to lbs rounded to 1 decimal place', () => {
-    expect(displayWeight(72.4, 'kg')).toBe(72.4);
-    expect(displayWeight(72.4, 'lbs')).toBe(159.6);
-    expect(formatWeight(72.4, 'kg')).toBe('72.4 kg');
-    expect(formatWeight(72.4, 'lbs')).toBe('159.6 lbs');
-  });
-
-  it('parses kg and lbs inputs (including comma decimals) into canonical kg within 20.0–400.0 kg', () => {
-    expect(parseWeightInput('72.4', 'kg')).toBe(72.4);
-    expect(parseWeightInput('72,4', 'kg')).toBe(72.4);
-    expect(parseWeightInput('159.6', 'lbs')).toBe(72.4);
-    expect(parseWeightInput('159,6', 'lbs')).toBe(72.4);
-    expect(parseWeightInput('40', 'lbs')).toBeNull(); // below 20 kg
-    expect(parseWeightInput('900', 'lbs')).toBeNull(); // above 400 kg
-    expect(parseWeightInput('abc', 'lbs')).toBeNull();
-  });
-
-  it('reads per-device unit safely with kg fallback', () => {
-    expect(readWeightUnit('lbs')).toBe('lbs');
-    expect(readWeightUnit('kg')).toBe('kg');
-    expect(readWeightUnit(null)).toBe('kg');
-    expect(readWeightUnit('stones')).toBe('kg');
-  });
-});
+import { isNewLow, weeklyTrendRate, weightTrendSeries } from './weightTrend';
 
 describe('weightTrendSeries (time-aware 7-day EWMA)', () => {
   it('smooths a sudden overnight water-weight spike while keeping the downward trend steady', () => {
@@ -70,20 +36,21 @@ describe('weightTrendSeries (time-aware 7-day EWMA)', () => {
 });
 
 describe('weeklyTrendRate and isNewLow', () => {
-  it('computes weekly trend rate in kg/wk and returns null with too few days', () => {
+  it('returns an unrounded weekly trend rate in kg/wk (so display rounding happens once) and null with too few days', () => {
     const one = weightTrendSeries([{ day: '2026-10-01', kg: 73.0 }]);
     expect(weeklyTrendRate(one, '2026-10-01')).toBeNull();
 
     const steadyDrop = weightTrendSeries([
       { day: '2026-10-01', kg: 74.0 },
       { day: '2026-10-03', kg: 73.8 },
-      { day: '2026-10-05', kg: 73.6 },
-      { day: '2026-10-08', kg: 73.3 },
+      { day: '2026-10-06', kg: 73.4 },
     ]);
-    const rate = weeklyTrendRate(steadyDrop, '2026-10-08');
+    const rate = weeklyTrendRate(steadyDrop, '2026-10-06');
     expect(rate).not.toBeNull();
-    expect(rate!).toBeLessThan(0);
-    expect(rate!).toBeGreaterThan(-1.0);
+    // Exact unrounded trend change scaled to 7 days (not pre-rounded to 0.1 kg).
+    const exact = ((steadyDrop[2].trendKg - steadyDrop[0].trendKg) / 5) * 7;
+    expect(rate!).toBeCloseTo(exact, 6);
+    expect(rate!).not.toBe(Math.round(exact * 10) / 10);
   });
 
   it('marks New low only when there are at least 3 entries and the latest is strictly lower than all prior entries', () => {

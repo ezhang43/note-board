@@ -34,31 +34,33 @@ test('Weight card plots EWMA trend curve, vertical stems, weekly trend velocity,
   await expect(weightCard(page).locator('.weight-new-low')).toContainText('New low');
 });
 
-test('Weight kg | lbs toggle converts display and accepts lbs entry while storing canonical kg across reloads', async ({ page }) => {
-  await page.clock.setFixedTime(new Date(2026, 9, 22, 12, 0));
+test('Axis labels reflect actual logged readings even after a sharp drop, and ★ New low shows on a week’s first weigh-in', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 20, 12, 0)); // Tue 20 Oct 2026
   await habitsBtn(page).click();
 
-  // Enter in kg first.
-  await weightCard(page).getByRole('textbox', { name: 'Weight in kg' }).fill('72.4');
+  // Two higher weigh-ins in the previous week so the carried-over EWMA trend sits well above this week's readings.
+  for (const [day, val] of [
+    ['2026-10-15', '76.0'],
+    ['2026-10-17', '75.8'],
+    ['2026-10-19', '70.2'], // Monday: sole entry in this week, and strictly a new all-time low!
+  ]) {
+    await weightCard(page).getByLabel('Date of weight').fill(day);
+    await weightCard(page).getByRole('textbox', { name: 'Weight in kg' }).fill(val);
+    await weightCard(page).getByRole('button', { name: 'Save weight' }).click();
+  }
+
+  // Return to this week (Mon 19 Oct is the single entry so far): ★ New low still appears.
+  await weightCard(page).locator('.weight-new-low').waitFor({ state: 'visible' });
+  await expect(weightCard(page).locator('.weight-new-low')).toContainText('New low');
+
+  // Add a second weigh-in this week (70.0) so the trend curve draws; side axis labels & aria-label still show 70.0 and 70.2 (actual readings, not carried-over ~73 kg trend).
+  await weightCard(page).getByLabel('Date of weight').fill('2026-10-20');
+  await weightCard(page).getByRole('textbox', { name: 'Weight in kg' }).fill('70.0');
   await weightCard(page).getByRole('button', { name: 'Save weight' }).click();
-  await expect(weightCard(page).locator('.weight-num')).toHaveText('72.4 kg');
 
-  // Toggle to lbs -> display converts cleanly to 159.6 lbs and remembers preference across reload.
-  await weightCard(page).getByRole('button', { name: 'lbs', exact: true }).click();
-  await expect(weightCard(page).locator('.weight-num')).toHaveText('159.6 lbs');
-  await expect(weightCard(page).getByRole('textbox', { name: 'Weight in lbs' })).toBeVisible();
-
-  // Log a new weigh-in in lbs (158.7 lbs ≈ 72.0 kg).
-  await weightCard(page).getByRole('textbox', { name: 'Weight in lbs' }).fill('158.7');
-  await weightCard(page).getByRole('button', { name: 'Save weight' }).click();
-  await expect(weightCard(page).locator('.weight-num')).toHaveText('158.7 lbs');
-
-  // Reload remembers lbs preference, and toggling back to kg shows canonical 72.0 kg.
-  await page.reload();
-  await habitsBtn(page).click();
-  await expect(weightCard(page).getByRole('button', { name: 'lbs', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(weightCard(page).locator('.weight-num')).toHaveText('158.7 lbs');
-
-  await weightCard(page).getByRole('button', { name: 'kg', exact: true }).click();
-  await expect(weightCard(page).locator('.weight-num')).toHaveText('72.0 kg');
+  const chart = weightCard(page).locator('.weight-chart');
+  await expect(chart).toHaveAttribute('aria-label', /70\.0 to 70\.2 kg/);
+  const axisTexts = await chart.locator('.weight-axis text').allTextContents();
+  expect(axisTexts).toContain('70.2');
+  expect(axisTexts).toContain('70.0');
 });

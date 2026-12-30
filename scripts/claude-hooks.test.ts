@@ -209,4 +209,13 @@ describe('.claude/settings.json exec-form hooks (Q15)', () => {
     });
     expect(allowed.status).toBe(0);
   });
+
+  it('sets worktree.baseRef to "head" (Q17) and enables typescript-lsp (Q18)', () => {
+    const raw = JSON.parse(readFileSync(join(root, '.claude', 'settings.json'), 'utf8')) as {
+      worktree?: { baseRef?: string; symlinkDirectories?: string[] };
+      enabledPlugins?: Record<string, boolean>;
+    };
+    expect(raw.worktree?.baseRef).toBe('head');
+    expect(raw.enabledPlugins?.['typescript-lsp@claude-plugins-official']).toBe(true);
+  });
 });

@@ -206,7 +206,6 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(c).toHaveCSS('background-color', color);
       await expect(c).toHaveCSS('border-top-left-radius', '24px');
       expect(await contrast(c.getByLabel('Container title')), `${id}: title`).toBeGreaterThanOrEqual(4.5);
-      expect(await contrast(c.locator('.column-count')), `${id}: count`).toBeGreaterThanOrEqual(3); // big and bold
     }
     for (const id of ['a', 'l', 't']) {
       const c = page.locator(`[data-card-id="${id}"]`);
@@ -311,7 +310,7 @@ test('a long container title is whole while the container is left alone; its but
   const clear = async () => (await box(title)).x + (await box(title)).width <= (await box(plus)).x;
   expect(await clear(), 'while typing').toBe(true);
   await page.keyboard.press('Escape');
-  await col.locator('.column-count').click();
+  await col.locator('.column-header').click({ position: { x: 8, y: 20 } });
   await expect(col).toHaveClass(/selected/);
   expect(await clear(), 'while selected').toBe(true);
 });

@@ -85,14 +85,20 @@ test('Escape with the keyboard on a search bar button closes the search, and lea
   await expect(page.getByRole('complementary', { name: 'Focus timer' })).toBeVisible();
 });
 
-test('a container with one card is read as "1 card", with none or two as "0 cards" and "2 cards"', async ({ page }) => {
+test('a container does not show an item count next to its title', async ({ page }) => {
   await add(page, 'New container');
-  const count = columns(page).first().locator('.column-count');
-  await expect(count).toHaveAttribute('aria-label', '0 cards');
+  const col = columns(page).first();
+  await expect(col.locator('.column-count')).toHaveCount(0);
+  await expect(col.locator('.column-heading')).toHaveText('');
   await add(page, 'Note');
-  await expect(count).toHaveAttribute('aria-label', '1 card');
+  await expect(col.locator('.column-count')).toHaveCount(0);
+  await expect(col.locator('.column-heading')).toHaveText('');
   await add(page, 'Note');
-  await expect(count).toHaveAttribute('aria-label', '2 cards');
+  await expect(col.locator('.column-count')).toHaveCount(0);
+  await expect(col.locator('.column-heading')).toHaveText('');
+  await col.getByRole('button', { name: 'Collapse container' }).click();
+  await expect(col.locator('.column-count')).toHaveCount(0);
+  await expect(col.locator('.column-heading')).toHaveText('');
 });
 
 test('the side panels and the search bar keep the dark colors', async ({ page }) => {

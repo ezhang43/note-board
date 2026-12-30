@@ -98,7 +98,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
     >
       {/* The left edge and the other corners set the width too (owner request 2026-10-21); the corners of an empty one also set its minimum height. First, so the buttons paint above them. */}
       <ResizeGrips kind="column" id={id} dirs={col.collapsed ? GRIPS_COLLAPSED : GRIPS_OPEN} heightFree={!cardIds.length} />
-      {/* Title and count on the left; collapse arrow and trash can on the right. */}
+      {/* Title on the left; add, collapse arrow and trash can on the right. */}
       <div className="column-header">
         <div className="column-heading">
           <AutoSizeInput
@@ -111,9 +111,6 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
             value={col.title}
             onChange={(title) => appStore.setColumnTitle(id, title)}
           />
-          <span className="column-count" role="img" aria-label={cardIds.length === 1 ? '1 card' : `${cardIds.length} cards`}>
-            {cardIds.length}
-          </span>
         </div>
         <div className="column-actions">
           <button

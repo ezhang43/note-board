@@ -91,9 +91,9 @@ test('C-L4: Escape closes Send feedback opened from ⋯ More', async ({ page }) 
   await expect(panel).toHaveCount(0);
 });
 
-test('C-L11: the card count, the zoom button and the item grip say what they are to a screen reader', async ({ page }) => {
+test('C-L11: the zoom button and the item grip say what they are to a screen reader', async ({ page }) => {
   await add(page, 'New container');
-  await expect(page.locator('.column-count')).toHaveAttribute('role', 'img');
+  await expect(page.locator('.column-count')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Reset zoom \(\d+%\)$/ })).toBeVisible();
   await add(page, 'Checklist');
   await expect(page.locator('.item-grip').first()).toHaveAttribute('tabindex', '-1');

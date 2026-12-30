@@ -89,7 +89,7 @@ describe('bold colours (owner request, 2026-10-15)', () => {
       const s = PALETTE[key];
       expect(contrast('#FFFFFF', s.bg)).toBeGreaterThanOrEqual(1.3); // clearly coloured: the pastels sit near 1.1 to 1.2
       expect(contrast('#1C1B19', s.bg)).toBeGreaterThanOrEqual(7); // column title
-      expect(contrast(s.text, s.bg)).toBeGreaterThanOrEqual(7); // count, hints and icons on the column
+      expect(contrast(s.text, s.bg)).toBeGreaterThanOrEqual(7); // hints and icons on the column
     }
   });
 
@@ -130,8 +130,6 @@ describe('bold colours (owner request, 2026-10-15)', () => {
     for (const key of COLOR_KEYS) {
       expect(contrast('#1C1B19', PALETTE[key].bg), `${key} title`).toBeGreaterThanOrEqual(7);
       expect(contrast(PALETTE[key].text, PALETTE[key].bg), `${key} small words, icons and placeholders`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(mix('#1C1B19', PALETTE[key].bg, 0.62), PALETTE[key].bg), `${key} count (big and bold)`).toBeGreaterThanOrEqual(3);
-      expect(contrast(mix(DARK_INK, DARK_PALETTE[key].bg, 0.62), DARK_PALETTE[key].bg), `dark ${key} count`).toBeGreaterThanOrEqual(3);
       expect(contrast(DARK_INK, DARK_PALETTE[key].bg), `dark ${key} card top`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(DARK_PALETTE[key].text, DARK_PALETTE[key].bg), `dark ${key} card top icons`).toBeGreaterThanOrEqual(4.5);
     }
@@ -220,7 +218,7 @@ describe('colour themes', () => {
         const icon = v['--block-icon'] === 'var(--honey)' ? v['--honey'] : v['--block-icon'];
         expect(contrast(v['--on-block'], block), `${where} dock words`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(icon, block), `${where} dock pictures`).toBeGreaterThanOrEqual(4.5);
-        // A container with no colour: its title, small words and count.
+        // A container with no colour: its title and hints.
         expect(contrast(v['--ink'], v['--column-bg']), `${where} container title`).toBeGreaterThanOrEqual(7);
         expect(contrast(v['--ink-soft'], v['--column-bg']), `${where} container hint`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(v['--accent-ink'], v['--accent-soft']), `${where} pressed switches`).toBeGreaterThanOrEqual(4.5);

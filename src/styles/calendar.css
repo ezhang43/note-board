@@ -28,8 +28,40 @@
 /* Week list (job 210): the date and its + on the left, the events in a column to its right, the first level with the date and the rest below it; nothing sits under the date. */
 .cal-day.columns { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 6px; align-items: start; }
 .cal-day.columns h3 { grid-column: 1; grid-row: 1; height: 24px; }
-.cal-day.columns .cal-event { grid-column: 2; }
+.cal-day.columns .cal-event, .cal-day.columns .cal-gap { grid-column: 2; }
 .cal-day.columns.today h3 { font-weight: 700; }
+/* Clickable free-time gap pill between timed events in Week view (Wave 1). */
+.cal-gap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px dashed var(--control-edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 120ms var(--ease-out);
+}
+.cal-gap:active { transform: scale(0.99); }
+.cal-gap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cal-gap-dur { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cal-gap-add { font-size: 11px; font-weight: 600; opacity: 0.72; white-space: nowrap; }
+@media (hover: hover) {
+  .cal-gap:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  .cal-gap:hover .cal-gap-add { opacity: 1; color: var(--accent-ink); }
+}
+.app.phone .cal-gap { min-height: 36px; padding: 6px 10px; }
 .cal-event {
   display: flex;
   align-items: baseline;

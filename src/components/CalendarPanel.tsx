@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dayKey, draftFor, dragDraft, emailGuests, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft } from '../model/calendar';
+import { dayKey, draftFor, dragDraft, emailGuests, gapDraft, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft, type FreeGap } from '../model/calendar';
 import { appStore, useAppState } from '../store/appStore';
 import { calendar, useCalendar, type CalendarState } from '../store/calendar';
 import { useEscapeLayer } from './escapeLayer';
@@ -93,6 +93,7 @@ export function CalendarPanel() {
   // The card shows the event as the list shows it now (a change that Google refused goes back in it too).
   const openEvent = overlay?.kind === 'card' ? (s.events?.find((e) => e.id === overlay.event.id) ?? overlay.event) : null;
   const add = (day: DayKey, opener: HTMLElement) => setOverlay({ kind: 'form', event: null, draft: newDraft(day), opener });
+  const addGap = (day: DayKey, gap: FreeGap, opener: HTMLElement) => setOverlay({ kind: 'form', event: null, draft: gapDraft(day, gap.startTime, gap.endTime), opener });
   // Dragging an event onto another day (owner request, 2026-11-11): saved like an edit's Save, asking about the guests first.
   const drag: OnDrag = (down, event) => {
     // Not while its last change is still on its way to Google (a press still opens its card).
@@ -138,7 +139,19 @@ export function CalendarPanel() {
     void calendar.pickDay(event.start.slice(0, 10));
   };
   const dayList = (day: DayKey, columns = false) => (
-    <DayEvents key={day} day={day} today={day === today} past={day < today} columns={columns} events={s.events ?? []} reveal={reveal} onPick={pick} onDrag={drag} onAdd={(opener) => add(day, opener)} />
+    <DayEvents
+      key={day}
+      day={day}
+      today={day === today}
+      past={day < today}
+      columns={columns}
+      events={s.events ?? []}
+      reveal={reveal}
+      onPick={pick}
+      onDrag={drag}
+      onAdd={(opener) => add(day, opener)}
+      onAddGap={(gap, opener) => addGap(day, gap, opener)}
+    />
   );
 
   const weekly = s.view === 'week' && s.events !== null && !s.search?.text.trim();

@@ -13,6 +13,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
     keys: [
       ['Ctrl+Z / Ctrl+Y', 'Undo / redo (also while typing)'],
       ['Left button on empty board', 'Hold and move to drag the board around'],
+      ['Double-click empty board', 'Add a note card right under the cursor (desktop mouse)'],
       ['Middle button, or left + right buttons together', 'Hold and move to draw a selection box, wherever the pointer is on the board; add Ctrl or Shift to keep what is already selected (Ctrl or Shift with the left button on empty board does the same)'],
       ['Ctrl+= / Ctrl+− / Ctrl+0', 'Zoom in / out / back to 100% (in the Checklist panel: its text bigger / smaller / back to Normal)'],
       ['Shift+1', 'Fit to screen: every card and container in view'],
@@ -28,6 +29,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
       ['Ctrl+C', 'Copy the selection'],
       ['Ctrl+V', 'Paste the selection'],
       ['Ctrl+V with a web address copied', 'Add it as a link card (a picture or video address shows it); you can also drag an address in from another tab'],
+      ['Ctrl+V with plain text copied', 'Add it as a note card (multi-line text also offers a “Split into N cards” button)'],
       ['Ctrl+D', 'Duplicate the selection'],
       ['Delete', 'Delete the selection (Backspace too)'],
       ['Arrows (Shift: 5 steps)', 'Move the selection'],

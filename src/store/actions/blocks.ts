@@ -8,6 +8,7 @@ import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRe
 import { readImport } from '../../model/importFile';
 import { LATER_TITLE, checklistCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { webAddress } from '../../model/media';
+import { isSafePlainPaste } from '../../model/splitPaste';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
 import { returnPushes } from '../../model/placement';
@@ -339,6 +340,70 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
       const place = into ?? ({ type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) } as const);
       addNewCard(ctx, kind, place, w);
+    },
+    /** Desktop double-click on empty canvas: drop a focused loose note right at board point `at` (avoiding overlap). */
+    addNoteAt(at: Point) {
+      if (ctx.viewOnly()) return;
+      const place = { type: 'loose', ...spotForNewBlock(ctx.state.board, CARD_W, NEW_BLOCK_H.note, at, measured) } as const;
+      addNewCard(ctx, 'note', place);
+    },
+    /**
+     * Plain text pasted onto empty canvas: adds one selected note card (into a selected container,
+     * else loose at the nearest free spot to screen center) in one undo step. Returns its card id,
+     * or null when ignored (read-only, blank, or dangerous URI scheme).
+     */
+    addPastedNote(rawText: string): string | null {
+      if (ctx.viewOnly() || !isSafePlainPaste(rawText)) return null;
+      const { board, ui } = ctx.state;
+      const selected = ui.selection.length === 1 ? ui.selection[0] : null;
+      const into = B.placementForNewCard(board, selected);
+      const place = into ?? ({ type: 'loose', ...spotForNewBlock(board, CARD_W, NEW_BLOCK_H.note, ctx.screenCentre(), measured) } as const);
+      const card = { ...createCard('note'), text: rawText.trim() };
+      const committed = commit((b) => B.addCard(b, card, place), {
+        ui: { selection: [card.id], itemSel: null, colourMenuOpen: false, confirm: null },
+      });
+      if (!committed) return null;
+      requestSettle([place.type === 'column' ? place.columnId : card.id]);
+      return card.id;
+    },
+    /**
+     * Replaces a freshly pasted multi-line note card with one note card per line in a single undo step
+     * (Ctrl+Z restores the original single note). Preserves container placement when inside a column,
+     * or packs loose cards neatly in lanes near the original note's position.
+     */
+    splitNoteIntoCards(cardId: string, lines: string[]): boolean {
+      if (ctx.viewOnly() || lines.length < 2) return false;
+      const existing = ctx.state.board.cards[cardId];
+      if (!existing || existing.kind !== 'note') return false;
+      const newCards = lines.map((text) => ({ ...createCard('note'), text }));
+      const ids = newCards.map((c) => c.id);
+      const col = B.columnOf(ctx.state.board, cardId);
+      if (col) {
+        const index = col.cardIds.indexOf(cardId);
+        const committed = commit((b) => {
+          let next = B.deleteCard(b, cardId);
+          for (let i = 0; i < newCards.length; i++) {
+            next = B.addCard(next, newCards[i], { type: 'column', columnId: col.id, index: index + i });
+          }
+          return next;
+        }, { ui: { selection: ids, itemSel: null, colourMenuOpen: false, confirm: null } });
+        if (!committed) return false;
+        requestSettle([col.id]);
+        announce(`Split into ${count(ids.length, 'card')}`);
+        return true;
+      }
+      const guess = new Map(newCards.map((c) => [c.id, estimateHeight(c)]));
+      const size = packInLanes(ids, (id) => guess.get(id)!, { x: 0, y: 0 });
+      const without = B.deleteCard(ctx.state.board, cardId);
+      const origin = spotForNewBlock(without, size.w, size.h, { x: existing.x + size.w / 2, y: existing.y + size.h / 2 }, measured);
+      const { spots } = packInLanes(ids, (id) => guess.get(id)!, origin);
+      const committed = commit((b) => addImported(B.deleteCard(b, cardId), newCards, spots), {
+        ui: { selection: ids, itemSel: null, colourMenuOpen: false, confirm: null },
+      });
+      if (!committed) return false;
+      layout.importLayout = { ids, origin };
+      announce(`Split into ${count(ids.length, 'card')}`);
+      return true;
     },
     /**
      * A container's + button (owner request, 2026-11-10): a new card of `kind` as the FIRST card of container `columnId` (owner request, 2026-11-11: at the top),

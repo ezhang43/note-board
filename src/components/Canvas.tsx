@@ -8,7 +8,7 @@ import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { BoardReadOnly } from './textBox';
 import type { Point, View } from '../model/types';
 import type { ItemDrag } from '../store/store';
-import { canvasRect, clientToCanvas, finishGlide, glideBoard, setCanvasElement } from './canvasDom';
+import { canvasRect, clientToBoard, clientToCanvas, finishGlide, glideBoard, setCanvasElement } from './canvasDom';
 import { followEdges } from './edgeFollow';
 import { CardView } from './CardView';
 import { ColumnView } from './ColumnView';
@@ -175,6 +175,8 @@ export function Canvas() {
   // A finger on the empty board, for the zoom taps: double tap zooms in, a long tap zooms out.
   const press = useRef<{ id: number; down: Touch; moved: boolean } | null>(null);
   const lastTap = useRef<Touch | null>(null);
+  // Desktop double-click on empty canvas spawns a note (touch keeps double-tap to zoom).
+  const lastEmptyDown = useRef<{ type: string; x: number; y: number; moved: boolean }>({ type: '', x: 0, y: 0, moved: false });
   // Shows the closed glove while the board is dragged with the mouse.
   const [panning, setPanning] = useState(false);
   // The selection box keeps moving the board at the screen edge (owner request).
@@ -263,6 +265,7 @@ export function Canvas() {
     const finger = e.pointerType === 'touch';
     drag.current = { id: e.pointerId, mode: keep && e.pointerType === 'mouse' && !appStore.viewOnly() ? 'marquee' : 'pan', x: e.clientX, y: e.clientY, start: at };
     press.current = finger ? { id: e.pointerId, down: { x: e.clientX, y: e.clientY, t: Date.now() }, moved: false } : null;
+    lastEmptyDown.current = { type: e.pointerType, x: e.clientX, y: e.clientY, moved: false };
     if (drag.current.mode === 'marquee') startBox(keep);
   }
 
@@ -289,6 +292,9 @@ export function Canvas() {
       }
     }
     if (!d || d.id !== e.pointerId) return;
+    if (!lastEmptyDown.current.moved && Math.hypot(e.clientX - lastEmptyDown.current.x, e.clientY - lastEmptyDown.current.y) >= DRAG_THRESHOLD) {
+      lastEmptyDown.current.moved = true;
+    }
     if (d.mode === 'marquee') {
       edges.current?.track(e);
       return appStore.updateMarquee(d.start, clientToCanvas(e.clientX, e.clientY));
@@ -347,6 +353,15 @@ export function Canvas() {
     },
   });
 
+  function onDoubleClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (phone || readOnly || appStore.viewOnly()) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (lastEmptyDown.current.type === 'touch' || lastEmptyDown.current.moved) return;
+    if (e.target instanceof Element && e.target.closest('[data-card-id], [data-col-id], .empty-start-inner, button, a, input, textarea, [contenteditable]')) return;
+    e.preventDefault();
+    appStore.addNoteAt(clientToBoard(e.clientX, e.clientY));
+  }
+
   const grid = gridStyle(view);
   const dot = snap ? 'var(--grid-dot)' : 'var(--grid-dot-faint)';
 
@@ -362,6 +377,7 @@ export function Canvas() {
       data-pan-y={view.panY}
       data-zoom={view.zoom}
       onPointerDown={onPointerDown}
+      onDoubleClick={onDoubleClick}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => {
         zoomTap(e);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { appStore, useAppState } from '../store/appStore';
 import { calendar, useCalendar } from '../store/calendar';
+import { isSplitOfferValid, splitPaste, useSplitPaste } from '../store/splitPaste';
 import { keepsBlockCursor } from './textField';
 
 /** How long the Undo message stays (ms), not counting while the pointer or keyboard is on it. */
@@ -16,14 +17,34 @@ const UNDO_TOAST_MS = 6000;
  */
 export function UndoToast() {
   const toast = useAppState(() => appStore.undoToast());
+  const board = useAppState((s) => s.board);
+  const openBoard = useAppState((s) => s.boards.open);
   const done = useCalendar().done;
-  // The newer message replaces the other.
+  const offer = useSplitPaste();
+  const offerValid = offer ? isSplitOfferValid(offer, board, openBoard) : false;
+  // Any board edit that changes/deletes the pasted note, adds/removes blocks, or switches boards clears a stale split-paste offer.
   useEffect(() => {
-    if (toast) calendar.dismissDone();
+    if (offer && !offerValid) splitPaste.dismiss();
+  }, [offer, offerValid]);
+  // The newer message replaces the others so only one pill shows at a time.
+  useEffect(() => {
+    if (toast) {
+      calendar.dismissDone();
+      splitPaste.dismiss();
+    }
   }, [toast]);
   useEffect(() => {
-    if (done) appStore.dismissUndoToast();
+    if (done) {
+      appStore.dismissUndoToast();
+      splitPaste.dismiss();
+    }
   }, [done]);
+  useEffect(() => {
+    if (offer) {
+      appStore.dismissUndoToast();
+      calendar.dismissDone();
+    }
+  }, [offer]);
   // A new delete starts afresh (6 seconds, not held), even while the pointer is still where the last one was.
   if (toast)
     return (
@@ -35,6 +56,21 @@ export function UndoToast() {
           // The message goes with this button; focus moves to Redo (always there, and what comes next) instead of dropping to the top of the page.
           appStore.undoDelete();
           if (kept) document.querySelector<HTMLElement>('button[aria-label^="Redo"]')?.focus({ preventScroll: true });
+        }}
+      />
+    );
+  if (offer && offerValid)
+    return (
+      <Pill
+        key={`split${offer.n}`}
+        text="Pasted as 1 note"
+        label={`Split into ${offer.lines.length} cards`}
+        onDismiss={splitPaste.dismiss}
+        onUndo={(kept) => {
+          const { cardId, lines } = offer;
+          splitPaste.dismiss();
+          appStore.splitNoteIntoCards(cardId, lines);
+          if (kept) document.querySelector<HTMLElement>('[data-testid="canvas"]')?.focus({ preventScroll: true });
         }}
       />
     );

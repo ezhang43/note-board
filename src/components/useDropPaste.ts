@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { addressFromTransfer } from '../model/media';
+import { isSafePlainPaste, splitLinesForPaste } from '../model/splitPaste';
 import { appStore } from '../store/appStore';
+import { splitPaste } from '../store/splitPaste';
 import { clientToBoard } from './canvasDom';
 import { isTextField, panelCovers } from './textField';
 import { BLOCKS_MARKER, markerWritten, toast } from './useShortcuts';
@@ -32,9 +34,31 @@ export function useDropPaste() {
       // Blocks copied in the app are pasted only while they are the newest copy: the marker is still on the clipboard.
       if ((dt.types.includes(BLOCKS_MARKER) || !markerWritten) && appStore.paste()) return e.preventDefault();
       const address = addressFromTransfer(get(dt));
-      if (address) appStore.addLinkCard(address);
-      else if (hasFile(dt)) toast(NO_FILES);
-      else return;
+      if (address) {
+        appStore.addLinkCard(address);
+      } else if (hasFile(dt)) {
+        toast(NO_FILES);
+      } else {
+        const plain = dt.getData('text/plain');
+        if (!isSafePlainPaste(plain)) return;
+        const cardId = appStore.addPastedNote(plain);
+        if (!cardId) return;
+        const lines = splitLinesForPaste(plain);
+        if (lines.length >= 2) {
+          const state = appStore.getState();
+          const card = state.board.cards[cardId];
+          if (card?.kind === 'note') {
+            splitPaste.offer({
+              cardId,
+              boardId: state.boards.open,
+              originalText: card.text,
+              cardCount: Object.keys(state.board.cards).length,
+              colCount: Object.keys(state.board.columns).length,
+              lines,
+            });
+          }
+        }
+      }
       e.preventDefault();
     };
     // Only the board is a drop target; elsewhere (and over a text field) the browser does what it always did.

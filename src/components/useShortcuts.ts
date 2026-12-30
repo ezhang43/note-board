@@ -219,7 +219,7 @@ function inAnyPanelBut(e: KeyboardEvent, but: string): boolean {
 
 const noop = () => {};
 
-/** The Checklist panel's own Clean up (the button in its header): its ticked items (main and Later), on the Main checklist board. Not while an old version is shown. */
+/** The Checklist panel's own Clean up (the button in its header): its ticked items (main, This Evening, and Later), on the Main checklist board. Not while an old version is shown. */
 function cleanUpChecklist() {
   appStore.cleanUpChecklist();
 }

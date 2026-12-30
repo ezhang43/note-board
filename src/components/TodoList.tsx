@@ -9,7 +9,7 @@ import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { AutoSizeInput } from './AutoSizeInput';
 import { GrowTextarea } from './GrowTextarea';
 import { useTakeFocus } from './useTakeFocus';
-import { ChevronIcon } from './icons';
+import { ChevronIcon, MoonIcon } from './icons';
 import { heldAfterRemoving, removeItemByKey, rowAt, rowUnder, tickBoxClick, tickBoxPress, trackItemDrag } from './itemDom';
 import { columnOf } from '../model/board';
 import { followEdges, NO_EDGES } from './edgeFollow';
@@ -299,17 +299,21 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
           aria-label={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
           title={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
           onPointerDown={(e) => e.preventDefault()}
-          onClick={() => appStore.moveChecklistItemSection(cardId, item.id, panelSection === 'evening' ? 'main' : 'evening')}
+          onClick={(e) => {
+            const panel = e.currentTarget.closest<HTMLElement>('.checklist-panel');
+            appStore.moveChecklistItemSection(cardId, item.id, panelSection === 'evening' ? 'main' : 'evening');
+            queueMicrotask(() => {
+              if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+            });
+          }}
         >
           {panelSection === 'evening' ? (
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="8" cy="8" r="3" />
               <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
             </svg>
           ) : (
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M13 10a5.3 5.3 0 0 1-7-7 5.6 5.6 0 1 0 7 7z" />
-            </svg>
+            <MoonIcon />
           )}
         </button>
       )}

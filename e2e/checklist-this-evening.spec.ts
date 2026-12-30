@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fontsLoaded, freshBoardEachTest, toggleCompleted } from './helpers';
+import { add, cards, fontsLoaded, freshBoardEachTest, toggleCompleted } from './helpers';
 
 freshBoardEachTest();
 
@@ -22,7 +22,12 @@ async function openWith(page: Page, list: string[]) {
   }
 }
 
-test('This Evening sits between main list and Later, supports 1-click move + undo, collapses across reload, and stays hidden', async ({ page }) => {
+test('This Evening sits between main list and Later, supports 1-click move + immediate Ctrl+Z without touching board, collapses across reload, and stays hidden', async ({ page }) => {
+  // Add a note on the board behind the panel so any stray Ctrl+Z that leaks to the board is immediately caught.
+  await add(page, 'Note');
+  await page.keyboard.type('Board note stays safe');
+  await page.keyboard.press('Escape');
+
   await openWith(page, ['Review PRs', 'Water plants']);
   await expect(eveningSection(page)).toBeVisible();
   await expect(eveningHead(page)).toHaveAttribute('aria-expanded', 'true');
@@ -34,18 +39,37 @@ test('This Evening sits between main list and Later, supports 1-click move + und
   expect(evBox.y).toBeGreaterThanOrEqual(mainBox.y + mainBox.height);
   expect(laterBox.y).toBeGreaterThanOrEqual(evBox.y + evBox.height);
 
-  // 1-click moon button moves "Water plants" into This Evening in 1 undoable step.
+  // Desktop geometry check: moon button never overlaps the textarea, trash button, or drag grip.
   const secondRow = mainSheet(page).locator('[data-item-id]').nth(1);
   await secondRow.hover();
-  await secondRow.getByRole('button', { name: 'Move to This Evening' }).click();
+  const moonBtn = secondRow.getByRole('button', { name: 'Move to This Evening' });
+  const trashBtn = secondRow.getByRole('button', { name: 'Delete item' });
+  const gripBtn = secondRow.getByRole('button', { name: 'Drag item' });
+  const textBox = await box(secondRow.getByLabel('Item text'));
+  const moonBox = await box(moonBtn);
+  const trashBox = await box(trashBtn);
+  const gripBox = await box(gripBtn);
+  expect(textBox.x + textBox.width).toBeLessThanOrEqual(trashBox.x + 1);
+  expect(trashBox.x + trashBox.width).toBeLessThanOrEqual(gripBox.x + 1);
+  expect(gripBox.x + gripBox.width).toBeLessThanOrEqual(moonBox.x + 1);
+
+  // 1-click moon button moves "Water plants" into This Evening; immediate Ctrl+Z (no manual panel.focus!) undoes the move and leaves the board untouched.
+  await moonBtn.click();
   await expect.poll(() => texts(mainSheet(page))).toEqual(['Review PRs']);
   await expect.poll(() => texts(eveningSection(page))).toEqual(['Water plants']);
 
-  // Ctrl+Z moves it straight back to Daytime.
-  await panel(page).focus();
   await page.keyboard.press('Control+z');
   await expect.poll(() => texts(mainSheet(page))).toEqual(['Review PRs', 'Water plants']);
   await expect(eveningSection(page).getByLabel('Add an evening item')).toBeVisible();
+  await expect(cards(page)).toHaveCount(1);
+
+  // Keyboard-only flow: focus the moon button, press Enter, then Ctrl+Z immediately undoes the checklist move (not the board).
+  await secondRow.getByRole('button', { name: 'Move to This Evening' }).focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => texts(eveningSection(page))).toEqual(['Water plants']);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => texts(mainSheet(page))).toEqual(['Review PRs', 'Water plants']);
+  await expect(cards(page)).toHaveCount(1);
 
   // Redo, then move back to Daytime using the Sun button.
   await page.keyboard.press('Control+y');
@@ -88,4 +112,28 @@ test('Clean up sweeps This Evening items and unticking restores them back to Thi
   await expect(done.locator('.completed-entry', { hasText: 'Evening walk' }).locator('.completed-from')).toHaveText('This Evening');
   await done.getByRole('checkbox', { name: 'Send "Evening walk" back to This Evening' }).click();
   await expect.poll(() => texts(eveningSection(page))).toContain('Evening walk');
+});
+
+test.describe('phone layout for This Evening', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('moon button has a 44px touch width and never overlaps textarea or drag grip on a phone', async ({ page }) => {
+    await page.locator('.phone-top-button[aria-label="Checklist"]').tap();
+    await expect(panel(page)).toBeVisible();
+    await mainSheet(page).getByLabel('Item text').tap();
+    await page.keyboard.type('Evening stretch');
+
+    const row = mainSheet(page).locator('[data-item-id]').first();
+    const moonBtn = row.getByRole('button', { name: 'Move to This Evening' });
+    const gripBtn = row.getByRole('button', { name: 'Drag item' });
+    const textBox = await box(row.getByLabel('Item text'));
+    const gripBox = await box(gripBtn);
+    const moonBox = await box(moonBtn);
+    expect(moonBox.width).toBeGreaterThanOrEqual(44);
+    expect(textBox.x + textBox.width).toBeLessThanOrEqual(gripBox.x + 1);
+    expect(gripBox.x + gripBox.width).toBeLessThanOrEqual(moonBox.x + 1);
+
+    await moonBtn.tap();
+    await expect.poll(() => texts(eveningSection(page))).toEqual(['Evening stretch']);
+  });
 });

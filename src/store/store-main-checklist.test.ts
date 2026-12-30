@@ -391,6 +391,26 @@ describe('Checklist panel', () => {
     ]);
     p.restoreCompleted(ev.item);
     expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toContain('read 20 pages');
+
+    // Moving Later -> This Evening, and moving into a section left with only a single blank item (after Clean up) drops the blank placeholder.
+    const later2 = s.startLater('second later') ?? { card: laterCardOf(s.workspace().boards[id])!.id, item: laterCardOf(s.workspace().boards[id])!.items[0].id };
+    p.setItemText(later2.card, later2.item, 'evening from later');
+    s.moveChecklistItemSection(later2.card, later2.item, 'evening');
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['read 20 pages', 'evening from later']);
+
+    // Moving from This Evening into an empty/missing Daytime list creates the main list cleanly (with sub-items carried along).
+    const evCard = eveningCardOf(s.workspace().boards[id])!;
+    const mainNow = checklistCardOf(s.workspace().boards[id])!;
+    expect(mainNow.items.map((i) => i.text)).toEqual(['']); // single blank left by Clean up
+    s.moveChecklistItemSection(evCard.id, evCard.items[1].id, 'main');
+    expect(checklistCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['evening from later']); // no leading blank item
+
+    // Preview guard: startEvening and moveChecklistItemSection do nothing while viewing an old version.
+    s.previewVersion({ id: 'v1', at: 0, size: 0, label: 'Earlier' } as never, createBoard());
+    const beforePreview = s.workspace().boards[id];
+    expect(s.startEvening('blocked')).toBeNull();
+    s.moveChecklistItemSection(checklistCardOf(beforePreview)!.id, checklistCardOf(beforePreview)!.items[0].id, 'evening');
+    expect(s.workspace().boards[id]).toBe(beforePreview);
   });
 
   it('dragging an item onto empty This Evening creates This Evening and moves it in 1 undo step', () => {

@@ -97,6 +97,13 @@ export function boardActions(ctx: StoreContext) {
       openBoard(id);
       return id;
     },
+    /** Adds a freshly cloned private board to this workspace and opens it straight away. */
+    addBoardFromCopy(board: Board): string {
+      const id = newId('b');
+      setOthers((o) => ({ ...o, [id]: board }));
+      openBoard(id);
+      return id;
+    },
     /**
      * Add a board here: a new board inside this one, with a card on this board that opens it ('' on a read-only board).
      * The card is placed like a new card (into the selected column, else the middle of the screen).

@@ -1,3 +1,4 @@
+import { newId, type MakeId } from './cards';
 import { BOARD_VERSION, isId, readBoardData } from './persist';
 import type { Block, Rich } from './richText';
 import { parseJoin } from './sharing';
@@ -22,6 +23,8 @@ export interface PublicPagePayload {
   board: Board;
   /** Maps board-card id → published sub-board's public id and name (omitted for unpublished sub-boards). */
   subBoards: Record<string, PublicSubBoard>;
+  /** Opt-in: true only when the owner explicitly enabled "Allow visitors to copy this board" (omitted when off). */
+  allowCopy?: true;
 }
 
 /** Public page ids are 16–64 URL-safe characters, matching firestore.rules. */
@@ -46,6 +49,19 @@ export function parsePublicId(search: string): string | null {
   const value = new URLSearchParams(search).get('id');
   if (!value || !isPublicId(value)) return null;
   return value;
+}
+
+/** Extracts and validates the copy id from a main-app query string (`?copy=…`). */
+export function parseCopyId(search: string): string | null {
+  const value = new URLSearchParams(search).get('copy');
+  if (!value || !isPublicId(value)) return null;
+  return value;
+}
+
+/** Link on a public page that opens the main app to copy `pid` into the visitor's own boards. */
+export function copyPageLink(appBase: string, pid: string): string {
+  const base = appBase.endsWith('/') ? appBase : `${appBase}/`;
+  return `${base}?copy=${pid}`;
 }
 
 /**
@@ -226,6 +242,7 @@ function allowColumn(col: Column, dropped: Set<string>): Column {
 export function sanitizeBoardForPublic(
   board: Board,
   publishedSubBoards: Record<string, PublicSubBoard> = {},
+  allowCopy = false,
 ): PublicPagePayload {
   const cards: Record<string, Card> = {};
   const subBoards: Record<string, PublicSubBoard> = {};
@@ -274,14 +291,16 @@ export function sanitizeBoardForPublic(
       order,
     },
     subBoards,
+    ...(allowCopy ? { allowCopy: true as const } : {}),
   };
 }
 
 export function serializePublicPage(
   board: Board,
   publishedSubBoards: Record<string, PublicSubBoard> = {},
+  allowCopy = false,
 ): string {
-  return JSON.stringify(sanitizeBoardForPublic(board, publishedSubBoards));
+  return JSON.stringify(sanitizeBoardForPublic(board, publishedSubBoards, allowCopy));
 }
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
@@ -310,9 +329,52 @@ export function readPublicPage(raw: string | null): PublicPagePayload | null {
       }
     }
   }
+  const allowCopy = data.allowCopy === true;
   // Defense in depth: never let completed cards, raw boardIds, or ?join= links through from untrusted data.
   const clean = sanitizeBoardForPublic(board);
-  return { version: PUBLIC_PAGE_VERSION, board: clean.board, subBoards };
+  return { version: PUBLIC_PAGE_VERSION, board: clean.board, subBoards, ...(allowCopy ? { allowCopy: true as const } : {}) };
+}
+
+function cloneItems(items: readonly TodoItem[], makeId: MakeId): TodoItem[] {
+  return items.map((it) => ({
+    ...it,
+    id: makeId('i'),
+    children: cloneItems(it.children, makeId),
+  }));
+}
+
+/**
+ * Clones a sanitized public board into an independent private copy with fresh ids for every card,
+ * column, and checklist item. Drops `completed` cards and orphaned `board` cards (whose internal
+ * boardId was stripped on publish) so the visitor gets a clean, self-contained editable board.
+ */
+export function clonePublicBoard(source: Board, makeId: MakeId = newId): Board {
+  const clean = sanitizeBoardForPublic(source).board;
+  const cardIdMap = new Map<string, string>();
+  const colIdMap = new Map<string, string>();
+  const cards: Record<string, Card> = {};
+  const columns: Record<string, Column> = {};
+
+  for (const [oldId, card] of Object.entries(clean.cards)) {
+    if (card.kind === 'completed' || card.kind === 'board') continue;
+    const id = makeId('k');
+    cardIdMap.set(oldId, id);
+    cards[id] = card.kind === 'todo' ? { ...card, id, items: cloneItems(card.items, makeId) } : { ...card, id };
+  }
+  for (const [oldId, col] of Object.entries(clean.columns)) {
+    const id = makeId('c');
+    colIdMap.set(oldId, id);
+    columns[id] = {
+      ...col,
+      id,
+      cardIds: col.cardIds.map((cid) => cardIdMap.get(cid)).filter((cid): cid is string => !!cid),
+    };
+  }
+  const order = clean.order
+    .map((id) => colIdMap.get(id) ?? cardIdMap.get(id))
+    .filter((id): id is string => !!id);
+
+  return { name: clean.name, snap: clean.snap, cards, columns, order };
 }
 
 /**

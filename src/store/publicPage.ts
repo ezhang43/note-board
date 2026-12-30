@@ -3,6 +3,7 @@ import {
   canPublishBoard,
   isPublicId,
   publicPageLink,
+  readPublicPage,
   serializePublicPage,
   type PublicSubBoard,
 } from '../model/publicPage';
@@ -56,6 +57,9 @@ export interface PublishingOptions {
  */
 export function startPublishing(store: Store, backend: PublicPageBackend, opts: PublishingOptions = {}) {
   const published = new Map<string, string>(); // boardId → pid
+  const allowCopyMap = new Map<string, boolean>(); // boardId → opt-in copy allowed
+  const allowCopyHydrated = new Set<string>(); // pids whose allowCopy setting has been hydrated from server or explicitly set
+  const pendingPush = new Set<string>(); // boardIds whose push waited on hydration
   const lastSent = new Map<string, string>(); // pid → last serialized payload
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const unpublishing = new Set<string>(); // boardIds whose unpublish is currently in flight
@@ -66,10 +70,39 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
 
   function syncUi() {
     const next = Object.fromEntries([...published.entries()].sort(([a], [b]) => a.localeCompare(b)));
+    const allowNext = Object.fromEntries(
+      [...published.keys()]
+        .filter((bid) => allowCopyMap.get(bid) === true)
+        .sort((a, b) => a.localeCompare(b))
+        .map((bid) => [bid, true] as const),
+    );
     const ui = store.getState().ui;
-    if (!deepEqual(next, ui.published) || known !== ui.publishedKnown) {
-      store.setPublished(next, known);
+    if (!deepEqual(next, ui.published) || known !== ui.publishedKnown || !deepEqual(allowNext, ui.publishedAllowCopy)) {
+      store.setPublished(next, known, allowNext);
     }
+  }
+
+  /** Hydrates `allowCopy` from `published/{pid}` so a second device never resets an opted-in toggle on edit. */
+  function hydrateAllowCopy(boardId: string, pid: string) {
+    if (allowCopyHydrated.has(pid)) return;
+    if (!backend.readPublished) {
+      allowCopyHydrated.add(pid);
+      return;
+    }
+    void backend
+      .readPublished(pid)
+      .then((doc) => {
+        if (stopped || published.get(boardId) !== pid || allowCopyHydrated.has(pid)) return;
+        const payload = readPublicPage(doc?.data ?? null);
+        if (payload?.allowCopy === true) allowCopyMap.set(boardId, true);
+        else allowCopyMap.delete(boardId);
+        allowCopyHydrated.add(pid);
+        syncUi();
+        if (pendingPush.delete(boardId)) pushNow(boardId);
+      })
+      .catch(() => {
+        // Offline or transient failure: retry on next online / retry().
+      });
   }
 
   /** Map of boardId → { pid, name } for every currently-published board of this owner. */
@@ -82,10 +115,11 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
     return out;
   }
 
-  function buildPayload(ws: Workspace, boardId: string): string | null {
+  function buildPayload(ws: Workspace, boardId: string, allowOverride?: boolean): string | null {
     const board = ws.boards[boardId];
     if (!board) return null;
-    return serializePublicPage(board, publishedSubMap(ws));
+    const allow = allowOverride ?? (allowCopyMap.get(boardId) === true);
+    return serializePublicPage(board, publishedSubMap(ws), allow);
   }
 
   function clearTimer(boardId: string) {
@@ -101,6 +135,11 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
     if (stopped) return;
     const pid = published.get(boardId);
     if (!pid) return;
+    if (backend.readPublished && !allowCopyHydrated.has(pid)) {
+      pendingPush.add(boardId);
+      hydrateAllowCopy(boardId, pid);
+      return;
+    }
     const data = buildPayload(store.workspace(), boardId);
     if (!data || lastSent.get(pid) === data) return;
     lastSent.set(pid, data);
@@ -141,6 +180,9 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       if (stopped) return;
       if (published.get(boardId) === pid) {
         published.delete(boardId);
+        allowCopyMap.delete(boardId);
+        allowCopyHydrated.delete(pid);
+        pendingPush.delete(boardId);
         lastSent.delete(pid);
         syncUi();
       }
@@ -201,6 +243,9 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
         if (!nextIds.has(bid)) {
           const oldPid = published.get(bid)!;
           published.delete(bid);
+          allowCopyMap.delete(bid);
+          allowCopyHydrated.delete(oldPid);
+          pendingPush.delete(bid);
           lastSent.delete(oldPid);
           clearTimer(bid);
           changed.push(bid);
@@ -210,6 +255,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
         if (!isPublicId(pid)) continue;
         if (published.get(boardId) !== pid) changed.push(boardId);
         published.set(boardId, pid);
+        hydrateAllowCopy(boardId, pid);
       }
       known = true;
       syncUi();
@@ -256,6 +302,7 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
 
   return {
     pidOf: (boardId: string): string | null => published.get(boardId) ?? null,
+    allowCopyOf: (boardId: string): boolean => allowCopyMap.get(boardId) === true,
     link(boardId: string, pageBase: string): string | null {
       const pid = published.get(boardId);
       return pid ? publicPageLink(pageBase, pid) : null;
@@ -268,7 +315,10 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
     /** Retries any pending deleted-board unpublishes or unsent updates once back online. */
     retry() {
       sweepDeleted();
-      for (const boardId of published.keys()) pushNow(boardId);
+      for (const [boardId, pid] of published) {
+        if (!allowCopyHydrated.has(pid)) hydrateAllowCopy(boardId, pid);
+        pushNow(boardId);
+      }
     },
     async publish(boardId: string): Promise<string> {
       if (!known) throw new Error('Published pages are still loading. Try again in a moment.');
@@ -280,16 +330,48 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       const ws = store.workspace();
       if (!ws.boards[boardId]) throw new Error('Board not found');
       const pid = randomKey(24);
-      const data = buildPayload(ws, boardId)!;
+      const data = buildPayload(ws, boardId, false)!;
       // Transaction on the backend: returns the existing server pid if another device already published boardId.
       const actualPid = await backend.publish(boardId, pid, data);
       if (stopped) return actualPid;
       published.set(boardId, actualPid);
-      if (actualPid === pid) lastSent.set(actualPid, data);
+      if (actualPid === pid) {
+        allowCopyMap.delete(boardId);
+        allowCopyHydrated.add(actualPid);
+        lastSent.set(actualPid, data);
+      } else {
+        hydrateAllowCopy(boardId, actualPid);
+      }
       lastWs = store.workspace();
       syncUi();
       refreshParentsOf(boardId);
       return actualPid;
+    },
+    async setAllowCopy(boardId: string, allow: boolean): Promise<void> {
+      const pid = published.get(boardId);
+      if (!pid) return;
+      if (!canPublishBoard(store.getState().ui.shares, boardId)) {
+        throw new Error('Only the board’s owner can change copying.');
+      }
+      const prev = allowCopyMap.get(boardId) === true;
+      if (allow) allowCopyMap.set(boardId, true);
+      else allowCopyMap.delete(boardId);
+      allowCopyHydrated.add(pid);
+      clearTimer(boardId);
+      syncUi();
+      const data = buildPayload(store.workspace(), boardId, allow);
+      if (!data) return;
+      try {
+        await backend.updatePublished(pid, data);
+        if (!stopped) lastSent.set(pid, data);
+      } catch (e) {
+        if (!stopped && published.get(boardId) === pid) {
+          if (prev) allowCopyMap.set(boardId, true);
+          else allowCopyMap.delete(boardId);
+          syncUi();
+        }
+        throw e;
+      }
     },
     async unpublish(boardId: string): Promise<void> {
       const pid = published.get(boardId);
@@ -310,6 +392,9 @@ export function startPublishing(store: Store, backend: PublicPageBackend, opts: 
       for (const { timer } of gone.values()) clearTimeout(timer);
       gone.clear();
       published.clear();
+      allowCopyMap.clear();
+      allowCopyHydrated.clear();
+      pendingPush.clear();
       lastSent.clear();
       known = false;
       syncUi();

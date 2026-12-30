@@ -4,7 +4,9 @@ import { cleanUp } from './completed';
 import { journalRich, parseRich, plainOf, type Rich } from './richText';
 import {
   canPublishBoard,
+  clonePublicBoard,
   isPublicId,
+  parseCopyId,
   parsePublicId,
   publicPageLink,
   readPublicPage,
@@ -600,5 +602,58 @@ describe('canPublishBoard', () => {
     expect(canPublishBoard(shares, 'mine-sub')).toBe(true);
     expect(canPublishBoard(shares, 'theirs')).toBe(false);
     expect(canPublishBoard(shares, 'theirs-sub')).toBe(false);
+  });
+});
+
+describe('public copy opt-in (allowCopy) and clonePublicBoard', () => {
+  it('defaults allowCopy to off (omitted) and round-trips allowCopy: true only when explicitly enabled', () => {
+    const b = boardWithEverything();
+    const defaultRaw = serializePublicPage(b, {});
+    expect(defaultRaw).not.toContain('allowCopy');
+    expect(readPublicPage(defaultRaw)!.allowCopy).toBeUndefined();
+
+    const optInRaw = serializePublicPage(b, {}, true);
+    expect(readPublicPage(optInRaw)!.allowCopy).toBe(true);
+
+    // Non-boolean truthy values in untrusted JSON are never accepted as allowCopy.
+    const spoofed = JSON.stringify({ ...JSON.parse(defaultRaw), allowCopy: 'yes' });
+    expect(readPublicPage(spoofed)!.allowCopy).toBeUndefined();
+  });
+
+  it('parseCopyId validates ?copy=<pid> with PUBLIC_ID_RE', () => {
+    expect(parseCopyId('?copy=abcd1234EFGH5678')).toBe('abcd1234EFGH5678');
+    expect(parseCopyId('?demo-user=Bob&copy=abcd1234EFGH5678')).toBe('abcd1234EFGH5678');
+    expect(parseCopyId('?copy=too-short')).toBeNull();
+    expect(parseCopyId('?copy=bad/chars/here123456')).toBeNull();
+    expect(parseCopyId('?id=abcd1234EFGH5678')).toBeNull();
+  });
+
+  it('clonePublicBoard assigns fresh ids to every card, column, and checklist item, drops board & completed cards, and redacts ?join= links', () => {
+    let b = boardWithEverything();
+    b = addCard(
+      b,
+      { id: 'c-sub', kind: 'board', boardId: 'secret-sub', color: 'stone', collapsed: false, x: 400, y: 40, w: null, h: null },
+      { type: 'loose', x: 400, y: 40 },
+    );
+    const cleaned = cleanUp(b, '2026-12-31', { type: 'loose', x: 0, y: 0 }).board;
+    let seq = 0;
+    const makeId = (p = 'x') => `${p}_fresh_${++seq}`;
+
+    const cloned = clonePublicBoard(cleaned, makeId);
+    expect(cloned.name).toBe('Roadmap');
+    // No completed cards or orphaned board cards carried over.
+    const kinds = Object.values(cloned.cards).map((c) => c.kind);
+    expect(kinds).not.toContain('completed');
+    expect(kinds).not.toContain('board');
+    // Every id is brand new.
+    for (const id of Object.keys(cloned.cards)) expect(id).toMatch(/^k_fresh_/);
+    for (const id of Object.keys(cloned.columns)) expect(id).toMatch(/^c_fresh_/);
+    const todo = Object.values(cloned.cards).find((c): c is TodoCard => c.kind === 'todo')!;
+    expect(todo.items[0].id).toMatch(/^i_fresh_/);
+    // Order and column cardIds only reference existing fresh ids.
+    for (const id of cloned.order) expect(Boolean(cloned.cards[id] || cloned.columns[id])).toBe(true);
+    for (const col of Object.values(cloned.columns)) {
+      for (const cid of col.cardIds) expect(Boolean(cloned.cards[cid])).toBe(true);
+    }
   });
 });

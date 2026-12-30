@@ -448,3 +448,19 @@
 .public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .public-state-title { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--ink); }
 .board-open { text-decoration: none; display: inline-flex; align-items: center; }
+.share-copy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.share-copy-toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.share-copy-toggle input:disabled { cursor: default; }
+@media (pointer: coarse) {
+  .share-copy-toggle { min-height: 44px; }
+}
+.app.phone .share-copy-toggle { min-height: 44px; font-size: 14px; }
+.public-copy-btn { text-decoration: none; white-space: nowrap; flex-shrink: 0; }
+.app.phone .public-copy-btn { min-height: 44px; padding: 0 10px; font-size: 12px; }

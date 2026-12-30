@@ -25,6 +25,8 @@ export interface PublicPageBackend {
   publish(boardId: string, pid: string, data: string): Promise<string>;
   updatePublished(pid: string, data: string): Promise<void>;
   unpublish(boardId: string, pid: string): Promise<void>;
+  /** One-shot read of `published/{pid}` (for hydrating allowCopy and copying a public board into an account). */
+  readPublished?(pid: string): Promise<PublicPageDoc | null>;
   /**
    * Asks the server itself whether `boardId` is still among this person's boards or in a share they are on (true
    * too when that can't be told). Fails without a connection. Left out by the pretend servers, whose word is final.
@@ -44,6 +46,31 @@ export interface PublicPageServer {
   publish(who: Person, boardId: string, pid: string, data: string): Promise<string>;
   updatePublished(who: Person, pid: string, data: string): Promise<void>;
   unpublish(who: Person, boardId: string, pid: string): Promise<void>;
+  readPublished?(pid: string): Promise<PublicPageDoc | null>;
+}
+
+/** Reads `published/{pid}` once from a `PublicPageReader` and unsubscribes immediately. */
+export function readPublicOnce(reader: PublicPageReader, pid: string): Promise<PublicPageDoc | null> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let stop: (() => void) | null = null;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      stop?.();
+      fn();
+    };
+    stop = reader.watchPublic(
+      pid,
+      (doc) => finish(() => resolve(doc)),
+      (err) => {
+        const code = (err as { code?: string })?.code;
+        if (code === 'permission-denied' || code === 'not-found') finish(() => resolve(null));
+        else finish(() => reject(err));
+      },
+    );
+    if (settled) stop();
+  });
 }
 
 class NotAllowed extends Error {
@@ -56,6 +83,7 @@ export function publicServerBackend(server: PublicPageServer, me: Person): Publi
     publish: (boardId, pid, data) => server.publish(me, boardId, pid, data),
     updatePublished: (pid, data) => server.updatePublished(me, pid, data),
     unpublish: (boardId, pid) => server.unpublish(me, boardId, pid),
+    ...(server.readPublished ? { readPublished: (pid) => server.readPublished!(pid) } : {}),
   };
 }
 
@@ -159,6 +187,11 @@ export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => s
       tombstones.add(pid);
       byOwner.get(who.uid)?.delete(boardId);
       notify();
+    },
+    async readPublished(pid) {
+      if (control.offline) throw new Error('offline');
+      const d = docs.get(pid);
+      return d ? { data: d.data } : null;
     },
   };
 

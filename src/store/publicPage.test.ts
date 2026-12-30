@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readPublicPage } from '../model/publicPage';
+import { clonePublicBoard, readPublicPage } from '../model/publicPage';
 import type { BoardCard, NoteCard } from '../model/types';
 import { NO_LINKS, type Person } from './collab';
 import { serializeWorkspace } from '../model/workspace';
@@ -600,5 +600,64 @@ describe('public view store lock', () => {
     viewer.clearPublicBoard();
     expect(Object.keys(viewer.getState().board.cards)).toHaveLength(0);
     expect(viewer.getState().ui.publicView).toBe(true);
+  });
+});
+
+describe('allowCopy opt-in toggle and multi-device hydration', () => {
+  it('defaults allowCopy off, toggles live on published/{pid}, preserves allowCopy across a second device’s edits, and clones privately via addBoardFromCopy', async () => {
+    const server = memoryPublicServer((fn) => fn());
+    const aliceStore = makeStore();
+    aliceStore.renameBoard('Template Roadmap');
+    aliceStore.addCard('note');
+    const noteId = aliceStore.getState().ui.selection[0];
+    aliceStore.setNoteText(noteId, 'Step 1');
+    const boardId = aliceStore.getState().boards.open;
+
+    const pub1 = startPublishing(aliceStore, server.backendFor(alice));
+    const pid = await pub1.publish(boardId);
+    expect(pub1.allowCopyOf(boardId)).toBe(false);
+    expect(aliceStore.getState().ui.publishedAllowCopy[boardId]).toBeFalsy();
+    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBeUndefined();
+
+    // Turning allowCopy ON updates published/{pid} immediately and keeps it on subsequent board edits.
+    await pub1.setAllowCopy(boardId, true);
+    expect(pub1.allowCopyOf(boardId)).toBe(true);
+    expect(aliceStore.getState().ui.publishedAllowCopy[boardId]).toBe(true);
+    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBe(true);
+
+    aliceStore.setNoteText(noteId, 'Step 1 updated');
+    vi.advanceTimersByTime(SYNC_DELAY + 50);
+    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBe(true);
+
+    // A second device for Alice hydrates allowCopy: true from published/{pid} instead of overwriting it back to false.
+    const aliceStore2 = makeStore();
+    aliceStore2.replaceWorkspace(aliceStore.workspace());
+    const pub2 = startPublishing(aliceStore2, server.backendFor(alice));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(pub2.allowCopyOf(boardId)).toBe(true);
+    expect(aliceStore2.getState().ui.publishedAllowCopy[boardId]).toBe(true);
+    pub2.stop();
+
+    // Turning allowCopy OFF removes it from published/{pid} immediately.
+    await pub1.setAllowCopy(boardId, false);
+    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBeUndefined();
+
+    // Turning it back ON and copying into Bob's private store creates an independent editable board.
+    await pub1.setAllowCopy(boardId, true);
+    const payload = readPublicPage(server.docs.get(pid)!.data)!;
+    const bobStore = makeStore();
+    const bobHome = bobStore.getState().boards.open;
+    const newId = bobStore.addBoardFromCopy(clonePublicBoard(payload.board));
+    expect(newId).not.toBe(bobHome);
+    expect(bobStore.getState().boards.open).toBe(newId);
+    expect(bobStore.getState().board.name).toBe('Template Roadmap');
+    const copiedNoteId = Object.keys(bobStore.getState().board.cards)[0];
+    expect(copiedNoteId).not.toBe(noteId);
+    bobStore.setNoteText(copiedNoteId, 'Bob’s private edit');
+    // Alice's board and public snapshot are completely untouched.
+    expect((aliceStore.getState().board.cards[noteId] as { text: string }).text).toBe('Step 1 updated');
+
+    pub1.stop();
   });
 });

@@ -741,6 +741,18 @@ export function publicPageRemote(user: User): PublicPageBackend {
     async updatePublished(pid, data) {
       await updateDoc(pubRef(pid), { data, updatedAt: serverTimestamp() });
     },
+    async readPublished(pid) {
+      try {
+        const snap = await getDoc(pubRef(pid));
+        if (!snap.exists()) return null;
+        const data = snap.data().data;
+        return typeof data === 'string' ? { data } : null;
+      } catch (e) {
+        const code = (e as { code?: string })?.code;
+        if (code === 'permission-denied' || code === 'not-found') return null;
+        throw e;
+      }
+    },
     async unpublish(boardId, pid) {
       // Transaction instead of a batch so Unpublish fails immediately offline instead of staying pending forever.
       await runTransaction(db, async (tx) => {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, cards, fontsLoaded, freshBoardEachTest, toggleCompleted } from './helpers';
+import { add, fontsLoaded, freshBoardEachTest, toggleCompleted } from './helpers';
 
 freshBoardEachTest();
 
@@ -8,6 +8,7 @@ const panel = (page: Page) => page.getByRole('complementary', { name: 'Checklist
 const eveningSection = (page: Page) => panel(page).getByRole('region', { name: 'This Evening', exact: true });
 const eveningHead = (page: Page) => eveningSection(page).getByRole('button', { name: /This Evening/ });
 const laterSection = (page: Page) => panel(page).getByRole('region', { name: 'Later', exact: true });
+const boardCards = (page: Page) => page.locator('.canvas [data-card-id]');
 const mainSheet = (page: Page) => panel(page).locator('.checklist-sheet').first();
 const items = (l: Locator) => l.getByLabel('Item text');
 const texts = (l: Locator) => items(l).evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
@@ -61,7 +62,7 @@ test('This Evening sits between main list and Later, supports 1-click move + imm
   await page.keyboard.press('Control+z');
   await expect.poll(() => texts(mainSheet(page))).toEqual(['Review PRs', 'Water plants']);
   await expect(eveningSection(page).getByLabel('Add an evening item')).toBeVisible();
-  await expect(cards(page)).toHaveCount(1);
+  await expect(boardCards(page)).toHaveCount(1);
 
   // Keyboard-only flow: focus the moon button, press Enter, then Ctrl+Z immediately undoes the checklist move (not the board).
   await secondRow.getByRole('button', { name: 'Move to This Evening' }).focus();
@@ -69,7 +70,7 @@ test('This Evening sits between main list and Later, supports 1-click move + imm
   await expect.poll(() => texts(eveningSection(page))).toEqual(['Water plants']);
   await page.keyboard.press('Control+z');
   await expect.poll(() => texts(mainSheet(page))).toEqual(['Review PRs', 'Water plants']);
-  await expect(cards(page)).toHaveCount(1);
+  await expect(boardCards(page)).toHaveCount(1);
 
   // Redo, then move back to Daytime using the Sun button.
   await page.keyboard.press('Control+y');

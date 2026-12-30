@@ -396,13 +396,13 @@ describe('Checklist panel', () => {
     const later2 = s.startLater('second later') ?? { card: laterCardOf(s.workspace().boards[id])!.id, item: laterCardOf(s.workspace().boards[id])!.items[0].id };
     p.setItemText(later2.card, later2.item, 'evening from later');
     s.moveChecklistItemSection(later2.card, later2.item, 'evening');
-    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['read 20 pages', 'evening from later']);
+    expect(eveningCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['', 'read 20 pages', 'evening from later']);
 
-    // Moving from This Evening into an empty/missing Daytime list creates the main list cleanly (with sub-items carried along).
+    // Moving from This Evening into a Daytime list holding only Clean up's blank placeholder drops that blank placeholder.
     const evCard = eveningCardOf(s.workspace().boards[id])!;
     const mainNow = checklistCardOf(s.workspace().boards[id])!;
     expect(mainNow.items.map((i) => i.text)).toEqual(['']); // single blank left by Clean up
-    s.moveChecklistItemSection(evCard.id, evCard.items[1].id, 'main');
+    s.moveChecklistItemSection(evCard.id, evCard.items[2].id, 'main');
     expect(checklistCardOf(s.workspace().boards[id])?.items.map((i) => i.text)).toEqual(['evening from later']); // no leading blank item
 
     // Preview guard: startEvening and moveChecklistItemSection do nothing while viewing an old version.

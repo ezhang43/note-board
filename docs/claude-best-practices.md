@@ -49,9 +49,13 @@ changes, apply the change that day.
 | 15 | Explore the context window, added 2026-11-29 | https://code.claude.com/docs/en/context-window.md | 721e79d458d9 |
 | 16 | Run agents in parallel, added 2026-11-29 | https://code.claude.com/docs/en/agents.md | 90daa13b09c8 |
 | 17 | Run parallel sessions with worktrees, added 2026-11-29 | https://code.claude.com/docs/en/worktrees.md | 7f7fc04b823a |
+| 18 | Review locally with `/code-review`, added 2026-12-30 | https://code.claude.com/docs/en/code-review-local.md | 20a30d05db00 |
+| 19 | Customize Code Review (`REVIEW.md`), added 2026-12-30 | https://code.claude.com/docs/en/code-review-customize.md | 7df8d4c0ad50 |
+| 20 | Catch security issues as Claude writes code (`security-guidance`), added 2026-12-30 | https://code.claude.com/docs/en/security-guidance.md | 7d01e32fb36e |
+| 21 | Choose a permission mode, added 2026-12-30 | https://code.claude.com/docs/en/permission-modes.md | f37fae6be6b7 |
 
 Pages 11 to 15 were added on 2026-11-29 (owner approved); pages 16 and 17 were added later that day (owner
-approved). All loaded, none 404.
+approved); pages 18 to 21 were added on 2026-12-30 (owner approved Q16). All loaded, none 404.
 
 **Full check, 2026-12-30.** All 17 fingerprints refreshed (all changed since 2026-11-29; Page 16 was wording-only, the rest had material updates reflected below) and summaries added for Pages 11–15. Changelog skimmed 2.1.349 to 2.1.358:
 - **2.1.358 (Dec 24)**: Windows auto mode now inspects indirect Git Bash `rm` targets (e.g. `cd out && rm -rf *`).
@@ -317,12 +321,7 @@ and `onFailure: "block"` on `command`/`http`/`mcp_tool`. Default command timeout
 practices: validate input, quote shell variables (or use exec form), block path traversal, use absolute paths,
 skip sensitive files. `/hooks` lists hooks; `--debug-file` logs them.
 
-**What we do:** Followed: our three hooks use exit 2 with a stderr reason, set explicit timeouts (10 s,
-10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision
-logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`). One deliberate difference: a hook that
-cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`).
-New open item from 2026-12-30: our hooks still use shell form `"$CLAUDE_PROJECT_DIR"` — see **Q15** on switching
-to exec form.
+**What we do:** Followed: our three hooks use exec form (`"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`, applied 2026-12-30 per owner approval of Q15), exit 2 with a stderr reason, set explicit timeouts (10 s, 10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`, including end-to-end exec-form spawn checks on Windows). One deliberate difference: a hook that cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`).
 
 ## 7. Settings files and precedence
 
@@ -483,9 +482,74 @@ isolation checks. No `.worktreeinclude` is needed (nothing gitignored is require
 Page 17 explicitly confirms Windows worktree removal deletes only the junction/symlink, never the target).
 The crew removes a worker's worktree once its pull request is merged. Note from 2026-12-30 check:
 `worktree.baseRef` defaults to `"fresh"` (`origin/HEAD`) rather than local `HEAD` — see **Q17**.
-Our hooks use `"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs"`, which per the page runs the project root's
-copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so an edit to
-the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
+Our hooks use exec form with `${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs`, which per the page runs the
+project root's copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so
+an edit to the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
+
+## 18. Review locally with `/code-review`
+
+**Headings:** Choose what to review; What the review reads and edits; How findings are reported (Show nits
+and pre-existing bugs); Tune effort and arguments; Run in the foreground; Let Claude start the review;
+Escalate to ultrareview; Measure reviews with `/eval-builder`; Change or build on the review.
+
+**Summary:** `/code-review` (`/review`) runs as a background subagent in terminal sessions and checks your
+branch's changes for correctness bugs; follows `CLAUDE.md` and the root `REVIEW.md` from `origin`'s default
+branch (`main`, as of last fetch, v2.1.333+; subdirectory `REVIEW.md` from v2.1.334+). Below `max` effort on
+Opus 5.5+, nits and pre-existing bugs are hidden by default unless flagged as `security` or `review-md` (or
+with `--include-nits` / `--include-pre-existing`). On Opus 5 at `medium`/`high` effort with no target, it
+compares against your branch's upstream (skipping already-pushed commits) unless given an explicit target
+such as `build/v1...my-branch` or a PR number.
+
+**What we do:** Followed: `CLAUDE.md` rule 10 and `/finish-step` match the review effort (`low`/`medium`/`high`)
+to risk, root `REVIEW.md` is live on `main` (published 2026-12-30), and `/check-pr` passes explicit PR numbers
+or branch ranges so pushed commits are always included.
+
+## 19. Customize Code Review (`REVIEW.md`)
+
+**Headings:** Use `CLAUDE.md` or `AGENTS.md` for project-wide rules; Use `REVIEW.md` for review-only rules
+(When a subdirectory `REVIEW.md` doesn't apply; Example `REVIEW.md`; Choose what to write; Include other
+files; Include a skill file).
+
+**Summary:** Keep project-wide rules in `CLAUDE.md` and review-only calibration in root `REVIEW.md` (what
+counts as Important, nit caps, paths/categories to skip, always-check rules). Supports `@file` includes at
+repo root and `@.claude/skills/<folder>/SKILL.md` (up to 8 files, 150 KB combined, ≤ 64 Markdown links, only
+when read from a protected default branch). Subdirectory `REVIEW.md` files under test/example/generated/vendor
+folders are skipped.
+
+**What we do:** Followed: root `REVIEW.md` is concise, defines what matters most here (saved-board safety,
+untrusted loaded data, security, files to skip), and uses no `@` includes (so it works cleanly regardless of
+branch protection details).
+
+## 20. Catch security issues as Claude writes code (`security-guidance`)
+
+**Headings:** Prerequisites; Install the plugin; What the plugin checks (per edit, end of turn, commit/push);
+Add your own rules (`.claude/claude-security-guidance.md`, `.claude/security-patterns.yaml`); Usage cost;
+Disable or uninstall; How the plugin integrates; How this fits with other security tools; Troubleshooting.
+
+**Summary:** Runs automatically at three layers: free per-edit pattern match (`eval`, `innerHTML`,
+`dangerouslySetInnerHTML`, `.github/workflows/`), background end-of-turn Opus diff review, and deeper agentic
+commit/push review (needs Python 3.10+ for agentic commit review; each machine must run
+`claude plugin install security-guidance@claude-plugins-official --scope project` once per clone). Advisory
+only (never blocks writes), extensible via optional `.claude/claude-security-guidance.md` and
+`.claude/security-patterns.yaml`.
+
+**What we do:** Followed: `"security-guidance@claude-plugins-official": true` is enabled in `.claude/settings.json`
+alongside our hard hooks and `/finish-step` step 4 security check. No custom `.claude/claude-security-guidance.md`
+needed yet (`REVIEW.md` and `CLAUDE.md` already cover our threat model).
+
+## 21. Choose a permission mode
+
+**Headings:** Available modes (`default`/`manual`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`);
+Common setups; Which mode a session starts in; Switch permission modes (`Shift+Tab`); Protected paths;
+Critical paths.
+
+**Summary:** `auto` is the built-in starting permission mode for interactive terminal and VS Code sessions
+(v2.1.283+), while `claude -p` and Agent SDK runs start in `default` (Manual). Project `.claude/settings.json`
+cannot set `defaultMode` to `auto` or `bypassPermissions`. Deny rules hold in every mode, and certain actions
+(ask rules, critical-path `rm`, flagged PowerShell commands) are never auto-approved.
+
+**What we do:** Followed: `.claude/settings.json` sets no `defaultMode` (leaving mode choice to each person/session)
+and relies on `permissions.deny` + `PreToolUse` hooks for hard boundaries that hold in every mode.
 
 ---
 
@@ -541,9 +605,9 @@ the hook script in a worktree does not run there until it lands in the main chec
   our `matcher: "Bash"` hook never sees, so the `pkill`, force-push and push-to-`main`/`build/v1` guard
   would not run there. Recommend: yes, change the matcher to `Bash|PowerShell` (the guard reads
   `tool_input.command` either way), and check once on Windows that a refused push is refused. **Owner
-  answer 2026-11-16: watch both. Applied:** the matcher is `Bash|PowerShell` and `scripts/claude-hooks.mjs`
-  guards both tools' commands (test in `scripts/claude-hooks.test.ts`). Still to do: the owner checks once
-  on Windows.
+  answer 2026-11-16: watch both. Applied & verified 2026-12-30:** the matcher is `Bash|PowerShell`, hooks
+  use exec form (Q15), and `scripts/claude-hooks.test.ts` verifies the hook end-to-end on Windows (refused
+  PowerShell `git push origin main` exits 2).
 - **Q14. Will `/security-review` stall crew workers?** Since 2.1.323 Claude Code asks before it runs
   `/security-review` (outside auto and bypass modes). `finish-step` step 4 runs it for risky changes, and a
   background worker has nobody to answer. Not yet seen to happen. Recommend: do nothing now; if a worker
@@ -555,11 +619,14 @@ the hook script in a worktree does not run there until it lands in the main chec
   Page 6 now prefers exec form for path placeholders and warns that shell-form `$CLAUDE_PROJECT_DIR` expands
   to `$null` on Windows if the shell falls back to PowerShell without Git Bash. Recommend: **yes** — switch
   all three hooks to exec form and verify once on Windows (pairs with Q13). Excluded from automatic changes:
-  touches `.claude/settings.json` and the push guard.
+  touches `.claude/settings.json` and the push guard. **Owner answer 2026-12-30: yes. Applied:** all three
+  hooks in `.claude/settings.json` now use exec form, verified by unit and end-to-end spawn tests in
+  `scripts/claude-hooks.test.ts`.
 - **Q16. Add four relevant pages from `llms.txt` to the tracked table?** (`code-review-local.md`,
   `code-review-customize.md`, `security-guidance.md`, `permission-modes.md` — covering `/code-review`,
   `REVIEW.md`, our enabled `security-guidance` plugin, and auto-mode defaults). Recommend: **yes** for those
-  four; skip unused/enterprise pages.
+  four; skip unused/enterprise pages. **Owner answer 2026-12-30: yes. Applied:** added as pages 18 to 21
+  with fingerprints and summaries above.
 - **Q17. Set `worktree.baseRef` in `.claude/settings.json`?** Page 17 notes new `claude -w` worktrees default
   to `"fresh"` (`origin/HEAD`), which is `main` here rather than `build/v1`. Recommend: **leave unset** if
   worktrees are always created by the crew script (`origin/build/v1`), or set `"head"` if `claude -w` is run

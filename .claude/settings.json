@@ -12,7 +12,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs\" bash",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "bash"],
             "timeout": 10
           }
         ]
@@ -22,7 +23,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs\" risky",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "risky"],
             "timeout": 10
           }
         ]
@@ -34,7 +36,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks.mjs\" typecheck",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "typecheck"],
             "timeout": 60
           }
         ]

@@ -101,8 +101,6 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
         aria-modal="true"
         aria-label={dialogLabel}
         tabIndex={-1}
-        data-card-id={card.id}
-        data-kind={card.kind}
         className={`focus-modal${tint ? ' tinted' : ''}`}
         style={style}
       >
@@ -120,7 +118,7 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
             {card.kind === 'note' ? (
               <FocusNoteBody card={card as NoteCard} inputRef={noteInput} />
             ) : (
-              <>
+              <div className="focus-modal-todo" data-card-id={card.id}>
                 <TodoBody card={card as TodoCard} />
                 {!readOnly && hasTicked((card as TodoCard).items) && (
                   <div className="list-foot" data-todo-of={card.id}>
@@ -134,7 +132,7 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
                     </button>
                   </div>
                 )}
-              </>
+              </div>
             )}
           </div>
 

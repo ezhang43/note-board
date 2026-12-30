@@ -5,6 +5,7 @@ import {
   isRunning,
   pause,
   readPomodoro,
+  recordFocusRound,
   reset,
   roundEnded,
   setLength,
@@ -113,6 +114,21 @@ describe('pomodoro timer', () => {
     expect(formatTime(9_000)).toBe('00:09');
     expect(formatTime(0)).toBe('00:00');
     expect(formatTime(120 * MIN)).toBe('120:00');
+  });
+  it('records completed focus rounds per day and persists them cleanly', () => {
+    let p = recordFocusRound(DEFAULT_POMODORO, '2026-12-31');
+    expect(p.todayFocus).toEqual({ day: '2026-12-31', rounds: 1, minutes: 25 });
+    p = recordFocusRound(setLength(p, 'focus', 30), '2026-12-31');
+    expect(p.todayFocus).toEqual({ day: '2026-12-31', rounds: 2, minutes: 55 });
+    // Break rounds do not increment todayFocus.
+    const onBreak = skip(p);
+    expect(recordFocusRound(onBreak, '2026-12-31').todayFocus).toEqual({ day: '2026-12-31', rounds: 2, minutes: 55 });
+    // A new day resets the counter.
+    const nextDay = recordFocusRound(p, '2027-01-01');
+    expect(nextDay.todayFocus).toEqual({ day: '2027-01-01', rounds: 1, minutes: 30 });
+    // Valid todayFocus round-trips through readPomodoro; malformed todayFocus is dropped.
+    expect(readPomodoro(JSON.stringify(p)).todayFocus).toEqual({ day: '2026-12-31', rounds: 2, minutes: 55 });
+    expect(readPomodoro(JSON.stringify({ ...p, todayFocus: { day: 'bad', rounds: -1, minutes: 0 } })).todayFocus).toBeUndefined();
   });
 });
 

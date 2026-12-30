@@ -132,11 +132,38 @@
 .journal-page .rich { min-height: 140px; }
 .journal-page.shut .jg-head { flex-wrap: wrap; }
 .journal-page.shut h3 { margin-bottom: 0; }
-.journal-foot { display: flex; gap: 8px; margin: 14px 0 0; color: var(--ink-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-.journal-saved { margin-left: auto; color: var(--ink-soft); opacity: 0; }
+.journal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 0; color: var(--ink-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.journal-foot-meta { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.journal-summary-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-control);
+  background: var(--card-bg);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.journal-summary-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .journal-summary-btn:hover { background: var(--hover); color: var(--ink); }
+}
+@media (pointer: coarse) {
+  .journal-summary-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+}
+.app.phone .journal-summary-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.journal-summary-note { flex-basis: 100%; color: var(--ink-soft); font-size: 12px; }
+.journal-summary-note:empty { display: none; }
+.journal-saved { color: var(--ink-soft); opacity: 0; }
 .journal-saved.on { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-input='keys']) .journal-saved { transition: opacity 150ms var(--ease-out); }
+  html:not([data-input='keys']) .journal-summary-btn { transition: transform 100ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
+  html:not([data-input='keys']) .journal-summary-btn:active { transform: scale(0.97); }
 }
 /* An earlier day: its date on the left, its words on the right. */
 .journal-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; margin: 0; padding: 0 8px; border-radius: 10px; }

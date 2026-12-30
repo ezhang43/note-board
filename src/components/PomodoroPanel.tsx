@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { formatTime, isRunning, MAX_MINUTES, MIN_MINUTES, ROUNDS, timeLeft, type Phase, type Pomodoro } from '../model/pomodoro';
-import { appStore, pomodoro, useAppState } from '../store/appStore';
+import { appStore, useAppState } from '../store/appStore';
+import { pomodoro } from '../store/pomodoroStore';
 import { usePomodoro } from '../store/pomodoro';
 import { TimerIcon } from './icons';
 

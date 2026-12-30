@@ -57,10 +57,10 @@
 .cal-card { transform-origin: top right; }
 
 /* A pressed button shrinks a little, so it feels like it heard the press (a faded one does nothing, so it stays still). Also with reduced motion (owner, 2026-10-19): a tiny scale in place, not movement. */
-:is(.tb-button, .role-button, .help-button, .icon-button, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .habit-day, .habit-seg button, .habit-step, .habit-today) {
+:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .habit-day, .habit-seg button, .habit-step, .habit-today) {
   transition: transform 100ms var(--ease-out);
 }
-:is(.tb-button, .role-button, .help-button, .icon-button, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .item-trash, .item-arrow, .habit-day, .habit-seg button, .habit-step, .habit-today):not([aria-disabled='true'], :disabled):active {
+:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .item-trash, .item-arrow, .habit-day, .habit-seg button, .habit-step, .habit-today):not([aria-disabled='true'], :disabled):active {
   transform: scale(0.97);
 }
 
@@ -69,13 +69,13 @@
   html[data-input='keys'] .collapse-arrow, html[data-input='keys'] .ci-chevron::after { transition: none; }
 
   /* Menus, panels and the phone sheet. */
-  html:not([data-input='keys']) :is(.file-menu, .boards-menu, .colour-menu, .fb-font-menu, .share-panel, .role-menu, .toolbar-more, .phone-sheet, .cal-card, .history-panel, .find-bar, .confirm:not(.delete-completed), .shortcuts-backdrop, .shortcuts-panel, .ask-card, .undo-toast, .comment-thread) {
+  html:not([data-input='keys']) :is(.file-menu, .boards-menu, .colour-menu, .fb-font-menu, .share-panel, .role-menu, .toolbar-more, .phone-sheet, .cal-card, .history-panel, .find-bar, .confirm:not(.delete-completed), .shortcuts-backdrop, .shortcuts-panel, .focus-backdrop, .focus-modal, .ask-card, .undo-toast, .comment-thread) {
     transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
   }
   @starting-style {
-    html:not([data-input='keys']) :is(.file-menu, .boards-menu, .fb-font-menu, .share-panel, .role-menu, .toolbar-more, .phone-sheet, .cal-card, .shortcuts-panel, .comment-thread) { opacity: 0; transform: scale(0.96); }
+    html:not([data-input='keys']) :is(.file-menu, .boards-menu, .fb-font-menu, .share-panel, .role-menu, .toolbar-more, .phone-sheet, .cal-card, .shortcuts-panel, .focus-modal, .comment-thread) { opacity: 0; transform: scale(0.96); }
     /* The Color menu only fades: the board is moved aside by where its box is the moment it opens. */
-    html:not([data-input='keys']) :is(.colour-menu, .shortcuts-backdrop) { opacity: 0; }
+    html:not([data-input='keys']) :is(.colour-menu, .shortcuts-backdrop, .focus-backdrop) { opacity: 0; }
     html:not([data-input='keys']) .history-panel { opacity: 0; transform: translateX(16px); }
     html:not([data-input='keys']) .find-bar { opacity: 0; transform: translateY(-8px); }
     html:not([data-input='keys']) .confirm:not(.delete-completed) { opacity: 0; transform: translateY(-4px); }

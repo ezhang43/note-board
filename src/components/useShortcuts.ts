@@ -79,6 +79,11 @@ export function useShortcuts() {
         handleChecklistKeys(e, key, mod, 'panel');
         return;
       }
+      // Inside Card Focus Modal (Wave 1): keep formatting and checklist shortcuts alive while blocking board-level keys.
+      if (inFocusModal(e)) {
+        if (!otherModalCovers()) handleChecklistKeys(e, key, mod, 'panel');
+        return;
+      }
       // Any side panel, Version history too, the format bar, the toolbar's menus (File, Boards, Arrange, Color, ⋯), the Share
       // panel and the Undo message: a button or tick box in them is not a text field, but its keys aren't the board's.
       // The path is read from the event, not the target: Escape closes a menu before this runs and takes its button out of the page.
@@ -244,6 +249,12 @@ interface UndoScope {
   redo: () => unknown;
 }
 
+/** True when a key belongs to the open Card Focus Modal. */
+const inFocusModal = (e: KeyboardEvent) => !!(e.target instanceof Element && e.target.closest('.focus-modal'));
+
+/** True when a modal OTHER than the Card Focus Modal (or calendar drag) covers the screen. */
+const otherModalCovers = () => document.querySelector('[aria-modal="true"]:not(.focus-modal), body.cal-dragging') !== null;
+
 /**
  * Picks which undo/redo history a Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z press targets:
  * - `null`: not an undo/redo chord
@@ -256,9 +267,9 @@ export function resolveUndoAction(e: KeyboardEvent, inChecklist = isInChecklist(
   if (!mod || (key !== 'z' && key !== 'y')) return null;
 
   // Undo / redo go through the board's history from anywhere, even inside a text field —
-  // except while a panel covers the board, where they'd change the board unseen: in the panel's own
-  // box the browser undoes its typing (the board is inert then, so that can't reach it); elsewhere nothing.
-  if (panelCovers()) return isTextField(e.target) ? 'browser' : noop;
+  // except while a modal covers the board, where they'd change the board unseen (the Card Focus Modal edits the open
+  // board directly, so Ctrl+Z / Ctrl+Y stay on the open board's history unless another modal stacks on top of it).
+  if (otherModalCovers() || (panelCovers() && !inFocusModal(e))) return isTextField(e.target) ? 'browser' : noop;
 
   const target = e.target instanceof Element ? e.target : null;
   const panel = appStore.getState().ui.sidePanel;

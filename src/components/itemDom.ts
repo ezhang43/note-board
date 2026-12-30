@@ -113,14 +113,17 @@ export function heldAfterRemoving(e: Key): boolean {
 }
 
 /**
- * Where a drag happens: on the board (its rows scaled by the zoom), or in the Checklist panel (owner request,
- * 2026-11-12), whose rows are drawn at full size and whose items never leave its list.
+ * Where a drag happens: on the board (its rows scaled by the zoom), in the Checklist panel (owner request,
+ * 2026-11-12), or inside the Card Focus Modal (Wave 1), whose rows are drawn at full size and stay inside it.
  */
-type DragPlace = { store: ReturnType<typeof storeOfCard>; zoom: number; panel: boolean };
+type DragPlace = { store: ReturnType<typeof storeOfCard>; zoom: number; panel: boolean; scope: '.checklist-panel' | '.focus-modal' | null };
 function placeOf(cardId: string, start: { x: number; y: number }, inPanel?: boolean): DragPlace {
   // Where the press was, not which board the list is on: while the Main checklist board is itself open, its list is in both.
-  const panel = inPanel ?? !!document.elementFromPoint(start.x, start.y)?.closest('.checklist-panel');
-  return { store: storeOfCard(cardId), zoom: panel ? 1 : appStore.getState().view.zoom, panel };
+  const hit = document.elementFromPoint(start.x, start.y);
+  const focus = !!hit?.closest('.focus-modal');
+  const checklist = !focus && (inPanel ?? !!hit?.closest('.checklist-panel'));
+  const panel = focus || checklist;
+  return { store: storeOfCard(cardId), zoom: panel ? 1 : appStore.getState().view.zoom, panel, scope: focus ? '.focus-modal' : checklist ? '.checklist-panel' : null };
 }
 
 /**
@@ -129,23 +132,24 @@ function placeOf(cardId: string, start: { x: number; y: number }, inPanel?: bool
  * - anywhere else in a list's box (empty space under its items, title row, collapsed): at the end of that list;
  * - on empty board, a note, a link or a column: a new list there.
  * Null means "nowhere" (e.g. over the dragged items themselves, or off the board): dropping does nothing.
- * Items dragged in the Checklist panel go nowhere outside it, and items dragged on the board nowhere over it.
+ * Items dragged in the Checklist panel or Focus Modal go nowhere outside it, and items dragged on the board nowhere over it.
  */
 function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace): ItemHint | null {
   const { board } = at.store.getState();
-  if (!!document.elementFromPoint(clientX, clientY)?.closest('.checklist-panel') !== at.panel) return null;
+  const topHit = document.elementFromPoint(clientX, clientY);
+  if (at.scope ? !topHit?.closest(at.scope) : !!topHit?.closest('.checklist-panel, .focus-backdrop')) return null;
   let columnId: string | undefined;
   // A lifted item (phone) has the rows slid aside: use the row where it sits without the slide, or the gap would move the hint and back.
   const slid = d.slide && rowWithoutSlide(clientX, clientY, at.zoom);
   if (slid) return hintOnRow(slid.row, slid.rect, clientX, clientY, d, at);
   for (const el of document.elementsFromPoint(clientX, clientY)) {
-    if (at.panel && !el.closest('.checklist-panel')) break; // blank panel space: look no further, the board under the panel is no drop
+    if (at.scope && !el.closest(at.scope)) break; // blank panel/modal space: look no further, the board behind is no drop
     if (el.closest('.item-arrows')) continue; // the Move up / Move down pill floats over the row above: look through it
     const row = el.closest<HTMLElement>('[data-item-id]');
     if (row && !d.slide) return hintOnRow(row, row.getBoundingClientRect(), clientX, clientY, d, at);
     const list = el.closest<HTMLElement>('[data-todo-of]');
     if (list) return board.cards[list.dataset.todoOf!] ? { cardId: list.dataset.todoOf!, drop: { mode: 'append' }, markId: null, markMode: null } : null;
-    if (at.panel) {
+    if (at.scope === '.checklist-panel') {
       const section = el.closest<HTMLElement>('[data-panel-section]')?.dataset.panelSection;
       if (section === 'main' || section === 'later') return { panelSection: section };
     }
@@ -193,7 +197,8 @@ function rowWithoutSlide(clientX: number, clientY: number, zoom: number) {
 
 /** How tall (board px) and wide (screen px) the rows about to be lifted are. */
 function measureLift(cardId: string, ids: string[], zoom: number) {
-  const rows = ids.flatMap((id) => document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(id)}"]`) ?? []);
+  const root = document.querySelector('.focus-modal') ?? document;
+  const rows = ids.flatMap((id) => root.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(id)}"]`) ?? []);
   return {
     heights: Object.fromEntries(rows.map((r) => [r.dataset.itemId!, r.getBoundingClientRect().height / zoom])),
     width: rows[0]?.getBoundingClientRect().width ?? 0,

@@ -259,4 +259,4 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
    untouchable (the drawing code sets it fully visible in the picture), and none of the controls
    (resize grips, trash cans, drag handles, guides) are in the picture. */
 .export-clone { position: fixed; left: 0; top: 0; opacity: 0; pointer-events: none; }
-.export-clone :is(.resize-grip, .resize-edge, .resize-corner, .card-header > .icon-button, .column-actions, .item-grip, .item-trash, .item-arrows, .estimate-chip.add, .list-clean-up, .align-guide, .landing-spot, .marquee, .size-label, .item-ghost, .empty-start, .confirm) { display: none; }
+.export-clone :is(.resize-grip, .resize-edge, .resize-corner, .card-header > .icon-button, .column-actions, .item-grip, .item-trash, .item-arrows, .estimate-chip.add, .focus-chip, .list-clean-up, .align-guide, .landing-spot, .marquee, .size-label, .item-ghost, .empty-start, .confirm) { display: none; }

@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import './appFonts';
 import { Canvas } from './components/Canvas';
+import { CardFocusModal } from './components/CardFocusModal';
 import { CommentThread } from './components/Comments';
 import { EstimatePicker } from './components/Estimate';
 import { ask, ConfirmDialog } from './components/ConfirmDialog';
@@ -214,6 +215,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <Tour />
       <CommentThread />
       <EstimatePicker />
+      <CardFocusModal />
       <ConfirmDialog />
     </div>
   );

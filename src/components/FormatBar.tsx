@@ -56,9 +56,13 @@ function highlightSig(): string {
 /** While the keyboard is in the bar, the text it formats has lost focus: the bar must stay. */
 const focusInBar = () => document.activeElement?.closest('.format-bar') != null;
 
+/** Prefer the open Focus Modal when looking up twin [data-box] elements so the bar stays on the modal copy. */
+const boxScope = () => document.querySelector('.focus-modal') ?? document;
+
 /** The same boxes, at their new place (after undo, zoom or a resize); gone when one of them is. */
 function refollow(t: Target): Target | null {
-  const rects = t.boxes.map((b) => document.querySelector(`[data-box="${CSS.escape(boxKey(b))}"]`)?.getBoundingClientRect());
+  const scope = boxScope();
+  const rects = t.boxes.map((b) => scope.querySelector(`[data-box="${CSS.escape(boxKey(b))}"]`)?.getBoundingClientRect());
   if (rects.some((r) => !r)) return null;
   const r = rects as DOMRect[];
   return { boxes: t.boxes, left: Math.min(...r.map((x) => x.left)), top: Math.min(...r.map((x) => x.top)), bottom: Math.max(...r.map((x) => x.bottom)) };
@@ -127,7 +131,8 @@ export function FormatBar() {
     const update = refresh;
     // Alt+F10 (as in Google Docs): into the bar, while some text is highlighted.
     const toBar = (e: KeyboardEvent) => {
-      if (e.key !== 'F10' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || panelCovers() || focusInBar()) return;
+      const blocked = panelCovers() && !document.activeElement?.closest('.focus-modal');
+      if (e.key !== 'F10' || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || blocked || focusInBar()) return;
       const t = findTarget();
       if (!t) return;
       // Alt+F10 doesn't wait for the pause: show the bar now, then step into it.
@@ -204,7 +209,8 @@ export function FormatBar() {
   const keys = target?.boxes.map(boxKey).join('|') ?? '';
   useEffect(() => {
     if (!hovering || !keys) return;
-    const els = keys.split('|').flatMap((k) => [...document.querySelectorAll(`[data-box="${CSS.escape(k)}"]`)]);
+    const scope = boxScope();
+    const els = keys.split('|').flatMap((k) => [...scope.querySelectorAll(`[data-box="${CSS.escape(k)}"]`)]);
     els.forEach((el) => el.classList.add('format-target'));
     return () => els.forEach((el) => el.classList.remove('format-target'));
   }, [hovering, keys]);

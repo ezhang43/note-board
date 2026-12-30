@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { dayKey, draftFor, dragDraft, emailGuests, gapDraft, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft, type FreeGap } from '../model/calendar';
+import { dayKey, draftFor, dragDraft, emailGuests, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft } from '../model/calendar';
+import { gapDraft, type FreeGap } from '../model/calendarGaps';
 import { appStore, useAppState } from '../store/appStore';
 import { calendar, useCalendar, type CalendarState } from '../store/calendar';
 import { useEscapeLayer } from './escapeLayer';

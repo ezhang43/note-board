@@ -74,10 +74,15 @@
 .weight-num { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 .weight-num b { color: var(--ink); font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 34px; }
 .weight-when { margin-left: auto; color: var(--ink-soft); font-size: 12px; }
+.weight-trend-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.weight-trend-val { font-weight: 500; }
+.weight-trend-rate { color: var(--ink-soft); }
+.weight-new-low { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--cal-green-soft); color: var(--cal-green-ink); font-size: 11px; font-weight: 600; }
 .weight-chart { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
 .weight-grid { stroke: var(--line); stroke-width: 1; }
-.weight-area { fill: var(--accent); opacity: 0.09; }
-.weight-line { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.weight-area { fill: var(--cal-green); opacity: 0.1; }
+.weight-stem { stroke: var(--control-edge); stroke-width: 1.25; stroke-dasharray: 2 2; }
+.weight-trend-line { fill: none; stroke: var(--cal-green); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .weight-point { fill: var(--accent); stroke: none; }
 .weight-point.faint { fill: transparent; }
 .weight-point.selected { fill: var(--card-bg); stroke: var(--accent); stroke-width: 2; }

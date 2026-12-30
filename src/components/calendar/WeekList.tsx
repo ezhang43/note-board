@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { addDays, dayLabel, eventsOnDay, gapDurationLabel, gapTimeLabel, sundayStart, timeLabel, weekDayRows, weekDays, type CalEvent, type DayKey, type FreeGap } from '../../model/calendar';
+import { addDays, dayLabel, eventsOnDay, gapTimeLabel, sundayStart, timeLabel, weekDays, type CalEvent, type DayKey } from '../../model/calendar';
+import { gapDurationLabel, weekDayRows, type FreeGap } from '../../model/calendarGaps';
 import { WEEKS_DRAWN, recenterOn, weekAtLine } from '../../model/weekList';
 import { calendar, useCalendar } from '../../store/calendar';
 import { ExternalIcon, PlusIcon } from '../icons';

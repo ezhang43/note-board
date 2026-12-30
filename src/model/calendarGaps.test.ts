@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gapDraft, gapDurationLabel, gapTimeLabel, parseEvent, weekDayRows, type CalEvent } from './calendar';
+import { gapTimeLabel, parseEvent, type CalEvent } from './calendar';
+import { gapDraft, gapDurationLabel, weekDayRows } from './calendarGaps';
 
 function timed(id: string, start: string, end: string, extra: Partial<CalEvent> = {}): CalEvent {
   return {

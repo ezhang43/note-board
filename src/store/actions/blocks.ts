@@ -58,22 +58,32 @@ export function addNewColumn(ctx: StoreContext, at: Point) {
  * nearest free space, then the view is moved to them), selected, and laid out again with their real heights
  * once drawn. Used by Import file and the Brain dump. The caller has checked that the board may be changed.
  */
-export function addCardsInLanes(ctx: StoreContext, cards: Card[]) {
-  ctx.updateUi({ preview: null }); // an old version being looked at is put away first (edits are refused while it is shown)
+/**
+ * Adds several new loose cards in one undo step: packed in lanes at the top middle of the screen (or near
+ * `anchor`, replacing `replaceId` when splitting a note), selected, and laid out again with their real heights
+ * once drawn. Used by Import file, Brain dump, and multi-line split paste.
+ */
+export function addCardsInLanes(ctx: StoreContext, cards: Card[], replaceId?: string): boolean {
+  if (!replaceId) ctx.updateUi({ preview: null }); // an old version being looked at is put away first
   const ids = cards.map((c) => c.id);
   const guess = new Map(cards.map((c) => [c.id, estimateHeight(c)]));
   const size = packInLanes(ids, (id) => guess.get(id)!, { x: 0, y: 0 });
+  const old = replaceId ? ctx.state.board.cards[replaceId] : undefined;
   const centre = ctx.screenCentre();
   const top = screenToBoard(ctx.state.view, { x: 0, y: IMPORT_TOP_MARGIN }).y;
-  const want = { x: centre.x - size.w / 2, y: top };
-  const origin = spotForNewBlock(ctx.state.board, size.w, size.h, { x: centre.x, y: top + size.h / 2 }, ctx.measured);
+  const base = replaceId ? B.deleteCard(ctx.state.board, replaceId) : ctx.state.board;
+  const wantCentre = old ? { x: old.x + size.w / 2, y: old.y + size.h / 2 } : { x: centre.x, y: top + size.h / 2 };
+  const origin = spotForNewBlock(base, size.w, size.h, wantCentre, ctx.measured);
   const { spots } = packInLanes(ids, (id) => guess.get(id)!, origin);
-  ctx.commit((b) => addImported(b, cards, spots), { ui: { selection: ids, itemSel: null, colourMenuOpen: false, confirm: null } });
+  if (!ctx.commit((b) => addImported(replaceId ? B.deleteCard(b, replaceId) : b, cards, spots), { ui: { selection: ids, itemSel: null, colourMenuOpen: false, confirm: null } })) return false;
   ctx.layout.importLayout = { ids, origin };
-  // If free space was found elsewhere, bring it to where the cards were meant to appear.
-  const z = ctx.state.view.zoom;
-  if (Math.abs(want.x - origin.x) > GRID || Math.abs(want.y - origin.y) > GRID)
-    ctx.updateView((v) => panBy(v, Math.round((want.x - origin.x) * z), Math.round((want.y - origin.y) * z)));
+  if (!old) {
+    const want = { x: centre.x - size.w / 2, y: top };
+    const z = ctx.state.view.zoom;
+    if (Math.abs(want.x - origin.x) > GRID || Math.abs(want.y - origin.y) > GRID)
+      ctx.updateView((v) => panBy(v, Math.round((want.x - origin.x) * z), Math.round((want.y - origin.y) * z)));
+  }
+  return true;
 }
 
 /** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
@@ -140,6 +150,17 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
 
   /** A container with cards in it (the hidden Completed record doesn't count): deleting it asks first. */
   const hasCards = (b: Board, id: string) => B.shownCardIds(b, id).length > 0;
+  const selPlace = (kind: CardKind, at?: Point, w: number | null = null, colId?: string): B.Placement => {
+    const { board, ui } = ctx.state;
+    const col = colId ? board.columns[colId] : undefined;
+    const into = col ? { type: 'column' as const, columnId: col.id, index: col.cardIds.length } : at ? null : B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null);
+    return into ?? { type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], at ?? ctx.screenCentre(), measured) };
+  };
+  const dropCard = (card: Card, place: B.Placement) => {
+    if (!commit((b) => B.addCard(b, card, place), { ui: { selection: [card.id], itemSel: null, colourMenuOpen: false, confirm: null } })) return null;
+    requestSettle([place.type === 'column' ? place.columnId : card.id]);
+    return card.id;
+  };
 
   return {
     // ---------- board ----------
@@ -331,41 +352,47 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     endMarquee: () => updateUi({ marquee: null }),
 
     // ---------- adding ----------
-    /** Clicking Add Note / To-do list / Link. On a phone (owner request) a loose card is as wide as the screen; one put into a container follows the container. */
     addCard(kind: CardKind, phone = false) {
       const { board, ui, view } = ctx.state;
-      const selected = ui.selection.length === 1 ? ui.selection[0] : null;
-      const into = B.placementForNewCard(board, selected);
+      const into = B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null);
       const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
-      const place = into ?? ({ type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) } as const);
-      addNewCard(ctx, kind, place, w);
+      addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
     },
-    /**
-     * A container's + button (owner request, 2026-11-10): a new card of `kind` as the FIRST card of container `columnId` (owner request, 2026-11-11: at the top),
-     * selected, with the cursor in its first field. A collapsed container opens in the same step. One undo step.
-     */
+    addNoteAt(at: Point) {
+      if (!ctx.viewOnly()) addNewCard(ctx, 'note', selPlace('note', at));
+    },
+    addPastedNote(raw: string): string | null {
+      const text = raw.replace(/\r\n?/g, '\n').trim();
+      if (ctx.viewOnly() || !text || /^(?:javascript|data|vbscript|file|blob):\S/i.test(text)) return null;
+      const card = { ...createCard('note'), text };
+      return dropCard(card, selPlace('note'));
+    },
+    splitNoteIntoCards(cardId: string, lines: string[]): boolean {
+      const existing = ctx.state.board.cards[cardId];
+      if (ctx.viewOnly() || lines.length < 2 || existing?.kind !== 'note') return false;
+      const cards = lines.map((text) => ({ ...createCard('note'), text }));
+      const col = B.columnOf(ctx.state.board, cardId);
+      if (col) {
+        const at = col.cardIds.indexOf(cardId);
+        if (!commit((b) => cards.reduce((n, c, i) => B.addCard(n, c, { type: 'column', columnId: col.id, index: at + i }), B.deleteCard(b, cardId)), { ui: { selection: cards.map((c) => c.id), itemSel: null, colourMenuOpen: false, confirm: null } })) return false;
+        requestSettle([col.id]);
+      } else if (!addCardsInLanes(ctx, cards, cardId)) {
+        return false;
+      }
+      announce(`Split into ${count(cards.length, 'card')}`);
+      return true;
+    },
     addCardToColumn(columnId: string, kind: CardKind) {
       const col = ctx.state.board.columns[columnId];
       if (!col) return;
       if (col.collapsed) watchExpanding(ctx, columnId);
       addNewCard(ctx, kind, { type: 'column', columnId, index: 0 }, null, col.collapsed);
     },
-    /**
-     * A web address pasted or dropped on the board (job 124): a selected link card, one undo step.
-     * It goes at the end of the container it was dropped on (`columnId`), else into the selected container,
-     * else loose with its middle at `at` (a board point, where it was dropped) or the middle of the screen.
-     * Returns false, changing nothing, for anything but an http(s) address.
-     */
     addLinkCard(url: string, at?: Point, columnId?: string): boolean {
       const address = webAddress(url);
       if (!address) return false;
-      const { board, ui } = ctx.state;
-      const col = columnId ? board.columns[columnId] : undefined;
-      const into: B.Placement | null = col ? { type: 'column', columnId: col.id, index: col.cardIds.length } : at ? null : B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null);
-      const place = into ?? ({ type: 'loose', ...spotForNewBlock(board, CARD_W, NEW_BLOCK_H.link, at ?? ctx.screenCentre(), measured) } as const);
       const card = { ...createCard('link'), url: address };
-      commit((b) => B.addCard(b, card, place), { ui: { selection: [card.id], itemSel: null, colourMenuOpen: false, confirm: null } });
-      requestSettle([place.type === 'column' ? place.columnId : card.id]);
+      dropCard(card, selPlace('link', at, null, columnId));
       return true;
     },
     /** Phone (owner request): starting to edit in block `id` (a card in a container: the container) fills the screen's width with it, and the top of the tapped block (`top.from`, in canvas pixels) goes to `top.to`. */

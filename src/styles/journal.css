@@ -157,6 +157,7 @@
 }
 .app.phone .journal-summary-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .journal-summary-note { flex-basis: 100%; color: var(--ink-soft); font-size: 12px; }
+.journal-summary-note:empty { display: none; }
 .journal-saved { color: var(--ink-soft); opacity: 0; }
 .journal-saved.on { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {

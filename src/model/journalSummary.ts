@@ -1,5 +1,5 @@
 import type { DayKey } from './calendar';
-import { findHabitsBoard, habitList, tickedDays, weightCard, weightEntries } from './habits';
+import { findHabitsBoard, habitList, isHabit, tickedDays, weightCard, weightEntries } from './habits';
 import type { TodayFocus } from './pomodoro';
 import { plainOf, type Block, type Rich } from './richText';
 import type { TodoItem } from './types';
@@ -10,6 +10,7 @@ import { boardTree, type Workspace } from './workspace';
 // preserves existing rich text, and commits as a single Undo step via appStore.setJournal.
 
 const MAX_COMPLETED = 30;
+const HABIT_OR_WEIGHT_LINE = /^\d{4}-\d{2}-\d{2}(?: \d{2,3}\.\d{1,2})?$/;
 
 export interface TodaySummary {
   completed: string[];
@@ -27,8 +28,16 @@ function collectDoneOn(items: readonly TodoItem[], today: DayKey, push: (text: s
   }
 }
 
+function collectCleaned(items: readonly TodoItem[], groupDate: string, today: DayKey, push: (text: string) => void) {
+  for (const item of items) {
+    const matched = item.done && (item.doneOn ? item.doneOn === today : groupDate === today);
+    if (matched && !HABIT_OR_WEIGHT_LINE.test(item.text.trim())) push(item.text);
+    if (item.children.length) collectCleaned(item.children, groupDate, today, push);
+  }
+}
+
 /**
- * Gathers today's completed items across all openable boards (excluding the user's own Habits board),
+ * Gathers today's completed items across all openable boards (skipping habit and weight cards on every board),
  * today's ticked habits and weight from the user's own Habits board, and today's completed focus rounds.
  */
 export function collectTodaySummary(
@@ -50,21 +59,22 @@ export function collectTodaySummary(
   };
 
   for (const { id } of boardTree(ws)) {
-    if (id === habitsId) continue;
     const board = ws.boards[id];
     if (!board) continue;
-    // Cleaned-up items logged under today's date group first.
+    const wCardId = weightCard(board)?.id;
+    // Cleaned-up items (walking sub-items too), matching item.doneOn === today when set, else group.date === today.
     for (const card of Object.values(board.cards)) {
       if (card.kind !== 'completed') continue;
       for (const group of card.groups) {
-        if (group.date !== today) continue;
-        for (const entry of group.entries) pushCompleted(entry.item.text);
+        for (const entry of group.entries) collectCleaned([entry.item], group.date, today, pushCompleted);
       }
     }
-    // Active items ticked today (doneOn === today), deduplicated against cleaned-up entries.
+    // Active items ticked today (doneOn === today), skipping habit and weight cards on every board.
     for (const card of Object.values(board.cards)) {
       if (card.kind !== 'todo') continue;
-      collectDoneOn(card.items, today, pushCompleted);
+      if (card.id === wCardId) continue;
+      const habit: boolean = isHabit(card);
+      if (!habit) collectDoneOn(card.items, today, pushCompleted);
     }
   }
 
@@ -77,8 +87,7 @@ export function collectTodaySummary(
     habitsTotal = habits.length;
     habitsDone = habits
       .filter((h) => tickedDays(h).has(today))
-      .map((h) => h.title.trim())
-      .filter(Boolean);
+      .map((h) => h.title.trim() || 'Untitled habit');
     const todayWeight = weightEntries(weightCard(hb)).find((e) => e.day === today);
     weightKg = todayWeight ? todayWeight.kg : null;
   }

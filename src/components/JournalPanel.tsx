@@ -330,11 +330,9 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
                 <span>{words === 1 ? '1 word' : `${words} words`}</span>
                 <span className={`journal-saved${saved ? ' on' : ''}`}>✓ Saved</span>
               </span>
-              {summaryNote && (
-                <span className="journal-summary-note" role="status">
-                  {summaryNote}
-                </span>
-              )}
+              <span className="journal-summary-note" role="status">
+                {summaryNote}
+              </span>
             </div>
           )}
         </section>

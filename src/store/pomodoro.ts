@@ -66,7 +66,8 @@ export function createPomodoro(storage: StorageLike | null, hooks: PomodoroHooks
     // A copy that differs from what this page last saved or read is another tab's; a full disk leaves it as it was.
     if (storage && stored().timer.endsAt !== known) return show(saved());
     const ended = state.timer.phase;
-    const recorded = ended === 'focus' ? model.recordFocusRound(state, dayKey(new Date())) : state;
+    const endedAt = state.timer.endsAt ?? Date.now();
+    const recorded = ended === 'focus' ? model.recordFocusRound(state, dayKey(new Date(endedAt))) : state;
     set(model.skip(recorded));
     hooks.onRoundEnd?.(ended, state);
   }

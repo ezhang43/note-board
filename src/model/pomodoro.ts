@@ -22,6 +22,8 @@ export interface PomodoroTimer {
   endsAt: number | null;
   /** Paused: the time left (ms). Neither set: stopped at the round's full length. */
   left: number | null;
+  /** Focus length (minutes) when this focus round started, so changing settings mid-round logs the original duration. */
+  startedMinutes?: number;
 }
 
 export interface TodayFocus {
@@ -73,7 +75,9 @@ const withTimer = (p: Pomodoro, timer: Partial<PomodoroTimer>): Pomodoro => ({ .
 
 export function start(p: Pomodoro, now: number): Pomodoro {
   if (isRunning(p)) return p;
-  return withTimer(p, { endsAt: now + timeLeft(p, now), left: null });
+  const fresh = p.timer.left === null;
+  const startedMinutes = p.timer.phase === 'focus' ? (fresh ? p.settings.focus : (p.timer.startedMinutes ?? p.settings.focus)) : undefined;
+  return withTimer(p, { endsAt: now + timeLeft(p, now), left: null, ...(startedMinutes !== undefined ? { startedMinutes } : {}) });
 }
 
 export function pause(p: Pomodoro, now: number): Pomodoro {
@@ -82,20 +86,20 @@ export function pause(p: Pomodoro, now: number): Pomodoro {
 }
 
 /** Stops the round and puts it back to its full length (the round number stays). */
-export const reset = (p: Pomodoro): Pomodoro => withTimer(p, { endsAt: null, left: null });
+export const reset = (p: Pomodoro): Pomodoro => ({ ...p, timer: { phase: p.timer.phase, round: p.timer.round, endsAt: null, left: null } });
 
 /** Moves on to the next round, stopped at its full length: after a round ends, or on Skip. */
 export function skip(p: Pomodoro): Pomodoro {
   const { phase, round } = p.timer;
   const next: Pick<PomodoroTimer, 'phase' | 'round'> =
     phase === 'focus' ? { phase: round >= ROUNDS ? 'long' : 'short', round } : { phase: 'focus', round: phase === 'long' ? 1 : round + 1 };
-  return withTimer(p, { ...next, endsAt: null, left: null });
+  return { ...p, timer: { ...next, endsAt: null, left: null } };
 }
 
 /** Records one completed focus round on `day` (YYYY-MM-DD); only called when a focus round runs to completion. */
 export function recordFocusRound(p: Pomodoro, day: string): Pomodoro {
   if (p.timer.phase !== 'focus') return p;
-  const minutes = p.settings.focus;
+  const minutes = p.timer.startedMinutes ?? p.settings.focus;
   const cur = p.todayFocus?.day === day ? p.todayFocus : { day, rounds: 0, minutes: 0 };
   return { ...p, todayFocus: { day, rounds: cur.rounds + 1, minutes: cur.minutes + minutes } };
 }
@@ -142,7 +146,15 @@ export function readPomodoro(text: string | null): Pomodoro {
     (t.round as number) <= ROUNDS &&
     timeOrNull(t.endsAt) &&
     timeOrNull(t.left);
-  const timer = good ? ({ phase: t.phase, round: t.round, endsAt: t.endsAt, left: t.left } as PomodoroTimer) : DEFAULT_POMODORO.timer;
+  const timer: PomodoroTimer = good
+    ? {
+        phase: t.phase as Phase,
+        round: t.round as number,
+        endsAt: t.endsAt as number | null,
+        left: t.left as number | null,
+        ...(goodMinutes(t.startedMinutes) ? { startedMinutes: t.startedMinutes } : {}),
+      }
+    : DEFAULT_POMODORO.timer;
   const f = isObject(data.todayFocus) ? data.todayFocus : null;
   const todayFocus: TodayFocus | undefined =
     f &&

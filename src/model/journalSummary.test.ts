@@ -116,4 +116,101 @@ describe('collectTodaySummary and buildSummaryRich', () => {
     expect(text).toContain('Done: Book dentist');
     expect(text).toContain('Done: Ship PR #432');
   });
+
+  it('excludes old tasks cleaned up today, includes cleaned-up sub-items ticked today, handles untitled habits, skips habit/weight cards on any board, and caps at 30 with overflow note', () => {
+    let home = { ...createBoard(), name: 'Home' };
+    const completed: CompletedCard = {
+      id: 'comp1',
+      kind: 'completed',
+      color: 'stone',
+      collapsed: false,
+      x: 0,
+      y: 0,
+      w: null,
+      h: null,
+      groups: [
+        {
+          date: '2026-12-31',
+          entries: [
+            // Ticked Monday, cleaned up Thursday -> must NOT show in Thursday's summary.
+            { item: { id: 'old1', text: 'Monday task cleaned Thursday', done: true, doneOn: '2026-12-28', children: [] }, fromCardId: 'c1', fromTitle: 'Work', fromParentId: null },
+            // Parent + sub-items all ticked today and cleaned up -> all 3 must appear.
+            {
+              item: {
+                id: 'par1',
+                text: 'Release v2',
+                done: true,
+                doneOn: '2026-12-31',
+                children: [
+                  { id: 'sub1', text: 'Tag commit', done: true, doneOn: '2026-12-31', children: [] },
+                  { id: 'sub2', text: 'Write notes', done: true, doneOn: '2026-12-31', children: [] },
+                  { id: 'subOld', text: 'Prep yesterday', done: true, doneOn: '2026-12-30', children: [] },
+                ],
+              },
+              fromCardId: 'c1',
+              fromTitle: 'Work',
+              fromParentId: null,
+            },
+          ],
+        },
+      ],
+    };
+    home = addCard(home, completed, { type: 'loose', x: 0, y: 0 });
+
+    // Shared Habits board with a habit ticked today -> its YYYY-MM-DD item must NOT leak as "Done: 2026-12-31".
+    let sharedHabits = { ...createBoard(), name: 'Habits' };
+    const sharedHabitCard: TodoCard = {
+      ...(createCard('todo', 'sh1') as TodoCard),
+      title: 'Stretch',
+      items: [
+        { id: 'shi0', text: '', done: false, children: [] },
+        { id: 'shi1', text: '2026-12-31', done: true, doneOn: '2026-12-31', children: [] },
+      ],
+    };
+    sharedHabits = addCard(sharedHabits, sharedHabitCard, { type: 'loose', x: 0, y: 0 });
+
+    // Own Habits board with an untitled ticked habit AND a normal checklist task ticked today.
+    let ownHabits = { ...createBoard(), name: 'Habits' };
+    const untitledHabit: TodoCard = {
+      ...(createCard('todo', 'oh1') as TodoCard),
+      title: '',
+      items: [
+        { id: 'ohi0', text: '', done: false, children: [] },
+        { id: 'ohi1', text: '2026-12-31', done: true, children: [] },
+      ],
+    };
+    const realTaskOnHabits: TodoCard = {
+      ...(createCard('todo', 'ot1') as TodoCard),
+      title: 'Errands',
+      items: [{ id: 'oti1', text: 'Buy running shoes', done: true, doneOn: '2026-12-31', children: [] }],
+    };
+    ownHabits = addCard(ownHabits, untitledHabit, { type: 'loose', x: 0, y: 0 });
+    ownHabits = addCard(ownHabits, realTaskOnHabits, { type: 'loose', x: 0, y: 0 });
+
+    const ws: Workspace = { home: 'home', boards: { home, sharedHabits, ownHabits } };
+    const s = collectTodaySummary(ws, ['sharedHabits'], '2026-12-31', null);
+    expect(s.completed).toEqual(['Release v2', 'Tag commit', 'Write notes', 'Buy running shoes']);
+    expect(s.habitsTotal).toBe(1);
+    expect(s.habitsDone).toEqual(['Untitled habit']);
+
+    // 32 completed items cap at 30 with overflow count = 2.
+    let many = { ...createBoard(), name: 'Home' };
+    const bigTodo: TodoCard = {
+      ...(createCard('todo', 'big') as TodoCard),
+      title: 'Big',
+      items: Array.from({ length: 32 }, (_, idx) => ({
+        id: `b${idx}`,
+        text: `Task ${idx + 1}`,
+        done: true,
+        doneOn: '2026-12-31',
+        children: [],
+      })),
+    };
+    many = addCard(many, bigTodo, { type: 'loose', x: 0, y: 0 });
+    const bigSummary = collectTodaySummary({ home: 'home', boards: { home: many } }, [], '2026-12-31', null);
+    expect(bigSummary.completed).toHaveLength(30);
+    expect(bigSummary.completedOverflow).toBe(2);
+    const bigRich = buildSummaryRich([{ type: 'p', runs: [{ text: '' }] }], bigSummary)!;
+    expect(plainOf(bigRich)).toContain('…and 2 more completed today');
+  });
 });

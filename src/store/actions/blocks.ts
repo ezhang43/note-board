@@ -358,7 +358,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const selected = ui.selection.length === 1 ? ui.selection[0] : null;
       const into = B.placementForNewCard(board, selected);
       const place = into ?? ({ type: 'loose', ...spotForNewBlock(board, CARD_W, NEW_BLOCK_H.note, ctx.screenCentre(), measured) } as const);
-      const card = { ...createCard('note'), text: rawText.trim() };
+      const card = { ...createCard('note'), text: rawText.replace(/\r\n?/g, '\n').trim() };
       const committed = commit((b) => B.addCard(b, card, place), {
         ui: { selection: [card.id], itemSel: null, colourMenuOpen: false, confirm: null },
       });

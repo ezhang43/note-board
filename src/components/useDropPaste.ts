@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { addressFromTransfer } from '../model/media';
 import { isSafePlainPaste, splitLinesForPaste } from '../model/splitPaste';
+import { announce } from '../store/announce';
 import { appStore } from '../store/appStore';
-import { splitPaste } from '../store/splitPaste';
+import { snapshotCardForOffer, splitPaste } from '../store/splitPaste';
 import { clientToBoard } from './canvasDom';
 import { isTextField, panelCovers } from './textField';
 import { BLOCKS_MARKER, markerWritten, toast } from './useShortcuts';
@@ -51,11 +52,12 @@ export function useDropPaste() {
             splitPaste.offer({
               cardId,
               boardId: state.boards.open,
-              originalText: card.text,
+              cardSnapshot: snapshotCardForOffer(card),
               cardCount: Object.keys(state.board.cards).length,
               colCount: Object.keys(state.board.columns).length,
               lines,
             });
+            announce(`Pasted as 1 note. Split into ${lines.length} cards available.`);
           }
         }
       }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from './store';
+import { isSplitOfferValid, snapshotCardForOffer } from './splitPaste';
 import { blockRect } from '../model/layout';
 import { overlaps } from '../model/geometry';
 
@@ -100,11 +101,40 @@ describe('double-click empty canvas and multi-line split paste', () => {
     })).toEqual(['First', 'Second']);
   });
 
-  it('addPastedNote rejects blank or dangerous scheme text', () => {
+  it('addPastedNote normalizes CRLF line endings and rejects blank or dangerous scheme text', () => {
     const store = makeStore();
     expect(store.addPastedNote('   ')).toBeNull();
     expect(store.addPastedNote('javascript:alert(1)')).toBeNull();
     expect(store.addPastedNote('data:text/html,<h1>x</h1>')).toBeNull();
     expect(store.getState().board.order).toHaveLength(0);
+
+    const id = store.addPastedNote('Data: Q3 numbers\r\nFile: budget.xlsx');
+    expect(id).toBeTruthy();
+    const card = store.getState().board.cards[id!];
+    expect(card.kind === 'note' && card.text).toBe('Data: Q3 numbers\nFile: budget.xlsx');
+  });
+
+  it('split offer stays valid if only x/y shifts (layout settle) but invalidates if the note is recolored or edited', () => {
+    const store = makeStore();
+    const id = store.addPastedNote('One\nTwo')!;
+    const s1 = store.getState();
+    const card = s1.board.cards[id];
+    const offer = {
+      cardId: id,
+      boardId: s1.boards.open,
+      cardSnapshot: snapshotCardForOffer(card),
+      cardCount: Object.keys(s1.board.cards).length,
+      colCount: Object.keys(s1.board.columns).length,
+      lines: ['One', 'Two'],
+      n: 1,
+    };
+    // Shifting x/y alone (as layout settle does) keeps the offer valid.
+    const shifted = { ...s1.board, cards: { ...s1.board.cards, [id]: { ...card, x: card.x + 40, y: card.y + 40 } } };
+    expect(isSplitOfferValid(offer, shifted, s1.boards.open)).toBe(true);
+
+    // Recoloring the pasted note invalidates the offer so color edits are never silently discarded.
+    store.select(id);
+    store.recolourSelection('mint');
+    expect(isSplitOfferValid(offer, store.getState().board, store.getState().boards.open)).toBe(false);
   });
 });

@@ -21,6 +21,8 @@ import { usePhone } from './usePhone';
 const NO_GUIDES: never[] = [];
 const NEW_CARD_LABEL = { note: 'New note', todo: 'New checklist', link: 'New link', column: 'New container' } as const;
 
+const NON_EMPTY_CANVAS = '[data-card-id], [data-col-id], .empty-start-inner, button, a, input, textarea, [contenteditable]';
+
 export function Canvas() {
   const view = useAppState((s) => s.view);
   const snap = useAppState((s) => s.board.snap);
@@ -176,7 +178,12 @@ export function Canvas() {
   const press = useRef<{ id: number; down: Touch; moved: boolean } | null>(null);
   const lastTap = useRef<Touch | null>(null);
   // Desktop double-click on empty canvas spawns a note (touch keeps double-tap to zoom).
-  const lastEmptyDown = useRef<{ type: string; x: number; y: number; moved: boolean }>({ type: '', x: 0, y: 0, moved: false });
+  // Track the last two pointerdown presses across the entire canvas so a double-click starting on a
+  // card/button (which click 1 removes) cannot turn click 2 into a stray empty-canvas note.
+  const recentDowns = useRef<[{ empty: boolean; type: string; x: number; y: number; moved: boolean }, { empty: boolean; type: string; x: number; y: number; moved: boolean }]>([
+    { empty: false, type: '', x: 0, y: 0, moved: false },
+    { empty: false, type: '', x: 0, y: 0, moved: false },
+  ]);
   // Shows the closed glove while the board is dragged with the mouse.
   const [panning, setPanning] = useState(false);
   // The selection box keeps moving the board at the screen edge (owner request).
@@ -250,6 +257,12 @@ export function Canvas() {
     };
   }, []);
 
+  function onPointerDownCapture(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.button !== 0) return;
+    const emptyHit = !(e.target instanceof Element && e.target.closest(NON_EMPTY_CANVAS));
+    recentDowns.current = [recentDowns.current[1], { empty: emptyHit, type: e.pointerType, x: e.clientX, y: e.clientY, moved: false }];
+  }
+
   // Blocks stop their own presses, so these handle presses on empty board.
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
@@ -265,7 +278,6 @@ export function Canvas() {
     const finger = e.pointerType === 'touch';
     drag.current = { id: e.pointerId, mode: keep && e.pointerType === 'mouse' && !appStore.viewOnly() ? 'marquee' : 'pan', x: e.clientX, y: e.clientY, start: at };
     press.current = finger ? { id: e.pointerId, down: { x: e.clientX, y: e.clientY, t: Date.now() }, moved: false } : null;
-    lastEmptyDown.current = { type: e.pointerType, x: e.clientX, y: e.clientY, moved: false };
     if (drag.current.mode === 'marquee') startBox(keep);
   }
 
@@ -292,8 +304,9 @@ export function Canvas() {
       }
     }
     if (!d || d.id !== e.pointerId) return;
-    if (!lastEmptyDown.current.moved && Math.hypot(e.clientX - lastEmptyDown.current.x, e.clientY - lastEmptyDown.current.y) >= DRAG_THRESHOLD) {
-      lastEmptyDown.current.moved = true;
+    const latest = recentDowns.current[1];
+    if (!latest.moved && Math.hypot(e.clientX - latest.x, e.clientY - latest.y) >= DRAG_THRESHOLD) {
+      latest.moved = true;
     }
     if (d.mode === 'marquee') {
       edges.current?.track(e);
@@ -356,8 +369,9 @@ export function Canvas() {
   function onDoubleClick(e: React.MouseEvent<HTMLDivElement>) {
     if (phone || readOnly || appStore.viewOnly()) return;
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    if (lastEmptyDown.current.type === 'touch' || lastEmptyDown.current.moved) return;
-    if (e.target instanceof Element && e.target.closest('[data-card-id], [data-col-id], .empty-start-inner, button, a, input, textarea, [contenteditable]')) return;
+    const [prev, curr] = recentDowns.current;
+    if (!prev.empty || !curr.empty || prev.type === 'touch' || curr.type === 'touch' || prev.moved || curr.moved) return;
+    if (e.target instanceof Element && e.target.closest(NON_EMPTY_CANVAS)) return;
     e.preventDefault();
     appStore.addNoteAt(clientToBoard(e.clientX, e.clientY));
   }
@@ -376,6 +390,7 @@ export function Canvas() {
       data-pan-x={view.panX}
       data-pan-y={view.panY}
       data-zoom={view.zoom}
+      onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
       onPointerMove={onPointerMove}

@@ -75,3 +75,16 @@ test('editing the board dismisses a stale Split pill', async ({ page }) => {
   await add(page, 'Note');
   await expect(page.getByRole('button', { name: /Split into/ })).toHaveCount(0);
 });
+
+test('double-clicking a card delete button deletes the card without spawning a stray note on click 2', async ({ page }) => {
+  await add(page, 'Note');
+  await page.keyboard.type('Keep me');
+  await page.keyboard.press('Escape');
+  await add(page, 'Note');
+  await page.keyboard.type('Remove me');
+  await page.keyboard.press('Escape');
+  const trash = notes(page).nth(1).getByRole('button', { name: /Delete/ });
+  const r = await box(trash);
+  await page.mouse.dblclick(r.x + r.width / 2, r.y + r.height / 2);
+  await expect(notes(page)).toHaveCount(1);
+});

@@ -70,7 +70,7 @@ export function UndoToast() {
           const { cardId, lines } = offer;
           splitPaste.dismiss();
           appStore.splitNoteIntoCards(cardId, lines);
-          if (kept) document.querySelector<HTMLElement>('[data-testid="canvas"]')?.focus({ preventScroll: true });
+          if (kept) document.querySelector<HTMLElement>('button[aria-label^="Undo"]')?.focus({ preventScroll: true });
         }}
       />
     );

@@ -1,16 +1,22 @@
 import { useSyncExternalStore } from 'react';
-import type { Board } from '../model/types';
+import type { Board, Card } from '../model/types';
 
 /** Transient offer shown in the bottom-center pill after pasting multi-line plain text as 1 note. */
 export interface SplitOffer {
   cardId: string;
   boardId: string;
-  /** The text that was pasted into `cardId`; editing or deleting it invalidates the offer. */
-  originalText: string;
+  /** Snapshot of every non-position field on `cardId`; editing, recoloring, resizing or restyling invalidates the offer. */
+  cardSnapshot: string;
   cardCount: number;
   colCount: number;
   lines: string[];
   n: number;
+}
+
+/** Serializes a card's content and appearance without x/y so layout settles keep the split offer valid. */
+export function snapshotCardForOffer(card: Card): string {
+  const { x: _x, y: _y, ...rest } = card;
+  return JSON.stringify(rest);
 }
 
 /** Whether `offer` is still valid on the current board (layout settles that only shift x/y keep it alive). */
@@ -18,7 +24,7 @@ export function isSplitOfferValid(offer: SplitOffer, board: Board, openBoard: st
   if (openBoard !== offer.boardId) return false;
   if (Object.keys(board.cards).length !== offer.cardCount || Object.keys(board.columns).length !== offer.colCount) return false;
   const card = board.cards[offer.cardId];
-  return card?.kind === 'note' && card.text === offer.originalText;
+  return card?.kind === 'note' && snapshotCardForOffer(card) === offer.cardSnapshot;
 }
 
 let current: SplitOffer | null = null;

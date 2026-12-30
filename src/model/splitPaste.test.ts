@@ -3,10 +3,12 @@ import { IMPORT_MAX_CARDS } from './importFile';
 import { isSafePlainPaste, splitLinesForPaste } from './splitPaste';
 
 describe('isSafePlainPaste', () => {
-  it('accepts ordinary single-line and multi-line text', () => {
+  it('accepts ordinary single-line and multi-line text, including prose labels like Data: or File:', () => {
     expect(isSafePlainPaste('Call venue about catering')).toBe(true);
     expect(isSafePlainPaste('Buy milk\nWalk dog')).toBe(true);
     expect(isSafePlainPaste('  Hello world  ')).toBe(true);
+    expect(isSafePlainPaste('Data: Q3 numbers')).toBe(true);
+    expect(isSafePlainPaste('File: budget.xlsx\nOwner: Sam')).toBe(true);
   });
 
   it('rejects empty or whitespace-only text', () => {
@@ -53,11 +55,10 @@ describe('splitLinesForPaste', () => {
     expect(splitLinesForPaste('-\n* \nActual item\n1. ')).toEqual(['Actual item']);
   });
 
-  it('caps the number of cards at IMPORT_MAX_CARDS', () => {
-    const huge = Array.from({ length: IMPORT_MAX_CARDS + 25 }, (_, i) => `Item ${i + 1}`).join('\n');
-    const lines = splitLinesForPaste(huge);
-    expect(lines).toHaveLength(IMPORT_MAX_CARDS);
-    expect(lines[0]).toBe('Item 1');
-    expect(lines[lines.length - 1]).toBe(`Item ${IMPORT_MAX_CARDS}`);
+  it('refuses to split above IMPORT_MAX_CARDS so no lines are ever silently dropped', () => {
+    const atCap = Array.from({ length: IMPORT_MAX_CARDS }, (_, i) => `Item ${i + 1}`).join('\n');
+    expect(splitLinesForPaste(atCap)).toHaveLength(IMPORT_MAX_CARDS);
+    const overCap = Array.from({ length: IMPORT_MAX_CARDS + 1 }, (_, i) => `Item ${i + 1}`).join('\n');
+    expect(splitLinesForPaste(overCap)).toEqual([]);
   });
 });

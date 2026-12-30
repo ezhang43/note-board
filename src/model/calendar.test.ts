@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { endTimeOptions, nearestTimeOption, parseTypedTime, startTimeOptions, timeText } from './calendarTimePicker';
 import {
   ACCESS_KEY,
   dropAccess,
@@ -36,11 +37,6 @@ import {
   mergeSearchResults,
   moveDraftStart,
   moveDraftStartTime,
-  endTimeOptions,
-  nearestTimeOption,
-  parseTypedTime,
-  startTimeOptions,
-  timeText,
   moveView,
   newDraft,
   parseEvent,

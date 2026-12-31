@@ -1,4 +1,4 @@
-## Synced high-craft delighters (saved schema v8, 2026-12-31)
+## Synced high-craft delighters — saved schema v8 (2026-12-31)
 
 - **Named Camera Scenes (#01):** save up to 20 named board views (board-space center + zoom) per board from the **Scenes** pill beside Zoom (bottom-left on phones), jump smoothly or step with **‹ / ›** (works read-only on shared and public pages), rename/delete with Undo, and merge concurrent scenes cleanly across devices.
 - **"Won’t Do" checklist state (#05):** mark any checklist item intentionally skipped via **Alt+click** on its tick box, right-clicking the box, or **Ctrl+Alt+Enter** (dashed dash-box + muted italic dotted strike). Excluded from list progress counts, Visualizer, and Journal "Done:" summaries; sweeps cleanly with Clean up and restores as open.

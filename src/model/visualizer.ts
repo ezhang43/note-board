@@ -43,10 +43,13 @@ export const isDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(s) && ad
 export const UNTITLED_BOARD = 'Untitled board';
 export const UNTITLED_LIST = 'List';
 
-/** Every completed sub-item under `item`, nested ones too (top to bottom), with the words of what they sit under, nearest first. */
+/** Every completed sub-item under `item`, nested ones too (top to bottom), with the words of what they sit under, nearest first. Skips Won’t do subtrees. */
 function doneUnder(item: TodoItem, above: string[]): { item: TodoItem; context: string[] }[] {
   const context = [item.text.trim(), ...above].filter(Boolean);
-  return item.children.flatMap((c) => [...(c.done && !c.wontDo && c.text.trim() ? [{ item: c, context }] : []), ...doneUnder(c, context)]);
+  return item.children.flatMap((c) => {
+    if (c.wontDo && !c.done) return [];
+    return [...(c.done && c.text.trim() ? [{ item: c, context }] : []), ...doneUnder(c, context)];
+  });
 }
 
 /**

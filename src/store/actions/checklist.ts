@@ -3,7 +3,7 @@ import { announce, count } from '../announce';
 import { columnOf } from '../../model/board';
 import * as C from '../../model/checklist';
 import { dayKey, deleteTicked, tickedCount } from '../../model/completed';
-import { boardLists, columnLists, deleteAcross, multiAsText, rangeAcross, setDoneAcross, visibleItems, type ListSelection } from '../../model/multiSelect';
+import { boardLists, columnLists, deleteAcross, multiAsText, rangeAcross, setDoneAcross, toggleWontDoAcross, visibleItems, type ListSelection } from '../../model/multiSelect';
 import { setEstimate } from '../../model/estimate';
 import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
 import { spotForNewBlock } from '../../model/layout';
@@ -360,12 +360,25 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       else if (done && sayOne) announce(`${word}: ${item.text.trim() || 'item'}`);
       return done;
     },
-    /** Alt+click tick box or Ctrl+Alt+Enter: toggle "Won’t do" (cancelled) state on an item or selection. */
+    /** Alt+click tick box or Ctrl+Alt+Enter: toggle "Won’t do" (skipped) state on an item or selection (single or multi-list). */
     toggleWontDo(cardId: string, itemId: string, sayOne = false): boolean {
       const card = ctx.state.board.cards[cardId];
       if (card?.kind !== 'todo') return false;
       const item = C.findItem(card.items, itemId)?.item;
       if (!item) return false;
+      const lists = listsIncluding(cardId, itemId);
+      if (lists) {
+        const allWont = lists.every((l) => {
+          const c = ctx.state.board.cards[l.cardId];
+          return c?.kind === 'todo' && l.ids.every((id) => {
+            const it = C.findItem(c.items, id)?.item;
+            return !!it && C.isWontDo(it);
+          });
+        });
+        const changed = !!commit((b) => toggleWontDoAcross(b, lists));
+        if (changed) announce(`${allWont ? 'Reopened' : 'Marked won’t do'}: ${count(itemsIn(lists), 'item')}`);
+        return changed;
+      }
       const ids = selectedItemsIncluding(cardId, itemId) ?? [itemId];
       const allWont = ids.every((id) => {
         const it = C.findItem(card.items, id)?.item;
@@ -389,17 +402,25 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
     },
     /**
      * Ctrl+Enter with items selected, not typing (owner request, 2026-12-23): ticks them all, or unticks them all
-     * when every one is already ticked. One undo step; they stay selected.
+     * only when every one is already ticked (mixed selections including Won’t do complete them all). One undo step; they stay selected.
      */
     tickSelectedItems() {
       const sel = ctx.state.ui.itemSel;
       if (!sel) return;
       const all = (sel.lists ?? [sel]).flatMap(({ cardId, ids }) => {
         const card = ctx.state.board.cards[cardId];
-        return card?.kind === 'todo' ? ids.map((id) => ({ cardId, id, done: C.findItem(card.items, id)?.item.done })) : [];
+        return card?.kind === 'todo' ? ids.map((id) => C.findItem(card.items, id)?.item) : [];
       });
-      const from = all.find((i) => i.done === false) ?? all[0]; // an open one, so a mixed selection is completed
-      if (from) actions.toggleItem(from.cardId, from.id, true);
+      if (!all.length) return;
+      const nextDone = !all.every((it) => it?.done === true);
+      const word = nextDone ? 'Ticked' : 'Unticked';
+      if (sel.lists) {
+        const changed = !!commit((b) => setDoneAcross(b, sel.lists!, nextDone, dayKey(new Date())));
+        if (changed) announce(`${word}: ${count(itemsIn(sel.lists), 'item')}`);
+      } else {
+        const changed = !!commit((b) => C.editItems(b, sel.cardId, (items) => C.setItemsDone(items, sel.ids, nextDone, dayKey(new Date()))));
+        if (changed) announce(`${word}: ${count(sel.ids.length, 'item')}`);
+      }
     },
     /**
      * Sets (or with null clears) how long a note (`itemId` null) or a checklist item should take, in

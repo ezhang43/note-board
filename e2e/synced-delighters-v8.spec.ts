@@ -26,6 +26,17 @@ test('#05 Won’t Do: Alt+click and Ctrl+Alt+Enter mark cancelled, exclude from 
   await expect(rows.nth(1).getByRole('checkbox')).toHaveAccessibleName('Won’t do: Old scope');
   await expect(card.locator('.title-count')).toHaveText('1/2');
 
+  // Review M1: Alt+click on an ALREADY TICKED checkbox marks it Won't do (unchecked), and one normal click reopens it cleanly.
+  await rows.nth(0).getByRole('checkbox').click({ modifiers: ['Alt'] });
+  await expect(rows.nth(0)).toHaveClass(/wont-do/);
+  await expect(rows.nth(0).getByRole('checkbox')).not.toBeChecked();
+  await rows.nth(0).getByRole('checkbox').click();
+  await expect(rows.nth(0)).not.toHaveClass(/wont-do/);
+  await expect(rows.nth(0).getByRole('checkbox')).not.toBeChecked();
+  // Tick first item back for the remaining count assertions.
+  await rows.nth(0).getByRole('checkbox').click();
+  await expect(card.locator('.title-count')).toHaveText('1/2');
+
   // Tick third item -> 2/2 (all-done reached despite Won't do item!).
   await rows.nth(2).getByRole('checkbox').click();
   await expect(card.locator('.title-count')).toHaveText('2/2');
@@ -80,7 +91,18 @@ test('#08 Quiet Note under bullet: Alt+Enter opens note, Ctrl+F finds it, Escape
   await page.waitForTimeout(300);
   await page.reload();
   await fontsLoaded(page);
-  await expect(page.getByLabel('Item note')).toHaveValue('Ask for Dr. Rivera on Tuesday');
+  const reloadedNote = page.getByLabel('Item note');
+  await expect(reloadedNote).toHaveValue('Ask for Dr. Rivera on Tuesday');
+
+  // Review M3 & M4: clearing an existing note keeps the box mounted & focused mid-edit, and Ctrl+Z inside it doesn't jump to the bullet.
+  await reloadedNote.click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await expect(reloadedNote).toBeVisible();
+  await expect(reloadedNote).toBeFocused();
+  await page.keyboard.type('Updated note');
+  await page.keyboard.press('Control+z');
+  await expect(page.getByLabel('Item text').first()).not.toBeFocused();
 });
 
 test('#01 Named Camera Scenes: save views, pan away, jump and step between scenes, rename, delete, undo, and persist across reload', async ({ page }) => {
@@ -123,12 +145,28 @@ test('#01 Named Camera Scenes: save views, pan away, jump and step between scene
   await page.getByRole('button', { name: 'Next scene' }).click();
   await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-pan-x')) - movedPanX)).toBeLessThan(8);
 
-  // Rename, delete + Undo, and verify persistence across reload.
+  // Review L5: Escape while renaming cancels only the rename and keeps the Scenes popover open.
   await pop.getByRole('button', { name: 'Rename scene Start' }).click();
   const renameBox = pop.getByRole('textbox', { name: 'Rename scene' });
-  await renameBox.fill('Hero overview');
-  await renameBox.press('Enter');
+  await renameBox.fill('Temporary');
+  await page.keyboard.press('Escape');
+  await expect(pop).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+
+  // Rename, delete + Undo, and verify persistence across reload.
+  await pop.getByRole('button', { name: 'Rename scene Start' }).click();
+  await pop.getByRole('textbox', { name: 'Rename scene' }).fill('Hero overview');
+  await pop.getByRole('textbox', { name: 'Rename scene' }).press('Enter');
   await expect(pop.getByRole('button', { name: 'Hero overview', exact: true })).toBeVisible();
+
+  // Review H1: opening the left Checklist panel keeps the Scenes pill fully inside the viewport.
+  await page.keyboard.press('Escape');
+  await page.locator('.corner-controls').getByRole('button', { name: 'Checklist', exact: true }).click();
+  const pillBox = (await scenesBtn.boundingBox())!;
+  expect(pillBox.x).toBeGreaterThanOrEqual(0);
+  expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(1280);
+  await page.locator('.corner-controls').getByRole('button', { name: 'Checklist', exact: true }).click();
+  await scenesBtn.click();
 
   await pop.getByRole('button', { name: 'Delete scene Far zone' }).click();
   await expect(pop.getByRole('button', { name: 'Far zone', exact: true })).toHaveCount(0);
@@ -162,6 +200,15 @@ test('#07b Weight Goal + mini-milestones + lossless kg | lbs toggle (and 44px ph
   await expect(weight.locator('.weight-goal')).toContainText('Goal 90.2 lbs');
   await expect(weight.locator('.weight-milestone')).toHaveCount(4);
 
+  // Review M5: Ctrl+Z in the Weight goal form undoes typing (never saved weigh-ins) and Escape restores focus to Edit goal.
+  await weight.getByRole('button', { name: 'Edit goal' }).click();
+  const goalInput = weight.getByLabel('Target weight in lbs');
+  await goalInput.fill('85.0');
+  await page.keyboard.press('Control+z');
+  await expect(weight.locator('.weight-num')).toHaveText('100.2 lbs');
+  await page.keyboard.press('Escape');
+  await expect(weight.getByRole('button', { name: 'Edit goal' })).toBeFocused();
+
   // Switch unit back to kg: Undo note stays visible (not cleared by unit switch!) and values convert cleanly.
   await expect(weight.locator('.weight-undo')).toBeVisible();
   await weight.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'kg' }).click();
@@ -181,9 +228,22 @@ test('#07b Weight Goal + mini-milestones + lossless kg | lbs toggle (and 44px ph
 test.describe('phone 44px touch targets for v8 controls', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
-  test('Weight unit switch, Set goal button, and Scenes pill all meet 44px touch height on phones', async ({ page }) => {
+  test('Weight unit switch, Set goal button, and Scenes pill/steppers/actions all meet 44px touch targets on phones', async ({ page }) => {
     const scenesBtn = page.getByRole('button', { name: /^Scenes/ });
     expect((await scenesBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await scenesBtn.tap();
+    const pop = page.getByRole('dialog', { name: 'Camera scenes' });
+    await pop.getByLabel('Scene name').fill('One');
+    await pop.getByRole('button', { name: 'Save view' }).tap();
+    await pop.getByLabel('Scene name').fill('Two');
+    await pop.getByRole('button', { name: 'Save view' }).tap();
+    const renameBtn = (await pop.getByRole('button', { name: 'Rename scene One' }).boundingBox())!;
+    expect(renameBtn.width).toBeGreaterThanOrEqual(44);
+    expect(renameBtn.height).toBeGreaterThanOrEqual(44);
+    const nextBtn = (await page.getByRole('button', { name: 'Next scene' }).boundingBox())!;
+    expect(nextBtn.width).toBeGreaterThanOrEqual(44);
+    expect(nextBtn.height).toBeGreaterThanOrEqual(44);
+    await scenesBtn.tap();
 
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).locator('.phone-tiles').getByRole('button', { name: 'Habits', exact: true }).tap();

@@ -75,7 +75,7 @@ function tags(e: BoardEntry): string {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function openCount(items: TodoItem[]): number {
-  return items.reduce((n, it) => n + (it.done || it.wontDo ? 0 : 1) + openCount(it.children), 0);
+  return items.reduce((n, it) => (it.wontDo && !it.done ? n : n + (it.done ? 0 : 1) + openCount(it.children)), 0);
 }
 
 function counts(b: Board): string {

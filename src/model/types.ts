@@ -159,9 +159,9 @@ export interface Scene {
   zoom: number;
 }
 
-/** Optional weight target saved on the Habits board (v8), in canonical kg. */
+/** Optional weight target saved on the Habits board (v8), in canonical kg. `startKg` is omitted if set before any weigh-in. */
 export interface WeightGoal {
-  startKg: number;
+  startKg?: number;
   targetKg: number;
 }
 

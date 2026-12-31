@@ -61,7 +61,12 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   const [goalError, setGoalError] = useState('');
 
   const box = useRef<HTMLInputElement>(null);
+  const goalBtn = useRef<HTMLButtonElement>(null);
   const focusBox = useRef(false);
+  // Keep exact canonical kg for untouched or unit-switched inputs so switching kg <-> lbs never drifts (review L3).
+  const exactInputKg = useRef<number | null>(null);
+  const exactGoalTargetKg = useRef<number | null>(null);
+  const exactGoalStartKg = useRef<number | null>(null);
   const none = chart.points.length === 0;
   const first = chart.points[0];
   const latest = chart.points[chart.points.length - 1];
@@ -71,23 +76,32 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   const rateKgWk = latest ? weeklyTrendRate(trendSeries, latest.day) : null;
   const newLow = latest ? isNewLow(entries, latest.day) : false;
 
-  const goalProgress = goal && overallLatest ? weightGoalProgress(goal, overallLatest.kg) : null;
+  const goalProgress = goal && overallLatest ? weightGoalProgress(goal, overallLatest.kg, entries[0]?.kg, unit) : null;
 
   const switchUnit = (next: WeightUnit) => {
     if (next === unit) return;
-    // Convert any unsaved typed value cleanly between units without clearing an active Undo note.
+    // Convert any unsaved typed value cleanly between units without drifting or clearing an active Undo note.
     if (text.trim()) {
-      const parsed = unit === 'lbs' ? parseLbs(text) : parseKg(text);
-      if (parsed !== null) setText(formatWeight(parsed, next));
+      const kg = exactInputKg.current ?? (unit === 'lbs' ? parseLbs(text) : parseKg(text));
+      if (kg !== null) {
+        exactInputKg.current = kg;
+        setText(formatWeight(kg, next));
+      }
     }
     if (goalOpen) {
       if (goalTarget.trim()) {
-        const parsed = unit === 'lbs' ? parseLbs(goalTarget) : parseKg(goalTarget);
-        if (parsed !== null) setGoalTarget(formatWeight(parsed, next));
+        const kg = exactGoalTargetKg.current ?? (unit === 'lbs' ? parseLbs(goalTarget) : parseKg(goalTarget));
+        if (kg !== null) {
+          exactGoalTargetKg.current = kg;
+          setGoalTarget(formatWeight(kg, next));
+        }
       }
       if (goalStart.trim()) {
-        const parsed = unit === 'lbs' ? parseLbs(goalStart) : parseKg(goalStart);
-        if (parsed !== null) setGoalStart(formatWeight(parsed, next));
+        const kg = exactGoalStartKg.current ?? (unit === 'lbs' ? parseLbs(goalStart) : parseKg(goalStart));
+        if (kg !== null) {
+          exactGoalStartKg.current = kg;
+          setGoalStart(formatWeight(kg, next));
+        }
       }
     }
     setUnit(next);
@@ -138,6 +152,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   });
 
   const reset = () => {
+    exactInputKg.current = null;
     setText('');
     setChosen(null);
     setEditing(false);
@@ -149,9 +164,13 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     setChosen(day === dayKey(new Date()) && !e ? null : day);
     setNote(null);
     if (e) {
-      if (fill || editing || !text.trim()) setText(formatWeight(e.kg, unit));
+      if (fill || editing || !text.trim()) {
+        exactInputKg.current = e.kg;
+        setText(formatWeight(e.kg, unit));
+      }
       setEditing(true);
     } else if (editing) {
+      exactInputKg.current = null;
       setText('');
       setEditing(false);
     }
@@ -159,17 +178,18 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
 
   const save = () => {
     if (!text.trim()) return;
+    // Re-read today at save time so a panel left open past midnight saves to the new day (owner, 2026-12-29).
     const now = dayKey(new Date());
     const day = chosen ?? now;
     if (!isWeightDay(day, now)) return setNote({ text: 'Pick today or an earlier day.', ok: false });
-    const kg = unit === 'lbs' ? parseLbs(text) : parseKg(text);
+    const kg = exactInputKg.current ?? (unit === 'lbs' ? parseLbs(text) : parseKg(text));
     if (kg === null) return setNote({ text: badWeightMsg(unit), ok: false });
     const was = entries.find((e) => e.day === day);
     if (was && Math.abs(was.kg - kg) < 1e-6) {
       reset();
       return setNote({ text: `${name(day, now)}: ${formatWeight(kg, unit)} ${unit}, no change`, ok: true });
     }
-    if (appStore.saveWeight(text, day, unit) === null) return setNote({ text: badWeightMsg(unit), ok: false });
+    if (appStore.saveWeight(text, day, unit, exactInputKg.current) === null) return setNote({ text: badWeightMsg(unit), ok: false });
     setNote({
       text: `${name(day, now)}: ${was ? `${formatWeight(was.kg, unit)} → ${formatWeight(kg, unit)}` : `saved ${formatWeight(kg, unit)}`} ${unit}`,
       ok: true,
@@ -187,29 +207,35 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     reset();
   };
 
+  const closeGoalEditor = (restoreFocus = false) => {
+    setGoalOpen(false);
+    setGoalError('');
+    if (restoreFocus) goalBtn.current?.focus();
+  };
+
   const openGoalEditor = () => {
     setGoalError('');
+    exactGoalTargetKg.current = goal?.targetKg ?? null;
     setGoalTarget(goal ? formatWeight(goal.targetKg, unit) : '');
-    const defaultStart = goal?.startKg ?? entries[0]?.kg;
+    const defaultStart = goal?.startKg ?? overallLatest?.kg;
+    exactGoalStartKg.current = defaultStart ?? null;
     setGoalStart(defaultStart !== undefined ? formatWeight(defaultStart, unit) : '');
     setGoalOpen((o) => !o);
   };
 
   const saveGoal = () => {
-    const saved = appStore.setWeightGoal(goalTarget, goalStart, unit);
+    const saved = appStore.setWeightGoal(goalTarget, goalStart, unit, exactGoalTargetKg.current, exactGoalStartKg.current);
     if (!saved) {
       setGoalError(badWeightMsg(unit));
       return;
     }
-    setGoalError('');
-    setGoalOpen(false);
+    closeGoalEditor(true);
     setNote({ text: `Goal saved: ${formatWeight(saved.targetKg, unit)} ${unit}`, ok: true, undo: { before: board } });
   };
 
   const clearGoal = () => {
     appStore.clearWeightGoal();
-    setGoalOpen(false);
-    setGoalError('');
+    closeGoalEditor(true);
     setNote({ text: 'Goal cleared.', ok: true, undo: { before: board } });
   };
 
@@ -264,6 +290,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
             enterKeyHint="done"
             value={text}
             onChange={(e) => {
+              exactInputKg.current = null;
               setText(e.currentTarget.value);
               setNote(null);
             }}
@@ -331,7 +358,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
       <div className="weight-top">
         <div className="weight-title">Weight</div>
         <div className="weight-top-right">
-          <button type="button" className="weight-goal-btn" aria-expanded={goalOpen} onClick={openGoalEditor}>
+          <button ref={goalBtn} type="button" className="weight-goal-btn" aria-expanded={goalOpen} onClick={openGoalEditor}>
             {goal ? 'Edit goal' : 'Set goal'}
           </button>
           <div className="weight-unit-seg" role="group" aria-label="Weight unit">
@@ -377,7 +404,9 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
             </span>
             <span className={goalProgress?.reached ? 'weight-goal-reached' : 'weight-goal-rem'}>
               {!goalProgress
-                ? `Start ${formatWeight(goal.startKg, unit)} ${unit}`
+                ? goal.startKg !== undefined
+                  ? `Start ${formatWeight(goal.startKg, unit)} ${unit}`
+                  : 'Log a weight to track'
                 : goalProgress.reached
                   ? '★ Goal reached'
                   : `${formatWeight(goalProgress.remainingKg, unit)} ${unit} to go · ${Math.round(goalProgress.pct)}%`}
@@ -414,13 +443,19 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
                 type="text"
                 inputMode="decimal"
                 aria-label={`Starting weight in ${unit}`}
-                placeholder={entries[0] ? formatWeight(entries[0].kg, unit) : 'Optional'}
+                placeholder={overallLatest ? formatWeight(overallLatest.kg, unit) : 'Optional'}
                 value={goalStart}
                 onChange={(e) => {
+                  exactGoalStartKg.current = null;
                   setGoalStart(e.currentTarget.value);
                   setGoalError('');
                 }}
-                onKeyDown={(e) => e.key === 'Escape' && setGoalOpen(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    closeGoalEditor(true);
+                  }
+                }}
               />
               <span aria-hidden>{unit}</span>
             </label>
@@ -434,10 +469,16 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
                 autoFocus
                 value={goalTarget}
                 onChange={(e) => {
+                  exactGoalTargetKg.current = null;
                   setGoalTarget(e.currentTarget.value);
                   setGoalError('');
                 }}
-                onKeyDown={(e) => e.key === 'Escape' && setGoalOpen(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    closeGoalEditor(true);
+                  }
+                }}
               />
               <span aria-hidden>{unit}</span>
             </label>
@@ -451,7 +492,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
                 Clear goal
               </button>
             )}
-            <button type="button" className="weight-cancel" onClick={() => setGoalOpen(false)}>
+            <button type="button" className="weight-cancel" onClick={() => closeGoalEditor(true)}>
               Cancel
             </button>
           </div>

@@ -108,10 +108,10 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     const h = s.ui.itemDrag?.hint;
     return h && 'markId' in h && h.markId === item.id ? h.markMode : null;
   });
-  // A search match inside this folded item rings the item (it stays folded: search only reads).
+  // A search match inside this folded item (its text or quiet note) rings the item (it stays folded: search only reads).
   const findTarget = useAppState((s) => {
     const m = s.ui.find?.current;
-    return !!m && m.showInstead === item.id && m.key.startsWith(`item:${cardId}:`); // in this list, not one with the same ids
+    return !!m && m.showInstead === item.id && (m.key.startsWith(`item:${cardId}:`) || m.key.startsWith(`item-note:${cardId}:`));
   });
   // Set only when the person ticks this item themselves (its box, or Ctrl+Enter): the tick animation (CSS) plays for it and
   // for no other row, and never for undo, redo, sync, Clean up or a parent ticked by its children. Display only.
@@ -305,21 +305,13 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
           onChange={() => {
             if (altClick.current) {
               altClick.current = false;
+              if (!readOnly) storeOfCard(cardId).toggleWontDo(cardId, item.id);
               return;
             }
             setPopped(!item.done && !wontDo);
             storeOfCard(cardId).toggleItem(cardId, item.id);
           }}
           onClick={(e) => {
-            if (e.altKey || altClick.current) {
-              e.preventDefault();
-              if (!readOnly) storeOfCard(cardId).toggleWontDo(cardId, item.id);
-              tickBoxClick(e);
-              queueMicrotask(() => {
-                altClick.current = false;
-              });
-              return;
-            }
             tickBoxClick(e);
           }}
         />
@@ -413,6 +405,7 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
             placeholder="Add a quiet note…"
             readOnly={readOnly}
             value={item.note ?? ''}
+            onFocus={() => setNoteOpen(true)}
             onChange={(text) => storeOfCard(cardId).setItemNote(cardId, item.id, text)}
             onBlur={() => {
               if (!(item.note ?? '').trim() && item.note) storeOfCard(cardId).setItemNote(cardId, item.id, '');

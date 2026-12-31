@@ -126,13 +126,28 @@ function CompletedText({ item, find }: { item: TodoItem; find: string | null }) 
 }
 
 function CompletedChildren({ items, depth, find }: { items: TodoItem[]; depth: number; find: string | null }) {
-  return items.map((it) => (
-    <div key={it.id}>
-      <div className={`completed-row sub${it.done ? ' done' : ''}`} style={{ paddingLeft: depth * ITEM_INDENT }}>
-        <input type="checkbox" aria-label={it.text.trim() ? `Done: ${it.text.trim()}` : 'Done'} checked={it.done} disabled />
-        <CompletedText item={it} find={find} />
+  return items.map((it) => {
+    const wontDo = it.wontDo === true && !it.done;
+    const noteKey = find && `done-note:${find}:${it.id}`;
+    return (
+      <div key={it.id}>
+        <div className={`completed-row sub${it.done ? ' done' : ''}${wontDo ? ' wont-do' : ''}`} style={{ paddingLeft: depth * ITEM_INDENT }}>
+          <input
+            type="checkbox"
+            aria-label={wontDo ? (it.text.trim() ? `Won’t do: ${it.text.trim()}` : 'Won’t do') : it.text.trim() ? `Done: ${it.text.trim()}` : 'Done'}
+            checked={it.done}
+            disabled
+          />
+          <CompletedText item={it} find={find} />
+          {wontDo && <span className="completed-from">Won’t do</span>}
+        </div>
+        {it.note && (
+          <div className="completed-note" style={{ paddingLeft: depth * ITEM_INDENT + 24 }} data-find={noteKey || undefined}>
+            {noteKey ? <FindMarks find={noteKey} text={it.note} /> : it.note}
+          </div>
+        )}
+        <CompletedChildren items={it.children} depth={depth + 1} find={find} />
       </div>
-      <CompletedChildren items={it.children} depth={depth + 1} find={find} />
-    </div>
-  ));
+    );
+  });
 }

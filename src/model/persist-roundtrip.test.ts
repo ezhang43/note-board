@@ -14,7 +14,7 @@ import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspac
 const style: Required<TextStyle> = { size: 'large', bold: true, italic: true, font: 'serif' };
 const base = { color: 'rose', collapsed: true, w: 300, h: 200, titleColor: 'tomato', collapsedH: 60, style } as const;
 
-const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: true, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10', wontDo: true, note: 'Sub details' };
+const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: false, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10', wontDo: true, note: 'Sub details' };
 const item: Required<TodoItem> = { id: 'i1', text: 'top', done: false, children: [subItem], style, folded: true, estimate: 90, doneOn: '2026-11-09', wontDo: true, note: 'Item details' };
 
 const run: Required<Run> = { text: 'Hi', b: true, i: true, u: true, s: true, size: 'small', font: 'hand', hl: 'yellow' };

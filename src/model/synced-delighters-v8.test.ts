@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { addCard, createBoard, renameBoard } from './board';
-import { doneCount, isFinished, setItemNote, setItemsDone, toggleWontDo } from './checklist';
-import { cleanUp, restoreEntry } from './completed';
+import { doneCount, isFinished, mergeNextItem, pasteItemsAfter, reopenAbove, setItemNote, setItemsDone, toggleWontDo } from './checklist';
+import { cleanUp, deleteTicked, restoreEntry, tickedCount } from './completed';
+import { parseBoard, serializeBoard } from './persist';
+import { deleteRange } from './wordRange';
 import { boardAsMarkdown } from './exportText';
 import { createCard } from './cards';
 import { parseKg, parseLbs, weightEntries, withWeight } from './habits';
@@ -191,6 +193,123 @@ describe('synced delighters v8 schema & model rules', () => {
       expect(done.pct).toBe(100);
       expect(done.reached).toBe(true);
       expect(done.milestones.every((m) => m.reached)).toBe(true);
+
+      // Review M7: goal set before any weigh-in omits startKg and anchors on the first weigh-in.
+      const deferred = weightGoalProgress({ targetKg: 70 }, 75, 80, 'kg');
+      expect(deferred.pct).toBeCloseTo(50, 5);
+      expect(deferred.reached).toBe(false);
+      expect(deferred.milestones.map((m) => m.reached)).toEqual([true, true, false, false]);
+
+      // Review L4: 154.4 lbs (70.03 kg) toward a 70.0 kg goal displays 70.0 kg and reads Goal reached (never 0.0 to go).
+      const roundedHit = weightGoalProgress({ startKg: 75, targetKg: 70 }, 70.03, undefined, 'kg');
+      expect(roundedHit.reached).toBe(true);
+      expect(roundedHit.pct).toBe(100);
+    });
+  });
+
+  describe('Claude review regressions (M6, M8, L7, L10b, mutual exclusion on parse)', () => {
+    it('M6: pasteItemsAfter, reopenAbove, and mergeNextItem preserve Won’t do and ticked parents', () => {
+      const base: TodoItem[] = [{ id: 'a', text: 'Anchor', done: false, children: [] }];
+      const tickedWithWontSub: TodoItem = {
+        id: 'p1',
+        text: 'Parent',
+        done: true,
+        children: [
+          { id: 'c1', text: 'Done sub', done: true, children: [] },
+          { id: 'c2', text: 'Skipped sub', done: false, wontDo: true, children: [] },
+        ],
+      };
+      const pasted1 = pasteItemsAfter(base, 'a', [tickedWithWontSub]);
+      expect(pasted1[1].done).toBe(true);
+      expect(pasted1[1].children[1].wontDo).toBe(true);
+
+      // Won't do parent with an open sub-item keeps its Won't do state on paste.
+      const wontParent: TodoItem = {
+        id: 'p2',
+        text: 'Deferred',
+        done: false,
+        wontDo: true,
+        children: [{ id: 'c3', text: 'Sub', done: false, children: [] }],
+      };
+      const pasted2 = pasteItemsAfter(base, 'a', [wontParent]);
+      expect(pasted2[1].wontDo).toBe(true);
+
+      // Putting a Won't do item under a ticked parent does not untick the parent.
+      const nested: TodoItem[] = [
+        { id: 'p3', text: 'Parent', done: true, children: [{ id: 'c4', text: 'Skipped', done: false, wontDo: true, children: [] }] },
+      ];
+      reopenAbove(nested, nested[0].children[0]);
+      expect(nested[0].done).toBe(true);
+
+      // Joining two Won't do items preserves Won't do.
+      const pair: TodoItem[] = [
+        { id: 'w1', text: 'Skip A', done: false, wontDo: true, children: [] },
+        { id: 'w2', text: ' Skip B', done: false, wontDo: true, children: [] },
+      ];
+      const merged = mergeNextItem(pair, 'w1')!;
+      expect(merged.items).toHaveLength(1);
+      expect(merged.items[0].wontDo).toBe(true);
+      expect(merged.items[0].done).toBe(false);
+    });
+
+    it('M8: destructive deleteTicked (Ctrl+Shift+Backspace) excludes Won’t do items while Clean up sweeps them', () => {
+      let b = createBoard();
+      const card: TodoCard = {
+        ...(createCard('todo', 'l1') as TodoCard),
+        title: 'List',
+        items: [
+          { id: 'i1', text: 'Done task', done: true, children: [] },
+          { id: 'i2', text: 'Skipped task', done: false, wontDo: true, children: [] },
+          { id: 'i3', text: 'Open task', done: false, children: [] },
+        ],
+      };
+      b = addCard(b, card, { type: 'loose', x: 0, y: 0 });
+      expect(tickedCount(b)).toBe(1);
+      const afterDel = deleteTicked(b);
+      expect((afterDel.cards.l1 as TodoCard).items.map((i) => i.text)).toEqual(['Skipped task', 'Open task']);
+      const afterClean = cleanUp(b, '2026-12-31', { type: 'loose', x: 0, y: 0 }).board;
+      expect((afterClean.cards.l1 as TodoCard).items.map((i) => i.text)).toEqual(['Open task']);
+    });
+
+    it('L7: deleting a word highlight across items preserves the surviving tail item’s quiet note', () => {
+      const items: TodoItem[] = [
+        { id: 'i1', text: 'Hello world', done: false, children: [] },
+        { id: 'i2', text: 'keep me', done: false, note: 'Important code 42', children: [] },
+      ];
+      const res = deleteRange(items, { anchor: { id: 'i1', offset: 6 }, focus: { id: 'i2', offset: 5 } }, '')!;
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0].text).toBe('Hello me');
+      expect(res.items[0].note).toBe('Important code 42');
+    });
+
+    it('L10b & parse nit: Won’t do subtrees stay out of Journal and Visualizer, and parseBoard enforces done/wontDo mutual exclusion', () => {
+      let b = createBoard();
+      const card: TodoCard = {
+        ...(createCard('todo', 'l1') as TodoCard),
+        title: 'List',
+        items: [
+          {
+            id: 'p',
+            text: 'Skipped epic',
+            done: false,
+            wontDo: true,
+            children: [{ id: 'sub', text: 'Old ticked sub', done: true, doneOn: '2026-12-31', children: [] }],
+          },
+        ],
+      };
+      b = addCard(b, card, { type: 'loose', x: 0, y: 0 });
+      const cleaned = cleanUp(b, '2026-12-31', { type: 'loose', x: 0, y: 0 }).board;
+      const ws = { home: 'home', boards: { home: cleaned } };
+      expect(collectTodaySummary(ws, [], '2026-12-31', null).completed).toEqual([]);
+      expect(doneItems(ws)).toEqual([]);
+
+      // Corrupted item with both done: true and wontDo: true drops wontDo on parse.
+      const raw = JSON.parse(serializeBoard(b));
+      raw.board.cards.l1.items[0].done = true;
+      raw.board.cards.l1.items[0].wontDo = true;
+      const parsed = parseBoard(JSON.stringify(raw))!;
+      expect((parsed.cards.l1 as TodoCard).items[0].done).toBe(true);
+      expect((parsed.cards.l1 as TodoCard).items[0].wontDo).toBeUndefined();
     });
   });
 });

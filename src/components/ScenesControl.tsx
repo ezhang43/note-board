@@ -37,6 +37,8 @@ export function ScenesControl() {
   const [editName, setEditName] = useState('');
   const wrap = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const editingRef = useRef<{ id: string; name: string } | null>(null);
+  editingRef.current = editingId ? { id: editingId, name: editName } : null;
 
   useEffect(() => {
     setOpen(false);
@@ -51,8 +53,15 @@ export function ScenesControl() {
     if (restoreFocus) trigger.current?.focus();
   };
 
-  useOutsidePointerDown(open, wrap, () => close(false));
+  useOutsidePointerDown(open, wrap, () => {
+    if (editingRef.current?.name.trim()) appStore.renameScene(editingRef.current.id, editingRef.current.name);
+    close(false);
+  });
   useEscapeLayer(open, () => {
+    if (editingRef.current) {
+      setEditingId(null);
+      return true;
+    }
     close(true);
     return true;
   });

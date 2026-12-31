@@ -26,8 +26,8 @@ export function weightActions(ctx: StoreContext, habitsBoard: () => string | nul
      * A weight, typed in `unit` ('kg' or 'lbs'): kept for `day` (today or an earlier day; replacing that day's), as one
      * change on the Habits board's undo. Returns the canonical weight kept in kg, or null for an invalid entry/day.
      */
-    saveWeight(text: string, day: string, unit: WeightUnit = 'kg'): number | null {
-      const kg = parseInUnit(text, unit);
+    saveWeight(text: string, day: string, unit: WeightUnit = 'kg', exactKg?: number | null): number | null {
+      const kg = exactKg != null ? exactKg : parseInUnit(text, unit);
       if (kg === null || !isWeightDay(day, dayKey(new Date())) || ctx.state.ui.sidePanel !== 'habits') return null;
       const id = ensureHabitsBoard();
       ctx.commitTo(id, (b) => {
@@ -56,23 +56,30 @@ export function weightActions(ctx: StoreContext, habitsBoard: () => string | nul
     },
     /**
      * Saves a synced weight goal on the Habits board (1-step Undo). `startText` defaults to the
-     * earliest logged weight (or target when none is logged yet).
+     * latest logged weight; if no weigh-ins exist yet and `startText` is left blank, `startKg` is
+     * omitted so progress anchors on the first logged weight. Unchanged goals add no undo step.
      */
-    setWeightGoal(targetText: string, startText?: string, unit: WeightUnit = 'kg'): WeightGoal | null {
+    setWeightGoal(targetText: string, startText?: string, unit: WeightUnit = 'kg', exactTargetKg?: number | null, exactStartKg?: number | null): WeightGoal | null {
       if (ctx.state.ui.sidePanel !== 'habits') return null;
-      const targetKg = parseInUnit(targetText, unit);
+      const targetKg = exactTargetKg != null ? exactTargetKg : parseInUnit(targetText, unit);
       if (targetKg === null) return null;
-      let startKg: number | null = null;
-      if (startText && startText.trim()) {
-        startKg = parseInUnit(startText, unit);
-        if (startKg === null) return null;
+      let startKg: number | undefined;
+      if (exactStartKg != null) {
+        startKg = exactStartKg;
+      } else if (startText && startText.trim()) {
+        const parsedStart = parseInUnit(startText, unit);
+        if (parsedStart === null) return null;
+        startKg = parsedStart;
       } else {
         const hbId = habitsBoard();
         const hb = hbId ? ctx.workspace().boards[hbId] : undefined;
         const entries = weightEntries(hb && weightCard(hb));
-        startKg = entries[0]?.kg ?? targetKg;
+        startKg = entries.length ? entries[entries.length - 1].kg : undefined;
       }
-      const goal: WeightGoal = { startKg, targetKg };
+      const goal: WeightGoal = startKg !== undefined ? { startKg, targetKg } : { targetKg };
+      const hbId = habitsBoard();
+      const existing = hbId ? ctx.workspace().boards[hbId]?.weightGoal : undefined;
+      if (existing && existing.targetKg === goal.targetKg && existing.startKg === goal.startKg) return existing;
       const id = ensureHabitsBoard();
       ctx.commitTo(id, (b) => ({ ...b, weightGoal: goal }));
       return goal;

@@ -318,10 +318,12 @@
 .app.phone .scenes-jump,
 .app.phone .scenes-act,
 .app.phone .scenes-save { min-height: 44px; }
-.app.phone .scenes-step { min-width: 38px; }
+.app.phone .scenes-step,
+.app.phone .scenes-act { min-width: 44px; }
 .app.phone .scenes-input { height: 44px; font-size: 16px; }
 @media (pointer: coarse) {
-  .scenes-pill-btn, .scenes-step, .scenes-jump, .scenes-save { min-height: 44px; }
+  .scenes-pill-btn, .scenes-step, .scenes-jump, .scenes-act, .scenes-save { min-height: 44px; }
+  .scenes-step, .scenes-act { min-width: 44px; }
 }
 
 /* ---------- colour menu ---------- */

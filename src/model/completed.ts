@@ -95,29 +95,45 @@ export function hasTickedItems(board: Board): boolean {
   });
 }
 
-/** How many ticked items `deleteTicked` would delete, with everything nested under them. */
+/** How many ticked items `deleteTicked` would delete, with everything nested under them (excludes Won’t do items). */
 export function tickedCount(board: Board): number {
   return listsInOrder(board).reduce((n, id) => {
     const c = board.cards[id];
-    return n + (c.kind === 'todo' ? takeTicked(c.items, null).taken.flatMap((t) => subtreeIds(t.item)).length : 0);
+    return n + (c.kind === 'todo' ? takeTickedOnly(c.items, null).taken.flatMap((t) => subtreeIds(t.item)).length : 0);
   }, 0);
 }
 
 /**
  * Delete completed items (Ctrl+Shift+Backspace): every list on the board loses its ticked items, with
  * what is nested under them (owner request, 2026-10-23, job 200: there is no Completed section any
- * more), but never an open item, nor the ticked ones it is under. The Completed card is left alone. Lists left empty get one blank item. Returns the same
- * board when there is nothing to delete.
+ * more), but never an open item, nor the ticked ones it is under, nor Won’t do items (which Clean up
+ * sweeps non-destructively into Completed). The Completed card is left alone. Lists left empty get one blank item.
  */
 export function deleteTicked(board: Board, makeId: MakeId = newId): Board {
   let b = board;
   for (const id of listsInOrder(board)) {
     const card = board.cards[id];
     if (card.kind !== 'todo') continue;
-    const { rest, taken } = takeTicked(card.items, null);
+    const { rest, taken } = takeTickedOnly(card.items, null);
     if (taken.length) b = editItems(b, id, () => refill(rest, makeId));
   }
   return b;
+}
+
+/** Takes only genuinely ticked items (for destructive Ctrl+Shift+Backspace), leaving Won’t do items intact. */
+function takeTickedOnly(items: TodoItem[], parentId: string | null): { rest: TodoItem[]; taken: { item: TodoItem; parentId: string | null }[] } {
+  const rest: TodoItem[] = [];
+  const taken: { item: TodoItem; parentId: string | null }[] = [];
+  for (const it of items) {
+    if (it.done && isFinished(it)) {
+      taken.push({ item: it, parentId });
+      continue;
+    }
+    const inner = takeTickedOnly(it.children, it.id);
+    taken.push(...inner.taken);
+    rest.push(inner.taken.length ? { ...it, children: inner.rest } : it);
+  }
+  return { rest, taken };
 }
 
 /**

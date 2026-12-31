@@ -72,32 +72,33 @@ const noteField = (v: unknown) => (typeof v === 'string' && v.length > 0 ? { not
 
 function parseItems(v: unknown, depth = 0): TodoItem[] {
   if (!Array.isArray(v) || depth > 10) return [];
-  return v.filter(isObject).flatMap((it) =>
-    isId(it.id)
-      ? [
-          {
-            id: it.id,
-            text: str(it.text, ''),
-            done: bool(it.done, false),
-            children: parseItems(it.children, depth + 1),
-            ...styleField(it.style),
-            ...(it.folded === true && { folded: true as const }),
-            ...estimateField(it.estimate),
-            ...dayField(it.doneOn),
-            ...(it.wontDo === true && { wontDo: true as const }),
-            ...noteField(it.note),
-          },
-        ]
-      : [],
-  );
+  return v.filter(isObject).flatMap((it) => {
+    if (!isId(it.id)) return [];
+    const done = bool(it.done, false);
+    return [
+      {
+        id: it.id,
+        text: str(it.text, ''),
+        done,
+        children: parseItems(it.children, depth + 1),
+        ...styleField(it.style),
+        ...(it.folded === true && { folded: true as const }),
+        ...estimateField(it.estimate),
+        ...dayField(it.doneOn),
+        ...(!done && it.wontDo === true && { wontDo: true as const }),
+        ...noteField(it.note),
+      },
+    ];
+  });
 }
 
 function parseWeightGoal(v: unknown): WeightGoal | undefined {
   if (!isObject(v)) return undefined;
-  const startKg = v.startKg;
   const targetKg = v.targetKg;
-  if (typeof startKg !== 'number' || !Number.isFinite(startKg) || startKg < 20 || startKg > 400) return undefined;
   if (typeof targetKg !== 'number' || !Number.isFinite(targetKg) || targetKg < 20 || targetKg > 400) return undefined;
+  if (v.startKg === undefined) return { targetKg };
+  const startKg = v.startKg;
+  if (typeof startKg !== 'number' || !Number.isFinite(startKg) || startKg < 20 || startKg > 400) return undefined;
   return { startKg, targetKg };
 }
 

@@ -59,27 +59,42 @@ export interface WeightGoalProgress {
   milestones: WeightMilestone[];
 }
 
-/** Progress and 25/50/75/100% milestone flags toward a synced weight goal (loss, gain, or maintenance). */
-export function weightGoalProgress(goal: WeightGoal, currentKg: number): WeightGoalProgress {
-  const totalDelta = goal.targetKg - goal.startKg;
+/**
+ * Progress and 25/50/75/100% milestone flags toward a synced weight goal (loss, gain, or maintenance).
+ * When `goal.startKg` was omitted (set before any weigh-in), `fallbackStartKg` supplies the first weigh-in.
+ * Comparisons use display-rounded values in `unit` too so `0.0 to go` always reads as Goal reached.
+ */
+export function weightGoalProgress(
+  goal: WeightGoal,
+  currentKg: number,
+  fallbackStartKg?: number,
+  unit: WeightUnit = 'kg',
+): WeightGoalProgress {
+  const startKg = goal.startKg ?? fallbackStartKg ?? currentKg;
+  const totalDelta = goal.targetKg - startKg;
   const remainingKg = Math.abs(goal.targetKg - currentKg);
+  const dispCur = kgToDisplay(currentKg, unit);
+  const dispTarget = kgToDisplay(goal.targetKg, unit);
+  const dispRem = round1(Math.abs(dispTarget - dispCur));
   const reached =
     totalDelta === 0
-      ? remainingKg <= 0.2
+      ? goal.startKg !== undefined
+        ? remainingKg <= 0.2 || dispRem === 0
+        : dispRem === 0
       : totalDelta < 0
-        ? currentKg <= goal.targetKg + 1e-6
-        : currentKg >= goal.targetKg - 1e-6;
+        ? currentKg <= goal.targetKg + 1e-6 || dispCur <= dispTarget
+        : currentKg >= goal.targetKg - 1e-6 || dispCur >= dispTarget;
   const rawPct =
     totalDelta === 0
       ? reached
         ? 100
         : 0
-      : ((currentKg - goal.startKg) / totalDelta) * 100;
+      : ((currentKg - startKg) / totalDelta) * 100;
   const pct = reached ? 100 : Math.max(0, Math.min(100, rawPct));
   const milestones = ([25, 50, 75, 100] as const).map((mark) => ({
     mark,
     reached: reached || pct >= mark - 1e-6,
-    kg: goal.startKg + totalDelta * (mark / 100),
+    kg: startKg + totalDelta * (mark / 100),
   }));
   return { pct, reached, remainingKg, milestones };
 }

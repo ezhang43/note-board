@@ -356,8 +356,15 @@ export function mergeNextItem(items: TodoItem[], id: string): { items: TodoItem[
   // One estimate is kept: the upper item's, or the lower one's when it has none (Enter at an item's start, then Backspace, gives it back).
   if (cur.estimate === undefined && below.item.estimate !== undefined) cur.estimate = below.item.estimate;
   if (below.item.note) cur.note = cur.note ? `${cur.note}\n${below.item.note}` : below.item.note;
-  // Ticked only if both were (job 200: they can now be side by side), and never open under a ticked item (job 183).
-  if (!below.item.done) untick(cur);
+  // Preserve ticked only if both were ticked, and Won't do only if both were Won't do (otherwise reopen); never open under a ticked item (job 183).
+  const bothWont = isWontDo(cur) && isWontDo(below.item);
+  if (bothWont) {
+    cur.done = false;
+    delete cur.doneOn;
+    cur.wontDo = true;
+  } else if (!cur.done || !below.item.done) {
+    untick(cur);
+  }
   if (!below.parent) below.item.children.forEach(dropUnfoldableFold); // promoted to the top level
   below.list.splice(below.index, 1, ...below.item.children);
   for (const it of [cur, ...below.item.children]) reopenAbove(next, it);
@@ -481,10 +488,11 @@ function ancestorsOf(items: TodoItem[], id: string): TodoItem[] {
 
 /**
  * An open item can't sit under a ticked one (Clean up would sweep it away unticked): in a copy of the
- * list, untick the items an open `item` is nested in (owner decision, 2026-10-22, job 183).
+ * list, untick ticked ancestors of an open `item` (owner decision, 2026-10-22, job 183).
+ * Won’t do items are finished and neither reopen ticked ancestors nor lose their own Won’t do state.
  */
 export function reopenAbove(items: TodoItem[], item: TodoItem): void {
-  if (!item.done) for (const a of ancestorsOf(items, item.id)) untick(a);
+  if (!item.done && !isWontDo(item)) for (const a of ancestorsOf(items, item.id)) if (a.done) untick(a);
 }
 
 /** Unticks an item in a copy of the list, clearing both `doneOn` and `wontDo`. */
@@ -650,15 +658,15 @@ export function pasteItemsAfter(items: TodoItem[], afterId: string, pasted: Todo
   else next.push(...copies);
   // An open item never sits under a ticked one: inside the paste, then the ticked items it lands under (one pass, not one per item).
   reopenWithin(copies);
-  if (loc && copies.some((c) => !c.done)) for (const a of ancestorsOf(next, loc.item.id)) untick(a); // the pasted items sit beside `loc.item`
+  if (loc && copies.some((c) => !c.done && !isWontDo(c))) for (const a of ancestorsOf(next, loc.item.id)) if (a.done) untick(a); // the pasted items sit beside `loc.item`
   return next;
 }
 
-/** Unticks every ticked item that has an open item under it, in place (pasted copies keep their other ticks). */
+/** Unticks every ticked item that has an open item under it, in place (pasted copies keep their other ticks and Won’t do states). */
 function reopenWithin(list: TodoItem[]): void {
   for (const it of list) {
     reopenWithin(it.children);
-    if (it.children.some((c) => !c.done)) untick(it);
+    if (it.done && it.children.some((c) => !c.done && !isWontDo(c))) untick(it);
   }
 }
 

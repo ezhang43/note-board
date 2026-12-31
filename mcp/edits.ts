@@ -152,7 +152,7 @@ export function setItemsDone(boardId: string, ids: string[], done: boolean, toda
     for (const id of ids) {
       const list = listOf(b, id);
       const it = findItem(list.items, id)!.item;
-      if (it.done === done) continue;
+      if (it.done === done && !(done === false && it.wontDo)) continue;
       b = withList(b, list, tick(list.items, [id], done, today));
       changed.push(`${done ? 'Ticked' : 'Unticked'} "${short(it.text)}"`);
     }

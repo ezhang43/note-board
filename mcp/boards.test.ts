@@ -227,6 +227,10 @@ describe('safe to edit (round trip)', () => {
     expect(outline).toContain('- [-] ');
     expect(outline).toContain('  > Ask for organic');
     expect(outline).toContain('  >  aisle 3');
+    // Review L8: openCount excludes open sub-items nested under a Won't do parent.
+    items[1].children = [{ id: 'subOpen', text: 'Hidden open child', done: false, children: [] }];
+    const withSub = collectBoards({ own: JSON.stringify(data), shares: [] });
+    expect(listBoardsText(withSub)).toEqual(listBoardsText(got));
   });
   it('no for boards saved by a newer version', () => {
     const data = JSON.parse(ownRaw());

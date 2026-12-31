@@ -9,7 +9,7 @@ import { overLimit } from '../store/syncLimits';
 import { collab } from './collabSession';
 
 export interface CopyOptions {
-  confirm?: (opts: { title: string; body: string; action: string }) => Promise<boolean>;
+  askUser?: (opts: { title: string; body: string; action: string }) => Promise<boolean>;
 }
 
 /**
@@ -51,8 +51,8 @@ export async function copyBoardById(
   const body = hasSubBoards
     ? 'This makes an independent copy in your BusyAnts workspace. Nothing changes on the original page; sub-boards aren’t included.'
     : 'This makes an independent copy in your BusyAnts workspace. Nothing changes on the original page.';
-  const confirm = opts.confirm ?? ask;
-  const ok = await confirm({ title: `Copy “${name}” to your boards?`, body, action: 'Copy board' });
+  const askUser = opts.askUser ?? ask;
+  const ok = await askUser({ title: `Copy “${name}” to your boards?`, body, action: 'Copy board' });
   if (!ok || !samePerson()) return false;
   if (!fits()) {
     collab.setNotice(`Couldn’t copy “${name}”: adding it would pass your 900,000-character online limit.`);

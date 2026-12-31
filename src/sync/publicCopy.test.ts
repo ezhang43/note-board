@@ -19,11 +19,11 @@ describe('copyBoardById safety guards', () => {
     const store = createStore(null);
     const home = store.getState().boards.open;
     const data = makePublished('Hello');
-    const confirm = vi.fn(async () => false);
+    const askUser = vi.fn(async () => false);
     collab.setNotice(null);
 
-    await copyBoardById(store, { readPublished: async () => ({ data }) }, pid, { confirm });
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await copyBoardById(store, { readPublished: async () => ({ data }) }, pid, { askUser });
+    expect(askUser).toHaveBeenCalledTimes(1);
     expect(Object.keys(store.workspace().boards)).toEqual([home]);
   });
 
@@ -34,9 +34,9 @@ describe('copyBoardById safety guards', () => {
     store.setNoteText(store.getState().ui.selection[0], 'a'.repeat(600_000));
     const bigData = makePublished('b'.repeat(ONLINE_LIMIT - 500_000));
     const beforeCount = Object.keys(store.workspace().boards).length;
-    const confirm = vi.fn(async () => true);
+    const askUser = vi.fn(async () => true);
 
-    await copyBoardById(store, { readPublished: async () => ({ data: bigData }) }, pid, { confirm });
+    await copyBoardById(store, { readPublished: async () => ({ data: bigData }) }, pid, { askUser });
     expect(Object.keys(store.workspace().boards)).toHaveLength(beforeCount);
     expect(collab.notice()).toMatch(/900,000-character/i);
   });
@@ -46,13 +46,13 @@ describe('copyBoardById safety guards', () => {
     const beforeCount = Object.keys(store.workspace().boards).length;
     const data = makePublished('Hello');
     collab.set(null, { uid: 'alice', name: 'Alice', photo: null });
-    const confirm = vi.fn(async () => {
+    const askUser = vi.fn(async () => {
       // Simulate account switch while dialog is open.
       collab.set(null, { uid: 'bob', name: 'Bob', photo: null });
       return true;
     });
 
-    await copyBoardById(store, { readPublished: async () => ({ data }) }, pid, { confirm });
+    await copyBoardById(store, { readPublished: async () => ({ data }) }, pid, { askUser });
     expect(Object.keys(store.workspace().boards)).toHaveLength(beforeCount);
     collab.set(null, null);
   });

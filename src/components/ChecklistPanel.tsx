@@ -1,15 +1,15 @@
 import { use, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { GrowTextarea } from './GrowTextarea';
-import { BoardReadOnly } from './textBox';
+import { BoardReadOnly, ChecklistPanelSection } from './textBox';
 import { doneCount, hasTicked } from '../model/checklist';
 import { FONT_SCALE } from '../model/font';
-import { checklistCardOf, laterCardOf } from '../model/mainChecklist';
+import { checklistCardOf, eveningCardOf, laterCardOf } from '../model/mainChecklist';
 import type { ItemDrag } from '../store/store';
 import { appStore, BoardScope, storeOfCard, useAppState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
-import { ChevronIcon, ClipboardCheckIcon, CloseIcon } from './icons';
+import { ChevronIcon, ClipboardCheckIcon, CloseIcon, MoonIcon } from './icons';
 import { isTextField } from './textField';
 import { TodoBody } from './TodoList';
 import { usePhone } from './usePhone';
@@ -29,10 +29,16 @@ export function ChecklistPanel() {
     const board = id && appStore.workspace().boards[id];
     return board ? checklistCardOf(board) : null;
   });
+  const eveningCard = useAppState(() => {
+    const board = id && appStore.workspace().boards[id];
+    return board ? eveningCardOf(board) : null;
+  });
   const laterCard = useAppState(() => {
     const board = id && appStore.workspace().boards[id];
     return board ? laterCardOf(board) : null;
   });
+  const [emptyEveningCollapsed, setEmptyEveningCollapsed] = useState(false);
+  const eveningCollapsed = eveningCard ? eveningCard.collapsed : emptyEveningCollapsed;
   const [emptyLaterCollapsed, setEmptyLaterCollapsed] = useState(false);
   const laterCollapsed = laterCard ? laterCard.collapsed : emptyLaterCollapsed;
   const close = () => appStore.openChecklist();
@@ -40,6 +46,11 @@ export function ChecklistPanel() {
   const previewing = useAppState((s) => s.ui.preview !== null);
   // Its own text size (Ctrl + / − / 0 in the panel), apart from A− / A+ on the board's cards; not on a phone, where rows keep their size.
   const fontSize = useAppState((s) => s.view.checklistFontSize);
+  const toggleEvening = () => {
+    if (previewing) return;
+    if (eveningCard) appStore.toggleEvening();
+    else setEmptyEveningCollapsed((c) => !c);
+  };
   const toggleLater = () => {
     if (previewing) return;
     if (laterCard) appStore.toggleLater();
@@ -52,7 +63,7 @@ export function ChecklistPanel() {
       // Items selected in it: this Escape drops the selection (as on the board); the next one closes the panel.
       const sel = appStore.getState().ui.itemSel;
       // On the Main checklist board its list is the board's own, so its selection is in the board's store: it counts too.
-      if (sel && (storeOfCard(sel.cardId) !== appStore || sel.cardId === card?.id || sel.cardId === laterCard?.id)) return false;
+      if (sel && (storeOfCard(sel.cardId) !== appStore || sel.cardId === card?.id || sel.cardId === eveningCard?.id || sel.cardId === laterCard?.id)) return false;
       // With a panel open on the right, Escape outside the Checklist closes that one instead (owner request, 2026-11-12).
       const inChecklist = e.target instanceof Element && e.target.closest('.checklist-panel') !== null;
       const { sidePanel, historyOpen } = appStore.getState().ui;
@@ -75,11 +86,19 @@ export function ChecklistPanel() {
     }
   });
   const { done, total } = card ? doneCount(card.items) : { done: 0, total: 0 };
+  const eveningCount = eveningCard ? doneCount(eveningCard.items) : { done: 0, total: 0 };
   const laterCount = laterCard ? doneCount(laterCard.items) : { done: 0, total: 0 };
-  const anyTicked = !!id && ((!!card && hasTicked(card.items)) || (!!laterCard && hasTicked(laterCard.items)));
+  const anyTicked =
+    !!id && ((!!card && hasTicked(card.items)) || (!!eveningCard && hasTicked(eveningCard.items)) || (!!laterCard && hasTicked(laterCard.items)));
   const dropOnMain = useAppState((s) => {
     const h = s.ui.itemDrag?.hint;
     return !!s.ui.itemDrag?.inPanel && !!h && 'panelSection' in h && h.panelSection === 'main';
+  });
+  const dropOnEvening = useAppState((s) => {
+    const h = s.ui.itemDrag?.hint;
+    if (!s.ui.itemDrag?.inPanel || !h) return false;
+    if ('panelSection' in h && h.panelSection === 'evening') return true;
+    return !!eveningCard && 'cardId' in h && h.cardId === eveningCard.id && h.markId === null;
   });
   const dropOnLater = useAppState((s) => {
     const h = s.ui.itemDrag?.hint;
@@ -123,14 +142,54 @@ export function ChecklistPanel() {
       <BoardReadOnly value={previewing}>
         {card && id ? (
           <BoardScope value={id}>
-            {/* The list's own box, so its rows, keys and drags work as in a list on the board (data-card-id). */}
-            <div className="card checklist-sheet" data-card-id={card.id} data-kind="todo">
-              <TodoBody card={card} />
-            </div>
+            <ChecklistPanelSection value="main">
+              {/* The list's own box, so its rows, keys and drags work as in a list on the board (data-card-id). */}
+              <div className="card checklist-sheet" data-card-id={card.id} data-kind="todo">
+                <TodoBody card={card} />
+              </div>
+            </ChecklistPanelSection>
           </BoardScope>
         ) : (
           <EmptyList phone={phone} section="main" dropOver={dropOnMain} />
         )}
+        <section
+          className={dropOnEvening ? 'checklist-later checklist-evening drop-over' : 'checklist-later checklist-evening'}
+          aria-label="This Evening"
+          data-todo-of={eveningCard?.id}
+          data-panel-section={eveningCard ? undefined : 'evening'}
+        >
+          <button
+            type="button"
+            className="checklist-later-head checklist-evening-head"
+            aria-expanded={!eveningCollapsed}
+            disabled={previewing}
+            onClick={toggleEvening}
+          >
+            <ChevronIcon collapsed={eveningCollapsed} color="currentColor" />
+            <span className="checklist-evening-moon" aria-hidden="true">
+              <MoonIcon />
+            </span>
+            <span className="checklist-later-title">This Evening</span>
+            {eveningCount.total > 0 && (
+              <span className="title-count checklist-later-count" aria-label={`${eveningCount.done} of ${eveningCount.total} done`}>
+                {eveningCount.done}/{eveningCount.total}
+              </span>
+            )}
+            <span className="checklist-later-rule" aria-hidden="true" />
+          </button>
+          {!eveningCollapsed &&
+            (eveningCard && id ? (
+              <BoardScope value={id}>
+                <ChecklistPanelSection value="evening">
+                  <div className="card checklist-sheet checklist-later-sheet" data-card-id={eveningCard.id} data-kind="todo">
+                    <TodoBody card={eveningCard} />
+                  </div>
+                </ChecklistPanelSection>
+              </BoardScope>
+            ) : (
+              <EmptyList phone={phone} section="evening" dropOver={false} />
+            ))}
+        </section>
         <section
           className={dropOnLater ? 'checklist-later drop-over' : 'checklist-later'}
           aria-label="Later"
@@ -156,9 +215,11 @@ export function ChecklistPanel() {
           {!laterCollapsed && (
             laterCard && id ? (
               <BoardScope value={id}>
-                <div className="card checklist-sheet checklist-later-sheet" data-card-id={laterCard.id} data-kind="todo">
-                  <TodoBody card={laterCard} />
-                </div>
+                <ChecklistPanelSection value="later">
+                  <div className="card checklist-sheet checklist-later-sheet" data-card-id={laterCard.id} data-kind="todo">
+                    <TodoBody card={laterCard} />
+                  </div>
+                </ChecklistPanelSection>
               </BoardScope>
             ) : (
               <EmptyList phone={phone} section="later" dropOver={false} />
@@ -176,15 +237,15 @@ export function ChecklistPanel() {
  * letter, so opening the panel changes nothing (PR 274 check: a device with an old offline copy would otherwise
  * upload it over newer boards). Typing, pasting (copied items go in as items) or Enter there acts as in a list.
  */
-function EmptyList({ phone, section, dropOver }: { phone: boolean; section: 'main' | 'later'; dropOver: boolean }) {
+function EmptyList({ phone, section, dropOver }: { phone: boolean; section: 'main' | 'evening' | 'later'; dropOver: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState('');
   const composing = useRef(false);
   const plainPaste = useRef(false);
   const readOnly = use(BoardReadOnly);
-  const isLater = section === 'later';
+  const isSub = section !== 'main';
   useEffect(() => {
-    if (isLater) return;
+    if (isSub) return;
     // The cursor starts in the main list when the panel opens, as in a list (not on a phone), but never taken from a text box
     // elsewhere, as when the list is deleted by another device while the person types on the board.
     const at = document.activeElement;
@@ -193,7 +254,8 @@ function EmptyList({ phone, section, dropOver }: { phone: boolean; section: 'mai
   // A word being composed (an input method, or a phone keyboard) starts the list once it is done, not halfway.
   const start = (text: string) => {
     if (!text) return;
-    if (isLater) appStore.startLater(text);
+    if (section === 'evening') appStore.startEvening(text);
+    else if (section === 'later') appStore.startLater(text);
     else appStore.startChecklist(text);
   };
   const paste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -203,17 +265,18 @@ function EmptyList({ phone, section, dropOver }: { phone: boolean; section: 'mai
     if (plainPaste.current || (!types.includes(ITEMS_MARKER) && !journal)) return;
     e.preventDefault();
     const plain = e.clipboardData.getData('text/plain');
-    const made = isLater ? appStore.startLater('') : appStore.startChecklist('');
+    const made = section === 'evening' ? appStore.startEvening('') : section === 'later' ? appStore.startLater('') : appStore.startChecklist('');
     if (!made) return;
     const s = appStore.storeFor(made.board);
     const done = journal ? s.pasteJournalInto(made.card, made.item, e.clipboardData.getData(JOURNAL_MARKER)) : s.pasteItemsInto(made.card, made.item);
     if (!done) s.setItemText(made.card, made.item, plain);
   };
+  const ariaLabel = section === 'evening' ? 'Add an evening item' : section === 'later' ? 'Add a later item' : 'Item text';
   return (
     <div
-      className={['card checklist-sheet', isLater && 'checklist-later-sheet', dropOver && 'drop-over'].filter(Boolean).join(' ')}
+      className={['card checklist-sheet', isSub && 'checklist-later-sheet', dropOver && 'drop-over'].filter(Boolean).join(' ')}
       data-kind="todo"
-      data-panel-section={isLater ? undefined : 'main'}
+      data-panel-section={isSub ? undefined : 'main'}
     >
       <div className="todo-body">
         <div className="todo-items">
@@ -225,7 +288,7 @@ function EmptyList({ phone, section, dropOver }: { phone: boolean; section: 'mai
             <GrowTextarea
               ref={ref}
               className="item-text"
-              aria-label={isLater ? 'Add a later item' : 'Item text'}
+              aria-label={ariaLabel}
               placeholder="Add an item"
               readOnly={readOnly}
               value={draft}

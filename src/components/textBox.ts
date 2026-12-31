@@ -30,6 +30,9 @@ export function focusedBox(): { box: Box; field: HTMLInputElement | HTMLTextArea
 /** Every text box on a read-only board is read-only (job 161): the Canvas says which, for all of them. */
 export const BoardReadOnly = createContext(false);
 
+/** Set inside the Main checklist panel to identify which section a TodoBody belongs to; null on canvas cards. */
+export const ChecklistPanelSection = createContext<'main' | 'evening' | 'later' | null>(null);
+
 /** Props for a text box: its name and its format. `plain` is its usual size in px (TITLE_PX for a checklist's or link's title). */
 export function boxProps(box: Box, style: TextStyle | undefined, plain = TEXT_PX): { box: string; boxStyle: CSSProperties } {
   return { box: boxKey(box), boxStyle: styleCss(style, plain) as CSSProperties };

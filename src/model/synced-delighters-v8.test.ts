@@ -9,7 +9,7 @@ import { createCard } from './cards';
 import { parseKg, parseLbs, weightEntries, withWeight } from './habits';
 import { collectTodaySummary } from './journalSummary';
 import { mergeBoards } from './merge';
-import { readPublicPage, serializePublicPage } from './publicPage';
+import { clonePublicBoard, readPublicPage, serializePublicPage } from './publicPage';
 import { findMatches } from './search';
 import type { Board, TodoCard, TodoItem } from './types';
 import { doneItems } from './visualizer';
@@ -310,6 +310,31 @@ describe('synced delighters v8 schema & model rules', () => {
       const parsed = parseBoard(JSON.stringify(raw))!;
       expect((parsed.cards.l1 as TodoCard).items[0].done).toBe(true);
       expect((parsed.cards.l1 as TodoCard).items[0].wontDo).toBeUndefined();
+    });
+
+    it('clonePublicBoard preserves v8 scenes (with fresh ids), Won’t do, and quiet bullet notes while stripping doneOn and ?join= links', () => {
+      let b = renameBoard(createBoard(), 'Public Roadmap');
+      b.scenes = [{ id: 'sc_orig', name: 'Zone https://app.test/?join=s1.secret123456', x: 300, y: 200, zoom: 1.1 }];
+      const card: TodoCard = {
+        ...(createCard('todo', 'l1') as TodoCard),
+        title: 'Tasks',
+        items: [
+          { id: 'i1', text: 'Ship', done: true, doneOn: '2026-12-31', note: 'Details', children: [] },
+          { id: 'i2', text: 'Skip', done: false, wontDo: true, note: 'See https://app.test/?join=s2.secret999999', children: [] },
+        ],
+      };
+      b = addCard(b, card, { type: 'loose', x: 0, y: 0 });
+      const cloned = clonePublicBoard(b);
+      expect(cloned.scenes).toHaveLength(1);
+      expect(cloned.scenes![0].id).not.toBe('sc_orig');
+      expect(cloned.scenes![0].name).toContain('Private link');
+      expect(cloned.scenes![0].name).not.toContain('secret123456');
+      const clonedCard = Object.values(cloned.cards)[0] as TodoCard;
+      expect(clonedCard.items[0].doneOn).toBeUndefined();
+      expect(clonedCard.items[0].note).toBe('Details');
+      expect(clonedCard.items[1].wontDo).toBe(true);
+      expect(clonedCard.items[1].note).toContain('Private link');
+      expect(clonedCard.items[1].note).not.toContain('secret999999');
     });
   });
 });

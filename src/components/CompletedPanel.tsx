@@ -1,6 +1,6 @@
 import { useMemo, useRef, type CSSProperties } from 'react';
 import { ITEM_INDENT } from '../model/checklist';
-import { LATER_TITLE } from '../model/mainChecklist';
+import { EVENING_TITLE, LATER_TITLE } from '../model/mainChecklist';
 import { completedCardOf, dayLabel, mergeCompleted, type CompletedRow as CompletedRowData } from '../model/completed';
 import { styleCss } from '../model/textStyle';
 import type { TodoItem } from '../model/types';
@@ -86,7 +86,7 @@ export function CompletedPanel() {
 function CompletedRow({ row, readOnly, onUntick }: { row: CompletedRowData; readOnly: boolean; onUntick: (r: CompletedRowData) => void }) {
   const { entry, cardId, checklist } = row;
   const find = checklist ? null : cardId;
-  const from = checklist ? (entry.fromTitle === LATER_TITLE ? LATER_TITLE : 'Checklist') : entry.fromTitle;
+  const from = checklist ? (entry.fromTitle === EVENING_TITLE ? EVENING_TITLE : entry.fromTitle === LATER_TITLE ? LATER_TITLE : 'Checklist') : entry.fromTitle;
   const wontDo = entry.item.wontDo === true && !entry.item.done;
   const noteKey = find && `done-note:${find}:${entry.item.id}`;
   return (

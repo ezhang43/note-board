@@ -111,8 +111,8 @@ function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }
         </span>
         <div className="public-toolbar-right">
           {allowCopy && (
-            <a className="tb-button public-copy-btn" href={copyPageLink(base, pid)}>
-              Copy to my BusyAnts
+            <a className="tb-button public-copy-btn" href={copyPageLink(base, pid)} aria-label="Copy to my BusyAnts">
+              {phone ? 'Copy' : 'Copy to my BusyAnts'}
             </a>
           )}
           <button

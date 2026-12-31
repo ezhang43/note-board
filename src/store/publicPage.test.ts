@@ -637,13 +637,30 @@ describe('allowCopy opt-in toggle and multi-device hydration', () => {
     await Promise.resolve();
     expect(pub2.allowCopyOf(boardId)).toBe(true);
     expect(aliceStore2.getState().ui.publishedAllowCopy[boardId]).toBe(true);
+
+    // Bug #1 regression: both devices open with allowCopy=true; Device 2 turns copying OFF, then Device 1 edits the board.
+    // Device 1's content update MUST preserve the server's allowCopy=false instead of silently turning copying back ON.
+    await pub2.setAllowCopy(boardId, false);
+    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBeUndefined();
+    aliceStore.setNoteText(noteId, 'Edited on device 1 after device 2 turned copying off');
+    vi.advanceTimersByTime(SYNC_DELAY + 50);
+    await Promise.resolve();
+    const afterDev1Edit = readPublicPage(server.docs.get(pid)!.data)!;
+    expect((afterDev1Edit.board.cards[noteId] as { text: string }).text).toBe('Edited on device 1 after device 2 turned copying off');
+    expect(afterDev1Edit.allowCopy).toBeUndefined();
+
+    // Bug #5 regression: a failed offline toggle restores the previous flag AND keeps pending board edits scheduled for retry.
+    aliceStore.setNoteText(noteId, 'Pending edit before offline toggle');
+    server.control.offline = true;
+    await expect(pub1.setAllowCopy(boardId, true)).rejects.toThrow();
+    expect(pub1.allowCopyOf(boardId)).toBe(false);
+    server.control.offline = false;
+    pub1.retry();
+    await Promise.resolve();
+    expect((readPublicPage(server.docs.get(pid)!.data)!.board.cards[noteId] as { text: string }).text).toBe('Pending edit before offline toggle');
     pub2.stop();
 
-    // Turning allowCopy OFF removes it from published/{pid} immediately.
-    await pub1.setAllowCopy(boardId, false);
-    expect(readPublicPage(server.docs.get(pid)!.data)!.allowCopy).toBeUndefined();
-
-    // Turning it back ON and copying into Bob's private store creates an independent editable board.
+    // Turning allowCopy ON and copying into Bob's private store creates an independent editable board.
     await pub1.setAllowCopy(boardId, true);
     const payload = readPublicPage(server.docs.get(pid)!.data)!;
     const bobStore = makeStore();
@@ -656,7 +673,7 @@ describe('allowCopy opt-in toggle and multi-device hydration', () => {
     expect(copiedNoteId).not.toBe(noteId);
     bobStore.setNoteText(copiedNoteId, 'Bob’s private edit');
     // Alice's board and public snapshot are completely untouched.
-    expect((aliceStore.getState().board.cards[noteId] as { text: string }).text).toBe('Step 1 updated');
+    expect((aliceStore.getState().board.cards[noteId] as { text: string }).text).toBe('Pending edit before offline toggle');
 
     pub1.stop();
   });

@@ -444,8 +444,12 @@
 .share-public { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .public-toolbar { gap: 10px; }
 .public-toolbar-logo { flex-shrink: 0; border-radius: 6px; }
-.public-board-title { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--bar-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.public-board-title { margin: 0; min-width: 0; flex: 0 1 auto; font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--bar-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-toolbar-right { margin-left: auto; display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.toolbar.phone.public-toolbar { gap: 4px; }
+.toolbar.phone.public-toolbar .public-board-title { font-size: 16px; }
+.toolbar.phone.public-toolbar .role-badge { padding: 0 7px; font-size: 11px; gap: 4px; }
+.toolbar.phone .public-toolbar-right { gap: 2px; }
 .public-state-title { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--ink); }
 .board-open { text-decoration: none; display: inline-flex; align-items: center; }
 .share-copy-toggle {

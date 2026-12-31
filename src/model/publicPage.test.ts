@@ -13,6 +13,7 @@ import {
   redactJoinLinks,
   sanitizeBoardForPublic,
   serializePublicPage,
+  withPublicAllowCopy,
 } from './publicPage';
 import type { Board, BoardCard, LinkCard, NoteCard, TodoCard } from './types';
 
@@ -650,6 +651,26 @@ describe('public copy opt-in (allowCopy) and clonePublicBoard', () => {
     for (const id of Object.keys(cloned.columns)) expect(id).toMatch(/^c_fresh_/);
     const todo = Object.values(cloned.cards).find((c): c is TodoCard => c.kind === 'todo')!;
     expect(todo.items[0].id).toMatch(/^i_fresh_/);
+    // Cloned checklist items strip doneOn so the owner's completion dates never leak into the visitor's Journal summary.
+    const withDoneOn: Board = {
+      ...cleaned,
+      cards: {
+        ...cleaned.cards,
+        'c-todo': {
+          ...(cleaned.cards['c-todo'] as TodoCard),
+          items: [{ id: 'i-old', text: 'Done task', done: true, doneOn: '2026-12-31', children: [] }],
+        },
+      },
+    };
+    const clonedDone = clonePublicBoard(withDoneOn, makeId);
+    const clonedTodo = Object.values(clonedDone.cards).find((c): c is TodoCard => c.kind === 'todo')!;
+    expect(clonedTodo.items[0].done).toBe(true);
+    expect('doneOn' in clonedTodo.items[0]).toBe(false);
+    // withPublicAllowCopy flips only allowCopy on an existing serialized payload.
+    const rawOff = serializePublicPage(b, {}, false);
+    const rawOn = withPublicAllowCopy(rawOff, true)!;
+    expect(readPublicPage(rawOn)!.allowCopy).toBe(true);
+    expect(readPublicPage(withPublicAllowCopy(rawOn, false)!)!.allowCopy).toBeUndefined();
     // Order and column cardIds only reference existing fresh ids.
     for (const id of cloned.order) expect(Boolean(cloned.cards[id] || cloned.columns[id])).toBe(true);
     for (const col of Object.values(cloned.columns)) {

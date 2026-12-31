@@ -335,12 +335,44 @@ export function readPublicPage(raw: string | null): PublicPagePayload | null {
   return { version: PUBLIC_PAGE_VERSION, board: clean.board, subBoards, ...(allowCopy ? { allowCopy: true as const } : {}) };
 }
 
+/**
+ * Reads the `allowCopy` flag from raw serialized public page JSON without full board deserialization.
+ * Used inside server transactions so content updates preserve the server's current opt-in state.
+ */
+export function readAllowCopyFlag(raw: string): boolean {
+  try {
+    const data: unknown = JSON.parse(raw);
+    return isObject(data) && data.version === PUBLIC_PAGE_VERSION && data.allowCopy === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Flips only `allowCopy` on a serialized public page payload without altering its board or subBoards. */
+export function withPublicAllowCopy(raw: string, allow: boolean): string | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isObject(data) || data.version !== PUBLIC_PAGE_VERSION) return null;
+  const next: Record<string, unknown> = { ...data };
+  if (allow) next.allowCopy = true;
+  else delete next.allowCopy;
+  return JSON.stringify(next);
+}
+
 function cloneItems(items: readonly TodoItem[], makeId: MakeId): TodoItem[] {
-  return items.map((it) => ({
-    ...it,
-    id: makeId('i'),
-    children: cloneItems(it.children, makeId),
-  }));
+  return items.map((it) => {
+    const copy: TodoItem = {
+      ...it,
+      id: makeId('i'),
+      children: cloneItems(it.children, makeId),
+    };
+    delete copy.doneOn;
+    return copy;
+  });
 }
 
 /**

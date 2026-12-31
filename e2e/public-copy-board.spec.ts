@@ -76,14 +76,34 @@ test('Allow visitors to copy is off by default; opting in exposes Copy to my Bus
   const href = await copyLink.getAttribute('href');
   expect(href).toContain(`?copy=${pid}`);
 
-  // Bob opens /?copy=<pid>, gets his own editable private copy, and Alice's board stays untouched.
+  // Bob opens /?copy=<pid>, sees a confirmation dialog first; Cancel adds nothing, Copy board creates his private copy.
+  const bobCancel = await person(browser, `BobCancel${t}`, `/?copy=${pid}`);
+  await expect(bobCancel.getByRole('dialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
+  await bobCancel.getByRole('button', { name: 'Cancel' }).click();
+  await expect(boardName(bobCancel)).not.toHaveValue('Tokyo Trip');
+
   const bob = await person(browser, `Bob${t}`, `/?copy=${pid}`);
+  await expect(bob.getByRole('dialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
+  await bob.getByRole('button', { name: 'Copy board' }).click();
   await expect(boardName(bob)).toHaveValue('Tokyo Trip', { timeout: 8000 });
   await expect(bob.getByLabel('Note text').first()).toHaveValue('Shibuya ramen spot');
   expect(bob.url()).not.toContain('copy=');
 
   await bob.getByLabel('Note text').first().fill('Bob’s own ramen list');
   await expect(alice.getByLabel('Note text').first()).toHaveValue('Shibuya ramen spot');
+
+  // Phone layout check (360px): header keeps title visible alongside compact Copy button (>= 44px tall).
+  const phoneCtx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true });
+  const phoneViewer = await phoneCtx.newPage();
+  await phoneViewer.goto(pubLink.replace(/^https?:\/\/[^/]+/, ''));
+  await fontsLoaded(phoneViewer);
+  const phoneCopy = phoneViewer.getByRole('link', { name: 'Copy to my BusyAnts' });
+  await expect(phoneCopy).toBeVisible({ timeout: 8000 });
+  const phoneCopyBox = (await phoneCopy.boundingBox())!;
+  const phoneTitleBox = (await phoneViewer.getByRole('heading', { name: 'Tokyo Trip' }).boundingBox())!;
+  expect(phoneCopyBox.height).toBeGreaterThanOrEqual(44);
+  expect(phoneTitleBox.width).toBeGreaterThanOrEqual(70);
+  await phoneCtx.close();
 
   // Alice turns it back OFF: button disappears live on the public page.
   await toggle.uncheck();
@@ -92,5 +112,6 @@ test('Allow visitors to copy is off by default; opting in exposes Copy to my Bus
   expect(alice.errors).toEqual([]);
   expect(viewer.errors).toEqual([]);
   expect(bob.errors).toEqual([]);
+  expect(bobCancel.errors).toEqual([]);
   expect(bobBlocked.errors).toEqual([]);
 });

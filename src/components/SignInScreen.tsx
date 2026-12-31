@@ -41,6 +41,9 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
             )}
             {/* Opened from a share link (owner request: editing together); it is joined after signing in. */}
             {typeof location !== 'undefined' && parseJoin(location.search) && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
+            {typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search) && (
+              <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>
+            )}
             <button type="button" className="google-button" onClick={onSignIn}>
               <GoogleG />
               <span>Sign in with Google</span>

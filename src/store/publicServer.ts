@@ -23,7 +23,9 @@ export interface PublicPageBackend {
    * already published `boardId`, returns that existing `pid` without creating an orphan page.
    */
   publish(boardId: string, pid: string, data: string): Promise<string>;
-  updatePublished(pid: string, data: string): Promise<void>;
+  updatePublished(pid: string, data: string): Promise<boolean | void>;
+  /** Atomically flips only `allowCopy` on the server's `published/{pid}` doc (fails fast offline). */
+  setPublishedAllowCopy?(pid: string, allow: boolean): Promise<void>;
   unpublish(boardId: string, pid: string): Promise<void>;
   /** One-shot read of `published/{pid}` (for hydrating allowCopy and copying a public board into an account). */
   readPublished?(pid: string): Promise<PublicPageDoc | null>;
@@ -44,7 +46,8 @@ export interface PublicPageServer {
   watchMyPublished(who: Person, onChange: (entries: PublishedEntry[]) => void, onError: (e: unknown) => void): () => void;
   watchPublic(pid: string, onChange: (doc: PublicPageDoc | null) => void, onError: (e: unknown) => void): () => void;
   publish(who: Person, boardId: string, pid: string, data: string): Promise<string>;
-  updatePublished(who: Person, pid: string, data: string): Promise<void>;
+  updatePublished(who: Person, pid: string, data: string): Promise<boolean | void>;
+  setPublishedAllowCopy?(who: Person, pid: string, allow: boolean): Promise<void>;
   unpublish(who: Person, boardId: string, pid: string): Promise<void>;
   readPublished?(pid: string): Promise<PublicPageDoc | null>;
 }
@@ -82,6 +85,7 @@ export function publicServerBackend(server: PublicPageServer, me: Person): Publi
     watchMyPublished: (onChange, onError) => server.watchMyPublished(me, onChange, onError),
     publish: (boardId, pid, data) => server.publish(me, boardId, pid, data),
     updatePublished: (pid, data) => server.updatePublished(me, pid, data),
+    ...(server.setPublishedAllowCopy ? { setPublishedAllowCopy: (pid, allow) => server.setPublishedAllowCopy!(me, pid, allow) } : {}),
     unpublish: (boardId, pid) => server.unpublish(me, boardId, pid),
     ...(server.readPublished ? { readPublished: (pid) => server.readPublished!(pid) } : {}),
   };
@@ -176,7 +180,21 @@ export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => s
       if (control.offline) throw new Error('offline');
       const d = docs.get(pid);
       if (!d || d.owner !== who?.uid || data.length > 900000) throw new NotAllowed('Not allowed');
-      d.data = data;
+      // Preserve the server's current allowCopy flag across content pushes (matches Firestore transaction in database.ts).
+      const serverAllow = hasServerAllowCopy(d.data);
+      const next = applyServerAllowCopy(data, serverAllow) ?? data;
+      if (next.length > 900000) throw new NotAllowed('Not allowed');
+      d.data = next;
+      notify();
+      return serverAllow;
+    },
+    async setPublishedAllowCopy(who, pid, allow) {
+      if (control.offline) throw new Error('offline');
+      const d = docs.get(pid);
+      if (!d || d.owner !== who?.uid) throw new NotAllowed('Not allowed');
+      const next = applyServerAllowCopy(d.data, allow);
+      if (!next || next.length > 900000) throw new NotAllowed('Not allowed');
+      d.data = next;
       notify();
     },
     async unpublish(who, boardId, pid) {
@@ -200,4 +218,28 @@ export function memoryPublicServer(deliver: (fn: () => void) => void = (fn) => s
   };
 
   return { server, reader, docs, control, backendFor: (who: Person) => publicServerBackend(server, who) };
+}
+
+function hasServerAllowCopy(raw: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && (parsed as Record<string, unknown>).allowCopy === true;
+  } catch {
+    return false;
+  }
+}
+
+function applyServerAllowCopy(raw: string, allow: boolean): string | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj.version !== 'number') return null;
+    const next = { ...obj };
+    if (allow) next.allowCopy = true;
+    else delete next.allowCopy;
+    return JSON.stringify(next);
+  } catch {
+    return null;
+  }
 }

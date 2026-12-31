@@ -171,7 +171,9 @@ async function start(user: User, quiet = false) {
         update('ready');
         joinFromAddress(appStore, active);
         if (typeof location !== 'undefined' && location.search.includes('copy=')) {
-          void import('./publicCopy').then((m) => m.copyFromAddress(appStore, pubBackend));
+          void import('./publicCopy')
+            .then((m) => m.copyFromAddress(appStore, pubBackend))
+            .catch(() => {});
         }
       },
       onFresh: () => publishing?.boardsReady(),

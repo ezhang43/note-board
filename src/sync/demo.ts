@@ -1,6 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { serverBackend, type CollabServer, type Person } from '../store/collab';
-import { readPublicOnce, type PublicPageBackend, type PublicPageReader } from '../store/publicServer';
+import type { PublicPageBackend, PublicPageDoc, PublicPageReader } from '../store/publicServer';
 
 // Demo people for trying editing together locally (`npm run dev`, then ?demo-user=Alice in one
 // window and ?demo-user=Bob in another). Each demo person keeps their own boards on this device,
@@ -113,9 +113,13 @@ function demoBackends(person: Person): { collab: ReturnType<typeof serverBackend
   const pub: PublicPageBackend = {
     watchMyPublished: (onChange, onError) => watchMine('', 'published', onChange as (v: never) => void, onError),
     publish: async (boardId, pid, data) => String(await call('public-call', 'publish', boardId, pid, data)),
-    updatePublished: async (pid, data) => void (await call('public-call', 'updatePublished', pid, data)),
+    updatePublished: async (pid, data) => {
+      const res = await call('public-call', 'updatePublished', pid, data);
+      return typeof res === 'boolean' ? res : undefined;
+    },
+    setPublishedAllowCopy: async (pid, allow) => void (await call('public-call', 'setPublishedAllowCopy', pid, allow)),
     unpublish: async (boardId, pid) => void (await call('public-call', 'unpublish', boardId, pid)),
-    readPublished: (pid) => readPublicOnce(devPublicReader(), pid),
+    readPublished: async (pid) => (await call('public-call', 'readPublished', pid)) as PublicPageDoc | null,
   };
   return { collab: serverBackend(server, person), pub };
 }
@@ -138,7 +142,9 @@ export function devPublicReader(): PublicPageReader {
         }
       };
       events.onerror = () => {
-        // EventSource retries on transient drop; if closed, nothing more.
+        if (events.readyState === EventSource.CLOSED) {
+          onError(new CallError('unavailable', 'closed'));
+        }
       };
       return () => events.close();
     },

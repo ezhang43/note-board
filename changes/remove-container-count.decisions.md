@@ -1,1 +1,0 @@
-- 2026-12-30 (owner request: "can get rid of the amount of items that are inside a given container noted near the title of the container"): removed the card count shown beside each container's title. Delete confirmation prompts still mention how many cards are inside a container so people know what will be deleted.

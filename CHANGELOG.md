@@ -1,5 +1,85 @@
 # Changelog
 
+## Claude Code hooks in exec form and four new tracked docs pages (2026-12-30)
+
+- Behind the scenes: switched the three project hooks in `.claude/settings.json` (`bash`, `risky`, `typecheck`) from shell form to exec form (`"command": "node"` with `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", ...]`), so they run reliably on Windows PowerShell without shell quoting or `$CLAUDE_PROJECT_DIR` expansion issues (Q15).
+- Verified the `Bash|PowerShell` push-guard hook end-to-end on Windows (Q13).
+- Added four new Claude Code documentation pages to `docs/claude-best-practices.md` (pages 18–21: local `/code-review`, customizing Code Review / `REVIEW.md`, `security-guidance` plugin, and permission modes) with their initial fingerprints and summaries (Q16). Nothing in the BusyAnts app changed.
+
+## Claude Code worktree baseRef and TypeScript LSP plugin (2026-12-30)
+
+- Behind the scenes: set `worktree.baseRef` to `"head"` in `.claude/settings.json` so `claude -w` and subagent worktrees branch from the checked-out `build/v1` branch instead of `origin/HEAD` (`main`) (Q17).
+- Enabled the official `typescript-lsp@claude-plugins-official` code-intelligence plugin in `.claude/settings.json` and recorded both decisions in `docs/claude-best-practices.md` (Q18). Nothing in the BusyAnts app changed.
+
+## Clickable free-time gaps in Google Calendar Week view (2026-12-31)
+
+- On today and upcoming days in Google Calendar's Week view, open slots of 30 minutes or more between timed events now appear as subtle dashed pills (for example **45m free** or **1h 30m free**).
+- Clicking any free-time pill opens the Event quick-add overlay already pre-filled with that exact start and end time.
+
+## 3-state Card Focus Reader / Editor Modal (2026-12-31)
+
+- Note and Checklist cards now show a quiet **Focus card** button on hover/selection (even when collapsed, and on read-only public pages).
+- Clicking it opens the card in a centered distraction-free Focus Modal (a bottom sheet on phones) for comfortable reading and live editing without shifting any cards on the canvas; press Escape or click outside to return.
+
+## This Evening divider in the Main checklist (2026-12-31)
+
+- Added a collapsible **This Evening** moon-divider section in the Main checklist panel between your daytime tasks and **Later**, created lazily on the hidden Main checklist board with no change to the saved board format.
+- Added a subtle 1-click moon / sun button on top-level items in the Checklist panel (plus full drag-and-drop support) to move tasks between Daytime and This Evening in one undoable step.
+- Clean up sweeps ticked items from Daytime, This Evening, and Later together, tagging each item in the Completed panel and restoring it to its original section when unticked.
+
+## A calmer toolbar: board tools only (2026-12-31)
+
+- The top bar on a computer now holds only what you use on the board: Undo, Redo, Note, Checklist, Container, Brain dump, Color, Arrange, Share and ⋯. That is 10 buttons after the board's name, down from 14, so a longer board name fits.
+- Everything else is in the ⋯ menu, in groups with a thin line between them: Version history, Completed, Visualizer and File; then Appearance, AI settings and Keyboard shortcuts; then Feedback and Buy me a coffee; then Sign out.
+- The ? button and the coffee cup are gone from the bottom right. The ? key still opens the keyboard shortcuts.
+- The Share button shows its word in smaller windows too (from 1180px wide).
+- In a narrower window (under 1180px) Brain dump, Tidy with AI and Arrange move into ⋯ as well, at the top.
+- Fixed: with File open inside ⋯, a click on a row below it could miss, because the menu slid up under the pointer.
+- On a phone the only changes are a small arrow on the File row, like Appearance's, and that same fix.
+
+## Double-click empty canvas and multi-line split paste (2026-12-31)
+
+- Double-clicking empty dotted canvas with a desktop mouse creates a new Note card right under your cursor, already focused to type (touch screens keep double-tap to zoom).
+- Pasting plain text onto empty canvas now creates a Note card automatically; if the pasted text has multiple lines, a quiet bottom pill offers **Split into N cards** to turn each line into its own tidy card in a single Undo step.
+
+## One-click “Insert today’s summary” in Daily Journal (2026-12-31)
+
+- Added a **+ Insert today’s summary** button in today’s Journal page footer so you can pull in a structured recap of today’s completed tasks, ticked habits, logged weight, and completed Focus timer rounds in one click (and undo the entire insert with a single Ctrl+Z).
+- Strictly user-triggered — BusyAnts never auto-writes into your Journal, preserves anything you already wrote with its formatting, and politely tells you when nothing has been logged for today yet.
+- Tracked completed Focus timer rounds per local day on this device (only when a focus round runs to completion, never on Skip or Reset) so your focus sessions appear in the recap.
+
+## Opt-in "Copy to my BusyAnts" on public pages (2026-12-31)
+
+- Added an **Allow visitors to copy this board** opt-in checkbox (off by default) inside the Share panel's Public page section.
+- When enabled, the public read-only page shows a **Copy to my BusyAnts** button (`?copy=<pid>`, compact **Copy** on phones) that confirms with the visitor, checks their 900,000-character online limit, and clones the sanitized board with fresh IDs (and stripped completion dates) into a private board in their own BusyAnts account without touching the owner's board.
+- Turning copying off hides the button live on open public pages and refuses `?copy=<pid>` requests; toggling and content pushes use Firestore transactions so multi-device toggles are preserved and offline toggles fail fast, with no changes to Firestore rules or saved board versions.
+
+## Cleaner container headers (2026-12-30)
+
+- Containers no longer show an item count next to their title.
+
+## Offline QR codes for Share and Public page links (2026-12-31)
+
+- Added a **QR code** button beside **Copy link** in the Share panel for both collaboration share links and published Public page links, so you can scan a board straight onto a phone or show it on a screen without typing a URL.
+- QR codes are generated completely offline inside the browser (zero external requests, zero new packages) and always render with high-contrast dark modules on a white quiet zone so phone cameras scan reliably in both light and dark mode.
+
+## Synced high-craft delighters — saved schema v8 (2026-12-31)
+
+- **Named Camera Scenes (#01):** save up to 20 named board views (board-space center + zoom) per board from the **Scenes** pill beside Zoom (bottom-right above the bar on phones), jump smoothly or step with **‹ / ›** (works read-only on shared and public pages), rename/delete with Undo, and merge concurrent scenes cleanly across devices.
+- **"Won’t Do" checklist state (#05):** mark any checklist item intentionally skipped via **Alt+click** on its tick box, right-clicking the box, or **Ctrl+Alt+Enter** (dashed dash-box + muted italic dotted strike). Excluded from list progress counts, Visualizer, and Journal "Done:" summaries; sweeps cleanly with Clean up and restores as open.
+- **Quiet note under any checklist bullet (#08):** press **Alt+Enter** (or click the focused-row note icon) to add or edit a quiet muted note tucked directly under a bullet without disturbing `Shift+Enter` multi-line items. Searchable via `Ctrl+F`, exported to Markdown and MCP, redacted for `?join=` links on public pages, and coalesced into one Undo step.
+- **Synced Weight Goal, mini-milestones & lossless `kg | lbs` (#07b):** set a synced weight goal on the Habits board with a 25% / 50% / 75% / 100% milestone progress bar and dashed chart line; switch cleanly between **kg** and **lbs** per device with lossless `0.01 kg` canonical storage (all 8,378 values from `44.1` to `881.8 lbs` round-trip without drift).
+- Raised `WORKSPACE_VERSION` and `SHARE_VERSION` to `8` so older open tabs politely refuse overwriting v8 fields until reloaded.
+
+## Keep calendar UI helpers out of the sign-in screen bundle (2026-12-31)
+
+- Moved the calendar Week-view free-gap helpers (`calendarGaps.ts`) and event-form time picker helpers (`calendarTimePicker.ts`) out of `calendar.ts` so the published sign-in screen downloads less JavaScript and stays well within its script budget.
+
+## Weight trend smoothing and New low badge (2026-12-31)
+
+- Added a smooth 7-day time-aware moving average curve and faint vertical stems to the Weight chart in the Habits panel, so day-to-day water-weight spikes stand out from your real trend.
+- Added a trend summary line under the latest weight showing the smoothed trend weight, weekly rate of change (`kg/wk`), and a `★ New low` badge whenever the period's latest reading sets a strictly new all-time low as of that day (after at least 3 weigh-ins).
+
 ## Claude Code best-practices check (2026-12-30)
 
 - Behind the scenes: checked all 17 Claude Code documentation pages, `llms.txt`, and changelog entries through 2.1.358, refreshed `docs/claude-best-practices.md` with current fingerprints and notes, and recorded four new questions for the owner (exec-form hooks for Windows, four new pages to track, `worktree.baseRef`, and optional TypeScript LSP plugin). Nothing in the app or its settings changed.

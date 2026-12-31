@@ -1,1 +1,0 @@
-- 2026-12-31 Calendar free-time gaps: show clickable gap pills only for openings of at least 30 minutes on today and future days in Week view (skipping past days and Month view to avoid clutter), and ignore all-day, declined, Free (`transparency: 'transparent'`) and `workingLocation` entries when measuring busy windows.

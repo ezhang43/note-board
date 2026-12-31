@@ -18,6 +18,17 @@ function watchErrors(page: Page) {
   return errors;
 }
 
+test('every page that sends people to File says to press ⋯ first: File is not on the toolbar (Gemini review, 2026-12-31)', async ({ page }) => {
+  let found = 0;
+  for (const path of [...PAGES.map((p) => p.path), '/delete-account/']) {
+    await page.goto(path);
+    const text = (await page.locator('main').textContent()) ?? '';
+    found += text.match(/⋯, then File, then/g)?.length ?? 0;
+    expect(text.replace(/⋯, then File, then/g, '').match(/.{0,40}File, then.{0,20}/g) ?? [], path).toEqual([]);
+  }
+  expect(found).toBeGreaterThan(0);
+});
+
 for (const p of PAGES) {
   test(`${p.path} loads with its own title, description and one main heading`, async ({ page }) => {
     const errors = watchErrors(page);

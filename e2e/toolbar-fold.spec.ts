@@ -283,6 +283,17 @@ for (const [row, opened] of [['Visualizer', 'Visualizer'], ['AI settings', 'AI s
   });
 }
 
+for (const row of ['Version history', 'Completed']) {
+  test(`${row} from ⋯ opens beside the board, and the keyboard is on ⋯ rather than nowhere`, async ({ page }) => {
+    await start(page, 1280);
+    await more(page).click();
+    await moreMenu(page).getByRole('button', { name: row, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(moreMenu(page)).toHaveCount(0);
+    await expect(more(page)).toBeFocused();
+  });
+}
+
 test('in a low window ⋯ scrolls inside itself, down to Sign out, with File open too', async ({ page }) => {
   await start(page, 1024);
   await page.setViewportSize({ width: 1024, height: 500 });

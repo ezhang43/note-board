@@ -632,11 +632,10 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
   const viewOnly = useViewOnly();
   // A search match in the shut Completed panel rings ⋯ too, so the way in is still pointed at while the menu is shut.
   const findTarget = useCompletedFindTarget();
-  const close = () => setOpen(false);
-  // For a row that opens something over the board: focus goes to ⋯ first, so closing that gives it back there (the row itself goes with the menu).
+  // Focus goes to ⋯ first: the row that had it goes with the menu, and the keyboard would lose its place.
   const leave = () => {
     wrap.current?.querySelector('button')?.focus();
-    close();
+    setOpen(false);
   };
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
@@ -656,13 +655,13 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
           {folded && !viewOnly && (
             <div className="phone-rows">
               <BrainDumpButton labelled onOpen={leave} />
-              <TidyButton labelled onOpen={close} />
+              <TidyButton labelled onOpen={leave} />
               <ArrangeMenu />
             </div>
           )}
           <div className="phone-rows">
-            <HistoryButton onOpen={close} />
-            <CompletedButton onOpen={close} />
+            <HistoryButton onOpen={leave} />
+            <CompletedButton onOpen={leave} />
             <VisualizerButton onOpen={leave} />
             <FileMenu onPick={leave} />
           </div>
@@ -686,7 +685,7 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
           </div>
           <div className="phone-rows">
             <FeedbackButton onOpen={leave} />
-            <a className="tb-button" href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={close}>
+            <a className="tb-button" href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={leave}>
               <CoffeeIcon />
               Buy me a coffee
             </a>

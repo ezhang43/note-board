@@ -135,11 +135,11 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
   cursor: pointer;
 }
 .checklist-sheet .item-evening svg { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
-.checklist-sheet .todo-item:hover .item-evening,
 .checklist-sheet .todo-item:focus-within .item-evening,
 .checklist-sheet .item-evening:focus-visible { opacity: 1; }
 .checklist-sheet .item-evening:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (hover: hover) {
+  .checklist-sheet .todo-item:hover .item-evening { opacity: 1; }
   .checklist-sheet .item-evening:hover { background: var(--hover); color: var(--accent-ink); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -149,7 +149,6 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
 @media (hover: none) {
   .checklist-sheet .todo-item:has(> .item-evening) { --clock: 44px; }
   .checklist-sheet .item-evening { visibility: hidden; }
-  .checklist-sheet .todo-item:hover .item-evening { opacity: 0; }
   .checklist-sheet .todo-item:focus-within .item-evening { visibility: visible; opacity: 1; }
   .checklist-sheet .item-evening::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: 0; right: 0; }
 }

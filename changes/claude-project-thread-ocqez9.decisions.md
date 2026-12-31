@@ -4,5 +4,5 @@
 - 2026-12-31 (call, recommended) Picking something in File shuts ⋯ on a computer. The two hidden file pickers (restore and import) moved out of the File menu to the toolbar itself, so a file chosen after the menu has shut still arrives.
 - 2026-12-31 (call, recommended) A menu open inside ⋯ (File, Appearance, Arrange) stays open while another row is pressed, as Color already did on a phone: it used to shut as the press began, and the row slid away before the click landed.
 - 2026-12-31 (call, recommended) The welcome tour's last step on a computer points at ⋯ (it pointed at the ? button) and says what is in it, then "Press ? any time". People who already finished the tour don't see it again.
-- 2026-12-31 (call, recommended) The bottom bar's two limits (1120px and 600px of room) stay, though it is about 110px shorter without ? and the coffee cup.
+- 2026-12-31 (call, recommended) The bottom bar's two limits (1120px and 600px of room) stay: ? and the coffee cup left it, and the new Scenes button took about the same room.
 - 2026-12-31 (call, from the code review) The Arrange menu hangs from its button's right edge, as Appearance's did: Arrange now sits next to ⋯, and hanging from the left edge it ran off the window where there is no Share button.

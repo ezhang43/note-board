@@ -1,4 +1,5 @@
-import type { Board, Card, Column, CompletedCard, CompletedEntry, CompletedGroup, NoteCard, TodoCard, TodoItem } from './types';
+import { MAX_SCENES } from './scenes';
+import type { Board, Card, Column, CompletedCard, CompletedEntry, CompletedGroup, NoteCard, Scene, TodoCard, TodoItem } from './types';
 
 // Combining two people's edits to a board (real-time collaboration, owner request 2026-10-05).
 // `base` is the board both started from, `mine` this page's board, `theirs` the one someone else
@@ -241,7 +242,21 @@ function mergeCards(b: Board, m: Board, t: Board): Record<string, Card> {
 /** Combines every checklist's items and puts them into the combined cards. */
 function mergeItems(b: Board, m: Board, t: Board, cards: Record<string, Card>): Record<string, Card> {
   const [bi, mi, ti] = [itemSet(b), itemSet(m), itemSet(t)];
-  const items = mergeEntities(bi.items, mi.items, ti.items, (bx, mx, tx) => mergeFields(bx, mx, tx));
+  const items = mergeEntities(bi.items, mi.items, ti.items, (bx, mx, tx) => {
+    const merged = mergeFields(bx, mx, tx);
+    // Keep done and wontDo mutually exclusive if one side ticked while the other marked Won't Do.
+    if (merged.done && merged.wontDo) {
+      const mChangedDone = mx.done !== bx?.done;
+      const mChangedWont = mx.wontDo !== bx?.wontDo;
+      if (mChangedWont && !mChangedDone) {
+        merged.done = false;
+        delete merged.doneOn;
+      } else {
+        delete merged.wontDo;
+      }
+    }
+    return merged;
+  });
   const isList = (id: string) => cards[id]?.kind === 'todo';
   const valid = (list: string) => (list.startsWith('items:') ? isList(list.slice(6)) : Boolean(items[list.slice(5)]));
   const ids = Object.keys(items);
@@ -313,6 +328,21 @@ function putBack(base: Board, side: Board, other: Board): Board {
   return out;
 }
 
+/** Merges named camera scenes entity-by-entity so scenes added on two devices are both kept. */
+function mergeScenes(b: Scene[] = [], m: Scene[] = [], t: Scene[] = []): Scene[] | undefined {
+  if (deepEqual(m, b)) return t.length ? t : undefined;
+  if (deepEqual(t, b)) return m.length ? m : undefined;
+  const toMap = (list: Scene[]) => Object.fromEntries(list.map((s) => [s.id, s]));
+  const kept = mergeEntities<Scene>(toMap(b), toMap(m), toMap(t), (bs, ms, ts) => mergeFields(bs, ms, ts));
+  const ids = orderList(
+    b.map((s) => s.id),
+    m.map((s) => s.id),
+    t.map((s) => s.id),
+    new Set(Object.keys(kept)),
+  ).slice(0, MAX_SCENES);
+  return ids.length ? ids.map((id) => kept[id]) : undefined;
+}
+
 /** Combines my board and theirs, both changed from `base`. */
 export function mergeBoards(base: Board, mineAsIs: Board, theirsAsIs: Board): Board {
   if (deepEqual(mineAsIs, base)) return theirsAsIs;
@@ -330,12 +360,14 @@ export function mergeBoards(base: Board, mineAsIs: Board, theirsAsIs: Board): Bo
   const lists = orderAll(chosen, bl, ml, tl);
   const outColumns: Record<string, Column> = {};
   for (const [id, col] of Object.entries(columns)) outColumns[id] = { ...col, cardIds: lists.get(`col:${id}`) ?? [] };
+  const scenes = mergeScenes(base.scenes, mine.scenes, theirs.scenes);
 
   const merged: Board = {
-    ...mergeFields(base, mine, theirs, ['cards', 'columns', 'order']),
+    ...mergeFields(base, mine, theirs, ['cards', 'columns', 'order', 'scenes']),
     cards,
     columns: outColumns,
     order: lists.get('order') ?? [],
+    ...(scenes ? { scenes } : {}),
   };
   if (deepEqual(merged, theirsAsIs)) return theirsAsIs;
   if (deepEqual(merged, mineAsIs)) return mineAsIs;

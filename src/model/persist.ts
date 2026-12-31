@@ -3,9 +3,10 @@ import { COLUMN_W } from './constants';
 import { readDay, readEstimate } from './estimate';
 import { isColorKey } from './palette';
 import { parseRich } from './richText';
+import { sanitizeScenes } from './scenes';
 import { parseStyle } from './textStyle';
 import { clampZoom, createView } from './view';
-import type { Board, Card, Column, CompletedGroup, TodoItem, View } from './types';
+import type { Board, Card, Column, CompletedGroup, TodoItem, View, WeightGoal } from './types';
 import { DEFAULT_COLOR } from './cards';
 
 export const BOARD_KEY = 'note-board:v1';
@@ -67,13 +68,37 @@ const estimateField = (v: unknown) => (readEstimate(v) !== undefined ? { estimat
 // A day left on an open item is kept as saved (another device may have unticked it at the same time), so the board reads back exactly.
 const dayField = (v: unknown) => (readDay(v) !== undefined ? { doneOn: v as string } : {});
 
+const noteField = (v: unknown) => (typeof v === 'string' && v.length > 0 ? { note: v } : {});
+
 function parseItems(v: unknown, depth = 0): TodoItem[] {
   if (!Array.isArray(v) || depth > 10) return [];
   return v.filter(isObject).flatMap((it) =>
     isId(it.id)
-      ? [{ id: it.id, text: str(it.text, ''), done: bool(it.done, false), children: parseItems(it.children, depth + 1), ...styleField(it.style), ...(it.folded === true && { folded: true as const }), ...estimateField(it.estimate), ...dayField(it.doneOn) }]
+      ? [
+          {
+            id: it.id,
+            text: str(it.text, ''),
+            done: bool(it.done, false),
+            children: parseItems(it.children, depth + 1),
+            ...styleField(it.style),
+            ...(it.folded === true && { folded: true as const }),
+            ...estimateField(it.estimate),
+            ...dayField(it.doneOn),
+            ...(it.wontDo === true && { wontDo: true as const }),
+            ...noteField(it.note),
+          },
+        ]
       : [],
   );
+}
+
+function parseWeightGoal(v: unknown): WeightGoal | undefined {
+  if (!isObject(v)) return undefined;
+  const startKg = v.startKg;
+  const targetKg = v.targetKg;
+  if (typeof startKg !== 'number' || !Number.isFinite(startKg) || startKg < 20 || startKg > 400) return undefined;
+  if (typeof targetKg !== 'number' || !Number.isFinite(targetKg) || targetKg < 20 || targetKg > 400) return undefined;
+  return { startKg, targetKg };
 }
 
 /** The Completed card's day groups. Entries without a readable item are dropped. */
@@ -213,7 +238,9 @@ export function readBoardData(version: unknown, b: unknown): Board | null {
   if (version === 1) return { ...fresh, ...basics };
   if (version !== BOARD_VERSION) return null;
   // Arrows saved before they were removed (owner, 2026-10-16) aren't read, so the next save erases them.
-  return { ...basics, ...parseBlocks(b) };
+  const scenes = sanitizeScenes(b.scenes);
+  const weightGoal = parseWeightGoal(b.weightGoal);
+  return { ...basics, ...parseBlocks(b), ...(scenes ? { scenes } : {}), ...(weightGoal ? { weightGoal } : {}) };
 }
 
 /** Reads saved board data; anything unreadable gives a fresh board. */

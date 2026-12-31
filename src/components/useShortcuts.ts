@@ -17,7 +17,7 @@ import { calendar } from '../store/calendar';
 import { calendarFirst } from '../store/undoClock';
 
 /** Where keys never act on the board behind (C-M1): panels, popover menus and the Undo message. */
-const NOT_THE_BOARD = '.side-panel, .history-panel, .checklist-panel, .format-bar, .share-panel, .file-menu, .boards-menu, .toolbar-more, .colour-menu, .phone-sheet, .undo-toast';
+const NOT_THE_BOARD = '.side-panel, .history-panel, .checklist-panel, .format-bar, .share-panel, .file-menu, .boards-menu, .toolbar-more, .colour-menu, .phone-sheet, .undo-toast, .scenes-pop';
 
 /** Where arrows belong to the thing itself, so they never pan the board: resize handles, drop-down lists, dialogs and menus. */
 const ARROWS_THEIRS = '.resize-edge, .resize-corner, select, [role="dialog"], [role="alertdialog"], [role="menu"]';

@@ -67,17 +67,97 @@
 /* The Weight card above the habits ("weight B", owner pick 2026-10-22): the latest weight big and how it changed, a chart,
    one input strip (day, weight, Save), then a read-only History list. */
 .weight { padding: 12px 14px 8px; background: var(--canvas); border: 1px solid var(--card-edge); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.weight-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.weight-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .weight-title { font-size: 13px; font-weight: 600; }
-.weight-change { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.weight-top-right { display: flex; align-items: center; gap: 6px; }
+.weight-goal-btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-control);
+  background: var(--card-bg);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+/* Neutral unit switch (no honey fill, keeping visual hierarchy calm on a first visit). */
+.weight-unit-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-control);
+  background: var(--hover);
+  gap: 2px;
+}
+.weight-unit-seg button {
+  height: 22px;
+  min-width: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 2px);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.weight-unit-seg button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-control);
+}
+.weight-change { margin-top: 4px; color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
 .weight-hero { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
 .weight-num { color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 .weight-num b { color: var(--ink); font-size: 30px; font-weight: 600; letter-spacing: -0.02em; line-height: 34px; }
-.weight-when { margin-left: auto; color: var(--ink-soft); font-size: 12px; }
+.weight-when { margin-left: auto; color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
 .weight-trend-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .weight-trend-val { font-weight: 500; }
 .weight-trend-rate { color: var(--ink-soft); }
 .weight-new-low { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--cal-green-soft); color: var(--cal-green-ink); font-size: 11px; font-weight: 600; }
+/* Synced weight goal progress bar + 25/50/75/100% mini-milestone pips (Wave 2 #07b). */
+.weight-goal { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.weight-goal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.weight-goal-reached { color: var(--cal-green-ink); font-weight: 600; }
+.weight-goal-track {
+  position: relative;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--hover);
+  overflow: visible;
+}
+.weight-goal-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--cal-green);
+}
+.weight-milestones { position: absolute; inset: 0; pointer-events: none; }
+.weight-milestone {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--card-bg);
+  border: 1.5px solid var(--control-edge);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+.weight-milestone.reached { background: var(--cal-green); border-color: var(--cal-green); }
+.weight-goal-form {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.weight-goal-fields { display: flex; gap: 6px; }
+.weight-goal-lbl { color: var(--ink-soft); font-size: 11px; font-weight: 500; flex: none; }
+.weight-goal-line { stroke: var(--cal-green); stroke-width: 1.25; stroke-dasharray: 4 3; opacity: 0.7; }
 .weight-chart { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
 .weight-grid { stroke: var(--line); stroke-width: 1; }
 .weight-area { fill: var(--cal-green); opacity: 0.1; }
@@ -130,7 +210,8 @@
   .weight-row[aria-pressed='true']:hover { background: var(--accent-soft); }
   .weight-save.ready:hover { filter: brightness(1.08); }
   .weight-save:not(.ready):hover { background: var(--hover); }
-  .weight-day:hover, .weight-acts button:hover { background: var(--hover); }
+  .weight-day:hover, .weight-acts button:hover, .weight-goal-btn:hover { background: var(--hover); }
+  .weight-unit-seg button[aria-pressed='false']:hover { color: var(--ink); }
   .weight-undo:hover { text-decoration: underline; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -140,12 +221,17 @@
 }
 /* A phone: 44px controls, 16px text in the box (so the page doesn't zoom), rows of 46px. */
 .app.phone .weight-num b { font-size: 34px; line-height: 40px; }
+.app.phone .weight-goal-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.app.phone .weight-unit-seg button { min-height: 44px; min-width: 44px; font-size: 14px; }
 .app.phone .weight-day, .app.phone .weight-kg, .app.phone .weight-save, .app.phone .weight-acts button { height: 44px; font-size: 15px; }
 .app.phone .weight-kg input { font-size: 16px; }
 .app.phone .weight-msg, .app.phone .weight-undo { font-size: 13px; }
 .app.phone .weight-undo { height: 44px; margin: -13px 0; padding: 0 6px; }
 .app.phone .weight-history summary { padding: 14px 2px 6px; font-size: 14px; }
 .app.phone .weight-row { height: 46px; font-size: 15px; }
+@media (pointer: coarse) {
+  .weight-goal-btn, .weight-unit-seg button { min-height: 44px; min-width: 44px; }
+}
 
 /* The sheet: the weekdays once, then a row for each habit, then a quiet "New habit" row. */
 .habit-sheet { background: var(--canvas); border: 1px solid var(--card-edge); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }

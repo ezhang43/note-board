@@ -46,7 +46,7 @@ export const UNTITLED_LIST = 'List';
 /** Every completed sub-item under `item`, nested ones too (top to bottom), with the words of what they sit under, nearest first. */
 function doneUnder(item: TodoItem, above: string[]): { item: TodoItem; context: string[] }[] {
   const context = [item.text.trim(), ...above].filter(Boolean);
-  return item.children.flatMap((c) => [...(c.done && c.text.trim() ? [{ item: c, context }] : []), ...doneUnder(c, context)]);
+  return item.children.flatMap((c) => [...(c.done && !c.wontDo && c.text.trim() ? [{ item: c, context }] : []), ...doneUnder(c, context)]);
 }
 
 /**
@@ -63,6 +63,7 @@ export function doneItems(ws: Workspace): DoneItem[] {
       // A day that is not a real date (a shared board or an imported backup can hold anything) is left out.
       if (!isDay(g.date)) continue;
       for (const e of g.entries) {
+        if (e.item.wontDo && !e.item.done) continue;
         const subs = doneUnder(e.item, []).filter((s) => !isEmptyWord(s.item.text));
         // An item with no meaning on its own ("Today", "meow") is never an item, but its completed sub-items still are. Sub-items that are all empty words do not replace the parent.
         for (const { item, context } of subs.length ? subs : isEmptyWord(e.item.text) ? [] : [{ item: e.item, context: [] }]) {

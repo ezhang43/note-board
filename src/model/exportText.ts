@@ -8,7 +8,17 @@ import type { Board, Card, TodoItem } from './types';
 function items(list: TodoItem[], depth = 0): string[] {
   const pad = '    '.repeat(depth);
   // The later lines of a multi-line item sit under its text, so they stay in the item.
-  return list.flatMap((it) => [`${pad}- [${it.done ? 'x' : ' '}] ${it.text.replace(/\r?\n/g, `\n${pad}      `)}`, ...items(it.children, depth + 1)]);
+  return list.flatMap((it) => {
+    const mark = it.wontDo && !it.done ? '-' : it.done ? 'x' : ' ';
+    const line = `${pad}- [${mark}] ${it.text.replace(/\r?\n/g, `\n${pad}      `)}`;
+    const noteLines = it.note?.trim()
+      ? it.note
+          .replace(/\r\n?/g, '\n')
+          .split('\n')
+          .map((l) => `${pad}      > ${l}`)
+      : [];
+    return [line, ...noteLines, ...items(it.children, depth + 1)];
+  });
 }
 
 /** A board's name by its id (for board cards). */

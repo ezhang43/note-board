@@ -42,6 +42,7 @@ function boxes(board: Board): { key: string; text: string; showInstead: string |
   const items = (card: Card, list: TodoItem[], hidden: string | null, prefix: 'item' | 'done', depth = 0) => {
     for (const it of list) {
       out.push({ key: `${prefix}:${card.id}:${it.id}`, text: it.text, showInstead: hidden });
+      if (it.note) out.push({ key: `${prefix}-note:${card.id}:${it.id}`, text: it.note, showInstead: hidden });
       // Sub-items folded away (owner request, 2026-11-09) show as their folded item; the Completed panel shows every item.
       items(card, it.children, hidden ?? (prefix === 'item' && isFolded(it, depth) ? it.id : null), prefix, depth + 1);
     }
@@ -82,7 +83,7 @@ function boxes(board: Board): { key: string; text: string; showInstead: string |
 
 /** The match is in a folded checklist item's hidden sub-items (not in a closed card or container, or Completed). */
 export function inFoldedItem(board: Board, m: Match): boolean {
-  if (!m.showInstead || !m.key.startsWith('item:')) return false;
+  if (!m.showInstead || !(m.key.startsWith('item:') || m.key.startsWith('item-note:'))) return false;
   const card = board.cards[m.key.split(':')[1]];
   return card?.kind === 'todo' && !!findItem(card.items, m.showInstead);
 }

@@ -1,7 +1,88 @@
 import type { DayKey } from './calendar';
+import { KG_PER_LB } from './habits';
+import type { WeightGoal } from './types';
 
-// Weight EWMA trend smoothing, weekly trend velocity, and all-time low detection (Wave 1).
-// Pure math over canonical kg weigh-ins; saved Habits board format stays unchanged.
+// Weight EWMA trend smoothing, weekly trend velocity, all-time low detection, unit display,
+// and synced goal + 25/50/75/100% milestone progress (Wave 1 #07a + Wave 2 #07b).
+
+export type WeightUnit = 'kg' | 'lbs';
+export const WEIGHT_UNIT_KEY = 'note-board:weight-unit';
+
+export function readWeightUnit(): WeightUnit {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(WEIGHT_UNIT_KEY) === 'lbs' ? 'lbs' : 'kg';
+  } catch {
+    return 'kg';
+  }
+}
+
+export function saveWeightUnit(unit: WeightUnit): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(WEIGHT_UNIT_KEY, unit);
+  } catch {
+    // Storage blocked: keep in memory.
+  }
+}
+
+const round1 = (n: number) => {
+  const r = Math.round(n * 10) / 10;
+  return Object.is(r, -0) ? 0 : r;
+};
+
+/** Converts canonical kg to display value rounded once to 0.1 in the chosen unit. */
+export function kgToDisplay(kg: number, unit: WeightUnit): number {
+  return round1(unit === 'lbs' ? kg / KG_PER_LB : kg);
+}
+
+/** Formats canonical kg (or delta) as a 1-decimal string in `unit`. */
+export function formatWeight(kg: number, unit: WeightUnit): string {
+  return kgToDisplay(kg, unit).toFixed(1);
+}
+
+/** Formats an unrounded kg/week rate in `unit`, rounding only once at display. */
+export function formatRate(rateKgWk: number, unit: WeightUnit): string {
+  const v = round1(unit === 'lbs' ? rateKgWk / KG_PER_LB : rateKgWk);
+  if (v === 0) return `0.0 ${unit}/wk`;
+  return `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)} ${unit}/wk`;
+}
+
+export interface WeightMilestone {
+  mark: 25 | 50 | 75 | 100;
+  reached: boolean;
+  kg: number;
+}
+
+export interface WeightGoalProgress {
+  pct: number;
+  reached: boolean;
+  remainingKg: number;
+  milestones: WeightMilestone[];
+}
+
+/** Progress and 25/50/75/100% milestone flags toward a synced weight goal (loss, gain, or maintenance). */
+export function weightGoalProgress(goal: WeightGoal, currentKg: number): WeightGoalProgress {
+  const totalDelta = goal.targetKg - goal.startKg;
+  const remainingKg = Math.abs(goal.targetKg - currentKg);
+  const reached =
+    totalDelta === 0
+      ? remainingKg <= 0.2
+      : totalDelta < 0
+        ? currentKg <= goal.targetKg + 1e-6
+        : currentKg >= goal.targetKg - 1e-6;
+  const rawPct =
+    totalDelta === 0
+      ? reached
+        ? 100
+        : 0
+      : ((currentKg - goal.startKg) / totalDelta) * 100;
+  const pct = reached ? 100 : Math.max(0, Math.min(100, rawPct));
+  const milestones = ([25, 50, 75, 100] as const).map((mark) => ({
+    mark,
+    reached: reached || pct >= mark - 1e-6,
+    kg: goal.startKg + totalDelta * (mark / 100),
+  }));
+  return { pct, reached, remainingKg, milestones };
+}
 
 /** Daily smoothing factor (~7-day exponential moving average: 2 / (7 + 1) = 0.25). */
 const DAILY_ALPHA = 0.25;

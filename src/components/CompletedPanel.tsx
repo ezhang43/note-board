@@ -87,22 +87,29 @@ function CompletedRow({ row, readOnly, onUntick }: { row: CompletedRowData; read
   const { entry, cardId, checklist } = row;
   const find = checklist ? null : cardId;
   const from = checklist ? (entry.fromTitle === LATER_TITLE ? LATER_TITLE : 'Checklist') : entry.fromTitle;
+  const wontDo = entry.item.wontDo === true && !entry.item.done;
+  const noteKey = find && `done-note:${find}:${entry.item.id}`;
   return (
     <div className="completed-entry" data-entry-id={entry.item.id}>
-      <div className="completed-row">
+      <div className={`completed-row${wontDo ? ' wont-do' : ''}`}>
         <label className="tick">
           <input
             type="checkbox"
             aria-label={`Send "${entry.item.text}" back to ${from || 'its list'}`}
             title="Untick to send it back to its list"
-            checked
+            checked={!wontDo}
             disabled={readOnly}
             onChange={() => onUntick(row)}
           />
         </label>
         <CompletedText item={entry.item} find={find} />
-        <span className="completed-from">{from || 'List'}</span>
+        <span className="completed-from">{wontDo ? `Won’t do · ${from || 'List'}` : from || 'List'}</span>
       </div>
+      {entry.item.note && (
+        <div className="completed-note" data-find={noteKey || undefined}>
+          {noteKey ? <FindMarks find={noteKey} text={entry.item.note} /> : entry.item.note}
+        </div>
+      )}
       <CompletedChildren items={entry.item.children} depth={1} find={find} />
     </div>
   );

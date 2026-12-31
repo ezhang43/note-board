@@ -38,6 +38,7 @@ a.help-button, a.tb-button { text-decoration: none; box-sizing: border-box; }
    make each card on the board restyle; resetting them here stops the change at this element. */
 .world { --side-width: 0px; --left-width: 0px; }
 .app.checklist-open .corner-controls { left: calc(var(--left-width) + 12px); }
+.app.checklist-open .scenes-control { left: calc(var(--left-width) + 20px); }
 .checklist-panel {
   position: fixed;
   top: var(--toolbar-height);

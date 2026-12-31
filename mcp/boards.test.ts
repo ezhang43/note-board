@@ -212,6 +212,22 @@ describe('safe to edit (round trip)', () => {
     data.trash = { soon: gone('Ahead', now + 60_000), old: gone('Old', now - 40 * 86_400_000), fresh: gone('Fresh', now - 1000) };
     expect(safeToEdit(JSON.stringify(data))).toEqual({ ok: true });
   });
+  it('version 8 fields (scenes, weightGoal, wontDo, item note) are known: safe to edit and rendered in outline', () => {
+    const data = JSON.parse(ownRaw());
+    data.boards.home.scenes = [{ id: 'sc1', name: 'Overview', x: 200, y: 150, zoom: 0.85 }];
+    data.boards.home.weightGoal = { targetKg: 70, startKg: 75 };
+    const items = data.boards.home.cards.listGroceries.items;
+    items[0].note = 'Ask for organic\n aisle 3';
+    items[1].wontDo = true;
+    const raw = JSON.stringify(data);
+    expect(safeToEdit(raw)).toEqual({ ok: true });
+    const got = collectBoards({ own: raw, shares: [] });
+    const home = got.entries.find((e) => e.id === 'home')!;
+    const outline = boardOutline(got, home);
+    expect(outline).toContain('- [-] ');
+    expect(outline).toContain('  > Ask for organic');
+    expect(outline).toContain('  >  aisle 3');
+  });
   it('no for boards saved by a newer version', () => {
     const data = JSON.parse(ownRaw());
     data.version = WORKSPACE_VERSION + 1;
@@ -260,6 +276,10 @@ describe('boards the app makes stay editable by the connector (guard: safeToEdit
       ['fold left with no sub-items', (x) => updateCard(x, 'listGroceries', (c) => ({ ...c, items: [...(c as TodoCard).items, { id: 'fe', text: 'Empty', done: false, children: [], folded: true as const }] }))],
       // A Journal general note's place in the panel's list (owner request, 2026-11-10).
       ['journal general note', (x) => updateCard(x, 'noteIdea', (c) => ({ ...c, general: 2 }))],
+      // Version 8 synced fields: camera scenes, weight goal, Won't do item, and quiet bullet note.
+      ['camera scenes', (x) => ({ ...x, scenes: [{ id: 'sc-a', name: 'Focus', x: 120, y: 80, zoom: 1.25 }] })],
+      ['weight goal', (x) => ({ ...x, weightGoal: { targetKg: 68.5, startKg: 74 } })],
+      ['wontDo and item note', (x) => updateCard(x, 'listGroceries', (c) => ({ ...c, items: [...(c as TodoCard).items, { id: 'wd1', text: 'Skip me', done: false, wontDo: true as const, note: 'Deferred to Q2', children: [] }] }))],
     ];
     for (const [name, step] of steps) {
       b = step(b);

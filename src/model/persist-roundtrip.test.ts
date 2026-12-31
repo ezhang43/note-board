@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COLOR_KEYS, type ColorKey } from './palette';
 import { readBoard, serializeBoard } from './persist';
 import { SIZE_STEPS, type Block, type BlockType, type Highlight, type Run, type RunFont, type RunSize } from './richText';
-import type { Board, BoardCard, Card, Column, CompletedCard, CompletedEntry, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
+import type { Board, BoardCard, Card, Column, CompletedCard, CompletedEntry, LinkCard, NoteCard, Scene, TextStyle, TodoCard, TodoItem, WeightGoal } from './types';
 import type { TrashedBoard, TrashedCard } from './trash';
 import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspace';
 
@@ -14,8 +14,8 @@ import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspac
 const style: Required<TextStyle> = { size: 'large', bold: true, italic: true, font: 'serif' };
 const base = { color: 'rose', collapsed: true, w: 300, h: 200, titleColor: 'tomato', collapsedH: 60, style } as const;
 
-const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: true, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10' };
-const item: Required<TodoItem> = { id: 'i1', text: 'top', done: false, children: [subItem], style, folded: true, estimate: 90, doneOn: '2026-11-09' };
+const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: true, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10', wontDo: true, note: 'Sub details' };
+const item: Required<TodoItem> = { id: 'i1', text: 'top', done: false, children: [subItem], style, folded: true, estimate: 90, doneOn: '2026-11-09', wontDo: true, note: 'Item details' };
 
 const run: Required<Run> = { text: 'Hi', b: true, i: true, u: true, s: true, size: 'small', font: 'hand', hl: 'yellow' };
 const block: Required<Block> = { type: 'number', indent: 1, paren: true, runs: [run, { text: ' there', size: 24 }] };
@@ -28,12 +28,17 @@ const boardCard: Required<BoardCard> = { ...base, id: 'b1', kind: 'board', x: 80
 // A size in px (the size box, owner request 2026-11-19) beside the old words above.
 const column: Required<Column> = { id: 'c1', title: 'Col', x: 0, y: 500, w: 360, h: 500, color: 'ocean', collapsed: true, cardIds: ['n1'], style: { ...style, size: 24 } };
 
+const scene: Required<Scene> = { id: 's1', name: 'Overview', x: 120, y: 80, zoom: 1.25 };
+const weightGoal: Required<WeightGoal> = { startKg: 76.5, targetKg: 70 };
+
 const board: Required<Board> = {
   name: 'Everything',
   snap: false,
   cards: { n1: note, t1: todo, l1: link, k1: completed, b1: boardCard },
   columns: { c1: column },
   order: ['c1', 't1', 'l1', 'k1', 'b1'],
+  scenes: [scene],
+  weightGoal,
 };
 
 describe('save, load, save again', () => {
@@ -319,6 +324,35 @@ SAVED_SHAPES[7] = [
     'trash.*.deletedAt',
   ].sort(),
   ...SAVED_SHAPES[6].filter((s) => s.includes(': ')).map((s) => (s.startsWith('size:') ? 'size: large small 10-36' : s)),
+];
+// Synced delighters v8 (#01 camera scenes, #05 Won't Do, #07b synced weight goal + lossless 0.01 kg lbs, #08 quiet item note):
+// raised so older copies of the app refuse instead of dropping new fields; also locks in the widened 8-72 text size range.
+const V8_BOARD_FIELDS = [
+  'boards.*.cards.completed.groups[].entries[].item.note',
+  'boards.*.cards.completed.groups[].entries[].item.wontDo',
+  'boards.*.cards.todo.items[].children[].note',
+  'boards.*.cards.todo.items[].children[].wontDo',
+  'boards.*.cards.todo.items[].note',
+  'boards.*.cards.todo.items[].wontDo',
+  'boards.*.scenes[].id',
+  'boards.*.scenes[].name',
+  'boards.*.scenes[].x',
+  'boards.*.scenes[].y',
+  'boards.*.scenes[].zoom',
+  'boards.*.weightGoal.startKg',
+  'boards.*.weightGoal.targetKg',
+];
+SAVED_SHAPES[8] = [
+  ...[
+    ...SAVED_SHAPES[7].filter((s) => !s.includes(': ')),
+    ...V8_BOARD_FIELDS,
+    ...V8_BOARD_FIELDS.map((s) => `trash.*.board.${s.slice('boards.*.'.length)}`),
+  ].sort(),
+  ...SAVED_SHAPES[7]
+    .filter((s) => s.includes(': '))
+    .map((s) =>
+      s.startsWith('size:') ? 'size: large small 8-72' : s.startsWith('rich size:') ? 'rich size: large small 8-72' : s,
+    ),
 ];
 /**
  * Values added under a version number without raising it, because every older copy of the app that

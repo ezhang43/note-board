@@ -73,6 +73,10 @@ export interface TodoItem {
    * unticked. Only counts while `done` (read it with tickedOn); items ticked before days were saved have none.
    */
   doneOn?: string;
+  /** Cancelled / intentionally skipped ("Won’t do", v8): mutually exclusive with `done`, left out when off. */
+  wontDo?: true;
+  /** Optional quiet note tucked under a checklist bullet (v8); left out when empty. */
+  note?: string;
 }
 
 export interface TodoCard extends CardBase {
@@ -146,6 +150,21 @@ export interface Column {
   style?: TextStyle;
 }
 
+/** A named camera bookmark on a board (v8): board-space viewport center and zoom. */
+export interface Scene {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** Optional weight target saved on the Habits board (v8), in canonical kg. */
+export interface WeightGoal {
+  startKg: number;
+  targetKg: number;
+}
+
 /**
  * Board data: everything that is saved, and (from step 4) undoable.
  * Every card is in exactly one place: either listed in `order` (loose on the board)
@@ -158,6 +177,10 @@ export interface Board {
   columns: Record<string, Column>;
   /** Top-level blocks (columns and loose cards), back to front. */
   order: string[];
+  /** Saved camera scenes for this board (v8); left out when empty. */
+  scenes?: Scene[];
+  /** Optional weight goal on the Habits board (v8); left out when unset. */
+  weightGoal?: WeightGoal;
 }
 
 /**

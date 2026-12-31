@@ -1,32 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayKey, dayLabel, type DayKey } from '../model/calendar';
-import { FIRST_WEIGHT_DAY, isWeightDay, parseKg, weightCard, weightChart, weightEntries, type HabitView } from '../model/habits';
-import { isNewLow, weeklyTrendRate, weightTrendSeries } from '../model/weightTrend';
+import { FIRST_WEIGHT_DAY, isWeightDay, parseKg, parseLbs, weightCard, weightChart, weightEntries, type HabitView } from '../model/habits';
+import {
+  formatRate,
+  formatWeight,
+  isNewLow,
+  kgToDisplay,
+  readWeightUnit,
+  saveWeightUnit,
+  weeklyTrendRate,
+  weightGoalProgress,
+  weightTrendSeries,
+  type WeightUnit,
+} from '../model/weightTrend';
 import type { Board } from '../model/types';
 import { appStore } from '../store/appStore';
 
 /**
  * The Weight card above the habits (owner request, 2026-10-21; "weight B", owner pick 2026-10-22,
- * job 179). It reads top to bottom: the period's latest weight (big) and how it changed, the EWMA
- * trend summary, the chart of the week, month or year the panel shows, then one input strip (a day
- * button, the weight in kg, Save), then a read-only History list. Tapping a day in History, or
- * choosing a day that already has a weight, fills the strip with it to correct (Save) or remove
- * (Remove); Cancel goes back to today. After a save or a removal, one line in the strip says what
- * happened, with an Undo link (a phone has no Ctrl+Z). Saving and removing go through the store
- * (one undoable change each), so it is saved and synced like habits.
+ * job 179; EWMA trend Wave 1 #07a; synced goal + lossless kg|lbs Wave 2 #07b).
  */
 const W = 300;
 const H = 108;
 const LEFT = 4;
-const RIGHT = 262; // the weights are labeled to the right of this, so the line starts at the left edge
+const RIGHT = 262;
 const TOP = 6;
 const BOTTOM = 86;
-/** The weights sit between 12% and 88% of the height, so the line never touches the frame. */
 const INSET = 0.12;
 const short = (d: DayKey) => dayLabel(d).slice(4); // "19 Oct"
 
-const BAD_KG = 'Enter a weight from 20.0 to 400.0 kg.';
-/** A message under the strip. `undo` is set for one the Undo link can still take back: `before` is the board before the change, `after` the board it made (known once it shows). */
+const badWeightMsg = (unit: WeightUnit) =>
+  unit === 'lbs' ? 'Enter a weight from 44.1 to 881.8 lbs.' : 'Enter a weight from 20.0 to 400.0 kg.';
+
 type Note = {
   text: string;
   ok: boolean;
@@ -34,51 +39,89 @@ type Note = {
 } | null;
 
 const signed = (n: number) => (n === 0 ? '0.0' : `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}`);
-const round1 = (n: number) => {
-  const r = Math.round(n * 10) / 10;
-  return Object.is(r, -0) ? 0 : r;
-};
 
 export function WeightCard({ board, view, shown, today, onShow }: { board: Board | undefined; view: HabitView; shown: DayKey; today: DayKey; onShow: (day: DayKey) => void }) {
   const entries = useMemo(() => weightEntries(board && weightCard(board)), [board]);
   const trendSeries = useMemo(() => weightTrendSeries(entries), [entries]);
   const trendByDay = useMemo(() => new Map(trendSeries.map((e) => [e.day, e.trendKg])), [trendSeries]);
   const chart = weightChart(entries, view, shown, today);
+  const goal = board?.weightGoal;
+
+  const [unit, setUnit] = useState<WeightUnit>(() => readWeightUnit());
   const [text, setText] = useState('');
-  // The day picked ('' while it is cleared or half typed); null for today, whichever day that is by the time it is saved.
   const [chosen, setChosen] = useState<DayKey | null>(null);
   const date = chosen ?? today;
-  const [picked, setEditing] = useState(false); // the strip was filled from a day that has a weight, to correct or remove
-  const editing = picked && entries.some((e) => e.day === date); // (and it is over if that weight goes: Ctrl+Z, another device)
+  const [picked, setEditing] = useState(false);
+  const editing = picked && entries.some((e) => e.day === date);
   const [note, setNote] = useState<Note>(null);
+
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalTarget, setGoalTarget] = useState('');
+  const [goalStart, setGoalStart] = useState('');
+  const [goalError, setGoalError] = useState('');
+
   const box = useRef<HTMLInputElement>(null);
   const focusBox = useRef(false);
   const none = chart.points.length === 0;
   const first = chart.points[0];
   const latest = chart.points[chart.points.length - 1];
+  const overallLatest = entries[entries.length - 1];
   const hasTrend = chart.points.length >= 2;
   const latestTrendKg = latest ? (trendByDay.get(latest.day) ?? latest.kg) : null;
   const rateKgWk = latest ? weeklyTrendRate(trendSeries, latest.day) : null;
-  const rateShown = rateKgWk === null ? null : round1(rateKgWk);
   const newLow = latest ? isNewLow(entries, latest.day) : false;
 
-  // Keep trend curve points inside the vertical drawing frame, while side labels & screen-reader text
-  // always reflect the actual logged readings in the period.
+  const goalProgress = goal && overallLatest ? weightGoalProgress(goal, overallLatest.kg) : null;
+
+  const switchUnit = (next: WeightUnit) => {
+    if (next === unit) return;
+    // Convert any unsaved typed value cleanly between units without clearing an active Undo note.
+    if (text.trim()) {
+      const parsed = unit === 'lbs' ? parseLbs(text) : parseKg(text);
+      if (parsed !== null) setText(formatWeight(parsed, next));
+    }
+    if (goalOpen) {
+      if (goalTarget.trim()) {
+        const parsed = unit === 'lbs' ? parseLbs(goalTarget) : parseKg(goalTarget);
+        if (parsed !== null) setGoalTarget(formatWeight(parsed, next));
+      }
+      if (goalStart.trim()) {
+        const parsed = unit === 'lbs' ? parseLbs(goalStart) : parseKg(goalStart);
+        if (parsed !== null) setGoalStart(formatWeight(parsed, next));
+      }
+    }
+    setUnit(next);
+    saveWeightUnit(next);
+  };
+
+  // Side axis labels always show actual logged readings; trend & nearby goal line stay inside the drawing frame.
   const dataValues = chart.points.map((p) => p.kg);
   const dataMin = dataValues.length ? Math.min(...dataValues) : null;
   const dataMax = dataValues.length ? Math.max(...dataValues) : null;
-  const yValues = hasTrend ? [...dataValues, ...chart.points.map((p) => trendByDay.get(p.day) ?? p.kg)] : dataValues;
+  const baseValues = hasTrend ? [...dataValues, ...chart.points.map((p) => trendByDay.get(p.day) ?? p.kg)] : dataValues;
+  const baseMin = baseValues.length ? Math.min(...baseValues) : null;
+  const baseMax = baseValues.length ? Math.max(...baseValues) : null;
+  const nearBand = baseMin !== null && baseMax !== null ? Math.max(2.5, (baseMax - baseMin) * 0.5) : 0;
+  const showGoalLine =
+    goal !== undefined &&
+    baseMin !== null &&
+    baseMax !== null &&
+    goal.targetKg >= baseMin - nearBand &&
+    goal.targetKg <= baseMax + nearBand;
+  const yValues = showGoalLine ? [...baseValues, goal.targetKg] : baseValues;
   const yMin = yValues.length ? Math.min(...yValues) : null;
   const yMax = yValues.length ? Math.max(...yValues) : null;
   const normY = (kg: number) => (yMin === null || yMax === null || yMax === yMin ? 0.5 : (kg - yMin) / (yMax - yMin));
   const px = (x: number) => LEFT + x * (RIGHT - LEFT);
   const py = (y: number) => BOTTOM - (INSET + (1 - 2 * INSET) * y) * (BOTTOM - TOP);
-  const change = latest && chart.points.length > 1 ? Math.round((latest.kg - first.kg) * 10) / 10 : null;
-  const many = chart.points.length > 14; // a dot for each day would crowd the line: only the latest keeps its dot
-  /** "Today", or "Mon 19 Oct" (with the year when it isn't this one). */
+
+  const changeDisplay =
+    latest && chart.points.length > 1
+      ? Math.round((kgToDisplay(latest.kg, unit) - kgToDisplay(first.kg, unit)) * 10) / 10
+      : null;
+  const many = chart.points.length > 14;
   const name = (d: DayKey, now = today) => (d === now ? 'Today' : d ? `${dayLabel(d)}${d.slice(0, 4) === now.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`}` : 'Pick a day');
 
-  // Undo takes back only this change: it goes as soon as the board changes again (another habit ticked, another device).
   useEffect(() => {
     setNote((n) => {
       if (!n?.undo) return n;
@@ -86,7 +129,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
       return board === n.undo.after ? n : null;
     });
   }, [board, note]);
-  // Tapping a day in History puts the cursor in the box (after the box shows that day's weight), selected, to type over.
+
   useEffect(() => {
     if (!focusBox.current) return;
     focusBox.current = false;
@@ -99,15 +142,14 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     setChosen(null);
     setEditing(false);
   };
-  const leave = (el: HTMLElement) => el.closest<HTMLElement>('.habits-panel')?.focus(); // the panel has the keyboard, so Ctrl+Z works
+  const leave = (el: HTMLElement) => el.closest<HTMLElement>('.habits-panel')?.focus();
 
-  /** Choose a day (the day button, or a row of History): a day with a weight fills the strip with it (the day button keeps a weight already typed, to replace that day's). */
   const choose = (day: DayKey, fill = false) => {
     const e = entries.find((x) => x.day === day);
-    setChosen(day === dayKey(new Date()) && !e ? null : day); // (the date read now, as in save) a weight being corrected stays on its own day past midnight
+    setChosen(day === dayKey(new Date()) && !e ? null : day);
     setNote(null);
     if (e) {
-      if (fill || editing || !text.trim()) setText(e.kg.toFixed(1));
+      if (fill || editing || !text.trim()) setText(formatWeight(e.kg, unit));
       setEditing(true);
     } else if (editing) {
       setText('');
@@ -116,53 +158,81 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
   };
 
   const save = () => {
-    if (!text.trim()) return; // a blank does nothing
-    const now = dayKey(new Date()); // read again: the computer may have slept past midnight since the card was drawn
+    if (!text.trim()) return;
+    const now = dayKey(new Date());
     const day = chosen ?? now;
     if (!isWeightDay(day, now)) return setNote({ text: 'Pick today or an earlier day.', ok: false });
-    const kg = parseKg(text);
-    if (kg === null) return setNote({ text: BAD_KG, ok: false });
+    const kg = unit === 'lbs' ? parseLbs(text) : parseKg(text);
+    if (kg === null) return setNote({ text: badWeightMsg(unit), ok: false });
     const was = entries.find((e) => e.day === day);
-    if (was?.kg === kg) {
+    if (was && Math.abs(was.kg - kg) < 1e-6) {
       reset();
-      return setNote({ text: `${name(day, now)}: ${kg.toFixed(1)} kg, no change`, ok: true });
+      return setNote({ text: `${name(day, now)}: ${formatWeight(kg, unit)} ${unit}, no change`, ok: true });
     }
-    if (appStore.saveWeight(text, day) === null) return setNote({ text: BAD_KG, ok: false });
+    if (appStore.saveWeight(text, day, unit) === null) return setNote({ text: badWeightMsg(unit), ok: false });
     setNote({
-      text: `${name(day, now)}: ${was ? `${was.kg.toFixed(1)} → ${kg.toFixed(1)}` : `saved ${kg.toFixed(1)}`} kg`,
+      text: `${name(day, now)}: ${was ? `${formatWeight(was.kg, unit)} → ${formatWeight(kg, unit)}` : `saved ${formatWeight(kg, unit)}`} ${unit}`,
       ok: true,
       undo: { before: board },
     });
     reset();
-    if (day < chart.from || day > chart.to) onShow(day); // so the new weight is on the chart
+    if (day < chart.from || day > chart.to) onShow(day);
   };
 
   const remove = () => {
     const was = entries.find((e) => e.day === date);
     if (!was) return;
     appStore.removeWeight(date);
-    setNote({ text: `${name(date, dayKey(new Date()))}: removed ${was.kg.toFixed(1)} kg`, ok: true, undo: { before: board } });
+    setNote({ text: `${name(date, dayKey(new Date()))}: removed ${formatWeight(was.kg, unit)} ${unit}`, ok: true, undo: { before: board } });
     reset();
   };
 
-  const labelDates = (anchor: number) => chart.todayX === null || Math.abs(px(chart.todayX) - anchor) >= 36; // the end dates give way to "Today" beside them
-  const before = new Map(entries.map((e, i) => [e.day, i > 0 ? entries[i - 1].kg : null])); // the weight before each day's
-  const rows = [...chart.points].reverse().map((p) => ({
-    ...p,
-    delta: before.get(p.day) == null ? null : Math.round((p.kg - before.get(p.day)!) * 10) / 10,
-  }));
+  const openGoalEditor = () => {
+    setGoalError('');
+    setGoalTarget(goal ? formatWeight(goal.targetKg, unit) : '');
+    const defaultStart = goal?.startKg ?? entries[0]?.kg;
+    setGoalStart(defaultStart !== undefined ? formatWeight(defaultStart, unit) : '');
+    setGoalOpen((o) => !o);
+  };
+
+  const saveGoal = () => {
+    const saved = appStore.setWeightGoal(goalTarget, goalStart, unit);
+    if (!saved) {
+      setGoalError(badWeightMsg(unit));
+      return;
+    }
+    setGoalError('');
+    setGoalOpen(false);
+    setNote({ text: `Goal saved: ${formatWeight(saved.targetKg, unit)} ${unit}`, ok: true, undo: { before: board } });
+  };
+
+  const clearGoal = () => {
+    appStore.clearWeightGoal();
+    setGoalOpen(false);
+    setGoalError('');
+    setNote({ text: 'Goal cleared.', ok: true, undo: { before: board } });
+  };
+
+  const labelDates = (anchor: number) => chart.todayX === null || Math.abs(px(chart.todayX) - anchor) >= 36;
+  const before = new Map(entries.map((e, i) => [e.day, i > 0 ? entries[i - 1].kg : null]));
+  const rows = [...chart.points].reverse().map((p) => {
+    const prevKg = before.get(p.day);
+    return {
+      ...p,
+      delta: prevKg == null ? null : Math.round((kgToDisplay(p.kg, unit) - kgToDisplay(prevKg, unit)) * 10) / 10,
+    };
+  });
 
   const strip = (
     <form
       className={`weight-new${editing ? ' editing' : ''}`}
-      noValidate // our own note says a later day isn't allowed, not the browser's bubble
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
       <div className="weight-new-row">
-        {/* The day button: the real date box sits invisibly over it, so a tap opens the browser's picker and typing a date still works. */}
         <span className="weight-day">
           <span className="weight-day-text">{name(date)}</span>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
@@ -179,7 +249,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
               try {
                 e.currentTarget.showPicker();
               } catch {
-                // (a browser without showPicker still has its own date box under the button)
+                // fallback
               }
             }}
           />
@@ -189,7 +259,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
             ref={box}
             type="text"
             inputMode="decimal"
-            aria-label="Weight in kg"
+            aria-label={`Weight in ${unit}`}
             placeholder="Weight"
             enterKeyHint="done"
             value={text}
@@ -198,10 +268,9 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
               setNote(null);
             }}
             onFocus={(e) => editing && e.currentTarget.select()}
-            // Escape leaves the box (a second Escape closes the panel), as in the other boxes.
             onKeyDown={(e) => e.key === 'Escape' && leave(e.currentTarget)}
           />
-          <span aria-hidden>kg</span>
+          <span aria-hidden>{unit}</span>
         </label>
         <button type="submit" className={`weight-save${text.trim() ? ' ready' : ''}`} aria-label="Save weight">
           Save
@@ -240,7 +309,7 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
               type="button"
               className="weight-undo"
               onClick={(e) => {
-                leave(e.currentTarget); // this button goes, so the panel keeps the keyboard (Ctrl+Y brings the weight back)
+                leave(e.currentTarget);
                 appStore.undoHabits();
                 setNote({ text: 'Undone.', ok: true });
               }}
@@ -253,7 +322,6 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     </form>
   );
 
-  // Prevent side labels from colliding vertically when dataMax and dataMin are very close inside a wider trend range.
   const maxLabelY = dataMax === null ? py(0.5) : py(normY(dataMax));
   const minLabelY = dataMin === null ? py(0.5) : py(normY(dataMin));
   const separateLabels = dataMax !== null && dataMin !== null && dataMax !== dataMin && Math.abs(minLabelY - maxLabelY) >= 12;
@@ -262,17 +330,30 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
     <section className="weight" aria-label="Weight">
       <div className="weight-top">
         <div className="weight-title">Weight</div>
-        {none && <div className="weight-change">None saved this {view}</div>}
-        {change !== null && (
-          <div className="weight-change">
-            {change === 0 ? 'No change' : `${change < 0 ? '↓' : '↑'} ${Math.abs(change).toFixed(1)} kg`} this {view}
+        <div className="weight-top-right">
+          <button type="button" className="weight-goal-btn" aria-expanded={goalOpen} onClick={openGoalEditor}>
+            {goal ? 'Edit goal' : 'Set goal'}
+          </button>
+          <div className="weight-unit-seg" role="group" aria-label="Weight unit">
+            <button type="button" aria-pressed={unit === 'kg'} onClick={() => switchUnit('kg')}>
+              kg
+            </button>
+            <button type="button" aria-pressed={unit === 'lbs'} onClick={() => switchUnit('lbs')}>
+              lbs
+            </button>
           </div>
-        )}
+        </div>
       </div>
+      {none && <div className="weight-change">None saved this {view}</div>}
+      {changeDisplay !== null && (
+        <div className="weight-change">
+          {changeDisplay === 0 ? 'No change' : `${changeDisplay < 0 ? '↓' : '↑'} ${Math.abs(changeDisplay).toFixed(1)} ${unit}`} this {view}
+        </div>
+      )}
       {!none && (
         <div className="weight-hero">
           <div className="weight-num">
-            <b>{latest.kg.toFixed(1)}</b> kg
+            <b>{formatWeight(latest.kg, unit)}</b> {unit}
           </div>
           <div className="weight-when">{latest.day === today ? 'Today' : dayLabel(latest.day)}</div>
         </div>
@@ -280,35 +361,129 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
       {!none && (hasTrend || newLow) && (
         <div className="weight-trend-meta">
           {hasTrend && latestTrendKg !== null && (
-            <span className="weight-trend-val">Trend {latestTrendKg.toFixed(1)} kg</span>
+            <span className="weight-trend-val">
+              Trend {formatWeight(latestTrendKg, unit)} {unit}
+            </span>
           )}
-          {hasTrend && rateShown !== null && (
-            <span className="weight-trend-rate">{signed(rateShown)} kg/wk</span>
-          )}
+          {hasTrend && rateKgWk !== null && <span className="weight-trend-rate">{formatRate(rateKgWk, unit)}</span>}
           {newLow && <span className="weight-new-low">★ New low</span>}
         </div>
+      )}
+      {goal && (
+        <div className="weight-goal" aria-label="Weight goal progress">
+          <div className="weight-goal-head">
+            <span>
+              Goal {formatWeight(goal.targetKg, unit)} {unit}
+            </span>
+            <span className={goalProgress?.reached ? 'weight-goal-reached' : 'weight-goal-rem'}>
+              {!goalProgress
+                ? `Start ${formatWeight(goal.startKg, unit)} ${unit}`
+                : goalProgress.reached
+                  ? '★ Goal reached'
+                  : `${formatWeight(goalProgress.remainingKg, unit)} ${unit} to go · ${Math.round(goalProgress.pct)}%`}
+            </span>
+          </div>
+          <div className="weight-goal-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalProgress?.pct ?? 0)}>
+            <div className="weight-goal-fill" style={{ width: `${goalProgress?.pct ?? 0}%` }} />
+            <div className="weight-milestones">
+              {(goalProgress?.milestones ?? ([25, 50, 75, 100] as const).map((mark) => ({ mark, reached: false, kg: goal.targetKg }))).map((m) => (
+                <span
+                  key={m.mark}
+                  className={`weight-milestone${m.reached ? ' reached' : ''}`}
+                  style={{ left: `${m.mark}%` }}
+                  title={`${m.mark}% milestone (${formatWeight(m.kg, unit)} ${unit})`}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {goalOpen && (
+        <form
+          className="weight-goal-form"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveGoal();
+          }}
+        >
+          <div className="weight-goal-fields">
+            <label className="weight-kg">
+              <span className="weight-goal-lbl">Start</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={`Starting weight in ${unit}`}
+                placeholder={entries[0] ? formatWeight(entries[0].kg, unit) : 'Optional'}
+                value={goalStart}
+                onChange={(e) => {
+                  setGoalStart(e.currentTarget.value);
+                  setGoalError('');
+                }}
+                onKeyDown={(e) => e.key === 'Escape' && setGoalOpen(false)}
+              />
+              <span aria-hidden>{unit}</span>
+            </label>
+            <label className="weight-kg">
+              <span className="weight-goal-lbl">Goal</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                aria-label={`Target weight in ${unit}`}
+                placeholder="Target"
+                autoFocus
+                value={goalTarget}
+                onChange={(e) => {
+                  setGoalTarget(e.currentTarget.value);
+                  setGoalError('');
+                }}
+                onKeyDown={(e) => e.key === 'Escape' && setGoalOpen(false)}
+              />
+              <span aria-hidden>{unit}</span>
+            </label>
+          </div>
+          <div className="weight-acts">
+            <button type="submit" className="weight-save ready">
+              Save goal
+            </button>
+            {goal && (
+              <button type="button" className="weight-remove" onClick={clearGoal}>
+                Clear goal
+              </button>
+            )}
+            <button type="button" className="weight-cancel" onClick={() => setGoalOpen(false)}>
+              Cancel
+            </button>
+          </div>
+          {goalError && (
+            <p className="weight-msg" role="alert">
+              <span className="weight-msg-text">{goalError}</span>
+            </p>
+          )}
+        </form>
       )}
       {!none && (
         <svg
           className="weight-chart"
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Weight chart, ${chart.points.length} ${chart.points.length === 1 ? 'entry' : 'entries'}, ${dataMin!.toFixed(1)} to ${dataMax!.toFixed(1)} kg`}
+          aria-label={`Weight chart, ${chart.points.length} ${chart.points.length === 1 ? 'entry' : 'entries'}, ${formatWeight(dataMin!, unit)} to ${formatWeight(dataMax!, unit)} ${unit}`}
         >
           <line className="weight-grid" x1={LEFT} x2={RIGHT} y1={BOTTOM} y2={BOTTOM} />
+          {showGoalLine && <line className="weight-goal-line" x1={LEFT} x2={RIGHT} y1={py(normY(goal.targetKg))} y2={py(normY(goal.targetKg))} />}
           {chart.todayX !== null && <line className="weight-today-line" x1={px(chart.todayX)} x2={px(chart.todayX)} y1={TOP} y2={BOTTOM} />}
           <g className="weight-axis">
             {dataMax === dataMin ? (
               <text x={RIGHT + 6} y={maxLabelY + 4}>
-                {dataMax!.toFixed(1)}
+                {formatWeight(dataMax!, unit)}
               </text>
             ) : (
               <>
                 <text x={RIGHT + 6} y={(separateLabels ? maxLabelY : Math.max(TOP + 6, maxLabelY - 6)) + 4}>
-                  {dataMax!.toFixed(1)}
+                  {formatWeight(dataMax!, unit)}
                 </text>
                 <text x={RIGHT + 6} y={(separateLabels ? minLabelY : Math.min(BOTTOM - 2, minLabelY + 6)) + 4}>
-                  {dataMin!.toFixed(1)}
+                  {formatWeight(dataMin!, unit)}
                 </text>
               </>
             )}
@@ -364,7 +539,11 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
                 cy={py(normY(p.kg))}
                 r={picked ? 3.7 : p === latest ? 3.2 : 2.2}
               >
-                <title>{hasTrend ? `${dayLabel(p.day)}: ${p.kg.toFixed(1)} kg (trend ${tKg.toFixed(1)} kg)` : `${dayLabel(p.day)}: ${p.kg.toFixed(1)} kg`}</title>
+                <title>
+                  {hasTrend
+                    ? `${dayLabel(p.day)}: ${formatWeight(p.kg, unit)} ${unit} (trend ${formatWeight(tKg, unit)} ${unit})`
+                    : `${dayLabel(p.day)}: ${formatWeight(p.kg, unit)} ${unit}`}
+                </title>
               </circle>
             );
           })}
@@ -386,14 +565,16 @@ export function WeightCard({ board, view, shown, today, onShow }: { board: Board
                   type="button"
                   className="weight-row"
                   aria-pressed={editing && date === p.day}
-                  aria-label={`Change or remove ${dayLabel(p.day)}, ${p.kg.toFixed(1)} kg`}
+                  aria-label={`Change or remove ${dayLabel(p.day)}, ${formatWeight(p.kg, unit)} ${unit}`}
                   onClick={() => {
                     focusBox.current = true;
                     choose(p.day);
                   }}
                 >
                   <span>{dayLabel(p.day)}</span>
-                  <b>{p.kg.toFixed(1)} kg</b>
+                  <b>
+                    {formatWeight(p.kg, unit)} {unit}
+                  </b>
                   <span className="weight-row-change">{p.delta === null ? '' : signed(p.delta)}</span>
                 </button>
               </li>

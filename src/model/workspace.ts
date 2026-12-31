@@ -25,14 +25,13 @@ export const HOME_ID = 'home';
  * still open then refuses the boards instead of dropping what it doesn't know and saving that loss.
  * A test (persist-roundtrip) fails until it is raised. Every version from OLDEST_WORKSPACE_VERSION up to it is read.
  */
-export const WORKSPACE_VERSION = 7;
+export const WORKSPACE_VERSION = 8;
 export const OLDEST_WORKSPACE_VERSION = 3;
 /**
- * The version a shared board's data is saved as (serializeShare). A share holds boards only, never
- * Trash (version 7, job 376), so it stays at 6 and an app from before Trash still reads it. Raise it
- * with WORKSPACE_VERSION whenever what a board holds changes (a test checks it is kept in step).
+ * The version a shared board's data is saved as (serializeShare). Raised to 8 with WORKSPACE_VERSION
+ * because v8 adds board-level and item-level synced fields (scenes, weightGoal, wontDo, note).
  */
-export const SHARE_VERSION = 6;
+export const SHARE_VERSION = 8;
 
 export function serializeWorkspace(ws: Workspace, now = Date.now()): string {
   const trash = pruneTrash(ws.trash, now);

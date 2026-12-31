@@ -1,6 +1,6 @@
 import type { StorageLike } from '../model/persist';
 import { serverBackend, type CollabServer, type Person } from '../store/collab';
-import type { PublicPageBackend, PublicPageReader } from '../store/publicPage';
+import type { PublicPageBackend, PublicPageDoc, PublicPageReader } from '../store/publicServer';
 
 // Demo people for trying editing together locally (`npm run dev`, then ?demo-user=Alice in one
 // window and ?demo-user=Bob in another). Each demo person keeps their own boards on this device,
@@ -113,8 +113,13 @@ function demoBackends(person: Person): { collab: ReturnType<typeof serverBackend
   const pub: PublicPageBackend = {
     watchMyPublished: (onChange, onError) => watchMine('', 'published', onChange as (v: never) => void, onError),
     publish: async (boardId, pid, data) => String(await call('public-call', 'publish', boardId, pid, data)),
-    updatePublished: async (pid, data) => void (await call('public-call', 'updatePublished', pid, data)),
+    updatePublished: async (pid, data) => {
+      const res = await call('public-call', 'updatePublished', pid, data);
+      return typeof res === 'boolean' ? res : undefined;
+    },
+    setPublishedAllowCopy: async (pid, allow) => void (await call('public-call', 'setPublishedAllowCopy', pid, allow)),
     unpublish: async (boardId, pid) => void (await call('public-call', 'unpublish', boardId, pid)),
+    readPublished: async (pid) => (await call('public-call', 'readPublished', pid)) as PublicPageDoc | null,
   };
   return { collab: serverBackend(server, person), pub };
 }
@@ -137,7 +142,9 @@ export function devPublicReader(): PublicPageReader {
         }
       };
       events.onerror = () => {
-        // EventSource retries on transient drop; if closed, nothing more.
+        if (events.readyState === EventSource.CLOSED) {
+          onError(new CallError('unavailable', 'closed'));
+        }
       };
       return () => events.close();
     },
@@ -146,11 +153,12 @@ export function devPublicReader(): PublicPageReader {
 
 /** Starts editing together for a demo person (local runs only). */
 export async function startDemo(person: Person) {
-  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
+  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { copyFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
     import('../store/appStore'),
     import('../store/sharing'),
     import('../store/publicPage'),
     import('./collabSession'),
+    import('./publicCopy'),
     import('./pageHide'),
     import('../store/versions'),
     import('../store/account'),
@@ -168,7 +176,10 @@ export async function startDemo(person: Person) {
       client: crypto.randomUUID(),
       storage: demoStorage(localStorage, person),
       onNotice: collab.setNotice,
-      onReady: () => joinFromAddress(appStore, next),
+      onReady: () => {
+        joinFromAddress(appStore, next);
+        copyFromAddress(appStore, pubBackend);
+      },
       versions: activeVersionStore,
     });
     const nextPub = startPublishing(appStore, pubBackend);

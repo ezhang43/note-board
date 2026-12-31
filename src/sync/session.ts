@@ -141,6 +141,7 @@ async function start(user: User, quiet = false) {
   // Shared boards first (owner request: editing together): the person's own boards are synced
   // without them, so it must be known which boards are shared before those are.
   const backend = collabRemote(user);
+  const pubBackend = publicPageRemote(user);
   let started = false;
   // Started by the timer below before the shared boards are known, own-board sync leaves alone the
   // boards that may be shared until they are (main session check, 2026-10-06). The boards of the
@@ -169,6 +170,11 @@ async function start(user: User, quiet = false) {
         versions = startVersions(appStore, versionsRemote(user.uid));
         update('ready');
         joinFromAddress(appStore, active);
+        if (typeof location !== 'undefined' && location.search.includes('copy=')) {
+          void import('./publicCopy')
+            .then((m) => m.copyFromAddress(appStore, pubBackend))
+            .catch(() => {});
+        }
       },
       onFresh: () => publishing?.boardsReady(),
       onSaveState: (state) => {
@@ -220,7 +226,7 @@ async function start(user: User, quiet = false) {
     onNotice: collab.setNotice,
   });
   sharing = active;
-  publishing = startPublishing(appStore, publicPageRemote(user), { waitForBoards: true });
+  publishing = startPublishing(appStore, pubBackend, { waitForBoards: true });
   collab.set(active, backend.me);
   collab.setPublishing(publishing);
   setTimeout(startOwnBoards, SHARED_WAIT_MS);

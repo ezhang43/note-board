@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { shownName } from '../model/board';
 import { canPublishBoard, publicPageLink } from '../model/publicPage';
 import { encodeQr, qrToSvgPath } from '../model/qr';
@@ -92,6 +92,12 @@ function SharePanel({ onClose }: { onClose: () => void }) {
   const home = useAppState((s) => s.boards.home);
   const pubPid = useAppState((s) => s.ui.published[open] ?? null);
   const publishedKnown = useAppState((s) => s.ui.publishedKnown);
+  const allowCopyState = useAppState((s) => s.ui.publishedAllowCopy[open]);
+  const allowCopy = allowCopyState === true;
+  const allowCopyKnown = allowCopyState !== undefined;
+  useEffect(() => {
+    if (pubPid) publishing?.refreshAllowCopy(open);
+  }, [publishing, open, pubPid]);
   const name = useAppState((s) => shownName(s.board.name));
   const rootName = useAppState((s) => (share ? shownName(share.root === s.boards.open ? s.board.name : (s.boards.others[share.root]?.name ?? '')) : ''));
   const [busy, setBusy] = useState(false);
@@ -316,6 +322,18 @@ function SharePanel({ onClose }: { onClose: () => void }) {
               {qrUrl === pubLink && (
                 <QrBox url={pubLink} label="QR code for public page" caption="Scan with a phone camera · Public page" />
               )}
+              <label className="share-copy-toggle">
+                <input
+                  type="checkbox"
+                  checked={allowCopy}
+                  disabled={busy || !allowCopyKnown}
+                  onChange={(e) => {
+                    const next = e.currentTarget.checked;
+                    void run(() => publishing.setAllowCopy(open, next));
+                  }}
+                />
+                <span>Allow visitors to copy this board</span>
+              </label>
               <p className="share-hint">Anyone with this unlisted link can view “{name}” live without signing in. Sub-boards stay private unless published too.</p>
               <button
                 type="button"

@@ -32,7 +32,7 @@ import {
   type Transaction,
 } from 'firebase/firestore';
 import type { Comment } from '../model/comments';
-import { isPublicId } from '../model/publicPage';
+import { isPublicId, readAllowCopyFlag, withPublicAllowCopy } from '../model/publicPage';
 import type { AccountBackend } from '../store/account';
 import { above, googlePhoto, lowers, NO_LINKS, personFrom, ROLES, type CollabBackend, type Links, type NewKeys, type Role, type ShareDoc } from '../store/collab';
 export { startPublishing } from '../store/publicPage';
@@ -739,7 +739,41 @@ export function publicPageRemote(user: User): PublicPageBackend {
       });
     },
     async updatePublished(pid, data) {
-      await updateDoc(pubRef(pid), { data, updatedAt: serverTimestamp() });
+      // Transaction reads the current server doc so a content push from one device never clobbers
+      // an allowCopy toggle made on another device, and returns the server's current flag so this device stays in sync.
+      return runTransaction(db, async (tx) => {
+        const snap = await tx.get(pubRef(pid));
+        if (!snap.exists()) return;
+        const current = snap.data().data;
+        const serverAllow = typeof current === 'string' && readAllowCopyFlag(current);
+        const next = withPublicAllowCopy(data, serverAllow) ?? data;
+        if (next.length > ONLINE_LIMIT) return serverAllow;
+        tx.update(pubRef(pid), { data: next, updatedAt: serverTimestamp() });
+        return serverAllow;
+      });
+    },
+    async setPublishedAllowCopy(pid, allow) {
+      // Transaction (not updateDoc) so toggling fails fast offline instead of hanging pending forever.
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(pubRef(pid));
+        if (!snap.exists()) throw Object.assign(new Error('Not published'), { code: 'not-found' });
+        const current = snap.data().data;
+        const next = typeof current === 'string' ? withPublicAllowCopy(current, allow) : null;
+        if (!next || next.length > ONLINE_LIMIT) throw new Error('Invalid published data');
+        tx.update(pubRef(pid), { data: next, updatedAt: serverTimestamp() });
+      });
+    },
+    async readPublished(pid) {
+      try {
+        const snap = await getDocFromServer(pubRef(pid));
+        if (!snap.exists()) return null;
+        const data = snap.data().data;
+        return typeof data === 'string' ? { data } : null;
+      } catch (e) {
+        const code = (e as { code?: string })?.code;
+        if (code === 'permission-denied' || code === 'not-found') return null;
+        throw e;
+      }
     },
     async unpublish(boardId, pid) {
       // Transaction instead of a batch so Unpublish fails immediately offline instead of staying pending forever.

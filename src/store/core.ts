@@ -768,8 +768,8 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
       set({ ...state, ui: uiWith({ shares, sharesKnown }) });
     },
     /** The signed-in owner's published public pages (boardId → pid; not saved, not undone). */
-    setPublished(published: Record<string, string>, publishedKnown = true) {
-      set({ ...state, ui: uiWith({ published, publishedKnown }) });
+    setPublished(published: Record<string, string>, publishedKnown = true, publishedAllowCopy: Record<string, boolean> = {}) {
+      set({ ...state, ui: uiWith({ published, publishedKnown, publishedAllowCopy }) });
     },
     /** Loads or updates the single board shown on a signed-out public read-only page (preserves pan/zoom on live edits). */
     setPublicBoard(board: Board, publicSubBoards: Record<string, PublicSubBoard>) {

@@ -116,8 +116,8 @@ export type ItemHint =
   | { cardId: string; drop: ItemDrop; markId: string | null; markMode: 'before' | 'after' | 'nest' | null }
   /** A new list: loose at this point, or at the end of a (collapsed) column. */
   | { newList: Point; columnId?: string }
-  /** Dropped onto an empty Main checklist panel section ('main' or 'later') that has no card yet. */
-  | { panelSection: 'main' | 'later' };
+  /** Dropped onto an empty Main checklist panel section ('main', 'evening', or 'later') that has no card yet. */
+  | { panelSection: 'main' | 'evening' | 'later' };
 
 /** Checklist items being dragged by their grip. */
 export interface ItemDrag {

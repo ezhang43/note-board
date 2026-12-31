@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, box, cards, fontsLoaded, togglePanel } from './helpers';
+import { add, box, cards, closeMore, fontsLoaded, openFile, togglePanel } from './helpers';
 
 // Interface review 181 C-M1 and C-M2 (job 182): keys pressed while focus is in a toolbar menu, the
 // Share panel, the ⋯ menu or the Undo message never act on the board behind them (Delete, the arrows,
@@ -37,7 +37,7 @@ async function pressBoardKeys(page: Page, keys = ['ArrowDown', 'ArrowDown', 'Arr
 test('keys on an item in the File menu leave the selected note alone', async ({ page }) => {
   await start(page);
   await selectedNote(page);
-  await toolbar(page).getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menu', { name: 'File' }).getByRole('menuitem').first().focus();
   await pressBoardKeys(page);
 });
@@ -114,8 +114,8 @@ test('Delete on the Undo message leaves the selected note alone', async ({ page 
 test('Delete works on the note again once the menu is closed', async ({ page }) => {
   await start(page);
   await selectedNote(page);
-  await toolbar(page).getByRole('button', { name: 'File', exact: true }).click();
-  await page.keyboard.press('Escape');
+  await openFile(page);
+  await closeMore(page);
   await page.locator('[data-card-id]').first().click({ position: { x: 4, y: 4 } });
   await page.keyboard.press('Delete');
   await expect(cards(page)).toHaveCount(0);

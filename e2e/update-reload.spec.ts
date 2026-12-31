@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, cards, freshBoardEachTest } from './helpers';
+import { add, cards, freshBoardEachTest, openFile } from './helpers';
 
 // Interface review 181 C-L7: after the site is updated, a tab opened before it can't download the
 // picture or PDF code any more (the old files are gone). The note says to reload, with a Reload button.
@@ -10,7 +10,7 @@ const banner = (page: Page) => page.locator('.notice-banner');
 const UPDATED = 'BusyAnts was updated. Reload the page to use this.';
 
 async function pickFromFileMenu(page: Page, item: string) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: item }).click();
 }
 

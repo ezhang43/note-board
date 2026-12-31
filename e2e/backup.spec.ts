@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { add, cards, freshBoardEachTest } from './helpers';
+import { add, cards, freshBoardEachTest, openFile } from './helpers';
 
 // Backup (owner request, 2026-10-05): File menu → download the board as a backup file or as
 // readable text, and restore a backup.
@@ -8,7 +8,7 @@ import { add, cards, freshBoardEachTest } from './helpers';
 freshBoardEachTest();
 
 async function fileMenu(page: Page, item: string) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: item }).click();
 }
 

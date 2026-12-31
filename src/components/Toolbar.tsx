@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
+import { createRef, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
+import { DONATE_URL } from '../model/constants';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
 import { boardRights, keptNotice } from '../model/sharing';
 import { COLOR_THEMES, swatchFor } from '../model/theme';
@@ -33,7 +34,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -124,17 +125,23 @@ async function downloadPicture(kind: 'png' | 'pdf') {
 }
 
 /**
- * File menu (owner request): download the board as a backup file (everything, to restore later)
- * or as readable text (Markdown); restore a backup; import cards from another app's file.
- */
-/**
- * A toolbar popover (File, Arrange): a click anywhere else closes it; Escape closes it and puts
- * focus back on its button (the first button in the wrap).
+ * A toolbar popover (File, Arrange, Appearance, ⋯): a click anywhere else closes it; Escape closes it and puts
+ * focus back on its button (the first button in the wrap). One that opens inside ⋯ stays open while another of its
+ * rows is pressed: closing would slide that row away from under the pointer, and the press would miss it.
  */
 function usePopover() {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  useOutsidePointerDown(open, wrap, () => setOpen(false));
+  useOutsidePointerDown(
+    open,
+    wrap,
+    () => setOpen(false),
+    (t) => Boolean(wrap.current?.closest('.phone-more')?.contains(t)),
+  );
+  // Opened inside ⋯, which scrolls in a low window: bring the whole menu into view.
+  useEffect(() => {
+    if (open) wrap.current?.querySelector('.phone-more .file-menu')?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
   useEscapeLayer(open, () => {
     setOpen(false);
     wrap.current?.querySelector('button')?.focus();
@@ -146,13 +153,21 @@ function usePopover() {
   return { open, setOpen, wrap, onKeyDown };
 }
 
-export function FileMenu() {
+/** The two hidden file pickers (FileInputs), which the File menu opens. */
+const backupFile = createRef<HTMLInputElement>();
+const importedFile = createRef<HTMLInputElement>();
+
+/**
+ * File menu (owner request): download the board as a backup file (everything, to restore later)
+ * or as readable text (Markdown); restore a backup; import cards from another app's file.
+ * A row in ⋯ (owner pick, 2026-12-31); `onPick` shuts ⋯ once something is picked.
+ */
+export function FileMenu({ onPick }: { onPick?: () => void }) {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
-  const importer = useRef<HTMLInputElement>(null);
-  const backup = useRef<HTMLInputElement>(null);
 
   const pick = (action: () => void) => () => {
     setOpen(false);
+    onPick?.();
     action();
   };
   const board = () => appStore.getState().board;
@@ -164,6 +179,7 @@ export function FileMenu() {
       <button type="button" className="tb-button quiet" aria-haspopup="menu" aria-expanded={open} title="Back up, restore or import" onClick={() => setOpen((o) => !o)}>
         <FileIcon />
         File
+        <CaretIcon />
       </button>
       {open && (
         <div className="file-menu" role="menu" aria-label="File">
@@ -179,12 +195,12 @@ export function FileMenu() {
           <button type="button" role="menuitem" title="This board as a one-page PDF, to send or print" onClick={pick(() => downloadPicture('pdf'))}>
             Download as PDF
           </button>
-          <button type="button" role="menuitem" onClick={pick(() => backup.current?.click())}>
+          <button type="button" role="menuitem" onClick={pick(() => backupFile.current?.click())}>
             Restore from backup…
           </button>
           {/* Nothing is added to a read-only board (job 161). */}
           {!viewOnly && (
-            <button type="button" role="menuitem" title="Add cards from a Markdown, text, web page, JSON or PDF file (Milanote, Obsidian, Notion, Evernote, Trello, Google Keep…)" onClick={pick(() => importer.current?.click())}>
+            <button type="button" role="menuitem" title="Add cards from a Markdown, text, web page, JSON or PDF file (Milanote, Obsidian, Notion, Evernote, Trello, Google Keep…)" onClick={pick(() => importedFile.current?.click())}>
               Import file…
             </button>
           )}
@@ -195,8 +211,16 @@ export function FileMenu() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The File menu's two file pickers. On the page as long as the toolbar is, so a file picked after its menu has shut still arrives. */
+function FileInputs() {
+  return (
+    <>
       <input
-        ref={backup}
+        ref={backupFile}
         type="file"
         accept=".json,application/json"
         aria-label="Backup file"
@@ -231,7 +255,7 @@ export function FileMenu() {
         }}
       />
       <input
-        ref={importer}
+        ref={importedFile}
         type="file"
         accept={IMPORT_ACCEPT}
         aria-label="File to import"
@@ -253,13 +277,13 @@ export function FileMenu() {
           if (note) collab.setNotice(note);
         }}
       />
-    </div>
+    </>
   );
 }
 
 /**
- * Feedback (owner decision 2026-10-16): a row in ⋯ More (on a computer and on a phone; it
- * swapped places with Visualizer, owner request 2026-11-13). It opens Send feedback (job #69), offered only when signed in.
+ * Feedback (owner decision 2026-10-16): a row in ⋯ More (on a computer and on a phone).
+ * It opens Send feedback (job #69), offered only when signed in.
  */
 export function FeedbackButton({ onOpen, tile }: { onOpen?: () => void; tile?: boolean }) {
   if (useFeedbackSender() === null) return null;
@@ -486,26 +510,19 @@ export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
 
 /**
  * Appearance menu (job 112): the Dark mode switch (pressed = dark) and the color themes. Both
- * choices are remembered on this device only. On a computer an icon button opens it under the
- * toolbar; on a phone (`labelled`) it is a row in ⋯ More that opens inside the panel.
+ * choices are remembered on this device only. A row in ⋯ More that opens inside it, on a computer
+ * (owner pick, 2026-12-31; it was an icon on the toolbar) and on a phone.
  */
-export function AppearanceMenu({ labelled = false }: { labelled?: boolean }) {
+export function AppearanceMenu() {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
   const dark = useAppState((s) => s.view.theme === 'dark');
   const picked = useAppState((s) => s.view.colorTheme);
   return (
-    <div className="file-menu-wrap appearance-wrap" ref={wrap} onKeyDown={onKeyDown}>
-      <button
-        type="button"
-        className={`tb-button${labelled ? '' : ' icon-only'}`}
-        aria-label="Appearance"
-        title="Dark mode and color theme"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
+    <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
+      <button type="button" className="tb-button" title="Dark mode and color theme" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <AppearanceIcon />
-        {labelled && 'Appearance'}
-        {labelled && <CaretIcon />}
+        Appearance
+        <CaretIcon />
       </button>
       {open && (
         <div className="file-menu appearance-menu" role="group" aria-label="Appearance">
@@ -606,9 +623,9 @@ function BoardName() {
 }
 
 /**
- * ⋯ (owner pick, 2026-10-22): always on the toolbar, beside Share. It holds Version history and
- * Completed (owner request, 2026-11-12) and Feedback (swapped with Visualizer, 2026-11-13), and in windows under 1180px wide Arrange, File, Visualizer,
- * Appearance and Sign out fold into it too, the same rows the phone's ⋯ sheet has.
+ * ⋯, at the toolbar's right end at every width: everything that isn't a board tool (owner pick, 2026-12-31, "B"), in
+ * groups with a thin line between them. In windows under 1180px wide Brain dump, Tidy with AI and Arrange fold into it
+ * too, as a first group.
  */
 function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => void }) {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
@@ -616,13 +633,18 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
   // A search match in the shut Completed panel rings ⋯ too, so the way in is still pointed at while the menu is shut.
   const findTarget = useCompletedFindTarget();
   const close = () => setOpen(false);
+  // For a row that opens something over the board: focus goes to ⋯ first, so closing that gives it back there (the row itself goes with the menu).
+  const leave = () => {
+    wrap.current?.querySelector('button')?.focus();
+    close();
+  };
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
       <button
         type="button"
         className={`tb-button icon-only${findTarget ? ' find-target' : ''}`}
         aria-label="More"
-        title={folded ? 'More: Version history, Completed, Feedback, Brain dump, Tidy with AI, Arrange, File, Visualizer, AI settings, Appearance, Sign out' : 'More: Version history, Completed, Feedback, AI settings'}
+        title="More: Version history, Completed, Visualizer, File, Appearance, settings and the rest"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -631,29 +653,59 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
       </button>
       {open && (
         <div className="toolbar-more phone-more" role="dialog" aria-label="More">
+          {folded && !viewOnly && (
+            <div className="phone-rows">
+              <BrainDumpButton labelled onOpen={leave} />
+              <TidyButton labelled onOpen={close} />
+              <ArrangeMenu />
+            </div>
+          )}
           <div className="phone-rows">
             <HistoryButton onOpen={close} />
             <CompletedButton onOpen={close} />
-            <FeedbackButton onOpen={close} />
-            {folded && !viewOnly && <BrainDumpButton labelled onOpen={close} />}
-            {folded && !viewOnly && <TidyButton labelled onOpen={close} />}
-            {folded && !viewOnly && <ArrangeMenu />}
-            {folded && <FileMenu />}
-            {folded && <VisualizerButton onOpen={close} />}
-            <AiSettingsButton onOpen={close} />
-            {folded && <AppearanceMenu labelled />}
-            {folded && onSignOut && (
-              <button type="button" className="tb-button" onClick={() => {
-                  // The question gives focus back to ⋯ (this row goes with the menu), as Escape does.
-                  wrap.current?.querySelector('button')?.focus();
-                  close();
+            <VisualizerButton onOpen={leave} />
+            <FileMenu onPick={leave} />
+          </div>
+          <div className="phone-rows">
+            <AppearanceMenu />
+            <AiSettingsButton onOpen={leave} />
+            <button
+              type="button"
+              className="tb-button"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              onClick={() => {
+                leave();
+                appStore.toggleShortcuts();
+              }}
+            >
+              <KeyboardIcon />
+              Keyboard shortcuts
+              <kbd aria-hidden="true">?</kbd>
+            </button>
+          </div>
+          <div className="phone-rows">
+            <FeedbackButton onOpen={leave} />
+            <a className="tb-button" href={DONATE_URL} target="_blank" rel="noopener noreferrer" onClick={close}>
+              <CoffeeIcon />
+              Buy me a coffee
+            </a>
+          </div>
+          {onSignOut && (
+            <div className="phone-rows">
+              <button
+                type="button"
+                className="tb-button"
+                onClick={() => {
+                  leave();
                   onSignOut();
-                }}>
+                }}
+              >
                 <SignOutIcon />
                 Sign out
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -663,7 +715,7 @@ function MoreMenu({ folded, onSignOut }: { folded: boolean; onSignOut?: () => vo
 export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
   const canUndo = useAppState((s) => s.ui.canUndo);
   const canRedo = useAppState((s) => s.ui.canRedo);
-  // Under 1180px the less-used buttons fold into ⋯ (the full toolbar needs about 1160px).
+  // Under 1180px Brain dump, Tidy with AI and Arrange fold into ⋯.
   const folded = useMedia('(max-width: 1179px)');
   // A board shared with this person to view or comment on only (job 161): a badge, and no buttons that change it.
   const viewOnly = useViewOnly();
@@ -672,6 +724,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
   if (usePhone())
     return (
       <header className="toolbar phone">
+        <FileInputs />
         <Logo />
         <BoardsMenu labelled={false} />
         <BoardPath />
@@ -685,6 +738,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
 
   return (
     <header className="toolbar">
+      <FileInputs />
       <Logo />
       <BoardsMenu labelled={false} />
       <BoardPath />
@@ -728,30 +782,11 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
 
           <ColourControl />
           {!folded && <TidyButton />}
+          {!folded && <ArrangeMenu />}
         </>
       )}
-      {!folded && (
-        <>
-          {!viewOnly && <ArrangeMenu />}
-          <FileMenu />
-          <VisualizerButton />
-        </>
-      )}
-
-      <div className="toolbar-divider" aria-hidden="true" />
-      {!folded && <AppearanceMenu />}
       <ShareButton />
       <MoreMenu folded={folded} onSignOut={onSignOut} />
-
-      {onSignOut && !folded && (
-        <>
-          <div className="toolbar-divider" aria-hidden="true" />
-          {/* An icon, so it still fits at the far right of a 1280px window (owner bug report). */}
-          <button type="button" className="tb-button icon-only" aria-label="Sign out" title="Sign out" onClick={onSignOut}>
-            <SignOutIcon />
-          </button>
-        </>
-      )}
     </header>
   );
 }

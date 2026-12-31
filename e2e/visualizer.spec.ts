@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { fontsLoaded, freshBoardEachTest } from './helpers';
+import { fontsLoaded, freshBoardEachTest, openVisualizer as pressVisualizer } from './helpers';
 
 // Visualizer (owner request 2026-11-12): a full-screen, looping, read-only view of what Clean up moved
 // into the Completed panels. Boards are wedges, the lists items came from are cells, each item is a spark.
@@ -50,7 +50,7 @@ async function seed(page: Page, rows: [string, string, string, number, string[]?
 }
 
 async function openVisualizer(page: Page) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+  await pressVisualizer(page);
   await expect(dialog(page)).toBeVisible();
 }
 
@@ -126,7 +126,8 @@ test('an item with completed sub-items counts as its sub-items: the parent is no
   await openVisualizer(page);
   await expect(count(page, 'Done today')).toHaveText('4'); // three sub-items and the plain item, not the parent
   const rows = dialog(page).locator('.viz-feed li');
-  await expect.poll(async () => rows.count(), { timeout: 8000 }).toBe(4);
+  // The last row shows only for a moment before the loop starts over, so look often.
+  await expect.poll(async () => rows.count(), { timeout: 8000, intervals: [100] }).toBe(4);
   await expect(dialog(page).locator('.viz-feed-text', { hasText: /^Today$/ })).toHaveCount(0);
   await expect(dialog(page).locator('.viz-feed-where', { hasText: 'Calls & messages' })).toHaveCount(1);
   expect(errors).toEqual([]);

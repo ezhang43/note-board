@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { add, fontsLoaded } from './helpers';
+import { add, fontsLoaded, openFile } from './helpers';
 
 // Delete your account and data (job #63, required by Google Play). On the published site it works
 // on the Google account; here it is tried with the demo people (?demo-user=) and the pretend
@@ -48,14 +48,14 @@ async function opens(page: Page & { who: string }, link: string, name: string) {
 }
 
 async function openPanel(page: Page) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'File' }).click();
+  await openFile(page);
   await fileMenu(page).getByRole('menuitem', { name: 'Delete account…' }).click();
   await expect(panel(page)).toBeVisible();
 }
 
 test('running locally without an account, Delete account isn’t offered', async ({ page }) => {
   await page.goto('/');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File' }).click();
+  await openFile(page);
   await expect(fileMenu(page)).toBeVisible();
   await expect(fileMenu(page).getByRole('menuitem', { name: 'Delete account…' })).toHaveCount(0);
 });

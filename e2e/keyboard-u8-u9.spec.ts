@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, cards, clickEmpty, freshBoardEachTest } from './helpers';
+import { add, cards, clickEmpty, freshBoardEachTest, more } from './helpers';
 
 // Interface review U8 and U9 (job 174): the text format bar can be reached from the keyboard (Alt+F10),
 // and the Keyboard shortcuts list covers the board like Send feedback does.
@@ -122,18 +122,20 @@ test('with the shortcuts list open, board keys leave the board alone, focus is i
   await expect(cards(page)).toHaveCount(0);
 });
 
-test('the ? key closes the list too, and Escape puts focus back on the ? button that opened it', async ({ page }) => {
+test('the ? key closes the list too, and Escape puts focus back on ⋯ when its row opened the list', async ({ page }) => {
   await page.keyboard.press('?');
   await expect(list(page)).toBeVisible();
   await page.keyboard.press('?');
   await expect(list(page)).toHaveCount(0);
-  const help = page.getByRole('button', { name: 'Keyboard shortcuts' });
-  await help.focus();
+  const toggle = page.locator('header.toolbar').getByRole('button', { name: 'More', exact: true });
+  const row = (await more(page)).getByRole('button', { name: 'Keyboard shortcuts', exact: true });
+  await expect(row.locator('kbd')).toHaveText('?'); // the row says which key does the same
+  await row.focus();
   await page.keyboard.press('Enter');
   await expect(list(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list(page)).toHaveCount(0);
-  await expect(help).toBeFocused();
+  await expect(toggle).toBeFocused();
 });
 
 test('in the format bar: Alt+F10 again keeps the way back, and undoing the note the bar formats takes the bar away', async ({ page }) => {

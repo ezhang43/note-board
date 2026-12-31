@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fontsLoaded } from './helpers';
+import { fontsLoaded, more } from './helpers';
 
 // Impeccable review (job 182): the File, Appearance and Boards menus and the Share panel open under an
 // open side panel (the toolbar's layer was below the panel's). They are drawn on top and can be pressed.
@@ -28,6 +28,7 @@ const cases: [string, (page: Page) => Locator][] = [
 for (const [button, menu] of cases) {
   test(`the ${button} ${button === 'Share' ? 'panel' : 'menu'} opens on top of an open side panel and can be pressed`, async ({ page }) => {
     const errors = await start(page);
+    if (button === 'File' || button === 'Appearance') await more(page); // both are rows in ⋯
     await toolbar(page).getByRole('button', { name: button, exact: true }).click();
     const open = menu(page);
     await expect(open).toBeVisible();

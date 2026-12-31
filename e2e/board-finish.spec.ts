@@ -42,7 +42,7 @@ test('toolbar buttons have no box until pointed at; the Add buttons sit in one g
   await fontsLoaded(page);
   await page.mouse.move(700, 600);
   const bar = page.locator('header.toolbar');
-  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Color of selected cards and containers', 'Arrange', 'File', 'Visualizer', 'Appearance', 'More']) {
+  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Color of selected cards and containers', 'Arrange', 'More']) {
     const b = bar.getByRole('button', { name, exact: true });
     expect(await css(b, 'border-top-color'), `${name}: border`).toBe(CLEAR);
     expect(await css(b, 'background-color'), `${name}: fill`).toBe(CLEAR);
@@ -122,9 +122,11 @@ test('corners nest: a colored title row follows its card, and a card sits inside
   expect(await radius(columns(page).first())).toBeGreaterThan(await radius(card));
 });
 
-test('the bottom-right controls are one family: the same height and corners', async ({ page }) => {
+test('the bottom-right controls are one family: the same height and corners (the ? and the coffee cup are in ⋯ now)', async ({ page }) => {
   const dock = page.locator('.corner-controls');
-  const parts = [dock.locator('.dock-tools'), dock.getByRole('button', { name: 'Keyboard shortcuts' }), dock.getByRole('link', { name: 'Buy me a coffee' }), dock.getByRole('group', { name: 'Text size' }), dock.getByRole('group', { name: 'Zoom' })];
+  await expect(dock.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+  await expect(dock.getByRole('link', { name: 'Buy me a coffee' })).toHaveCount(0);
+  const parts = [dock.locator('.dock-tools'), dock.getByRole('group', { name: 'Text size' }), dock.getByRole('group', { name: 'Zoom' })];
   const first = parts[0];
   for (const p of parts.slice(1)) {
     expect((await box(p)).height).toBe((await box(first)).height);
@@ -187,8 +189,6 @@ test('every toolbar menu hangs just clear of the toolbar, all by the same step',
     ['Boards', '.boards-menu'],
     ['Color of selected cards and containers', '.colour-menu'],
     ['Arrange', '.file-menu'],
-    ['File', '.file-menu'],
-    ['Appearance', '.appearance-menu'],
     ['Share', '.share-panel'],
     ['More', '.toolbar-more'],
   ]) {
@@ -201,27 +201,28 @@ test('every toolbar menu hangs just clear of the toolbar, all by the same step',
   }
 });
 
-test('a menu is one plain list: ⋯ has no box in its box and no stray lines, and the Boards rows start on one line', async ({ page }) => {
+test('a menu is a plain list: ⋯ has no box in its box, one thin line between its groups and none between rows, and the Boards rows start on one line', async ({ page }) => {
   await page.goto('/?signed-in&demo-user=Finish');
   await fontsLoaded(page);
   const bar = page.locator('header.toolbar');
-  await bar.getByRole('button', { name: 'File', exact: true }).click();
-  const fileRow = page.locator('.file-menu > button').first();
-  const like = { corner: await css(fileRow, 'border-top-left-radius'), weight: await css(fileRow, 'font-weight') };
+  await bar.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const arrangeRow = page.locator('.file-menu > button').first();
+  const like = { corner: await css(arrangeRow, 'border-top-left-radius'), weight: '400' };
   await page.keyboard.press('Escape');
   for (const width of [1440, 1024]) { // under 1180px more rows fold into it, some of them with a menu of their own
     await page.setViewportSize({ width, height: 800 });
     const menu = await more(page);
-    expect(await css(menu.locator('.phone-rows'), 'border-top-width')).toBe('0px');
+    const groups = menu.locator('.phone-rows');
+    expect(await groups.evaluateAll((els) => els.map((el) => getComputedStyle(el).borderTopWidth))).toEqual(['0px', ...Array((await groups.count()) - 1).fill('1px')]);
     const rows = menu.locator('.phone-rows > *');
     expect(await rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el).borderTopWidth !== '0px').length), `lines at ${width}px`).toBe(0);
     const row = menu.getByRole('button', { name: 'Version history', exact: true });
     expect({ corner: await css(row, 'border-top-left-radius'), weight: await css(row, 'font-weight') }).toEqual(like);
     expect(new Set(await wordStarts(menu.locator('.phone-rows .tb-button'))).size, `words on one line at ${width}px`).toBe(1);
-    if (width < 1180) {
-      const carets = ['Arrange', 'Appearance'].map((name) => menu.getByRole('button', { name, exact: true }).locator('svg').last());
-      expect((await box(carets[0])).x).toBe((await box(carets[1])).x);
-    }
+    // The rows that open a menu of their own say so with an arrow, all in one column.
+    const carets = [...(width < 1180 ? ['Arrange'] : []), 'File', 'Appearance'].map((name) => menu.getByRole('button', { name, exact: true }).locator('svg').last());
+    const at = await Promise.all(carets.map(async (c) => (await box(c)).x));
+    expect(new Set(at).size, `arrows in one column at ${width}px`).toBe(1);
     await page.keyboard.press('Escape');
   }
   await bar.getByRole('button', { name: 'Boards', exact: true }).click();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, cards, clickEmpty, freshBoardEachTest } from './helpers';
+import { add, cards, clickEmpty, freshBoardEachTest, openShortcuts } from './helpers';
 
 // Standard hotkeys (verdict H12, job 375): custom hotkeys were dropped. The five block actions
 // always use their standard keys, any stale `note-board:hotkeys` entry is ignored and removed on
@@ -10,7 +10,7 @@ freshBoardEachTest();
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Keyboard shortcuts' });
 
 async function openPanel(page: Page) {
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await openShortcuts(page);
   await expect(panel(page)).toBeVisible();
 }
 

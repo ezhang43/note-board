@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, fontsLoaded } from './helpers';
+import { add, fontsLoaded, openFile } from './helpers';
 
 // Send feedback (owner request, job #69). On the published site it is saved to Firestore with the
 // person's email; here it is tried with a demo person (?demo-user=), whose note goes to the dev
@@ -32,31 +32,21 @@ test('running locally without an account, Send feedback isn’t offered', async 
   await moreButton(page).click();
   await expect(feedbackButton(page)).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File' }).click();
+  await openFile(page);
   await expect(fileMenu(page)).toBeVisible();
   await expect(fileMenu(page).getByRole('menuitem', { name: 'Send feedback…' })).toHaveCount(0);
 });
 
-test('signed in, Feedback is a row in ⋯ More and Visualizer has the toolbar button next to File; File no longer lists Feedback', async ({ page }) => {
+test('signed in, Feedback is a row in ⋯ More, right above Buy me a coffee; File no longer lists it', async ({ page }) => {
   await demo(page);
   const toolbarButtons = page.locator('header.toolbar');
   await expect(toolbarButtons.getByRole('button', { name: 'Feedback', exact: true })).toHaveCount(0);
-  // Visualizer sits right after File, in the slot Feedback had, and opens the Visualizer.
-  const viz = toolbarButtons.getByRole('button', { name: 'Visualizer', exact: true });
-  await expect(viz).toHaveText('Visualizer');
-  await expect(viz.locator('svg')).toHaveCount(1);
-  const file = toolbarButtons.getByRole('button', { name: 'File' });
-  const [f, b] = [(await file.boundingBox())!, (await viz.boundingBox())!];
-  expect(b.x).toBeGreaterThan(f.x + f.width - 1);
-  expect(b.x - (f.x + f.width)).toBeLessThan(20);
-  await viz.click();
-  await expect(page.getByRole('dialog', { name: 'Visualizer' })).toBeVisible();
-  await page.keyboard.press('Escape');
   // Feedback is in ⋯ More.
   await moreButton(page).click();
   await expect(feedbackButton(page)).toHaveText('Feedback');
-  await page.keyboard.press('Escape');
-  await file.click();
+  const coffee = moreMenu(page).getByRole('link', { name: 'Buy me a coffee' });
+  expect(await feedbackButton(page).evaluate((el, next) => el.nextElementSibling === next, await coffee.elementHandle())).toBe(true);
+  await openFile(page);
   await expect(fileMenu(page)).toBeVisible();
   await expect(fileMenu(page).getByRole('menuitem', { name: 'Send feedback…' })).toHaveCount(0);
   await expect(fileMenu(page).getByRole('menuitem', { name: 'Delete account…' })).toBeVisible();

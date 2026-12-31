@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { add, box, fontsLoaded, toggleHistory } from './helpers';
+import { add, box, fontsLoaded, openFile, toggleHistory } from './helpers';
 
 // Sharing a board and editing it together (owner request, 2026-10-05). Locally, `npm run dev` has
 // a pretend sharing server: ?demo-user=Alice and ?demo-user=Bob are two people, each in their own
@@ -218,13 +218,14 @@ test('on the home board, Share offers one button that makes a board, opens it an
   await alice.context().close();
 });
 
-test('Share fits in the toolbar with Sign out, at 1280px', async ({ browser }) => {
+test('Share and ⋯ fit in the toolbar, at 1280px', async ({ browser }) => {
   const alice = await person(browser, `Alice${tag()}`, '/?signed-in');
   for (const width of [1280, 1440]) {
     await alice.setViewportSize({ width, height: 800 });
     expect(await toolbar(alice).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const out = await box(toolbar(alice).getByRole('button', { name: 'Sign out' }));
-    expect(out.x + out.width).toBeLessThanOrEqual(width);
+    await expect(toolbar(alice).getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+    const last = await box(toolbar(alice).getByRole('button', { name: 'More', exact: true }));
+    expect(last.x + last.width).toBeLessThanOrEqual(width);
   }
 });
 
@@ -469,7 +470,7 @@ test('someone it was shared with restores an old backup: their own boards come b
   const bob = await bobJoins(browser, link, `Bob${t}`);
   await expect(noteTexts(bob)).toHaveValue('Tent');
   const fileMenu = async (item: string) => {
-    await toolbar(bob).getByRole('button', { name: 'File', exact: true }).click();
+    await openFile(bob);
     await bob.getByRole('menuitem', { name: item }).click();
   };
 
@@ -533,7 +534,7 @@ test('before the list of shared boards has arrived, a restore changes nothing an
   writeFileSync(backup, JSON.stringify({ version: 2, board: { name: 'Then', snap: true, cards: {}, columns: {}, order: [] } }));
   const restore = async () => {
     const picking = page.waitForEvent('filechooser');
-    await toolbar(page).getByRole('button', { name: 'File', exact: true }).click();
+    await openFile(page);
     await page.getByRole('menuitem', { name: 'Restore from backup…' }).click();
     await (await picking).setFiles(backup);
   };

@@ -22,7 +22,7 @@ Files checked:
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
 | Is all of the user data collected by your app encrypted in transit? | Yes (everything goes over HTTPS: Firebase, Google sign-in, Cloudflare calendar helper, the website) |
-| Do you provide a way for users to request that their data is deleted? | Yes. In-app **File → Delete account…** (on a phone, **⋯ → File**) and the website **Delete your account** page (`https://ezhang43.github.io/note-board/delete-account/`), plus email (`ezhang43@gmail.com`, deleted within 30 days) if they can't sign in or want sent feedback deleted. |
+| Do you provide a way for users to request that their data is deleted? | Yes. In-app **⋯ → File → Delete account…** and the website **Delete your account** page (`https://ezhang43.github.io/note-board/delete-account/`), plus email (`ezhang43@gmail.com`, deleted within 30 days) if they can't sign in or want sent feedback deleted. |
 | Data shared with third parties? | Yes (owner decision, 2026-11-13: "Yes, to be safe"; see "Sharing with third parties" below). What leaves: once the person has saved their own Anthropic key, **Sort with AI** (when pressed or automatically when opening the Visualizer, unless unticked) sends the text of finished checklist items (and for a finished sub-item, its parent item's text as context) from their own boards, and **Tidy with AI** (only when pressed) sends the full text of the one selected note (up to 20,000 characters) from their own boards. Both include boards they share with others (still their own boards), never boards someone else shared with them, go straight from their browser to Anthropic with their own key, and never pass through BusyAnts. |
 | Independent security review / "Committed to Play Families policy" | Leave "No" / not applicable. The app is not designed for children (privacy policy: not meant for children under 13). |
 
@@ -69,7 +69,7 @@ OWNER CHECK: if you read it more strictly, you could answer "Yes" for Name and P
 ## Security practices
 
 - Encrypted in transit: Yes.
-- Data deletion: Yes. Both the in-app **Delete account…** button (File menu; on a phone, ⋯ → File) and the website **Delete your account** page (`https://ezhang43.github.io/note-board/delete-account/`) are live.
+- Data deletion: Yes. Both the in-app **Delete account…** button (⋯ → File) and the website **Delete your account** page (`https://ezhang43.github.io/note-board/delete-account/`) are live.
 - Data deleted when requested: deleting an account in BusyAnts immediately deletes boards, Trash, version history, public pages, boards you shared (for everyone), your name/photo on shared boards, your comments on shared boards you are still on, your Cloudflare calendar refresh token (and revokes it at Google), and your sign-in. Only small ownerless tombstones stay (one marking the account deleted so stale offline devices can't re-upload, and one per public page so old links can never be reused; none contain boards, name or email). Feedback the person sent is the one exception to in-app Delete account (it stays so the owner can still read and answer it); emailing `ezhang43@gmail.com` deletes feedback (or the whole account including feedback) within 30 days. Deleted boards sit in Trash for 30 days unless removed sooner with **Delete now**.
 - Encrypted at rest: not asked by the form. Firebase encrypts at rest by default, and the Cloudflare calendar refresh token is encrypted before storage.
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openShortcuts } from './helpers';
 
 // Job 29 (owner request 2026-10-06): a small public website next to the app. The app stays at the
 // site's address (so installed apps, bookmarks and share links keep working); the pages live at
@@ -604,7 +605,7 @@ test('the app still opens at its own address, and a share link in the existing f
 
 test('the keyboard shortcuts panel links to the website pages', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await openShortcuts(page);
   const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   for (const [name, path] of [
     ['About BusyAnts', '/about/'],

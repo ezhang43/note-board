@@ -35,7 +35,7 @@ test.afterEach(async ({ page }) => {
 test('first visit shows the toolbar in spec order and a 100% board', async ({ page }) => {
   await expect(page.getByLabel('Board name')).toHaveValue('My first board');
   const toolbar = page.locator('header.toolbar');
-  const labels = await toolbar.locator('input, button').evaluateAll((els) =>
+  const labels = await toolbar.locator('input:not([hidden]), button').evaluateAll((els) =>
     els.map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim()),
   );
   expect(labels).toEqual([
@@ -49,11 +49,6 @@ test('first visit shows the toolbar in spec order and a 100% board', async ({ pa
     'Brain dump',
     'Color of selected cards and containers',
     'Arrange',
-    'File',
-    'Backup file',
-    'File to import',
-    'Visualizer',
-    'Appearance',
     'More',
   ]);
   await arrange(page); // Snap to grid, Collapse all, Same width and Clean up are in the Arrange menu

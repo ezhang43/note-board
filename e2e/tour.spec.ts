@@ -50,7 +50,7 @@ test('the steps come in the owner order, with the new wording', async ({ page })
     ['Move cards, fill containers', 'A container holds your notes and checklists together.'],
     ['Share a board', 'Share lets other people'],
     ['Your boards', 'The Boards menu lists all your boards.'],
-    ['Keyboard shortcuts', 'Press ? any time'],
+    ['More', 'The ⋯ menu holds everything else, like File, Visualizer, Appearance and Version history. Press ? any time'],
   ];
   for (const [i, [title, text]] of steps.entries()) {
     await expect(tour(page)).toContainText(`Step ${i + 1} of 5`);
@@ -103,7 +103,7 @@ test('the shortcuts panel has no way to replay the tour', async ({ page }) => {
 test('the card stays on screen and follows the control when the window is resized', async ({ page }) => {
   await open(page);
   for (let i = 0; i < 3; i++) await tour(page).getByRole('button', { name: 'Next' }).click();
-  await expect(tour(page)).toContainText('Step 4 of 4'); // the ? button, bottom right
+  await expect(tour(page)).toContainText('Step 4 of 4'); // ⋯, at the toolbar's right end
   const inside = async () => {
     const b = (await tour(page).boundingBox())!;
     const v = page.viewportSize()!;
@@ -114,9 +114,9 @@ test('the card stays on screen and follows the control when the window is resize
   };
   await inside();
   await page.setViewportSize({ width: 900, height: 600 });
-  const help = page.getByRole('button', { name: 'Keyboard shortcuts' });
+  const dots = page.locator('header.toolbar').getByRole('button', { name: 'More', exact: true });
   await expect
-    .poll(async () => Math.round((await page.locator('.tour-spot').boundingBox())!.x - (await help.boundingBox())!.x))
+    .poll(async () => Math.round((await page.locator('.tour-spot').boundingBox())!.x - (await dots.boundingBox())!.x))
     .toBe(-6);
   await inside();
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { add, cards, columns, freshBoardEachTest } from './helpers';
+import { add, cards, columns, freshBoardEachTest, openFile } from './helpers';
 
 // In-app questions instead of the browser's pop-ups, and an Undo message after a delete
 // (job 170, owner's choice 3A, 2026-10-22).
@@ -147,7 +147,7 @@ test('Restore from backup asks in the app; Cancel changes nothing; a file that i
   await add(page, 'Note');
   const file = info.outputPath('backup.json');
   const fileMenu = async (item: string) => {
-    await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+    await openFile(page);
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('menuitem', { name: item }).click();
     await (await chooser).setFiles(file);

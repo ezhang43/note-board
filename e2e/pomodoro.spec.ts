@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, box, clickEmpty, fontsLoaded, toggleHistory } from './helpers';
+import { add, box, clickEmpty, fontsLoaded, more, openFile, toggleHistory } from './helpers';
 
 // Focus timer (Pomodoro), owner request 2026-10-06: a toolbar button opens a side panel with a
 // 25 / 5 / 15 minute timer that keeps running when the panel is closed and across a reload.
@@ -156,17 +156,20 @@ test('it shares the right-hand spot with Version history: one at a time; Escape 
 test('Escape that closes a toolbar menu or the Color menu leaves the panel open', async ({ page }) => {
   await button(page).click();
   await expect(panel(page)).toBeVisible();
-  await page.locator('header.toolbar').getByRole('button', { name: 'File' }).click();
+  await openFile(page);
   const menu = page.getByRole('menu', { name: 'File' });
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(panel(page)).toBeVisible();
-  await page.locator('header.toolbar').getByRole('button', { name: 'Appearance' }).click();
+  await (await more(page)).getByRole('button', { name: 'Appearance' }).click();
   const look = page.getByRole('group', { name: 'Appearance' });
   await expect(look).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(look).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
   await expect(panel(page)).toBeVisible();
   await page.locator('header.toolbar').getByRole('button', { name: 'Color of selected cards and containers' }).click();
   await expect(page.locator('.colour-menu')).toBeVisible();

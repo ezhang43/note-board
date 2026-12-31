@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { add, box, cards, expectNoOverlaps, freshBoardEachTest, looseCards } from './helpers';
+import { add, box, cards, expectNoOverlaps, freshBoardEachTest, looseCards, openFile } from './helpers';
 
 freshBoardEachTest();
 
@@ -8,7 +8,7 @@ const sample = fileURLToPath(new URL('./fixtures/milanote-sample.md', import.met
 
 async function importSample(page: import('@playwright/test').Page) {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: 'Import file…' }).click();
   await (await chooser).setFiles(sample);
 }
@@ -59,7 +59,7 @@ test('one undo removes the whole import, and it is saved', async ({ page }) => {
 /** Picks a file through File → Import file… */
 async function importFile(page: import('@playwright/test').Page, name: string, text: string | Buffer) {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: 'Import file…' }).click();
   await (await chooser).setFiles({ name, mimeType: 'text/plain', buffer: Buffer.isBuffer(text) ? text : Buffer.from(text) });
 }
@@ -151,7 +151,7 @@ test('imports a Trello board export and a Google Keep note; other JSON adds noth
 /** Picks a file from e2e/fixtures through File → Import file… */
 async function importFixture(page: import('@playwright/test').Page, name: string) {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: 'Import file…' }).click();
   await (await chooser).setFiles(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)));
 }

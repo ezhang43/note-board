@@ -19,7 +19,7 @@ async function mount(node: ReturnType<typeof createElement>) {
   return { host, done: () => act(async () => root.unmount()) };
 }
 
-const signOutButton = (host: HTMLElement) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sign out' || b.getAttribute('aria-label') === 'Sign out')!;
+const signOutButton = (host: HTMLElement) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sign out')!;
 
 describe('the Sign out on the screens without a board', () => {
   for (const status of ['no-access', 'error'] as const) {
@@ -36,15 +36,21 @@ describe('the Sign out on the screens without a board', () => {
   }
 });
 
+/** Opens ⋯ on the toolbar and presses its Sign out row (owner pick, 2026-12-31: it was a button of its own). */
+async function pressSignOut(host: HTMLElement) {
+  await act(async () => host.querySelector<HTMLButtonElement>('header.toolbar button[aria-label="More"]')!.click());
+  await act(async () => signOutButton(host).click());
+}
+
 describe('the Sign out on a working board', () => {
   it('is not signed out until the question is confirmed', async () => {
     HTMLDialogElement.prototype.showModal ??= function () {};
     HTMLDialogElement.prototype.close ??= function () {};
-    // A wide window, so the toolbar's own Sign out button shows (the other two are covered in e2e/sign-out-confirm.spec.ts).
+    // A wide window (medium windows and phones are covered in e2e/sign-out-confirm.spec.ts).
     (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width: 1400, height: 900 });
     const onSignOut = vi.fn();
     const { host, done } = await mount(createElement(App, { onSignOut, saveNote: 'Saved' }));
-    await act(async () => signOutButton(host).click());
+    await pressSignOut(host);
     expect(onSignOut).not.toHaveBeenCalled();
     const dialog = host.querySelector('dialog.ask')!;
     expect(dialog.textContent).toContain('Sign out?');
@@ -73,7 +79,7 @@ describe('the Sign out on a working board', () => {
       HTMLDialogElement.prototype.close ??= function () {};
       (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width: 1400, height: 900 });
       const { host, done } = await mount(createElement(App, { onSignOut: vi.fn(), saveNote }));
-      await act(async () => signOutButton(host).click());
+      await pressSignOut(host);
       expect(host.querySelector('dialog.ask')!.textContent).toContain(says);
       // Always the same two buttons, and Cancel is still the safe one.
       expect([...host.querySelectorAll('dialog.ask button')].map((b) => b.textContent)).toEqual(['Cancel', 'Sign out']);

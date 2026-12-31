@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, arrange, cards, fontsLoaded, freshBoardEachTest } from './helpers';
+import { add, arrange, cards, fontsLoaded, freshBoardEachTest, openFile } from './helpers';
 
 // Interface review 181 C, the small findings (job 182): arrow keys in the File and Boards menus (C-L1),
 // focus after Undo (C-L2), a board card's count (C-L3), focus back after the Share and Feedback panels
@@ -10,7 +10,7 @@ freshBoardEachTest();
 const toolbar = (page: Page) => page.locator('header.toolbar');
 
 test('C-L1: ↓ ↑ Home End move through the File and Boards menus, wrapping round', async ({ page }) => {
-  await toolbar(page).getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   const file = page.getByRole('menu', { name: 'File' });
   const items = file.getByRole('menuitem');
   await items.first().focus();

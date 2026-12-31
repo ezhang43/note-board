@@ -37,17 +37,11 @@ const STEPS: Step[] = [
     phoneTarget: 'header.toolbar button[aria-label="Boards"]',
   },
   {
-    // Phone only (empty desktop target): ⋯ holds Share there.
     title: 'More',
-    text: '',
-    target: '',
+    text: 'The ⋯ menu holds everything else, like File, Visualizer, Appearance and Version history. Press ? any time to see every keyboard shortcut.',
+    target: 'header.toolbar button[aria-label="More"]',
     phoneTarget: '.phone-bar [aria-label="More"]',
     phoneText: 'Tap ⋯ for everything else, like Share, Search and Version history.',
-  },
-  {
-    title: 'Keyboard shortcuts',
-    text: 'Press ? any time to see every keyboard shortcut.',
-    target: '.help-button[aria-label="Keyboard shortcuts"]',
   },
 ];
 
@@ -118,7 +112,7 @@ export function Tour() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const phone = isPhone();
-        const rects = STEPS.map((s) => (phone ? (s.phoneTarget ? targetRect(s.phoneTarget) : null) : s.target ? targetRect(s.target) : null));
+        const rects = STEPS.map((s) => (phone ? (s.phoneTarget ? targetRect(s.phoneTarget) : null) : targetRect(s.target)));
         const avail = rects.flatMap((r, i) => (r ? [i] : []));
         setShown((old) => (JSON.stringify(old) === JSON.stringify({ avail, rects }) ? old : { avail, rects }));
       });

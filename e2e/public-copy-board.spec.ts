@@ -78,12 +78,12 @@ test('Allow visitors to copy is off by default; opting in exposes Copy to my Bus
 
   // Bob opens /?copy=<pid>, sees a confirmation dialog first; Cancel adds nothing, Copy board creates his private copy.
   const bobCancel = await person(browser, `BobCancel${t}`, `/?copy=${pid}`);
-  await expect(bobCancel.getByRole('dialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
+  await expect(bobCancel.getByRole('alertdialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
   await bobCancel.getByRole('button', { name: 'Cancel' }).click();
   await expect(boardName(bobCancel)).not.toHaveValue('Tokyo Trip');
 
   const bob = await person(browser, `Bob${t}`, `/?copy=${pid}`);
-  await expect(bob.getByRole('dialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
+  await expect(bob.getByRole('alertdialog')).toContainText('Copy “Tokyo Trip” to your boards?', { timeout: 8000 });
   await bob.getByRole('button', { name: 'Copy board' }).click();
   await expect(boardName(bob)).toHaveValue('Tokyo Trip', { timeout: 8000 });
   await expect(bob.getByLabel('Note text').first()).toHaveValue('Shibuya ramen spot');

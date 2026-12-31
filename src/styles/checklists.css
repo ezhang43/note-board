@@ -279,7 +279,7 @@
   .item-note-btn:hover { background: var(--hover); color: var(--ink); }
 }
 @media (hover: none) {
-  .item-note-btn { right: 0; min-width: 44px; min-height: 44px; }
+  .item-note-btn { display: none; }
 }
 /*
  * Touch screens have no hover (owner request): only the item being typed in shows its grip and trash.

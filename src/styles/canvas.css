@@ -302,15 +302,15 @@
 }
 .app.phone .scenes-control {
   position: fixed;
-  left: 12px;
+  right: 12px;
   bottom: calc(76px + env(safe-area-inset-bottom));
   z-index: 2;
-  align-items: flex-start;
+  align-items: flex-end;
 }
 .app.phone .scenes-pop {
-  right: auto;
-  left: 0;
-  transform-origin: bottom left;
+  right: 0;
+  left: auto;
+  transform-origin: bottom right;
 }
 .app.phone .scenes-bar { height: 44px; }
 .app.phone .scenes-pill-btn,

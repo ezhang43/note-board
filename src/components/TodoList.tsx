@@ -401,6 +401,7 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
             ref={noteRef}
             className="item-note"
             aria-label="Item note"
+            data-item-note="1"
             find={`item-note:${cardId}:${item.id}`}
             placeholder="Add a quiet note…"
             readOnly={readOnly}

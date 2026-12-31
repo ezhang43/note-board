@@ -14,7 +14,7 @@ export function typingAt(): { cardId: string; itemId: string; caret?: number; en
   const el = globalThis.document?.activeElement as HTMLElement | null | undefined;
   if (!el || !(el.isContentEditable || el.matches('textarea, input:not([type="checkbox"])'))) return null;
   // A quiet note textarea inside a checklist row is not the bullet's text box; leave it out so Ctrl+Z keeps focus there instead of jumping into the bullet.
-  const row = el.closest('.item-note-wrap') ? null : el.closest<HTMLElement>('[data-item-id]');
+  const row = el.dataset?.itemNote === '1' ? null : el.closest<HTMLElement>('[data-item-id]');
   const caret = (el as HTMLTextAreaElement).selectionStart ?? undefined; // where the cursor is in the text (`caret`)
   const end = (el as HTMLTextAreaElement).selectionEnd ?? undefined; // where highlighted letters end (the same as `caret` for none)
   return { cardId: row?.closest<HTMLElement>('[data-card-id]')?.dataset.cardId ?? '', itemId: row?.dataset.itemId ?? '', caret, end };

@@ -1,5 +1,5 @@
 import * as B from '../../model/board';
-import { canTidyNote } from '../../model/aiTidy';
+import { canTidyNote } from '../../model/canTidyNote';
 import { findJournalBoard, JOURNAL_NAME } from '../../model/journal';
 import type { StoreContext } from '../core';
 

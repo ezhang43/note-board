@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOARD_KEY, type StorageLike } from '../model/persist';
+import { findTemplate, templateBoard } from '../model/templates';
 import { boardRights, viewOnly } from '../model/sharing';
 import { readWorkspace } from '../model/workspace';
 import { memoryServer, NO_LINKS, type Person, type Role } from './collab';
@@ -133,7 +134,7 @@ describe('the store refuses changes to a read-only board', () => {
     const { s, inner } = setup();
     s.openBoard(inner);
     const before = s.getState().board;
-    expect(s.startFromTemplate('weekly')).toBe('opened');
+    expect(s.startFromTemplate(templateBoard(findTemplate('weekly')!))).toBe('opened');
     expect(s.getState().boards.others[inner]).toBe(before);
   });
 

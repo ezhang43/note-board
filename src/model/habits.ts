@@ -108,15 +108,35 @@ export function hiddenHabits(ws: Workspace, shared: string[]): string | null {
 // the last one is removed (a checklist with no weights would read as a habit named Weight).
 
 export const WEIGHT_TITLE = 'Weight';
-const WEIGHT = /^(\d{4}-\d{2}-\d{2}) (\d{2,3}\.\d)$/;
-const MIN_KG = 20;
-const MAX_KG = 400;
+// v8 accepts 1 or 2 decimal places so lbs weigh-ins round-trip losslessly at 0.01 kg precision (0.022 lbs < 0.05 lbs).
+const WEIGHT = /^(\d{4}-\d{2}-\d{2}) (\d{2,3}\.\d{1,2})$/;
+export const MIN_KG = 20;
+export const MAX_KG = 400;
+export const KG_PER_LB = 0.45359237;
+export const MIN_LBS = 44.1;
+export const MAX_LBS = 881.8;
 
 /** What was typed as kilograms (a dot or a comma), rounded to one decimal; null unless 20.0 to 400.0. */
 export function parseKg(text: string): number | null {
   const t = text.trim().replace(',', '.');
   if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null;
   const kg = Math.round(Number(t) * 10) / 10;
+  return kg >= MIN_KG && kg <= MAX_KG ? kg : null;
+}
+
+/** What was typed as pounds (a dot or a comma), checked against 44.1..881.8 lbs and stored losslessly to 0.01 kg. */
+export function parseLbs(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null;
+  const lbs = Math.round(Number(t) * 10) / 10;
+  if (lbs < MIN_LBS || lbs > MAX_LBS) return null;
+  return Math.round(lbs * KG_PER_LB * 100) / 100;
+}
+
+/** Reads a stored canonical weight (1 or 2 decimals, 20.00 to 400.00 kg). */
+function parseStoredKg(text: string): number | null {
+  if (!/^\d{2,3}\.\d{1,2}$/.test(text)) return null;
+  const kg = Math.round(Number(text) * 100) / 100;
   return kg >= MIN_KG && kg <= MAX_KG ? kg : null;
 }
 
@@ -128,10 +148,14 @@ export const isWeightDay = (day: string, today: DayKey) => /^\d{4}-\d{2}-\d{2}$/
 function entryOf(i: TodoItem): { day: DayKey; kg: number } | null {
   const m = WEIGHT.exec(i.text);
   if (!m || addDays(m[1], 0) !== m[1]) return null;
-  const kg = parseKg(m[2]); // the same range as what is typed
+  const kg = parseStoredKg(m[2]);
   return kg === null ? null : { day: m[1], kg };
 }
-const weightText = (day: DayKey, kg: number) => `${day} ${kg.toFixed(1)}`;
+const weightText = (day: DayKey, kg: number) => {
+  const r2 = Math.round(kg * 100) / 100;
+  const r1 = Math.round(r2 * 10) / 10;
+  return `${day} ${Math.abs(r2 - r1) < 1e-9 ? r1.toFixed(1) : r2.toFixed(2)}`;
+};
 
 /** The Weight card on a board: the first checklist titled Weight with at least one weight on it. */
 const isWeightCard = (c: Card): c is TodoCard => c.kind === 'todo' && c.title === WEIGHT_TITLE && c.items.some((i) => entryOf(i));

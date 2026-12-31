@@ -1,6 +1,7 @@
 import { newId, type MakeId } from './cards';
 import { BOARD_VERSION, isId, readBoardData } from './persist';
 import type { Block, Rich } from './richText';
+import { sanitizeScenes } from './scenes';
 import { parseJoin } from './sharing';
 import type { Board, Card, Column, LinkCard, NoteCard, TextStyle, TodoCard, TodoItem } from './types';
 
@@ -173,6 +174,8 @@ function allowTodoItem(item: TodoItem): TodoItem {
     ...(item.folded === true ? { folded: true as const } : {}),
     ...(item.estimate !== undefined ? { estimate: item.estimate } : {}),
     ...(item.doneOn !== undefined ? { doneOn: item.doneOn } : {}),
+    ...(item.wontDo === true ? { wontDo: true as const } : {}),
+    ...(item.note ? { note: redactJoinLinks(item.note) } : {}),
   };
 }
 
@@ -280,6 +283,7 @@ export function sanitizeBoardForPublic(
   }
 
   const order = dropped.size ? board.order.filter((id) => !dropped.has(id)) : [...board.order];
+  const scenes = sanitizeScenes(board.scenes, redactJoinLinks);
 
   return {
     version: PUBLIC_PAGE_VERSION,
@@ -289,6 +293,7 @@ export function sanitizeBoardForPublic(
       cards,
       columns,
       order,
+      ...(scenes ? { scenes } : {}),
     },
     subBoards,
     ...(allowCopy ? { allowCopy: true as const } : {}),
@@ -405,8 +410,9 @@ export function clonePublicBoard(source: Board, makeId: MakeId = newId): Board {
   const order = clean.order
     .map((id) => colIdMap.get(id) ?? cardIdMap.get(id))
     .filter((id): id is string => !!id);
+  const scenes = clean.scenes?.length ? clean.scenes.map((s) => ({ ...s, id: makeId('sc') })) : undefined;
 
-  return { name: clean.name, snap: clean.snap, cards, columns, order };
+  return { name: clean.name, snap: clean.snap, cards, columns, order, ...(scenes ? { scenes } : {}) };
 }
 
 /**

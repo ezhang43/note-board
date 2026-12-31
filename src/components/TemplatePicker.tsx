@@ -12,7 +12,7 @@ import { toast } from './useShortcuts';
 
 /** Makes the board, says so, and brings a filled board into view. `after` runs once it is made (the dialog closes). */
 function start(t: Template, example: boolean, after?: () => void) {
-  const how = appStore.startFromTemplate(t.id, example);
+  const how = appStore.startFromTemplate(templateBoard(t), example);
   if (!how) return;
   // A board filled in place is fitted to the screen once drawn (a new board is, by opening).
   // (not if it was undone or another board opened in the meantime)

@@ -249,6 +249,38 @@
   /* At the top or bottom of its level there is nowhere to go (Ctrl+Shift+Up / Down do nothing there either). */
   .item-arrow[aria-disabled='true'] { opacity: 0.3; cursor: default; }
 }
+/* Quiet note trigger button (Wave 2 #08): rendered ONLY on the one focused item row (0 DOM nodes on idle rows),
+   sitting just left of the Move arrows over the free right strip (and hidden when not hovered on desktop so it never blocks a neighbor row's trash). */
+.item-note-btn {
+  position: absolute;
+  z-index: 2;
+  right: calc(46px * var(--bb));
+  bottom: calc(100% - 2px);
+  width: calc(24px * var(--bb));
+  height: var(--bh);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink-soft);
+  box-shadow: 0 0 0 1px var(--control-edge), var(--shadow-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.todo-items > .todo-item:first-child .item-note-btn { bottom: auto; top: calc(100% - 2px); }
+.item-note-btn::after { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
+.canvas[data-big-text] .item-note-btn { display: none; }
+@media (hover: hover) {
+  .item-note-btn { opacity: 0; pointer-events: none; transition: opacity 120ms, transform 100ms var(--ease-out); }
+  .todo-item:hover .item-note-btn,
+  .item-note-btn:focus-visible { opacity: 1; pointer-events: auto; }
+  .item-note-btn:hover { background: var(--hover); color: var(--ink); }
+}
+@media (hover: none) {
+  .item-note-btn { display: none; }
+}
 /*
  * Touch screens have no hover (owner request): only the item being typed in shows its grip and trash.
  * The others are hidden outright, so a tap near the end of a row can't hit an invisible trash can.

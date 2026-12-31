@@ -1,7 +1,5 @@
 import type { AiResult, AiSchema } from './ai';
-import { ownBoards, type ShareOf } from './aiCategories';
-import { viewOnly } from './sharing';
-import type { Card } from './types';
+export { canTidyNote } from './canTidyNote';
 
 // "Tidy with AI" on board note cards (owner decision H1, job 377): the pure rules for who gets the button,
 // what is sent to Anthropic (only the note's text, never another card or board name), and how the answer is checked.
@@ -51,34 +49,6 @@ export type TidyOutcome =
   | { kind: 'empty'; message: string }
   | { kind: 'cancelled' }
   | { kind: 'error'; message: string };
-
-/**
- * Whether a card on `boardId` offers "Tidy with AI": only editable board note cards on the person's own boards.
- * Never checklists, links, board cards, completed records, Journal notes, old-version previews, view/comment-only
- * boards, or boards shared with this person by someone else. Boards this person shared themselves count as own.
- */
-export function canTidyNote({
-  card,
-  boardId,
-  shares,
-  sharesKnown,
-  preview,
-  isJournalBoard = false,
-}: {
-  card: Card | undefined;
-  boardId: string;
-  shares: (ShareOf & { role?: string })[];
-  sharesKnown: boolean;
-  preview: boolean;
-  isJournalBoard?: boolean;
-}): boolean {
-  if (!card || card.kind !== 'note') return false;
-  if (isJournalBoard || card.rich !== undefined || card.general !== undefined) return false;
-  if (preview) return false;
-  if (viewOnly(shares, boardId)) return false;
-  if (!ownBoards(shares, sharesKnown)(boardId)) return false;
-  return true;
-}
 
 /** Checks the note text before anything is sent to Anthropic. */
 export function checkTidyInput(text: string): TidyInputCheck {

@@ -1,7 +1,7 @@
 import { BoardReadOnly, boxProps } from './textBox';
 import { styleCss, TITLE_PX } from '../model/textStyle';
 import { openLinkOnCtrlClick } from './TextLinks';
-import { memo, use, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, use, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, ITEM_INDENT } from '../model/checklist';
 import type { TodoCard, TodoItem } from '../model/types';
 import { storeOfCard, useAppState } from '../store/appStore';
@@ -30,7 +30,7 @@ export function TodoTitle({ card }: { card: TodoCard }) {
   // "3/5" after the title (owner request, 2026-11-03): worked out here, never saved. Plain text, so it is not editable, not focusable and not part of the title.
   // Screen readers get "3 of 5 done" as the title's description instead of the drawn numbers.
   const { done, total } = doneCount(card.items);
-  const countId = `done-count-${card.id}`;
+  const countId = useId();
   return (
     <>
       <AutoSizeInput
@@ -132,14 +132,14 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
   // given spot (where two items were joined by Delete), or highlight the letters an undo left highlighted.
   useEffect(() => {
     const el = ref.current;
-    if (!wantsFocus || !el) return;
+    if (!wantsFocus || !el || el.closest('[inert]')) return;
     // The Main checklist board and the Checklist panel can both show this list: only the copy the person is typing in takes the cursor (the panel itself counts as typing in the panel: the keyboard waits on it after Backspace on an empty item or Ctrl+Z on a new one).
     const typing = document.activeElement;
     const twin = document.querySelectorAll(`[data-item-id="${CSS.escape(item.id)}"]`).length > 1;
     if (twin && typing instanceof HTMLElement && (typing.closest('[data-item-id] :is(input, textarea)') || typing.matches('.checklist-panel')) && !!typing.closest('.checklist-panel') !== !!el.closest('.checklist-panel')) return;
     el.focus({ preventScroll: true });
-    // In the Checklist panel, which scrolls, the panel follows the cursor to an item below or above what it shows (a new item from Enter at the bottom, owner 2026-12-20). The board pans by itself, so only the panel does this.
-    if (el.closest('.checklist-panel')) el.scrollIntoView({ block: 'nearest' });
+    // In scrolling containers (Checklist panel or Focus modal), follow the cursor to an item below or above what it shows. The board pans by itself.
+    if (el.closest('.checklist-panel, .focus-modal-body')) el.scrollIntoView({ block: 'nearest' });
     const [from, to] = Array.isArray(focusOffset) ? focusOffset : [focusOffset ?? el.value.length, focusOffset ?? el.value.length];
     el.setSelectionRange(from, to);
     storeOfCard(cardId).focusTaken(item.id);

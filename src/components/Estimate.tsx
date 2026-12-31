@@ -26,8 +26,10 @@ function setOpen(next: Target | null) {
 }
 const useOpen = () => useSyncExternalStore(subscribe, () => open);
 const keyOf = (cardId: string, itemId: string | null) => `${cardId}:${itemId ?? ''}`;
+/** Prefer the active Focus Modal when open so twin DOM controls never anchor to the inert canvas copy behind it. */
+const estimateScope = () => document.querySelector('.focus-modal') ?? document;
 /** The chip the box belongs to, as drawn now (a redraw can replace it; folded away, it is gone). */
-const chipOf = (t: Target) => document.querySelector<HTMLElement>(`[data-estimate-for="${CSS.escape(keyOf(t.cardId, t.itemId))}"]`);
+const chipOf = (t: Target) => estimateScope().querySelector<HTMLElement>(`[data-estimate-for="${CSS.escape(keyOf(t.cardId, t.itemId))}"]`);
 
 /** The chip on a note's header (`itemId` null), or on a checklist item: a faint clock in its hover strip, the estimate once set. */
 export function EstimateChip({ cardId, itemId, estimate }: { cardId: string; itemId: string | null; estimate: number | undefined }) {
@@ -107,7 +109,7 @@ function Picker({ target, estimate }: { target: Target; estimate: number | null 
     // A cleared item has no pill left (and no clock), so the keyboard goes back into the item's text.
     const text =
       minutes === null && itemId !== null
-        ? document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(itemId)}"] [aria-label="Item text"]`)
+        ? estimateScope().querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(itemId)}"] [aria-label="Item text"]`)
         : null;
     close(text);
   };

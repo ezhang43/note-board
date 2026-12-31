@@ -7,6 +7,7 @@ import { zoomLabel } from '../model/view';
 import { appStore, useAppState } from '../store/appStore';
 import type { PublicPageReader } from '../store/publicPage';
 import { Canvas } from './Canvas';
+import { CardFocusModal } from './CardFocusModal';
 import { FindBar } from './FindBar';
 import { EyeIcon, FitIcon, MinusIcon, MoonIcon, PlusIcon, SearchIcon } from './icons';
 import { LiveRegion } from './LiveRegion';
@@ -157,6 +158,7 @@ function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }
         </div>
       )}
       <FindBar />
+      <CardFocusModal />
     </div>
   );
 }

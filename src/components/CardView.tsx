@@ -11,6 +11,7 @@ import { mediaOf, type Media } from '../model/media';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
+import { focusCard } from '../store/focusCard';
 import { AutoSizeInput } from './AutoSizeInput';
 import { CommentChip } from './Comments';
 import { GrowTextarea } from './GrowTextarea';
@@ -124,6 +125,16 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
         <span className="card-meta">{card.collapsed ? (card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)) : ''}</span>
         {!publicView && <CommentChip id={id} />}
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
+        {(card.kind === 'note' || card.kind === 'todo') && (
+          <button
+            type="button"
+            className="focus-chip ci ci-focus"
+            aria-label="Focus card"
+            title="Open in focus mode"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => focusCard.open(id)}
+          />
+        )}
         <button
           type="button"
           className="icon-button ci ci-chevron" // icons drawn by CSS (styles.css: .ci)

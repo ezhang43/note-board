@@ -1,15 +1,15 @@
-import { BoardReadOnly, boxProps } from './textBox';
+import { BoardReadOnly, ChecklistPanelSection, boxProps } from './textBox';
 import { styleCss, TITLE_PX } from '../model/textStyle';
 import { openLinkOnCtrlClick } from './TextLinks';
 import { memo, use, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, ITEM_INDENT } from '../model/checklist';
+import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, isWontDo, ITEM_INDENT } from '../model/checklist';
 import type { TodoCard, TodoItem } from '../model/types';
-import { storeOfCard, useAppState } from '../store/appStore';
+import { appStore, storeOfCard, useAppState } from '../store/appStore';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { AutoSizeInput } from './AutoSizeInput';
 import { GrowTextarea } from './GrowTextarea';
 import { useTakeFocus } from './useTakeFocus';
-import { ChevronIcon } from './icons';
+import { ChevronIcon, MoonIcon } from './icons';
 import { heldAfterRemoving, removeItemByKey, rowAt, rowUnder, tickBoxClick, tickBoxPress, trackItemDrag } from './itemDom';
 import { columnOf } from '../model/board';
 import { followEdges, NO_EDGES } from './edgeFollow';
@@ -79,9 +79,16 @@ export function TodoBody({ card }: { card: TodoCard }) {
 
 const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string; item: TodoItem; depth: number }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const pendingNoteFocus = useRef(false);
+  /** True during an Alt+click on the checkbox so React's synthetic onChange does not also fire toggleItem. */
+  const altClick = useRef(false);
   /** The last key pressed was Ctrl+Shift+V (paste as plain text). */
   const plainPaste = useRef(false);
   const readOnly = use(BoardReadOnly);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [rowFocused, setRowFocused] = useState(false);
+  const panelSection = use(ChecklistPanelSection);
   const wantsFocus = useAppState((s) => s.ui.focusItem === item.id);
   const focusOffset = useAppState((s) => (s.ui.focusItem === item.id ? s.ui.focusOffset : null));
   const picked = useAppState((s) => {
@@ -102,10 +109,10 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     const h = s.ui.itemDrag?.hint;
     return h && 'markId' in h && h.markId === item.id ? h.markMode : null;
   });
-  // A search match inside this folded item rings the item (it stays folded: search only reads).
+  // A search match inside this folded item (its text or quiet note) rings the item (it stays folded: search only reads).
   const findTarget = useAppState((s) => {
     const m = s.ui.find?.current;
-    return !!m && m.showInstead === item.id && m.key.startsWith(`item:${cardId}:`); // in this list, not one with the same ids
+    return !!m && m.showInstead === item.id && (m.key.startsWith(`item:${cardId}:`) || m.key.startsWith(`item-note:${cardId}:`));
   });
   // Set only when the person ticks this item themselves (its box, or Ctrl+Enter): the tick animation (CSS) plays for it and
   // for no other row, and never for undo, redo, sync, Clean up or a parent ticked by its children. Display only.
@@ -145,6 +152,25 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     storeOfCard(cardId).focusTaken(item.id);
   }, [wantsFocus, focusOffset, item.id]);
 
+  useEffect(() => {
+    if (!pendingNoteFocus.current || !noteRef.current) return;
+    pendingNoteFocus.current = false;
+    const el = noteRef.current;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [noteOpen]);
+
+  const openNote = () => {
+    if (readOnly) return;
+    if (noteRef.current) {
+      noteRef.current.focus({ preventScroll: true });
+      noteRef.current.setSelectionRange(noteRef.current.value.length, noteRef.current.value.length);
+      return;
+    }
+    pendingNoteFocus.current = true;
+    setNoteOpen(true);
+  };
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
     plainPaste.current = (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v';
@@ -152,12 +178,20 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
       e.preventDefault(); // the held key that just removed an item (Enter on its trash can, job 222) goes no further
       return;
     }
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey) {
+      // Ctrl+Alt+Enter (⌘+Option+Enter): toggle "Won't do" (cancelled) state while keeping cursor in the item.
+      e.preventDefault();
+      storeOfCard(cardId).wontDoFromKeyboard(cardId, item.id, e.currentTarget.selectionStart);
+    } else if (e.key === 'Enter' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      // Alt+Enter (Option+Enter): open/focus the quiet note directly beneath this bullet (Shift+Enter keeps newline).
+      e.preventDefault();
+      openNote();
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       // Ctrl+Enter (⌘+Enter): tick or untick, like the Done box (owner request, 2026-10-15).
       // Ctrl+Shift+Enter: the item's whole group (its top-level item and every sub-item), or all untick when all are ticked (owner request, 2026-12-05).
       e.preventDefault();
       const el = e.currentTarget;
-      setPopped(!item.done);
+      setPopped(!item.done && !isWontDo(item));
       if (e.shiftKey) storeOfCard(cardId).tickGroupFromKeyboard(cardId, item.id, el.selectionStart);
       else storeOfCard(cardId).tickFromKeyboard(cardId, item.id, el.selectionStart);
     } else if (e.key === 'Enter' && !e.shiftKey) {
@@ -193,10 +227,14 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
   // A top-level parent's own "1/3" after its text (owner request, 2026-11-03; top level only, 2026-11-10): everything under it, blank open items left out.
   const sub = depth === 0 ? doneCount(item.children) : { done: 0, total: 0 };
   const tail = sub.total && item.text.trim() !== '' ? { text: `${sub.done}/${sub.total}`, done: sub.done === sub.total } : null;
+  const wontDo = isWontDo(item);
+  const showNote = noteOpen || Boolean(item.note);
   const classes = [
     'todo-item',
     depth > 0 && 'sub',
     item.done && 'done',
+    wontDo && 'wont-do',
+    showNote && 'has-note',
     tickPop && 'tick-pop',
     picked && 'picked',
     words !== null && 'words',
@@ -207,6 +245,13 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
   ];
   const folded = isFolded(item, depth);
   const foldLabel = folded ? 'Show sub-items' : 'Hide sub-items';
+  const tickLabel = wontDo
+    ? item.text.trim()
+      ? `Won’t do: ${item.text.trim()}`
+      : 'Won’t do'
+    : item.text.trim()
+      ? `Done: ${item.text.trim()}`
+      : 'Done';
   return (
     <div
       className={classes.filter(Boolean).join(' ')}
@@ -214,6 +259,10 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
       // The row knows its text's size too, so the tick box can sit on the middle of the first line.
       style={{ '--indent': `${depth * ITEM_INDENT}px`, transform: lifting ? `translateY(${slide}px)` : undefined, '--ts': styleCss(item.style)['--ts'] } as CSSProperties}
       onPointerDown={rowPointerDown(cardId, item.id)}
+      onFocus={() => setRowFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRowFocused(false);
+      }}
     >
       {/* The label widens the area you can press to 24px; the box itself stays 16px. */}
       {/* A clicked box keeps the keyboard, in Safari too (which doesn't focus it), so Delete then removes this item, not the card; a tapped one leaves it where it was (job 218). */}
@@ -232,11 +281,41 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
           <ChevronIcon collapsed={folded} color="currentColor" />
         </button>
       )}
-      <label className="tick" {...tickBoxPress}>
-        <input type="checkbox" aria-label={item.text.trim() ? `Done: ${item.text.trim()}` : 'Done'} checked={item.done} disabled={readOnly} onChange={() => {
-          setPopped(!item.done);
-          storeOfCard(cardId).toggleItem(cardId, item.id);
-        }} onClick={tickBoxClick} />
+      <label
+        className="tick"
+        {...tickBoxPress}
+        onPointerDown={(e) => {
+          altClick.current = e.altKey;
+          tickBoxPress.onPointerDown(e);
+        }}
+        onContextMenu={(e) => {
+          if (readOnly) return;
+          e.preventDefault();
+          storeOfCard(cardId).toggleWontDo(cardId, item.id);
+        }}
+      >
+        <input
+          type="checkbox"
+          aria-label={tickLabel}
+          title={readOnly ? undefined : wontDo ? 'Won’t do (click to reopen)' : 'Tick (Alt+click for Won’t do)'}
+          checked={item.done}
+          disabled={readOnly}
+          onKeyDown={() => {
+            altClick.current = false;
+          }}
+          onChange={() => {
+            if (altClick.current) {
+              altClick.current = false;
+              if (!readOnly) storeOfCard(cardId).toggleWontDo(cardId, item.id);
+              return;
+            }
+            setPopped(!item.done && !wontDo);
+            storeOfCard(cardId).toggleItem(cardId, item.id);
+          }}
+          onClick={(e) => {
+            tickBoxClick(e);
+          }}
+        />
       </label>
       <GrowTextarea
         ref={ref}
@@ -290,6 +369,32 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
           })}
         </span>
       )}
+      {/* 1-click daytime <-> This Evening triage inside the Main checklist panel (never rendered on board cards). */}
+      {panelSection !== null && depth === 0 && item.text.trim() !== '' && !readOnly && (
+        <button
+          type="button"
+          className="item-evening"
+          aria-label={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
+          title={panelSection === 'evening' ? 'Move to daytime' : 'Move to This Evening'}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            const panel = e.currentTarget.closest<HTMLElement>('.checklist-panel');
+            appStore.moveChecklistItemSection(cardId, item.id, panelSection === 'evening' ? 'main' : 'evening');
+            queueMicrotask(() => {
+              if (panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+            });
+          }}
+        >
+          {panelSection === 'evening' ? (
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" />
+              <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
+            </svg>
+          ) : (
+            <MoonIcon />
+          )}
+        </button>
+      )}
       {/* Every item has a trash can on hover (owner's request; the spec had it on completed items only). */}
       {/* A press doesn't take the cursor out of a text box (on a touch screen the trash only shows while the item has it); once the item is gone the cursor goes to the item above, else below (job 222). */}
       <button
@@ -306,6 +411,50 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
         }}
       />
       <button type="button" className="item-grip ci ci-grip" aria-label="Drag item" tabIndex={-1} onPointerDown={gripPointerDown(cardId, item.id)} />
+      {rowFocused && !readOnly && !showNote && (
+        <button
+          type="button"
+          className="item-note-btn ci ci-note"
+          aria-label="Add note"
+          title="Add note (Alt+Enter)"
+          tabIndex={-1}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={openNote}
+        />
+      )}
+      {showNote && (
+        <div className="item-note-wrap">
+          <GrowTextarea
+            ref={noteRef}
+            className="item-note"
+            aria-label="Item note"
+            data-item-note="1"
+            find={`item-note:${cardId}:${item.id}`}
+            placeholder="Add a quiet note…"
+            readOnly={readOnly}
+            value={item.note ?? ''}
+            onFocus={() => setNoteOpen(true)}
+            onChange={(text) => storeOfCard(cardId).setItemNote(cardId, item.id, text)}
+            onBlur={() => {
+              if (!(item.note ?? '').trim() && item.note) storeOfCard(cardId).setItemNote(cardId, item.id, '');
+              setNoteOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Escape' || (e.key === 'Enter' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey)) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (!(item.note ?? '').trim()) {
+                  if (item.note) storeOfCard(cardId).setItemNote(cardId, item.id, '');
+                  setNoteOpen(false);
+                }
+                ref.current?.focus();
+              }
+            }}
+            onClick={openLinkOnCtrlClick}
+          />
+        </div>
+      )}
     </div>
   );
 });
@@ -332,7 +481,7 @@ function atEnd(el: HTMLTextAreaElement) {
  */
 function rowPointerDown(cardId: string, itemId: string) {
   return (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== 0 || (e.target as Element).closest('button, .tick, input[type="checkbox"]')) return;
+    if (e.button !== 0 || (e.target as Element).closest('button, .tick, input[type="checkbox"], .item-note-wrap')) return;
     e.stopPropagation(); // pressing a row never drags the card
     // By finger a bigger selection is kept for now, so holding the item moves the whole selection;
     // a quick tap narrows it to this card (blockHoldPointerDown).

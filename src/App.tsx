@@ -23,6 +23,7 @@ import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Visualizer } from './components/lazyPanels';
 import { Tour } from './components/Tour';
 import { Toolbar } from './components/Toolbar';
+import { ScenesControl } from './components/ScenesControl';
 import { ZoomControl } from './components/ZoomControl';
 import { usePhone } from './components/usePhone';
 import { appStore, useAppState, useViewOnly } from './store/appStore';
@@ -161,6 +162,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <Canvas />
       {phone && <PhoneBar onSignOut={signOut} />}
       {phone && <ItemBar />}
+      {phone && <ScenesControl />}
       <ZoomControl saveNote={saveNote} />
       <FindBar />
       <HistoryPanel />

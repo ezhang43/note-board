@@ -116,8 +116,8 @@ export type ItemHint =
   | { cardId: string; drop: ItemDrop; markId: string | null; markMode: 'before' | 'after' | 'nest' | null }
   /** A new list: loose at this point, or at the end of a (collapsed) column. */
   | { newList: Point; columnId?: string }
-  /** Dropped onto an empty Main checklist panel section ('main' or 'later') that has no card yet. */
-  | { panelSection: 'main' | 'later' };
+  /** Dropped onto an empty Main checklist panel section ('main', 'evening', or 'later') that has no card yet. */
+  | { panelSection: 'main' | 'evening' | 'later' };
 
 /** Checklist items being dragged by their grip. */
 export interface ItemDrag {
@@ -231,6 +231,8 @@ export interface Ui {
   published: Record<string, string>;
   /** Whether the initial published-pages list has loaded (Publish stays disabled until true). */
   publishedKnown: boolean;
+  /** Which of the signed-in owner's published boards allow visitors to copy them (boardId → true). */
+  publishedAllowCopy: Record<string, boolean>;
   /** True on the dedicated signed-out public read-only page (`p/index.html`): locks the entire store. */
   publicView: boolean;
   /** On a public page, maps board-card id → published sub-board link & name (omitted for private sub-boards). */
@@ -316,6 +318,7 @@ export const emptyUi: Ui = {
   sharesKnown: true,
   published: {},
   publishedKnown: true,
+  publishedAllowCopy: {},
   publicView: false,
   publicSubBoards: {},
 };

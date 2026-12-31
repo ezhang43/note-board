@@ -100,11 +100,11 @@ describe('the shared boards as saved online', () => {
     expect(readShare(serializeShare('trip', boards))).toEqual({ root: 'trip', boards });
   });
 
-  it('a share is saved as version 6, since it never holds Trash (job 376): an app from before Trash still reads it', () => {
+  it('a share is saved as version 8 with v8 board fields, and never holds Trash', () => {
     const text = serializeShare('trip', { trip: sample().boards.trip });
-    expect(JSON.parse(text).version).toBe(6);
-    // Raise SHARE_VERSION with WORKSPACE_VERSION, unless (like Trash) only the person's own data changed.
-    expect(SHARE_VERSION, 'WORKSPACE_VERSION went up: raise SHARE_VERSION too if what a board holds changed').toBe(WORKSPACE_VERSION - 1);
+    expect(JSON.parse(text).version).toBe(8);
+    // Raise SHARE_VERSION with WORKSPACE_VERSION whenever what a board holds changes.
+    expect(SHARE_VERSION, 'WORKSPACE_VERSION went up: keep SHARE_VERSION in step').toBe(WORKSPACE_VERSION);
     expect(JSON.parse(text).trash).toBeUndefined();
     expect(readShare(text)).toEqual({ root: 'trip', boards: { trip: sample().boards.trip } });
   });

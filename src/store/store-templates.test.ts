@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOARD_KEY, type StorageLike } from '../model/persist';
 import { createBoard, problems } from '../model/board';
 import { DEFAULT_BOARD_NAME } from '../model/constants';
-import { EXAMPLE, TEMPLATES } from '../model/templates';
+import { EXAMPLE, findTemplate, TEMPLATES, templateBoard } from '../model/templates';
 import { readWorkspace } from '../model/workspace';
 import { BOARD_SAVE_DELAY, createStore } from './store';
 
@@ -35,7 +35,7 @@ describe('startFromTemplate on an empty board', () => {
     const { s } = setup();
     const home = s.getState().boards.open;
     expect(s.getState().board.name).toBe(DEFAULT_BOARD_NAME);
-    expect(s.startFromTemplate(weekly.id)).toBe('filled');
+    expect(s.startFromTemplate(templateBoard(weekly))).toBe('filled');
     const { board, boards } = s.getState();
     expect(boards.open).toBe(home); // the same board, not a new one
     expect(board.name).toBe('Weekly plan');
@@ -51,14 +51,14 @@ describe('startFromTemplate on an empty board', () => {
   it('keeps a name the person already gave the board', () => {
     const { s } = setup();
     s.renameBoard('Home');
-    s.startFromTemplate(weekly.id);
+    s.startFromTemplate(templateBoard(weekly));
     expect(s.getState().board.name).toBe('Home');
     expect(s.getState().board.order).toHaveLength(4);
   });
 
   it('is saved like any other change, and a reload shows the filled board', () => {
     const { storage, s } = setup();
-    s.startFromTemplate(TEMPLATES[2].id);
+    s.startFromTemplate(templateBoard(TEMPLATES[2]));
     const ws = saved(storage);
     expect(ws.boards[ws.home].name).toBe('Trip plan');
     const again = createStore({ getItem: (k) => storage.data[k] ?? null, setItem: () => {} }, later);
@@ -69,14 +69,15 @@ describe('startFromTemplate on an empty board', () => {
     const { s } = setup();
     const open = s.getState().boards.open;
     s.setShares([{ id: 's1', root: open, boards: [open], owner: false, ownerUid: 'a', people: [], links: { edit: null, comment: null, view: null, roles: false } }], true);
-    expect(s.startFromTemplate(weekly.id)).toBe('filled');
+    expect(s.startFromTemplate(templateBoard(weekly))).toBe('filled');
     expect(s.getState().board.name).toBe(DEFAULT_BOARD_NAME);
     expect(s.getState().board.order).toHaveLength(4);
   });
 
   it('does nothing for an id that is not a template', () => {
     const { s } = setup();
-    expect(s.startFromTemplate('nope')).toBeNull();
+    const unknown = findTemplate('nope');
+    expect(s.startFromTemplate(unknown ? templateBoard(unknown) : null)).toBeNull();
     expect(s.getState().board.order).toEqual([]);
   });
 });
@@ -87,7 +88,7 @@ describe('startFromTemplate on a board that has cards', () => {
     s.addCard('note');
     const home = s.getState().boards.open;
     const before = s.getState().board;
-    expect(s.startFromTemplate(weekly.id)).toBe('opened');
+    expect(s.startFromTemplate(templateBoard(weekly))).toBe('opened');
     const { board, boards } = s.getState();
     expect(boards.open).not.toBe(home);
     expect(boards.others[home]).toBe(before);
@@ -100,7 +101,7 @@ describe('startFromTemplate on a board that has cards', () => {
     const { s } = setup();
     s.addCard('note');
     const home = s.getState().boards.open;
-    s.startFromTemplate(weekly.id);
+    s.startFromTemplate(templateBoard(weekly));
     const made = s.getState().boards.open;
     s.openBoard(home);
     expect(Object.keys(s.getState().boards.others)).toContain(made);
@@ -109,10 +110,10 @@ describe('startFromTemplate on a board that has cards', () => {
   it('two uses make two boards with their own ids', () => {
     const { s } = setup();
     s.addCard('note');
-    s.startFromTemplate(weekly.id);
+    s.startFromTemplate(templateBoard(weekly));
     const first = s.getState().boards.open;
     s.openBoard(s.getState().boards.home);
-    s.startFromTemplate(weekly.id);
+    s.startFromTemplate(templateBoard(weekly));
     const second = s.getState().boards.open;
     expect(second).not.toBe(first);
     const a = Object.keys(s.getState().boards.others[first].cards);
@@ -126,7 +127,7 @@ describe('while an old version is shown (review finding)', () => {
     const { s } = setup();
     const home = s.getState().boards.open;
     s.previewVersion({ id: 'v1', at: 0 } as never, createBoard());
-    expect(s.startFromTemplate(weekly.id)).toBe('opened');
+    expect(s.startFromTemplate(templateBoard(weekly))).toBe('opened');
     expect(s.getState().boards.open).not.toBe(home);
     expect(s.getState().ui.preview).toBeNull();
     expect(s.getState().board.name).toBe('Weekly plan');
@@ -137,7 +138,7 @@ describe('the example', () => {
   it('opens as a new board even from an empty board, which stays as it was', () => {
     const { s } = setup();
     const home = s.getState().boards.open;
-    expect(s.startFromTemplate(EXAMPLE.id, true)).toBe('opened');
+    expect(s.startFromTemplate(templateBoard(EXAMPLE), true)).toBe('opened');
     const { board, boards } = s.getState();
     expect(boards.open).not.toBe(home);
     expect(board.name).toBe('Weekend in Lisbon');

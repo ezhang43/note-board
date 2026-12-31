@@ -6,7 +6,8 @@ import { hiddenHabits } from '../../model/habits';
 import { hiddenJournal } from '../../model/journal';
 import { spotForNewBlock } from '../../model/layout';
 import { deleteFromTrash, restoreFromTrash, type TrashedBoard } from '../../model/trash';
-import type { Board } from '../../model/types';
+import { MAX_SCENES, captureScene, cleanSceneName, sceneView } from '../../model/scenes';
+import type { Board, Scene } from '../../model/types';
 import { boardNeighbor, pathTo, withoutBoard, type Workspace } from '../../model/workspace';
 import { boardRights, restorable } from '../../model/sharing';
 import type { StoreContext } from '../core';
@@ -94,6 +95,54 @@ export function boardActions(ctx: StoreContext) {
     newBoard(): string {
       const id = newId('b');
       setOthers((o) => ({ ...o, [id]: blankBoard() }));
+      openBoard(id);
+      return id;
+    },
+    /** Saves the current camera center + zoom as a named scene on the open board (undoable). */
+    addScene(name: string): Scene | null {
+      if (ctx.viewOnly() || ctx.state.ui.preview) return null;
+      const cur = ctx.state.board.scenes ?? [];
+      if (cur.length >= MAX_SCENES) return null;
+      const fallback = `View ${cur.length + 1}`;
+      const scene = captureScene(ctx.state.view, ctx.viewportSize(), cleanSceneName(name, fallback));
+      const committed = commit((b) => {
+        const list = b.scenes ?? [];
+        if (list.length >= MAX_SCENES) return null;
+        return { ...b, scenes: [...list, scene] };
+      });
+      return committed ? scene : null;
+    },
+    /** Renames a saved camera scene on the open board (undoable). */
+    renameScene(id: string, name: string) {
+      const trimmed = name.replace(/\s+/g, ' ').trim();
+      if (!trimmed) return;
+      commit((b) => {
+        const list = b.scenes;
+        if (!list?.some((s) => s.id === id)) return null;
+        const clean = cleanSceneName(trimmed);
+        return { ...b, scenes: list.map((s) => (s.id === id ? { ...s, name: clean } : s)) };
+      });
+    },
+    /** Removes a saved camera scene from the open board (undoable; drops `scenes` when empty). */
+    deleteScene(id: string) {
+      commit((b) => {
+        const list = b.scenes;
+        if (!list?.some((s) => s.id === id)) return null;
+        const next = list.filter((s) => s.id !== id);
+        if (next.length) return { ...b, scenes: next };
+        const { scenes: _dropped, ...rest } = b;
+        return rest;
+      });
+    },
+    /** Pans and zooms the viewport to a saved scene (view-only: works on read-only & public pages, never undoable). */
+    goToScene(scene: Scene) {
+      const target = sceneView(scene, ctx.viewportSize());
+      ctx.updateView((v) => ({ ...v, ...target }));
+    },
+    /** Adds a freshly cloned private board to this workspace and opens it straight away. */
+    addBoardFromCopy(board: Board): string {
+      const id = newId('b');
+      setOthers((o) => ({ ...o, [id]: board }));
       openBoard(id);
       return id;
     },

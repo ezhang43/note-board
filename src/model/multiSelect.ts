@@ -1,5 +1,5 @@
 import { newId, type MakeId } from './cards';
-import { deleteItems, editItems, findItem, setItemsDone, shownIds, withHidden } from './checklist';
+import { deleteItems, editItems, findItem, isWontDo, setItemsDone, shownIds, toggleWontDo, withHidden } from './checklist';
 import type { Board, TodoCard } from './types';
 
 // Checklist items selected in several lists at once (owner request): by Ctrl+A pressed again and
@@ -86,4 +86,22 @@ export function deleteAcross(board: Board, lists: ListSelection[], makeId: MakeI
 /** Ticking one of them ticks (or unticks) the selected items in every list; ticked ones get `today`. */
 export function setDoneAcross(board: Board, lists: ListSelection[], done: boolean, today: string): Board {
   return lists.reduce((b, l) => editItems(b, l.cardId, (items) => setItemsDone(items, l.ids, done, today)), board);
+}
+
+/** Alt+click on a multi-list selection marks all selected items Won’t do (or reopens them all when every one is already Won’t do). */
+export function toggleWontDoAcross(board: Board, lists: ListSelection[]): Board {
+  const allWont = lists.every(({ cardId, ids }) => {
+    const card = board.cards[cardId];
+    return card?.kind === 'todo' && ids.every((id) => {
+      const it = findItem(card.items, id)?.item;
+      return !!it && isWontDo(it);
+    });
+  });
+  return lists.reduce(
+    (b, l) =>
+      editItems(b, l.cardId, (items) =>
+        allWont ? setItemsDone(items, l.ids, false, '') : toggleWontDo(items, l.ids.filter((id) => !isWontDo(findItem(items, id)?.item ?? { id: '', text: '', done: false, children: [] }))),
+      ),
+    board,
+  );
 }

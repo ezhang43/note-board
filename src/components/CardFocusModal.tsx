@@ -50,6 +50,12 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
 
   useCoverBoard(backdrop);
   useEscapeLayer(valid, () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active.closest('.item-note-wrap')) {
+      const row = active.closest('[data-item-id]');
+      row?.querySelector<HTMLTextAreaElement>('.item-text > textarea')?.focus();
+      return true;
+    }
     focusCard.close();
     return true;
   });

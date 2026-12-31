@@ -36,23 +36,7 @@ export const normalizeText = (text: string) =>
   Array.from(text.normalize('NFC').replace(/\s+/g, ' ').trim()).slice(0, AI_ITEM_MAX).join('').trim();
 
 /** A share as the store knows it (Ui['shares']): only what says whose a board is. */
-export interface ShareOf {
-  root: string;
-  boards: string[];
-  owner: boolean;
-}
-
-/**
- * Which boards are this person's own for Sort with AI: every board but those of a share someone else shared
- * with them (its starting board and every board in it; the same test as restorable in sharing.ts). A board
- * they shared with others stays their own. While the shares are not known yet (`known` false) no board
- * counts as own, so nothing is sent and no label is used until they are.
- */
-export function ownBoards(shares: ShareOf[], known: boolean): (boardId: string) => boolean {
-  if (!known) return () => false;
-  const theirs = new Set(shares.filter((s) => !s.owner).flatMap((s) => [s.root, ...s.boards]));
-  return (boardId) => !theirs.has(boardId);
-}
+export { ownBoards, type ShareOf } from './canTidyNote';
 
 /** A finished item as Sort with AI sees it: its text, the board it is on and, for a sub-item, the words of the items it sat under (nearest first, DoneItem.context). */
 export interface AiItem {

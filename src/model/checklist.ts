@@ -163,17 +163,20 @@ export function dropEmptyFolds(before: Board, board: Board): Board {
   return cards ? { ...board, cards } : board;
 }
 
+/** Whether an item is marked "Won’t do" (cancelled, mutually exclusive with done). */
+export const isWontDo = (item: TodoItem): boolean => item.wontDo === true && !item.done;
+
 /**
- * What Clean up moves: a ticked item with nothing left open under it. Ticking an item's own box leaves its sub-items as they
+ * What Clean up moves: a ticked or Won’t-do item with nothing left open under it. Ticking an item's own box leaves its sub-items as they
  * are, so an open one can be under a ticked one; both then stay in the list (owner request, 2026-12-26: nothing that isn't
- * ticked is ever swept away). An open sub-item with no words doesn't count, as in `doneCount`.
+ * ticked or won't-do is ever swept away). An open sub-item with no words doesn't count, as in `doneCount`.
  */
 export function isFinished(item: TodoItem): boolean {
-  const noneOpen = (list: TodoItem[]): boolean => list.every((it) => (it.done || isBlank(it)) && noneOpen(it.children));
-  return item.done && noneOpen(item.children);
+  const noneOpen = (list: TodoItem[]): boolean => list.every((it) => (it.done || isWontDo(it) || isBlank(it)) && noneOpen(it.children));
+  return (item.done || isWontDo(item)) && noneOpen(item.children);
 }
 
-/** True if any item, at any level, is ticked and finished (see `isFinished`): there is something for Clean up to move. */
+/** True if any item, at any level, is ticked or Won’t-do and finished (see `isFinished`): there is something for Clean up to move. */
 export function hasTicked(items: TodoItem[]): boolean {
   return items.some((it) => isFinished(it) || hasTicked(it.children));
 }
@@ -182,12 +185,14 @@ export function hasTicked(items: TodoItem[]): boolean {
  * "3 of 5 done" (owner request, 2026-11-03): how many of the items, at every level, are ticked, out of all of them.
  * Worked out when shown, never saved. A blank item that is not ticked is left out of both numbers (so the blank item
  * waiting at the end of a list doesn't stop it reading "all done"); a ticked blank one counts, as Clean up moves it
- * like any other ticked item. For one parent's count, pass its `children`.
+ * like any other ticked item. Won’t-do items (and their subtrees) are excluded from both numbers so cancelling an item
+ * never blocks reaching "all done". For one parent's count, pass its `children`.
  */
 export function doneCount(items: TodoItem[]): { done: number; total: number } {
   let done = 0;
   let total = 0;
   for (const it of items) {
+    if (isWontDo(it)) continue;
     if (it.done || it.text.trim() !== '') {
       total++;
       if (it.done) done++;
@@ -350,8 +355,16 @@ export function mergeNextItem(items: TodoItem[], id: string): { items: TodoItem[
   cur.text += below.item.text;
   // One estimate is kept: the upper item's, or the lower one's when it has none (Enter at an item's start, then Backspace, gives it back).
   if (cur.estimate === undefined && below.item.estimate !== undefined) cur.estimate = below.item.estimate;
-  // Ticked only if both were (job 200: they can now be side by side), and never open under a ticked item (job 183).
-  if (!below.item.done) untick(cur);
+  if (below.item.note) cur.note = cur.note ? `${cur.note}\n${below.item.note}` : below.item.note;
+  // Preserve ticked only if both were ticked, and Won't do only if both were Won't do (otherwise reopen); never open under a ticked item (job 183).
+  const bothWont = isWontDo(cur) && isWontDo(below.item);
+  if (bothWont) {
+    cur.done = false;
+    delete cur.doneOn;
+    cur.wontDo = true;
+  } else if (!cur.done || !below.item.done) {
+    untick(cur);
+  }
   if (!below.parent) below.item.children.forEach(dropUnfoldableFold); // promoted to the top level
   below.list.splice(below.index, 1, ...below.item.children);
   for (const it of [cur, ...below.item.children]) reopenAbove(next, it);
@@ -408,8 +421,9 @@ function tickCompleteParents(items: TodoItem[], parentIds: (string | null)[]) {
     if (!id || !findItem(items, id)) continue;
     const chain = [findItem(items, id)!.item, ...ancestorsOf(items, id).reverse()]; // innermost first
     for (const it of chain) {
-      if (!(it.children.length && it.children.every((c) => c.done))) break;
+      if (!(it.children.length && it.children.some((c) => c.done) && it.children.every((c) => c.done || isWontDo(c)))) break;
       if (!it.done) delete it.doneOn; // ticked again by a removal: no day (a day left from before would be stale)
+      delete it.wontDo;
       it.done = true;
     }
   }
@@ -474,27 +488,29 @@ function ancestorsOf(items: TodoItem[], id: string): TodoItem[] {
 
 /**
  * An open item can't sit under a ticked one (Clean up would sweep it away unticked): in a copy of the
- * list, untick the items an open `item` is nested in (owner decision, 2026-10-22, job 183).
+ * list, untick ticked ancestors of an open `item` (owner decision, 2026-10-22, job 183).
+ * Won’t do items are finished and neither reopen ticked ancestors nor lose their own Won’t do state.
  */
 export function reopenAbove(items: TodoItem[], item: TodoItem): void {
-  if (!item.done) for (const a of ancestorsOf(items, item.id)) untick(a);
+  if (!item.done && !isWontDo(item)) for (const a of ancestorsOf(items, item.id)) if (a.done) untick(a);
 }
 
-/** Unticks an item in a copy of the list, with the day it was ticked (job saved-estimate-doneon). */
+/** Unticks an item in a copy of the list, clearing both `doneOn` and `wontDo`. */
 export function untick(item: TodoItem): void {
   item.done = false;
   delete item.doneOn;
+  delete item.wontDo;
 }
 
 /**
  * Tick or untick items; they stay where they are. Owner's rule: when ticking leaves every sub-item of
- * an item ticked, that item is ticked too (and so on upwards). Unticking a sub-item unticks the items
- * it is nested in. Each item that becomes ticked is stamped with `today` ("YYYY-MM-DD", made by the
- * caller so this stays pure); one already ticked keeps its day; an unticked one loses it.
+ * an item ticked (or Won’t-do with at least one ticked), that item is ticked too (and so on upwards).
+ * Unticking a sub-item unticks the items it is nested in. Ticking or unticking clears `wontDo`.
  */
 export function setItemsDone(items: TodoItem[], ids: string[], done: boolean, today: string): TodoItem[] {
   const next = cloned(items);
   const tick = (it: TodoItem) => {
+    delete it.wontDo;
     if (it.done) return;
     it.done = true;
     it.doneOn = today;
@@ -507,10 +523,51 @@ export function setItemsDone(items: TodoItem[], ids: string[], done: boolean, to
     const above = ancestorsOf(next, id).reverse(); // innermost first
     for (const it of above) {
       if (!done) untick(it);
-      else if (it.children.every((c) => c.done)) tick(it);
+      else if (it.children.some((c) => c.done) && it.children.every((c) => c.done || isWontDo(c))) tick(it);
       else break;
     }
   }
+  return next;
+}
+
+/**
+ * Toggle "Won’t do" (cancelled) state on `ids` (Wave 2 #05): if all are already Won’t-do, clears it back
+ * to open; otherwise sets `wontDo: true` and clears `done` & `doneOn`.
+ */
+export function toggleWontDo(items: TodoItem[], ids: string[]): TodoItem[] {
+  const next = cloned(items);
+  const locs = ids.map((id) => findItem(next, id)).filter((l): l is ItemLocation => !!l);
+  if (!locs.length) return items;
+  const allWont = locs.every((l) => isWontDo(l.item));
+  for (const loc of locs) {
+    if (allWont) {
+      delete loc.item.wontDo;
+      reopenAbove(next, loc.item);
+    } else {
+      loc.item.done = false;
+      delete loc.item.doneOn;
+      loc.item.wontDo = true;
+    }
+  }
+  if (!allWont) {
+    tickCompleteParents(
+      next,
+      locs.map((l) => l.parent?.id ?? null),
+    );
+  }
+  return next;
+}
+
+/** Sets or clears an item's quiet note (Wave 2 #08). Empty string drops the property cleanly. */
+export function setItemNote(items: TodoItem[], id: string, note: string): TodoItem[] {
+  const loc = findItem(items, id);
+  if (!loc) return items;
+  const current = loc.item.note ?? '';
+  if (current === note) return items;
+  const next = cloned(items);
+  const target = findItem(next, id)!.item;
+  if (note.length > 0) target.note = note;
+  else delete target.note;
   return next;
 }
 
@@ -601,15 +658,15 @@ export function pasteItemsAfter(items: TodoItem[], afterId: string, pasted: Todo
   else next.push(...copies);
   // An open item never sits under a ticked one: inside the paste, then the ticked items it lands under (one pass, not one per item).
   reopenWithin(copies);
-  if (loc && copies.some((c) => !c.done)) for (const a of ancestorsOf(next, loc.item.id)) untick(a); // the pasted items sit beside `loc.item`
+  if (loc && copies.some((c) => !c.done && !isWontDo(c))) for (const a of ancestorsOf(next, loc.item.id)) if (a.done) untick(a); // the pasted items sit beside `loc.item`
   return next;
 }
 
-/** Unticks every ticked item that has an open item under it, in place (pasted copies keep their other ticks). */
+/** Unticks every ticked item that has an open item under it, in place (pasted copies keep their other ticks and Won’t do states). */
 function reopenWithin(list: TodoItem[]): void {
   for (const it of list) {
     reopenWithin(it.children);
-    if (it.children.some((c) => !c.done)) untick(it);
+    if (it.done && it.children.some((c) => !c.done && !isWontDo(c))) untick(it);
   }
 }
 

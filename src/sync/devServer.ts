@@ -84,10 +84,12 @@ async function publicCall(server: PublicPageServer, req: IncomingMessage, res: S
   res.setHeader('Content-Type', 'application/json');
   try {
     const { who, method, args } = JSON.parse(await readBody(req)) as { who: Person; method: string; args: unknown[] };
-    const allowed = ['publish', 'updatePublished', 'unpublish'];
+    const allowed = ['publish', 'updatePublished', 'setPublishedAllowCopy', 'unpublish', 'readPublished'];
     if (!allowed.includes(method)) throw new Error('Unknown call');
-    const fn = (server as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method];
-    const ok = await fn(who, ...args);
+    const ok =
+      method === 'readPublished'
+        ? await server.readPublished?.(args[0] as string)
+        : await (server as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method](who, ...args);
     res.end(JSON.stringify({ ok: ok ?? null }));
   } catch (e) {
     const err = e as { code?: string; message?: string };

@@ -41,6 +41,7 @@
 .ci-resize { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3L3 9M9 6.5L6.5 9'/%3E%3C/svg%3E"); }
 .ci-broom { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.5 3.5l-7 7M10.6 8.4l5 5c-.6 3.6-2.6 6-6.1 7.1l-6-6c1.1-3.5 3.5-5.5 7.1-6.1zM8.2 19.2l2.1-3M4.8 15.8l3-2.1'/%3E%3C/svg%3E"); }
 .ci-focus { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4M13.5 2.5L8.75 7.25M6.5 13.5h-4v-4M2.5 13.5l4.75-4.75'/%3E%3C/svg%3E"); }
+.ci-note { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4h11M2.5 8h11M2.5 12h7'/%3E%3C/svg%3E"); }
 /* As the SVGs were: the grip and the resize corner in the placeholder color, the collapse arrow in the faint ink. */
 .ci-grip::after, .ci-resize::after { background: var(--placeholder); }
 .ci-chevron::after { background: var(--ink-faint); }
@@ -454,6 +455,54 @@
 /* Ticked: a softer strike line, and the text faded. */
 .todo-item.done .item-text { opacity: 0.55; }
 .todo-item.done .item-text > textarea { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+/* Won’t do (Wave 2 #05): dashed checkbox with dash mark and muted italic dotted strikethrough, distinct from completed. */
+.todo-item.wont-do input[type='checkbox'] {
+  position: relative;
+  border-style: dashed;
+  border-color: var(--ink-faint);
+  background-color: var(--hover);
+}
+.todo-item.wont-do input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  height: calc(2px * var(--bs));
+  border-radius: var(--radius-pill);
+  background: var(--ink-soft);
+  transform: translateY(-50%);
+}
+.todo-item.wont-do .item-text { opacity: 0.62; }
+.todo-item.wont-do .item-text > textarea {
+  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+}
+/* Quiet note tucked directly under a bullet (Wave 2 #08): flex-wrap activates ONLY on rows that show/edit a note,
+   keeping all idle rows 100% unchanged for centering and big-board element count. */
+.todo-item.has-note { flex-wrap: wrap; row-gap: 0; }
+.item-note-wrap {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0 0 4px calc(20px * var(--bs) + 6px * var(--bb));
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+}
+.app.phone .item-note-wrap { margin-left: 22px; }
+.item-note {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: calc(12.5px * var(--fs, 1));
+  line-height: 1.45;
+  color: var(--ink-soft);
+  --pad: 2px 4px;
+}
+.app.phone .item-note > textarea { font-size: 16px; }
+.item-note > textarea { color: var(--ink-soft); }
+.item-note > textarea::placeholder { color: var(--placeholder); }
 /* The tick animation (owner request, 2026-11-13): only on the row the person just ticked (.tick-pop, set in TodoList.tsx).
    The box presses and settles (transform) while its tick grows in; the strike and the fade ease in. About 200ms, ease-out,
    nothing moves. It plays with reduced motion too (owner request, 2026-11-13), so there is no prefers-reduced-motion rule here. */
@@ -531,6 +580,17 @@
   overflow-wrap: anywhere;
 }
 .completed-row.sub:not(.done) .completed-text { text-decoration: none; }
+.completed-row.wont-do .completed-text { font-style: italic; text-decoration-style: dotted; opacity: 0.72; }
+.completed-note {
+  margin: 0 0 4px 22px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+  font-size: calc(12px * var(--fs, 1));
+  line-height: 1.4;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .completed-from {
   flex-shrink: 0;
   max-width: 40%;

@@ -234,8 +234,8 @@ describe('board trash model', () => {
     expect(restoreFromTrash(got.ws, 'work')).toBe(got.ws);
   });
 
-  it('older saved versions load with empty Trash, and WORKSPACE_VERSION is raised to 7', () => {
-    expect(WORKSPACE_VERSION).toBe(7);
+  it('older saved versions load with empty Trash, and versions above WORKSPACE_VERSION are refused', () => {
+    expect(WORKSPACE_VERSION).toBeGreaterThanOrEqual(7);
     const ws = workspaceWithSubBoards();
     const raw = serializeWorkspace(ws, DEC_4);
     for (const v of [3, 4, 5, 6]) {
@@ -243,7 +243,7 @@ describe('board trash model', () => {
       expect(got).not.toBeNull();
       expect(got!.ws.trash).toBeUndefined();
     }
-    expect(readWorkspace(asVersion(raw, 8), DEC_4)).toBeNull();
+    expect(readWorkspace(asVersion(raw, WORKSPACE_VERSION + 1), DEC_4)).toBeNull();
   });
 
   it('formats dates as "Deleted Dec 4 · goes Jan 3" and lists active Trash newest first', () => {

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import '../appFonts';
 import { shownName } from '../model/board';
 import { ZOOM_STEP } from '../model/constants';
-import { parsePublicId, readPublicPage } from '../model/publicPage';
+import { copyPageLink, parsePublicId, readPublicPage } from '../model/publicPage';
 import { zoomLabel } from '../model/view';
 import { appStore, useAppState } from '../store/appStore';
 import type { PublicPageReader } from '../store/publicPage';
 import { Canvas } from './Canvas';
 import { CardFocusModal } from './CardFocusModal';
 import { FindBar } from './FindBar';
+import { ScenesControl } from './ScenesControl';
 import { EyeIcon, FitIcon, MinusIcon, MoonIcon, PlusIcon, SearchIcon } from './icons';
 import { LiveRegion } from './LiveRegion';
 import { usePhone } from './usePhone';
@@ -25,11 +26,13 @@ type Status = 'loading' | 'ready' | 'unpublished' | 'error';
 export function PublicPage({ reader }: { reader: PublicPageReader }) {
   const pid = typeof location !== 'undefined' ? parsePublicId(location.search) : null;
   const [status, setStatus] = useState<Status>(pid ? 'loading' : 'unpublished');
+  const [allowCopy, setAllowCopy] = useState(false);
 
   useEffect(() => {
     if (!pid) {
       appStore.clearPublicBoard();
       document.title = 'BusyAnts';
+      setAllowCopy(false);
       setStatus('unpublished');
       return;
     }
@@ -41,24 +44,27 @@ export function PublicPage({ reader }: { reader: PublicPageReader }) {
         if (!payload) {
           appStore.clearPublicBoard();
           document.title = 'BusyAnts';
+          setAllowCopy(false);
           setStatus('unpublished');
           return;
         }
         appStore.setPublicBoard(payload.board, payload.subBoards);
         document.title = `${shownName(payload.board.name)} — BusyAnts`;
+        setAllowCopy(payload.allowCopy === true);
         setStatus('ready');
       },
       (e) => {
         const code = (e as { code?: string })?.code;
         appStore.clearPublicBoard();
         document.title = 'BusyAnts';
+        setAllowCopy(false);
         setStatus(code === 'permission-denied' || code === 'not-found' ? 'unpublished' : 'error');
       },
     );
     return stop;
   }, [pid, reader]);
 
-  if (status === 'ready') return <PublicBoardView />;
+  if (status === 'ready') return <PublicBoardView pid={pid!} allowCopy={allowCopy} />;
 
   const base = import.meta.env.BASE_URL;
   return (
@@ -86,7 +92,7 @@ export function PublicPage({ reader }: { reader: PublicPageReader }) {
   );
 }
 
-function PublicBoardView() {
+function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }) {
   useShortcuts();
   const phone = usePhone();
   const name = useAppState((s) => shownName(s.board.name));
@@ -106,6 +112,11 @@ function PublicBoardView() {
           View only
         </span>
         <div className="public-toolbar-right">
+          {allowCopy && (
+            <a className="tb-button public-copy-btn" href={copyPageLink(base, pid)} aria-label="Copy to my BusyAnts">
+              {phone ? 'Copy' : 'Copy to my BusyAnts'}
+            </a>
+          )}
           <button
             type="button"
             className="tb-button icon-only quiet"
@@ -129,8 +140,10 @@ function PublicBoardView() {
         </div>
       </header>
       <Canvas />
+      {phone && <ScenesControl />}
       {!phone && (
         <div className="corner-controls">
+          <ScenesControl />
           <div className="zoom-control" role="group" aria-label="Zoom">
             <button type="button" aria-label="Fit to screen" title="Fit to screen (Shift+1)" onClick={appStore.fitToScreen}>
               <FitIcon />

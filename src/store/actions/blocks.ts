@@ -6,7 +6,7 @@ import { cleanUp, completedCardOf, dayKey, restoreEntry } from '../../model/comp
 import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from '../../model/constants';
 import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRects } from '../../model/layout';
 import { readImport } from '../../model/importFile';
-import { LATER_TITLE, checklistCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
+import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { webAddress } from '../../model/media';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
@@ -444,7 +444,13 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
         const shared = ctx.state.ui.shares.flatMap((sh) => sh.boards);
         const onChecklist = ctx.state.boards.open === findChecklistBoard(ctx.workspace(), shared);
         const entry = onChecklist ? completedCardOf(b)?.groups.flatMap((g) => g.entries).find((e) => e.item.id === itemId) : undefined;
-        const into = onChecklist ? (entry?.fromTitle === LATER_TITLE ? (laterCardOf(b)?.id ?? checklistCardOf(b)?.id) : checklistCardOf(b)?.id) : undefined;
+        const into = onChecklist
+          ? entry?.fromTitle === EVENING_TITLE
+            ? (eveningCardOf(b)?.id ?? checklistCardOf(b)?.id)
+            : entry?.fromTitle === LATER_TITLE
+              ? (laterCardOf(b)?.id ?? checklistCardOf(b)?.id)
+              : checklistCardOf(b)?.id
+          : undefined;
         const result = restoreEntry(b, itemId, place, undefined, into);
         cardId = result.cardId;
         return cardId ? result.board : null;

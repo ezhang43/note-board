@@ -9,6 +9,7 @@ import { CalendarButton } from './CalendarPanel';
 import { JournalButton } from './JournalButton';
 import { HabitsButton } from './HabitsPanel';
 import { ChecklistButton } from './ChecklistPanel';
+import { ScenesControl } from './ScenesControl';
 
 /**
  * Bottom-right corner: on the published site a small "Saving…" / "Saved" note, then the
@@ -40,6 +41,7 @@ export function ZoomControl({ saveNote }: { saveNote?: string | null }) {
       <HabitsButton />
       </div>
       <TextSizeButtons />
+      <ScenesControl />
       <div className="zoom-control" role="group" aria-label="Zoom">
         <button type="button" aria-label="Fit to screen" title="Fit to screen (Shift+1)" onClick={appStore.fitToScreen}>
           <FitIcon />

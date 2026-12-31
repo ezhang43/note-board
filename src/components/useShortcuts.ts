@@ -17,7 +17,7 @@ import { calendar } from '../store/calendar';
 import { calendarFirst } from '../store/undoClock';
 
 /** Where keys never act on the board behind (C-M1): panels, popover menus and the Undo message. */
-const NOT_THE_BOARD = '.side-panel, .history-panel, .checklist-panel, .format-bar, .share-panel, .file-menu, .boards-menu, .toolbar-more, .colour-menu, .phone-sheet, .undo-toast';
+const NOT_THE_BOARD = '.side-panel, .history-panel, .checklist-panel, .format-bar, .share-panel, .file-menu, .boards-menu, .toolbar-more, .colour-menu, .phone-sheet, .undo-toast, .scenes-pop';
 
 /** Where arrows belong to the thing itself, so they never pan the board: resize handles, drop-down lists, dialogs and menus. */
 const ARROWS_THEIRS = '.resize-edge, .resize-corner, select, [role="dialog"], [role="alertdialog"], [role="menu"]';
@@ -224,7 +224,7 @@ function inAnyPanelBut(e: KeyboardEvent, but: string): boolean {
 
 const noop = () => {};
 
-/** The Checklist panel's own Clean up (the button in its header): its ticked items (main and Later), on the Main checklist board. Not while an old version is shown. */
+/** The Checklist panel's own Clean up (the button in its header): its ticked items (main, This Evening, and Later), on the Main checklist board. Not while an old version is shown. */
 function cleanUpChecklist() {
   appStore.cleanUpChecklist();
 }
@@ -275,10 +275,11 @@ export function resolveUndoAction(e: KeyboardEvent, inChecklist = isInChecklist(
   const panel = appStore.getState().ui.sidePanel;
   const inPanel = !!target?.closest('.side-panel');
 
-  // The New habit and weight boxes aren't saved anywhere yet, so there the browser undoes the typing;
-  // an empty weight box (just saved) has none, so Ctrl+Z there takes back the saved weight.
+  // The New habit, weight, goal, journal-rename and scene-name inputs aren't saved until submitted, so there
+  // the browser undoes the typing; an empty weight box (just saved) has none, so Ctrl+Z there takes back the saved weight.
   const emptyWeight = e.target instanceof HTMLInputElement && e.target.value === '' && !!target?.closest('.weight-new');
-  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .jn-rename')) return 'browser';
+  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .weight-goal-form, .jn-rename')) return 'browser';
+  if (target?.closest('.scenes-pop') && isTextField(e.target)) return 'browser';
 
   const isUndo = key === 'z' && !e.shiftKey;
   const isRedo = key === 'y';

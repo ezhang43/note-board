@@ -62,7 +62,7 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 /* While Version history shows an old version (PR 274 check): read-only, like a read-only board, with its badge. */
 .checklist-panel .checklist-old { margin-right: auto; height: 24px; font-size: 12px; }
 .app.previewing .checklist-panel .checklist-count { margin-right: 0; }
-.app.previewing .checklist-panel :is(.item-arrows, .item-trash, .item-grip, .estimate-chip.add, .list-clean-up) { display: none; }
+.app.previewing .checklist-panel :is(.item-arrows, .item-evening, .item-trash, .item-grip, .estimate-chip.add, .list-clean-up) { display: none; }
 /* The list itself: a checklist card without its frame, as wide as the panel. */
 /* The list starts --checklist-inset in from the panel's padding, so a parent's fold arrow lines up with the title "Checklist" and the tick boxes sit clear of the edge (owner, 2026-11-21). */
 .checklist-sheet.card { width: auto; padding: 0 2px 12px calc(2px + var(--checklist-inset)); background: transparent; border: none; box-shadow: none; }
@@ -106,7 +106,52 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 .checklist-later-count { margin-left: 0; font-size: 12px; top: 0; }
 .checklist-later-rule { flex: 1; height: 1px; margin-left: 4px; background: var(--line); }
 .checklist-later-sheet.card { padding-top: 2px; }
+.checklist-evening-moon { display: inline-flex; align-items: center; color: var(--accent-ink); }
+.checklist-evening-moon svg { width: 13px; height: 13px; }
 .app.phone .checklist-later-head { min-height: 44px; font-size: 14px; }
+@media (pointer: coarse) {
+  .checklist-later-head { min-height: 44px; }
+}
+/* 1-click daytime <-> This Evening triage button on top-level rows inside the Checklist panel.
+   Reserves --clock only on rows that render the button so padding-right, .item-trash, and .item-grip
+   automatically clear it on desktop, narrow mouse windows, tablets, and phones. */
+.checklist-sheet .todo-item:has(> .item-evening) { --clock: calc(28px * var(--bb)); }
+.checklist-sheet .item-evening {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  width: var(--clock);
+  height: var(--bh);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+  cursor: pointer;
+}
+.checklist-sheet .item-evening svg { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
+.checklist-sheet .todo-item:focus-within .item-evening,
+.checklist-sheet .item-evening:focus-visible { opacity: 1; }
+.checklist-sheet .item-evening:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (hover: hover) {
+  .checklist-sheet .todo-item:hover .item-evening { opacity: 1; }
+  .checklist-sheet .item-evening:hover { background: var(--hover); color: var(--accent-ink); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-input='keys']) .checklist-sheet .item-evening { transition: opacity 120ms var(--ease-out), transform 100ms var(--ease-out), background-color 120ms var(--ease-out), color 120ms var(--ease-out); }
+  html:not([data-input='keys']) .checklist-sheet .item-evening:active { transform: scale(0.95); }
+}
+@media (hover: none) {
+  .checklist-sheet .todo-item:has(> .item-evening) { --clock: 44px; }
+  .checklist-sheet .item-evening { visibility: hidden; }
+  .checklist-sheet .todo-item:focus-within .item-evening { visibility: visible; opacity: 1; }
+  .checklist-sheet .item-evening::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: 0; right: 0; }
+}
 /* Its drag ghost is drawn on the page, above the panel. */
 .item-ghost.panel-ghost { position: fixed; z-index: 45; }
 .history-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 8px; }

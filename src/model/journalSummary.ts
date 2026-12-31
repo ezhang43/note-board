@@ -23,6 +23,7 @@ export interface TodaySummary {
 
 function collectDoneOn(items: readonly TodoItem[], today: DayKey, push: (text: string) => void) {
   for (const item of items) {
+    if (item.wontDo && !item.done) continue;
     if (item.done && item.doneOn === today) push(item.text);
     if (item.children.length) collectDoneOn(item.children, today, push);
   }
@@ -30,6 +31,7 @@ function collectDoneOn(items: readonly TodoItem[], today: DayKey, push: (text: s
 
 function collectCleaned(items: readonly TodoItem[], groupDate: string, today: DayKey, push: (text: string) => void) {
   for (const item of items) {
+    if (item.wontDo && !item.done) continue;
     const matched = item.done && (item.doneOn ? item.doneOn === today : groupDate === today);
     if (matched && !HABIT_OR_WEIGHT_LINE.test(item.text.trim())) push(item.text);
     if (item.children.length) collectCleaned(item.children, groupDate, today, push);

@@ -75,7 +75,7 @@ function tags(e: BoardEntry): string {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function openCount(items: TodoItem[]): number {
-  return items.reduce((n, it) => n + (it.done ? 0 : 1) + openCount(it.children), 0);
+  return items.reduce((n, it) => (it.wontDo && !it.done ? n : n + (it.done ? 0 : 1) + openCount(it.children)), 0);
 }
 
 function counts(b: Board): string {
@@ -117,10 +117,20 @@ export function findBoard(entries: BoardEntry[], query: string): { entry: BoardE
 const extras = (estimate: number | undefined, ticked: string | null) => `${estimate ? ` (estimate: ${estimateLabel(estimate)})` : ''}${ticked ? ` (ticked ${ticked})` : ''}`;
 
 function itemLines(items: TodoItem[], depth = 0): string[] {
-  return items.flatMap((it) => [
-    `${'  '.repeat(depth)}- [${it.done ? 'x' : ' '}] ${it.text} (id: ${it.id})${extras(it.estimate, tickedOn(it))}`,
-    ...itemLines(it.children, depth + 1),
-  ]);
+  return items.flatMap((it) => {
+    const mark = it.wontDo && !it.done ? '-' : it.done ? 'x' : ' ';
+    const noteLines = it.note?.trim()
+      ? it.note
+          .replace(/\r\n?/g, '\n')
+          .split('\n')
+          .map((l) => `${'  '.repeat(depth + 1)}> ${l}`)
+      : [];
+    return [
+      `${'  '.repeat(depth)}- [${mark}] ${it.text} (id: ${it.id})${extras(it.estimate, tickedOn(it))}`,
+      ...noteLines,
+      ...itemLines(it.children, depth + 1),
+    ];
+  });
 }
 
 function cardLines(card: Card, nameOf: (boardId: string) => string | null): string[] {

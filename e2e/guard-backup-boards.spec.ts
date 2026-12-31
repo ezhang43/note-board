@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { freshBoardEachTest } from './helpers';
+import { freshBoardEachTest, openFile } from './helpers';
 
 // Guard (review pass, job 156): a backup of several boards is named "All boards", holds every board,
 // and Restore from backup asks the right question and puts every board back. Passes today.
@@ -16,7 +16,7 @@ async function openBoardsMenu(page: Page) {
 }
 
 async function fileMenu(page: Page, item: string) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: item }).click();
 }
 

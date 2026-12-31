@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, clickEmpty, columns, freshBoardEachTest } from './helpers';
+import { add, clickEmpty, columns, freshBoardEachTest, more } from './helpers';
 
 // How the app is laid out since the "Honey Workshop" look (owner decision, 2026-10-16): Snap / Collapse all /
 // Same width / Clean up in an Arrange menu, labelled panel buttons at the bottom right, plain white cards whose
@@ -38,6 +38,7 @@ test('the toolbar adds Note, Checklist and Container; the arrange buttons live i
 test('Escape closes the Arrange and File menus and puts focus back on their button', async ({ page }) => {
   const bar = toolbar(page);
   for (const [name, inside] of [['Arrange', 'Snap to grid'], ['File', 'Download backup']] as const) {
+    if (name === 'File') await more(page); // File is a row in ⋯
     const toggle = bar.getByRole('button', { name, exact: true });
     await toggle.click();
     await bar.getByRole(name === 'File' ? 'menuitem' : 'button', { name: inside, exact: true }).focus();
@@ -122,7 +123,7 @@ test('cards have no title band: white with a bold title, and Color colors the he
   await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
-test('the panel buttons at the bottom right are labelled (Completed and Version history are in ⋯ More now); the ? and zoom stay', async ({ page }) => {
+test('the panel buttons at the bottom right are labelled (Completed, Version history, the ? and the coffee cup are in ⋯ More now); text size and zoom stay', async ({ page }) => {
   const dock = page.locator('.corner-controls');
   for (const [name, text] of [
     ['Search', 'Search'],
@@ -130,7 +131,8 @@ test('the panel buttons at the bottom right are labelled (Completed and Version 
     ['Journal', 'Journal'],
   ])
     await expect(dock.getByRole('button', { name, exact: true })).toHaveText(text);
-  await expect(dock.getByRole('button', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await expect(dock.getByRole('button', { name: 'Keyboard shortcuts' })).toHaveCount(0);
+  await expect(dock.getByRole('link', { name: 'Buy me a coffee' })).toHaveCount(0);
   await expect(dock.getByRole('group', { name: 'Zoom' })).toBeVisible();
   await expect(dock.getByRole('group', { name: 'Text size' })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { add, cards, freshBoardEachTest } from './helpers';
+import { add, cards, freshBoardEachTest, openFile } from './helpers';
 
 // Download as picture (PNG) and Download as PDF (job 163): the File menu saves the whole open board
 // as a picture or a one-page PDF, to send or print. No test needs the internet.
@@ -11,7 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 async function download(page: Page, item: string) {
   const waiting = page.waitForEvent('download');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: item }).click();
   const d = await waiting;
   return { name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) };
@@ -96,7 +96,7 @@ test('a picture from another site that the browser won’t let us copy is left b
 });
 
 test('an empty board has nothing to save, and the menu says so', async ({ page }) => {
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: 'Download as PDF' }).click();
   await expect(page.locator('.notice-banner')).toContainText('Nothing on this board to save yet'); // the note banner, not a pop-up (job 170)
 });

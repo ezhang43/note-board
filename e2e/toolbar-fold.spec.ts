@@ -2,15 +2,18 @@ import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { box, cards, fontsLoaded } from './helpers';
 
-// The toolbar in medium windows (owner pick, 2026-10-22, job #165b): below 1180px wide, Arrange, File,
-// Feedback, Appearance and Sign out fold into a ⋯ menu (Share stays); at 880px and below the Add and
-// Color buttons show icons only. It has to fit, with nothing cut off, at tablet and small laptop widths.
-// ⋯ also shows at wider widths, holding Version history and Completed (owner request, 2026-11-12).
+// The toolbar holds board tools only (owner pick, 2026-12-31, "B"): Version history, Completed, Visualizer, File,
+// Appearance, AI settings, Keyboard shortcuts, Feedback, Buy me a coffee and Sign out are in ⋯ at every width.
+// Below 1180px wide (owner pick, 2026-10-22, job #165b) Brain dump, Tidy with AI and Arrange fold into ⋯ too (Share
+// stays); at 880px and below the Add and Color buttons show icons only. It has to fit, with nothing cut off.
 
 const sample = fileURLToPath(new URL('./fixtures/milanote-sample.md', import.meta.url));
 const toolbar = (page: Page) => page.locator('header.toolbar');
 const more = (page: Page) => toolbar(page).getByRole('button', { name: 'More', exact: true });
 const moreMenu = (page: Page) => page.getByRole('dialog', { name: 'More' });
+const IN_MORE = ['Version history', 'Completed', 'Visualizer', 'File', 'Appearance', 'AI settings', 'Keyboard shortcuts', 'Feedback', 'Buy me a coffee', 'Sign out'];
+/** The names of the rows in ⋯, one list for each group between its lines. */
+const groups = (page: Page) => moreMenu(page).locator('.phone-rows').evaluateAll((els) => els.map((g) => [...g.querySelectorAll('.tb-button')].map((b) => b.getAttribute('aria-label') ?? b.textContent)));
 
 /** A demo person who is "signed in": Feedback, Share and Sign out all show, as on the published site. */
 async function start(page: Page, width: number) {
@@ -35,12 +38,13 @@ for (const width of [600, 667, 768, 834, 1024, 1179]) {
     const errors = await start(page, width);
     await expectFits(page, width);
     await expect(toolbar(page).getByRole('button', { name: 'Share', exact: true })).toBeVisible();
-    for (const name of ['Arrange', 'File', 'Visualizer', 'Appearance', 'Sign out']) await expect(toolbar(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+    for (const name of ['Arrange', 'Brain dump', ...IN_MORE]) await expect(toolbar(page).getByRole('button', { name, exact: true })).toHaveCount(0);
     await expect(more(page)).toBeVisible();
     // The Add buttons keep their names (and tooltips) whether or not their words show.
     for (const name of ['Note', 'Checklist', 'New container']) await expect(toolbar(page).getByRole('button', { name, exact: true })).toBeVisible();
     // The ⋯ menu itself stays inside the window.
     await more(page).click();
+    expect(await groups(page)).toEqual([['Brain dump', 'Arrange'], IN_MORE.slice(0, 4), IN_MORE.slice(4, 7), IN_MORE.slice(7, 9), ['Sign out']]);
     const m = await box(moreMenu(page));
     expect(m.x).toBeGreaterThanOrEqual(0);
     expect(m.x + m.width).toBeLessThanOrEqual(width);
@@ -48,16 +52,16 @@ for (const width of [600, 667, 768, 834, 1024, 1179]) {
   });
 }
 
-for (const width of [1180, 1280]) {
-  test(`at ${width}px the whole toolbar shows and ⋯ holds only Version history, Completed, Feedback and AI settings`, async ({ page }) => {
+for (const width of [1180, 1280, 1440]) {
+  test(`at ${width}px the toolbar holds board tools only, and everything else is in ⋯ in four groups`, async ({ page }) => {
     await start(page, width);
     await expectFits(page, width);
-    await expect(more(page)).toBeVisible();
+    // Left to right, after the board's name: ten buttons, each with its word where it has one.
+    const names = await toolbar(page).locator('.toolbar-spacer ~ *').evaluateAll((els) => els.flatMap((el) => (el.matches('button') ? [el] : [...el.querySelectorAll('button')])).map((b) => b.getAttribute('aria-label') ?? b.textContent));
+    expect(names).toEqual(['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Note', 'Checklist', 'New container', 'Brain dump', 'Color of selected cards and containers', 'Arrange', 'Share', 'More']);
+    for (const name of ['Note', 'Share']) await expect(toolbar(page).getByRole('button', { name, exact: true }).locator('.tb-label')).toBeVisible();
     await more(page).click();
-    await expect(moreMenu(page).getByRole('button')).toHaveText([/Version history/, /Completed/, /Feedback/, /AI settings/]);
-    await page.keyboard.press('Escape');
-    for (const name of ['Arrange', 'File', 'Visualizer', 'Appearance', 'Sign out', 'Share']) await expect(toolbar(page).getByRole('button', { name, exact: true })).toBeVisible();
-    await expect(toolbar(page).getByRole('button', { name: 'Note', exact: true }).locator('.tb-label')).toBeVisible();
+    expect(await groups(page)).toEqual([IN_MORE.slice(0, 4), IN_MORE.slice(4, 7), IN_MORE.slice(7, 9), ['Sign out']]);
   });
 }
 
@@ -75,17 +79,17 @@ test('the Add buttons show their words down to 881px and only icons at 880px and
 test('resizing across 1180px moves the folded rows between ⋯ and the full toolbar', async ({ page }) => {
   await start(page, 1024);
   await more(page).click();
-  await expect(moreMenu(page).getByRole('button', { name: 'File', exact: true })).toBeVisible();
+  await expect(moreMenu(page).getByRole('button', { name: 'Arrange', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1300, height: 800 });
   await expect(more(page)).toBeVisible();
-  await expect(moreMenu(page).getByRole('button', { name: 'File', exact: true })).toHaveCount(0);
-  await expect(toolbar(page).getByRole('button', { name: 'File', exact: true })).toBeVisible();
+  await expect(moreMenu(page).getByRole('button', { name: 'Arrange', exact: true })).toHaveCount(0);
+  await expect(toolbar(page).getByRole('button', { name: 'Arrange', exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 800 });
   await expect(more(page)).toBeVisible();
-  // ⋯ stays open across the resize, so shut it before looking for File on the toolbar itself.
+  // ⋯ stays open across the resize, so shut it before looking for Arrange on the toolbar itself.
   await page.keyboard.press('Escape');
   await expect(moreMenu(page)).toHaveCount(0);
-  await expect(toolbar(page).getByRole('button', { name: 'File', exact: true })).toHaveCount(0);
+  await expect(toolbar(page).getByRole('button', { name: 'Arrange', exact: true })).toHaveCount(0);
 });
 
 test('⋯ opens and closes with a click, outside click and Escape (focus goes back to ⋯)', async ({ page }) => {
@@ -93,7 +97,7 @@ test('⋯ opens and closes with a click, outside click and Escape (focus goes ba
   await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
   await more(page).click();
   await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
-  for (const name of ['Arrange', 'File', 'Visualizer', 'Feedback', 'Appearance', 'Sign out']) await expect(moreMenu(page).getByRole('button', { name, exact: true })).toBeVisible();
+  for (const name of ['Arrange', ...IN_MORE.filter((n) => n !== 'Buy me a coffee')]) await expect(moreMenu(page).getByRole('button', { name, exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(moreMenu(page)).toHaveCount(0);
   await expect(more(page)).toBeFocused();
@@ -135,7 +139,7 @@ test('File from ⋯ keeps working: Import file… still gets its file and adds t
   expect(await cards(page).count()).toBeGreaterThan(3);
 });
 
-test('Sign out from ⋯ does what the toolbar button does', async ({ page }) => {
+test('Sign out from ⋯ asks, then signs out', async ({ page }) => {
   await start(page, 768);
   // (`?signed-in` shows the button locally; it only says Sign out works on the published site.)
   const said: string[] = [];
@@ -182,7 +186,7 @@ test('an open side panel doesn’t narrow the toolbar: it still fits at 1200px w
 test('the rows in ⋯ are 40px tall (the phone’s own sheet has 48px rows)', async ({ page }) => {
   await start(page, 768);
   await more(page).click();
-  for (const name of ['Arrange', 'File', 'Feedback', 'Appearance', 'Sign out']) {
+  for (const name of ['Arrange', 'File', 'Feedback', 'Appearance', 'Keyboard shortcuts', 'Sign out']) {
     expect((await box(moreMenu(page).getByRole('button', { name, exact: true }))).height, name).toBe(40);
   }
 });
@@ -219,11 +223,11 @@ async function startWithKey(page: Page, width: number, inSubBoard = false) {
   }
 }
 
-for (const [width, sub] of [[1180, false], [1280, false], [1280, true]] as const) {
-  test(`with an AI key saved, at ${width}px${sub ? ' inside a sub-board' : ''} the toolbar fits, with ⋯ and Sign out fully visible`, async ({ page }) => {
+for (const [width, sub] of [[1180, false], [1180, true], [1280, false], [1280, true]] as const) {
+  test(`with an AI key saved, at ${width}px${sub ? ' inside a sub-board' : ''} the toolbar fits, with Share and ⋯ fully visible`, async ({ page }) => {
     await startWithKey(page, width, sub);
     await expectFits(page, width);
-    for (const name of ['More', 'Sign out', 'Share']) {
+    for (const name of ['More', 'Share']) {
       const b = await box(toolbar(page).getByRole('button', { name, exact: true }));
       expect(b.x + b.width, `${name} inside the window`).toBeLessThanOrEqual(width);
     }
@@ -239,3 +243,79 @@ test('with an AI key saved, a folded toolbar (1179px) holds Tidy with AI in ⋯ 
   await more(page).click();
   await expect(moreMenu(page).getByRole('button', { name: 'Tidy with AI' })).toBeVisible();
 });
+
+test('picking from File shuts ⋯, and the file picked afterwards still comes in (a wide window)', async ({ page }) => {
+  await start(page, 1280);
+  await more(page).click();
+  await moreMenu(page).getByRole('button', { name: 'File', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: 'Import file…' }).click();
+  const picking = await chooser;
+  await expect(moreMenu(page)).toHaveCount(0);
+  await expect(more(page)).toBeFocused();
+  await picking.setFiles(sample);
+  await expect(cards(page).first()).toBeVisible();
+  expect(await cards(page).count()).toBeGreaterThan(3);
+});
+
+test('with File open in ⋯, one click opens Appearance and one more opens Feedback (the rows don’t slide away under the pointer)', async ({ page }) => {
+  await start(page, 1280);
+  await more(page).click();
+  await moreMenu(page).getByRole('button', { name: 'File', exact: true }).click();
+  await expect(page.getByRole('menu', { name: 'File' })).toBeVisible();
+  await moreMenu(page).getByRole('button', { name: 'Appearance', exact: true }).click();
+  await expect(moreMenu(page).getByRole('button', { name: 'Dark mode' })).toBeInViewport();
+  await moreMenu(page).getByRole('button', { name: 'Feedback', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Send feedback' })).toBeVisible();
+  await expect(moreMenu(page)).toHaveCount(0);
+});
+
+for (const [row, opened] of [['Visualizer', 'Visualizer'], ['AI settings', 'AI settings'], ['Keyboard shortcuts', 'Keyboard shortcuts'], ['Feedback', 'Send feedback']]) {
+  test(`${row} from ⋯ covers the board; closing it puts focus back on ⋯`, async ({ page }) => {
+    await start(page, 1280);
+    await more(page).click();
+    await moreMenu(page).getByRole('button', { name: row, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: opened })).toBeVisible();
+    await expect(moreMenu(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: opened })).toHaveCount(0);
+    await expect(more(page)).toBeFocused();
+  });
+}
+
+for (const row of ['Version history', 'Completed']) {
+  test(`${row} from ⋯ opens beside the board, and the keyboard is on ⋯ rather than nowhere`, async ({ page }) => {
+    await start(page, 1280);
+    await more(page).click();
+    await moreMenu(page).getByRole('button', { name: row, exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(moreMenu(page)).toHaveCount(0);
+    await expect(more(page)).toBeFocused();
+  });
+}
+
+test('in a low window ⋯ scrolls inside itself, down to Sign out, with File open too', async ({ page }) => {
+  await start(page, 1024);
+  await page.setViewportSize({ width: 1024, height: 500 });
+  await more(page).click();
+  await moreMenu(page).getByRole('button', { name: 'File', exact: true }).click();
+  const m = await box(moreMenu(page));
+  expect(m.y + m.height).toBeLessThanOrEqual(500);
+  await expect(page.getByRole('menuitem', { name: 'Delete account…' })).toBeInViewport();
+  await moreMenu(page).getByRole('button', { name: 'Sign out', exact: true }).scrollIntoViewIfNeeded();
+  await expect(moreMenu(page).getByRole('button', { name: 'Sign out', exact: true })).toBeInViewport();
+});
+
+for (const width of [1180, 1440]) {
+  test(`the Arrange menu stays inside the window at ${width}px, also with no Share button beside it (code review, 2026-12-31)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await fontsLoaded(page);
+    await expect(toolbar(page).getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
+    await toolbar(page).getByRole('button', { name: 'Arrange', exact: true }).click();
+    const m = await box(page.getByRole('group', { name: 'Arrange' }));
+    expect(m.x).toBeGreaterThanOrEqual(0);
+    expect(m.x + m.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}

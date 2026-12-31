@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { add, appearance, arrange, cards, clickEmpty, columns, dragTo, freshBoardEachTest, importLinkCard, toggleDark } from './helpers';
+import { add, appearance, arrange, cards, clickEmpty, columns, dragTo, freshBoardEachTest, importLinkCard, openShortcuts, toggleDark } from './helpers';
 
 // Design fixes from the 2026-10-02 Impeccable review.
 
@@ -79,14 +79,14 @@ test('Add Note, Checklist and Container look alike, each with its icon (Honey Wo
   }
 });
 
-test('the toolbar is grouped by its Add group and a divider, and its tools are quiet until hovered', async ({ page }) => {
-  // The Add group, a black pill, stands apart by itself (owner request, 2026-12-26), so the only divider left is the one before Appearance.
+test('the Add group stands apart with no dividers, and the toolbar’s tools are quiet until hovered', async ({ page }) => {
+  // The Add group, a black pill, stands apart by itself (owner request, 2026-12-26); with the rest in ⋯ no divider is left (owner pick, 2026-12-31).
   await expect(page.locator('header.toolbar').getByRole('group', { name: 'Add' })).toBeVisible();
-  await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(1);
-  const file = toolbarButton(page, 'File');
-  expect(await style(file, 'background-color')).toBe('rgba(0, 0, 0, 0)');
-  await file.hover();
-  await expect.poll(() => style(file, 'background-color')).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(0);
+  const arrange = toolbarButton(page, 'Arrange');
+  expect(await style(arrange, 'background-color')).toBe('rgba(0, 0, 0, 0)');
+  await arrange.hover();
+  await expect.poll(() => style(arrange, 'background-color')).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('the board name keeps at least 140px in a narrower window', async ({ page }) => {
@@ -190,8 +190,8 @@ test('a long board name shrinks (with …) instead of pushing buttons off a 1280
   await clickEmpty(page);
   const toolbar = page.locator('header.toolbar');
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const moon = (await toolbarButton(page, 'Appearance').boundingBox())!;
-  expect(moon.x + moon.width).toBeLessThanOrEqual(1280);
+  const last = (await toolbarButton(page, 'More').boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(1280);
   expect((await page.locator('header.toolbar .board-name').boundingBox())!.width).toBeGreaterThanOrEqual(140);
   expect(await style(page.getByLabel('Board name'), 'text-overflow')).toBe('ellipsis');
 });
@@ -219,10 +219,10 @@ test('the Color menu has bigger swatches and never covers the block being colore
   await expect.poll(async () => (await col.boundingBox())!.y).toBeGreaterThan((await menu.boundingBox())!.y + (await menu.boundingBox())!.height);
 });
 
-test('a keyboard shortcuts panel opens from the ? button or the ? key, and closes with Escape', async ({ page }) => {
+test('a keyboard shortcuts panel opens from its row in ⋯ or with the ? key, and closes with Escape', async ({ page }) => {
   const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(panel).toHaveCount(0);
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await openShortcuts(page);
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('Ctrl+Z');
   await expect(panel).toContainText('Alt+arrows');

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openShortcuts } from './helpers';
 
 // Job 29 (owner request 2026-10-06): a small public website next to the app. The app stays at the
 // site's address (so installed apps, bookmarks and share links keep working); the pages live at
@@ -16,6 +17,17 @@ function watchErrors(page: Page) {
   page.on('pageerror', (e) => errors.push(e.message));
   return errors;
 }
+
+test('every page that sends people to File says to press ⋯ first: File is not on the toolbar (Gemini review, 2026-12-31)', async ({ page }) => {
+  let found = 0;
+  for (const path of [...PAGES.map((p) => p.path), '/delete-account/']) {
+    await page.goto(path);
+    const text = (await page.locator('main').textContent()) ?? '';
+    found += text.match(/⋯, then File, then/g)?.length ?? 0;
+    expect(text.replace(/⋯, then File, then/g, '').match(/.{0,40}File, then.{0,20}/g) ?? [], path).toEqual([]);
+  }
+  expect(found).toBeGreaterThan(0);
+});
 
 for (const p of PAGES) {
   test(`${p.path} loads with its own title, description and one main heading`, async ({ page }) => {
@@ -604,7 +616,7 @@ test('the app still opens at its own address, and a share link in the existing f
 
 test('the keyboard shortcuts panel links to the website pages', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await openShortcuts(page);
   const panel = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   for (const [name, path] of [
     ['About BusyAnts', '/about/'],

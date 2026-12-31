@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
-import { fontsLoaded } from './helpers';
+import { fontsLoaded, openVisualizer as pressVisualizer } from './helpers';
 
 // Past and deleted calendar events in the Visualizer (owner request, 2026-11-13): "can the visualizer also
 // take into account calendar events that have passed or were deleted?". With ?demo-user=… the dev server's
@@ -46,7 +46,7 @@ const feed = (page: Page) => dialog(page).locator('.viz-feed');
 const calButton = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Google Calendar' });
 
 async function openVisualizer(page: Page) {
-  await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+  await pressVisualizer(page);
   await expect(dialog(page)).toBeVisible();
 }
 

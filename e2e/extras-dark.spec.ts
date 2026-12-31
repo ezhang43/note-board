@@ -1,18 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DARK_PALETTE } from '../src/model/theme';
-import { add, appearance, columns, freshBoardEachTest, looseCards, toggleDark } from './helpers';
+import { add, appearance, closeMore, columns, freshBoardEachTest, looseCards, toggleDark } from './helpers';
 
-// Owner request: dark mode with a switch in the toolbar's Appearance menu. Starts following the computer's setting;
+// Owner request: dark mode with a switch in the Appearance menu (a row in the toolbar's ⋯). Starts following the computer's setting;
 // pressing the switch is remembered on this device.
 
 freshBoardEachTest();
 
-const appearanceButton = (page: Page) => page.locator('header.toolbar').getByRole('button', { name: 'Appearance', exact: true });
 /** Checks the Dark mode switch in the Appearance menu (opening it, then closing it again). */
 async function isDark(page: Page, on: boolean) {
   const menu = await appearance(page);
   await expect(menu.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', String(on));
-  await page.keyboard.press('Escape');
+  await closeMore(page);
 }
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
@@ -94,11 +93,11 @@ test('undo does not switch the mode back', async ({ page }) => {
   await isDark(page, true);
 });
 
-test('the toolbar, with the toggle, still fits a 1280px-wide window', async ({ page }) => {
+test('the toolbar and the open Dark mode switch fit a 1280px-wide window', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const fits = await page.locator('header.toolbar').evaluate((el) => el.scrollWidth <= el.clientWidth);
   expect(fits).toBe(true);
-  const right = (await appearanceButton(page).boundingBox())!;
+  const right = (await (await appearance(page)).getByRole('button', { name: 'Dark mode' }).boundingBox())!;
   expect(right.x + right.width).toBeLessThanOrEqual(1280);
 });
 

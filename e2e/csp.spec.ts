@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { add, cards, fontsLoaded } from './helpers';
+import { add, cards, fontsLoaded, openFile } from './helpers';
 import { clearViolations, cspGuard, violations } from './csp-guard';
 import { quiet } from './quiet';
 
@@ -20,7 +20,7 @@ async function open(page: Page, user = `Csp${tag()}`, path = '/') {
 }
 
 async function fileMenu(page: Page, item: string) {
-  await toolbar(page).getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: item }).click();
 }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFile, openShortcuts } from './helpers';
 
 // Job 379 (owner picks, 2026-12-04): anonymous button-use counts sent to GoatCounter on the published site only.
 
@@ -57,17 +58,18 @@ test('on the published site, pressing Note sends only the Note event and typing 
   await box.fill('Secret diary entry about groceries');
   await box.click();
   await page.getByRole('button', { name: 'Collapse card' }).click();
-  await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+  await openShortcuts(page);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Zoom in' }).click();
 
-  expect(await getCalls()).toEqual([{ path: 'Note', title: 'Note', event: true }]);
+  // (Opening ⋯, where Keyboard shortcuts is, is counted; the row itself isn't.)
+  expect((await getCalls()).map((c) => c.path)).toEqual(['Note', 'More']);
 
   // Other main buttons (desktop toolbar, dock, More menu) send only their allowlisted canonical names.
   await page.getByRole('button', { name: 'Checklist', exact: true }).first().click();
   await page.getByRole('button', { name: 'New container', exact: true }).click();
   await page.getByRole('button', { name: 'Arrange', exact: true }).click();
-  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Focus timer', exact: true }).click();
@@ -77,9 +79,11 @@ test('on the published site, pressing Note sends only the Note event and typing 
   const paths = (await getCalls()).map((c) => c.path);
   expect(paths).toEqual([
     'Note',
+    'More',
     'Checklist',
     'Container',
     'Arrange',
+    'More',
     'File',
     'Search',
     'Timer',

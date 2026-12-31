@@ -75,22 +75,47 @@ export async function togglePanel(page: Page, name: string) {
   await page.locator('.corner-controls').getByRole('button', { name: new RegExp(`^${name}`) }).click();
 }
 
+/** Opens the File menu inside ⋯ More (it moved there, owner pick 2026-12-31) unless it is already open, and returns it. */
+export async function openFile(page: Page) {
+  const toggle = (await more(page)).getByRole('button', { name: 'File', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  return page.getByRole('menu', { name: 'File' });
+}
+
+/** Opens the Visualizer from ⋯ More on a computer. */
+export async function openVisualizer(page: Page) {
+  await (await more(page)).getByRole('button', { name: 'Visualizer', exact: true }).click();
+}
+
+/** Opens the keyboard shortcuts list from its row in ⋯ More on a computer (the ? key does the same). */
+export async function openShortcuts(page: Page) {
+  await (await more(page)).getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click();
+}
+
+/** Shuts ⋯ More and whatever is open inside it, with Escape (one press for each). */
+export async function closeMore(page: Page) {
+  const menu = page.getByRole('dialog', { name: 'More' });
+  if (await menu.locator('.file-menu').count()) await page.keyboard.press('Escape');
+  await expect(menu.locator('.file-menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+}
+
 /**
- * Opens the toolbar's Appearance menu (the Dark mode switch and the color themes) unless it is already
+ * Opens the Appearance menu inside ⋯ More (the Dark mode switch and the color themes) unless it is already
  * open, and returns it. A click on the board or a card closes it again.
  */
 export async function appearance(page: Page) {
-  const toggle = page.locator('header.toolbar').getByRole('button', { name: 'Appearance', exact: true });
+  const toggle = (await more(page)).getByRole('button', { name: 'Appearance', exact: true });
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   return page.getByRole('group', { name: 'Appearance', exact: true });
 }
 
-/** Switches Dark mode on the desktop toolbar (through the Appearance menu), then closes the menu. */
+/** Switches Dark mode on the desktop toolbar (⋯ More, Appearance), then closes the menu. */
 export async function toggleDark(page: Page) {
   const menu = await appearance(page);
   await menu.getByRole('button', { name: 'Dark mode' }).click();
-  await page.keyboard.press('Escape');
-  await expect(menu).toBeHidden();
+  await closeMore(page);
   // Colors fade to the new theme (a tick box's 120ms, for one): read them once every color fade has ended,
   // not part-way (a slow computer read a tick box 90% of the way to dark, PR #246 checks).
   await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition && /color/.test(a.transitionProperty))));

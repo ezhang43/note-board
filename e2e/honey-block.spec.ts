@@ -172,7 +172,9 @@ test('Share is a white pill with its word (a quiet one in dark mode); short of r
     expect(await contrast(share)).toBeGreaterThanOrEqual(4.5);
   }
   await expect(share.getByText('Share')).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await expect(share.getByText('Share')).toBeVisible();
+  await page.setViewportSize({ width: 1179, height: 800 });
   await expect(share.getByText('Share')).toBeHidden();
   await expect(share).toBeVisible();
 });
@@ -331,7 +333,7 @@ test('a container keeps its size while a card is held over it', async ({ page })
 test('bottom right: round pills of one height; the tools are black with honey pictures, the other way round in dark mode', async ({ page }) => {
   const corner = page.locator('.corner-controls');
   const tools = corner.locator('.dock-tools');
-  for (const pill of [tools, corner.getByRole('button', { name: 'Keyboard shortcuts' }), corner.getByRole('group', { name: 'Text size' }), corner.getByRole('group', { name: 'Zoom' })]) {
+  for (const pill of [tools, corner.getByRole('group', { name: 'Text size' }), corner.getByRole('group', { name: 'Zoom' })]) {
     expect((await box(pill)).height).toBe(46);
     expect(parseFloat(await css(pill, 'border-top-left-radius'))).toBeGreaterThanOrEqual(23);
   }
@@ -357,7 +359,7 @@ test('the keyboard ring can be seen on the bar, on its black pill and on the bla
     if (dark) await toggleDark(page);
     await page.keyboard.press('Tab');
     for (const b of [
-      bar(page).getByRole('button', { name: 'File', exact: true }),
+      bar(page).getByRole('button', { name: 'Arrange', exact: true }),
       bar(page).getByRole('button', { name: 'Share', exact: true }),
       bar(page).getByRole('button', { name: 'Note', exact: true }),
       page.locator('.dock-tools').getByRole('button', { name: 'Journal' }),

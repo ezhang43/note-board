@@ -167,7 +167,7 @@ Who does what: **Owner** = clicks in Firebase / Google Cloud. **Crew** = code, d
 
 ### Day before: preparation (about 30 minutes, nothing is deleted)
 
-1. **Owner: backup in the app.** On the computer, open BusyAnts, signed in. **File → Download backup.** Save the file (it holds every board). Do the same on any other account that matters (testers can do their own).
+1. **Owner: backup in the app.** On the computer, open BusyAnts, signed in. **⋯ → File → Download backup.** Save the file (it holds every board). Do the same on any other account that matters (testers can do their own).
 2. **Owner: turn on Blaze with a budget alert.**
    1. Go to <https://console.firebase.google.com/project/note-board-a672a/usage/details>. Click **Modify plan**, pick **Blaze**, and follow the steps to add or choose a billing account (a card is needed).
    2. Go to <https://console.cloud.google.com/billing/budgets?project=note-board-a672a>. Click **Create budget**, name it `BusyAnts`, scope: this project. Click **Next**, set the amount to **$5** (alerts at 50%, 90%, 100%), and click **Finish**. A budget only *warns*; it doesn't stop spending. At this size the real bill should be $0.00–$0.10.
@@ -278,7 +278,7 @@ Who does what: **Owner** = clicks in Firebase / Google Cloud. **Crew** = code, d
 
 - **Before step 12 (delete):** nothing is lost. Paste the real rules back into Sydney (step 16's text) and everything works as before.
 - **After step 12, counts wrong or the app misbehaves:** keep the new database locked (rules `if false`). Look at what is missing. Import `final` again (an import overwrites same-name documents, so running it twice is safe). If the new database is beyond repair, delete it, wait 6 minutes, recreate `(default)`, and import again. If the export itself is bad, restore the Sydney **backup** from step 5 into a new database (`gcloud firestore databases restore ...`), export that, and import it.
-- **Last resort for one person:** **File → Restore from backup…** with the file from step 1.
+- **Last resort for one person:** **⋯ → File → Restore from backup…** with the file from step 1.
 
 ---
 

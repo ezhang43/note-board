@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { EXPORT_MARGIN } from '../src/model/exportImage';
 import { WHEEL_PAN_SPEED } from '../src/model/constants';
-import { clickEmpty, expectNoOverlaps, fontsLoaded } from './helpers';
+import { clickEmpty, expectNoOverlaps, fontsLoaded, openFile } from './helpers';
 
 // Speed on a big board (job perf-offscreen): a loose card or container more than a screen outside
 // the visible board isn't drawn (it is marked data-far and keeps the size it had). Nothing about the
@@ -159,7 +159,7 @@ test('dragging a card still pushes its neighbor out of the way while far blocks 
 
 test('Download as picture draws far cards too, with their text', async ({ page }) => {
   const waiting = page.waitForEvent('download');
-  await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+  await openFile(page);
   await page.getByRole('menuitem', { name: 'Download as picture (PNG)' }).click();
   const png = readFileSync((await (await waiting).path())!);
   // The picture covers the board from the first block's left (40) to the container's right (12,400 + 280), with a margin.

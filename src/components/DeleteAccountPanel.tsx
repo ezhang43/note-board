@@ -7,8 +7,8 @@ import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
 import { downloadBackup } from './Toolbar';
 
-// Delete your account and data (job #63, required by Google Play). File → Delete account… opens it
-// (on a phone ⋯ → File): what goes, a backup first, typing DELETE, then Google confirms the sign-in.
+// Delete your account and data (job #63, required by Google Play). ⋯ → File → Delete account…
+// opens it: what goes, a backup first, typing DELETE, then Google confirms the sign-in.
 
 const FAILED = 'That didn’t work. Check your connection and try again.';
 const PART_WAY = 'That didn’t finish, and some of your data is already deleted. Check your connection and try again to delete the rest.';

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { add, cards, fontsLoaded } from './helpers';
 
 // Owner request, 2026-11-12: "when logging out, there should be a confirmation". Sign out on a working
-// board (the toolbar button, the folded ⋯ menu, the phone's ⋯ panel) asks first, with the app's own
+// board (a row in ⋯, on a computer and on a phone) asks first, with the app's own
 // question card, and only signs out once it is confirmed. (`?signed-in` shows Sign out locally; it
 // then only says that Sign out works on the published site, which is how these tests see "signed out".)
 
@@ -28,46 +28,58 @@ async function start(page: Page, width: number, height = 800) {
   await fontsLoaded(page);
 }
 
-test.describe('desktop toolbar button', () => {
-  test('asks first; Cancel keeps you signed in and puts focus back on the button', async ({ page }) => {
+test.describe('⋯ menu in a wide window', () => {
+  const more = (page: Page) => toolbar(page).getByRole('button', { name: 'More', exact: true });
+  /** The Sign out row, with ⋯ open. */
+  const openRow = async (page: Page) => {
+    await more(page).click();
+    return page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Sign out', exact: true });
+  };
+
+  test('Sign out is a row at the end of ⋯, not a button on the toolbar', async ({ page }) => {
+    await start(page, 1280);
+    await expect(toolbar(page).getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+    await openRow(page);
+    await expect(page.getByRole('dialog', { name: 'More' }).getByRole('button').last()).toHaveText('Sign out');
+  });
+
+  test('asks first; Cancel keeps you signed in and puts focus back on ⋯', async ({ page }) => {
     const said = watchSignOuts(page);
     await start(page, 1280);
-    const button = toolbar(page).getByRole('button', { name: 'Sign out', exact: true });
-    await button.click();
+    await (await openRow(page)).click();
     await expect(question(page)).toBeVisible();
     await expect(question(page)).toContainText('haven’t been saved online yet') // the demo page has no online saving, so no reassurance (the "Saved" wording is in src/components/signOutConfirm.test.ts);
     expect(said).toEqual([]);
     await cancel(page).click();
     await expect(question(page)).toHaveCount(0);
-    await expect(button).toBeFocused();
+    await expect(more(page)).toBeFocused();
     expect(said).toEqual([]);
   });
 
   test('the Sign out button in the question signs out', async ({ page }) => {
     const said = watchSignOuts(page);
     await start(page, 1280);
-    await toolbar(page).getByRole('button', { name: 'Sign out', exact: true }).click();
+    await (await openRow(page)).click();
     await confirm(page).click();
     await expect.poll(() => said.join()).toContain('Sign out');
     await expect(question(page)).toHaveCount(0);
   });
 
-  test('Escape closes it without signing out, focus back on the button', async ({ page }) => {
+  test('Escape closes it without signing out, focus back on ⋯', async ({ page }) => {
     const said = watchSignOuts(page);
     await start(page, 1280);
-    const button = toolbar(page).getByRole('button', { name: 'Sign out', exact: true });
-    await button.click();
+    await (await openRow(page)).click();
     await expect(question(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(question(page)).toHaveCount(0);
-    await expect(button).toBeFocused();
+    await expect(more(page)).toBeFocused();
     expect(said).toEqual([]);
   });
 
   test('from the keyboard: Enter opens it, Tab to its Sign out, Enter signs out', async ({ page }) => {
     const said = watchSignOuts(page);
     await start(page, 1280);
-    await toolbar(page).getByRole('button', { name: 'Sign out', exact: true }).focus();
+    await (await openRow(page)).focus();
     await page.keyboard.press('Enter');
     await expect(question(page)).toBeVisible();
     await page.keyboard.press('Tab');
@@ -78,7 +90,7 @@ test.describe('desktop toolbar button', () => {
 
   test('the question’s buttons keep a keyboard focus ring', async ({ page }) => {
     await start(page, 1280);
-    await toolbar(page).getByRole('button', { name: 'Sign out', exact: true }).focus();
+    await (await openRow(page)).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
     await expect(confirm(page)).toBeFocused();
@@ -89,7 +101,7 @@ test.describe('desktop toolbar button', () => {
     await start(page, 1280);
     await add(page, 'Note');
     await expect(cards(page)).toHaveCount(1);
-    await toolbar(page).getByRole('button', { name: 'Sign out', exact: true }).click();
+    await (await openRow(page)).click();
     await expect(question(page)).toBeVisible();
     await page.keyboard.press('Delete');
     await page.keyboard.press('Control+z');
@@ -99,7 +111,7 @@ test.describe('desktop toolbar button', () => {
   });
 });
 
-test.describe('folded ⋯ menu', () => {
+test.describe('⋯ menu in a medium window', () => {
   const more = (page: Page) => toolbar(page).getByRole('button', { name: 'More', exact: true });
   const row = (page: Page) => page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Sign out', exact: true });
 

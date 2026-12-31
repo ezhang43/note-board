@@ -108,7 +108,7 @@ const SITE_LINKS = [
 ];
 
 /**
- * The keyboard shortcuts panel: opened by the ? button (bottom right) or the ? key; Escape, the ? key or its × closes it.
+ * The keyboard shortcuts panel: opened by its row in the toolbar's ⋯ or the ? key; Escape, the ? key or its × closes it.
  * It covers the board like Send feedback does (U9): no board key acts behind it, focus moves into it and Tab stays in it,
  * and closing puts focus back where it was.
  */

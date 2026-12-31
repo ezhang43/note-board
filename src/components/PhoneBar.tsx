@@ -135,7 +135,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
             </h2>
             <div className="phone-rows">
               <FileMenu />
-              <AppearanceMenu labelled />
+              <AppearanceMenu />
               <AiSettingsButton onOpen={() => setOpen(null)} />
               <VisualizerButton onOpen={() => setOpen(null)} />
               <a className="tb-button" href={`${import.meta.env.BASE_URL}about/`} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(null)}>

@@ -1,26 +1,26 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { add, box, clickEmpty, fontsLoaded, freshBoardEachTest, toggleCompleted } from './helpers';
 
-// Owner requests, 2026-10-05 (second batch): Sign out no longer cut off, "Checklist" instead of
+// Owner requests, 2026-10-05 (second batch): the end of the toolbar (Sign out then, ⋯ since 2026-12-31) no longer cut off, "Checklist" instead of
 // "To-do list", and Clean up on each list (in its title row since job 200). (Its Miro-style arrows were removed, owner 2026-10-16.)
 
 freshBoardEachTest();
 
 const toolbar = (page: Page) => page.locator('header.toolbar');
 
-/** Every toolbar button fits in the window, Sign out included (`?signed-in` shows it locally). */
+/** Every toolbar button fits in the window, up to ⋯ at its right end. */
 async function expectToolbarFits(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
   expect(await toolbar(page).evaluate((el) => el.scrollWidth <= el.clientWidth), `toolbar fits at ${width}px`).toBe(true);
-  const out = await box(toolbar(page).getByRole('button', { name: 'Sign out' }));
-  expect(out.x + out.width, `Sign out fits at ${width}px`).toBeLessThanOrEqual(width);
+  const last = await box(toolbar(page).getByRole('button', { name: 'More', exact: true }));
+  expect(last.x + last.width, `⋯ fits at ${width}px`).toBeLessThanOrEqual(width);
 }
 
-test('Sign out is never cut off at the right of the toolbar, also inside a sub-board', async ({ page }) => {
-  // A demo person too, so Visualizer and Share show as they do for the owner.
+test('⋯ is never cut off at the right of the toolbar, also inside a sub-board', async ({ page }) => {
+  // A demo person too, so Share shows as it does for the owner.
   await page.goto(`/?signed-in&demo-user=Fit${Math.random().toString(36).slice(2, 8)}`);
   await fontsLoaded(page);
-  await expect(toolbar(page).getByRole('button', { name: 'Visualizer', exact: true })).toBeVisible();
+  await expect(toolbar(page).getByRole('button', { name: 'Share', exact: true })).toBeVisible();
   for (const width of [1280, 1366, 1440, 1536, 1920]) await expectToolbarFits(page, width);
 
   // Inside a sub-board the path to it shows too.

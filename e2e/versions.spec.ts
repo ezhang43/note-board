@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, clickEmpty, toggleHistory } from './helpers';
+import { add, clickEmpty, openFile, toggleHistory } from './helpers';
 
 // Version history (owner request, like Google Docs): look back at earlier versions and restore one.
 
@@ -178,11 +178,15 @@ test('Escape goes back to the current board, then closes the history; one meant 
   await expect(shortcuts).toHaveCount(0);
   await expect(panel).toBeVisible();
   // A toolbar menu.
-  await page.locator('header.toolbar').getByRole('button', { name: 'File' }).click();
+  await openFile(page);
   const menu = page.getByRole('menu', { name: 'File' });
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  // The ⋯ menu File is in.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
   await expect(panel).toBeVisible();
   // Nothing else wants it: it closes.
   await page.keyboard.press('Escape');

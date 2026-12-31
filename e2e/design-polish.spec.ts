@@ -6,7 +6,7 @@ import { add, clickEmpty, fontsLoaded, freshBoardEachTest, looseCards } from './
 // reduced motion respected, and phone-native feel. See docs/design-polish-review.md.
 
 const toolbar = (page: Page) => page.locator('header.toolbar');
-const fileButton = (page: Page) => toolbar(page).getByRole('button', { name: 'File', exact: true });
+const arrangeButton = (page: Page) => toolbar(page).getByRole('button', { name: 'Arrange', exact: true });
 const style = (loc: ReturnType<Page['locator']>, prop: string) => loc.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
 test.describe('reduced motion', () => {
@@ -14,8 +14,8 @@ test.describe('reduced motion', () => {
 
   test('turns the new motion off (menus, collapse arrow) but a pressed button still shrinks (owner, 2026-10-19)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await fileButton(page).click();
-    const menu = page.getByRole('menu', { name: 'File' });
+    await arrangeButton(page).click();
+    const menu = page.getByRole('group', { name: 'Arrange' });
     await expect(menu).toBeVisible();
     expect(await style(menu, 'transition-duration')).toBe('0s');
     await page.keyboard.press('Escape');
@@ -65,16 +65,17 @@ test.describe('with motion allowed', () => {
   });
 
   test('a menu opened by a click grows from its button; opened with the keyboard it just appears', async ({ page }) => {
-    await fileButton(page).click();
-    const menu = page.getByRole('menu', { name: 'File' });
+    await arrangeButton(page).click();
+    const menu = page.getByRole('group', { name: 'Arrange' });
     await expect(menu).toBeVisible();
     expect(await style(menu, 'transition-duration')).toMatch(/^0\.15s/);
-    expect(await style(menu, 'transform-origin')).toBe('0px 0px'); // top left, next to its button
+    const [x, y] = (await style(menu, 'transform-origin')).split(' ').map(parseFloat); // top right, next to its button
+    expect([x, y]).toEqual([await menu.evaluate((el) => (el as HTMLElement).offsetWidth), 0]);
     await expect.poll(() => style(menu, 'opacity')).toBe('1');
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    await fileButton(page).focus();
+    await arrangeButton(page).focus();
     await page.keyboard.press('Enter');
     await expect(menu).toBeVisible();
     expect(await style(menu, 'transition-duration')).toBe('0s');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, freshBoardEachTest } from './helpers';
+import { add, freshBoardEachTest, openShortcuts } from './helpers';
 
 // Job 58 (owner request 2026-10-16): everything people read is American English ("color", not
 // "colour"), in the app and on the website pages.
@@ -26,7 +26,7 @@ test.describe('the app', () => {
     await page.locator('.swatch').first().hover(); // the swatch name appears under the grid
     expect(await readableWords(page)).not.toMatch(BRITISH);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+    await openShortcuts(page);
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await readableWords(page)).not.toMatch(BRITISH);
   });

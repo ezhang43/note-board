@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, appearance, clickEmpty, fontsLoaded, freshBoardEachTest, toggleDark } from './helpers';
+import { add, appearance, clickEmpty, fontsLoaded, freshBoardEachTest, more, toggleDark } from './helpers';
 
 // Color themes (job 112, owner choices): Honey (the usual look) plus five more. Each changes the toolbar's color, the accent and
 // the board's tint, light and dark; cards stay as they are. Picked from an Appearance menu (which also holds
@@ -11,9 +11,10 @@ const toolbar = (page: Page) => page.locator('header.toolbar');
 const themes = (page: Page) => page.getByRole('group', { name: 'Color theme', exact: true });
 const bodyBg = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test('the Appearance button replaces the moon: it opens a menu with the Dark mode switch and six themes', async ({ page }) => {
+test('Appearance is a row in ⋯ that opens the Dark mode switch and six themes', async ({ page }) => {
   await expect(toolbar(page).getByRole('button', { name: 'Dark mode' })).toHaveCount(0);
-  const button = toolbar(page).getByRole('button', { name: 'Appearance', exact: true });
+  await expect(toolbar(page).getByRole('button', { name: 'Appearance', exact: true })).toHaveCount(0);
+  const button = (await more(page)).getByRole('button', { name: 'Appearance', exact: true });
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   const menu = await appearance(page);
   await expect(button).toHaveAttribute('aria-expanded', 'true');

@@ -1,5 +1,5 @@
 import { expect, test, type Route } from '@playwright/test';
-import { cards, fontsLoaded, freshBoardEachTest } from './helpers';
+import { cards, fontsLoaded, freshBoardEachTest, openFile, openVisualizer } from './helpers';
 
 // Regression tests for the everyday bugs from the December 29, 2026 review.
 
@@ -86,7 +86,7 @@ test.describe('everyday bugs (low-risk)', () => {
     });
     await page.reload();
     await fontsLoaded(page);
-    await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+    await openVisualizer(page);
     const dlg = page.getByRole('dialog', { name: 'Visualizer' });
     await expect(dlg.getByRole('button', { name: 'Cancel' })).toBeVisible();
     expect(calls).toBe(1);
@@ -156,7 +156,7 @@ test.describe('everyday bugs (low-risk)', () => {
   test('7. opening File menu closes Color menu so both are never open at once', async ({ page }) => {
     await page.locator('header.toolbar').getByRole('button', { name: /Color/ }).click();
     await expect(page.getByRole('group', { name: 'Colors' })).toBeVisible();
-    await page.locator('header.toolbar').getByRole('button', { name: 'File', exact: true }).click();
+    await openFile(page);
     await expect(page.getByRole('menu', { name: 'File' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Colors' })).toHaveCount(0);
   });

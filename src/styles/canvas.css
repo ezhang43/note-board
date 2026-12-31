@@ -75,10 +75,10 @@
   .help-button:hover { color: var(--ink); }
 }
 
-/* Round pills of one height, each with a ring of the board's color round it, so it stands clear of a block it lies over. */
-.corner-controls > .help-button { width: 46px; height: 46px; border-color: transparent; border-radius: var(--radius-pill); background: var(--pill); color: var(--ink); box-shadow: 0 0 0 3px var(--canvas); }
-
-/* Search, Completed, History, Timer and Calendar: labelled, in one pill. */
+/*
+ * Round pills of one height, each with a ring of the board's color round it, so it stands clear of a block it lies over.
+ * Search, Timer, Checklist, Calendar, Journal and Habits: labelled, in one pill.
+ */
 .dock-tools {
   display: flex;
   align-items: center;

@@ -1,8 +1,8 @@
-import { DONATE_URL, ZOOM_STEP } from '../model/constants';
+import { ZOOM_STEP } from '../model/constants';
 import { FONT_SIZES } from '../model/font';
 import { zoomLabel } from '../model/view';
 import { appStore, useAppState } from '../store/appStore';
-import { CoffeeIcon, FitIcon, MinusIcon, PlusIcon, SearchIcon } from './icons';
+import { FitIcon, MinusIcon, PlusIcon, SearchIcon } from './icons';
 import { usePhone } from './usePhone';
 import { PomodoroButton } from './PomodoroPanel';
 import { CalendarButton } from './CalendarPanel';
@@ -12,9 +12,9 @@ import { ChecklistButton } from './ChecklistPanel';
 import { ScenesControl } from './ScenesControl';
 
 /**
- * Bottom-right corner: on the published site a small "Saving…" / "Saved" note, then text size
- * labelled Search, Timer, Checklist, Calendar (when signed in), Journal and Habits in one pill, the keyboard
- * shortcuts (?) button, the Buy me a coffee link, text size (A− / A+) and the zoom control.
+ * Bottom-right corner: on the published site a small "Saving…" / "Saved" note, then the
+ * labelled Search, Timer, Checklist, Calendar (when signed in), Journal and Habits in one pill,
+ * text size (A− / A+) and the zoom control.
  */
 export function ZoomControl({ saveNote }: { saveNote?: string | null }) {
   const zoom = useAppState((s) => s.view.zoom);
@@ -40,12 +40,6 @@ export function ZoomControl({ saveNote }: { saveNote?: string | null }) {
       <JournalButton />
       <HabitsButton />
       </div>
-      <button type="button" className="help-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={appStore.toggleShortcuts}>
-        ?
-      </button>
-      <a className="help-button" href={DONATE_URL} target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" title="Buy me a coffee">
-        <CoffeeIcon />
-      </a>
       <TextSizeButtons />
       <ScenesControl />
       <div className="zoom-control" role="group" aria-label="Zoom">

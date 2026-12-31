@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { freshBoardEachTest, togglePanel } from './helpers';
+import { freshBoardEachTest, openVisualizer, togglePanel } from './helpers';
 
 // Opening and resizing a side panel stays quick on a big board (job perf-panels): the panel's width
 // variables are not inherited by the board (every card would restyle on each mouse move), and the
@@ -27,7 +27,7 @@ test('the Visualizer loads when first opened, not at startup', async ({ page }) 
   await page.reload();
   await expect(page.locator('.canvas')).toBeVisible();
   expect(urls.some((u) => u.includes('/VisualizerOverlay.tsx')), 'at startup').toBe(false);
-  await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+  await openVisualizer(page);
   await expect(page.getByRole('dialog', { name: 'Visualizer' })).toBeVisible();
   expect(urls.some((u) => u.includes('/VisualizerOverlay.tsx'))).toBe(true);
   await page.keyboard.press('Escape');
@@ -36,14 +36,14 @@ test('the Visualizer loads when first opened, not at startup', async ({ page }) 
 
 test('if the Visualizer code cannot be fetched, the board stays and says so', async ({ page }) => {
   await page.route('**/VisualizerOverlay.tsx*', (r) => r.abort());
-  await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+  await openVisualizer(page);
   await expect(page.getByText('Couldn’t open the Visualizer')).toBeVisible();
   await expect(page.locator('.canvas')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Visualizer' })).toHaveCount(0);
   // (A browser keeps a failed module import until the page is reloaded, so a reload is what brings it back.)
   await page.unroute('**/VisualizerOverlay.tsx*');
   await page.reload();
-  await page.locator('header.toolbar').getByRole('button', { name: 'Visualizer', exact: true }).click();
+  await openVisualizer(page);
   await expect(page.getByRole('dialog', { name: 'Visualizer' })).toBeVisible();
 });
 

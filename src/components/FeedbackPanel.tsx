@@ -6,7 +6,7 @@ import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
 
-// Send feedback (owner request, job #69). The Feedback button opens it (on a phone ⋯ → Feedback):
+// Send feedback (owner request, job #69). Its row in ⋯ opens it:
 // a short note, sent with the person's email so the owner can reply.
 
 export function FeedbackPanel() {

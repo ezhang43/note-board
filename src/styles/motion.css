@@ -51,8 +51,8 @@
  * Things that open grow from the button that opened them, never from nothing (scale 0.96, not 0), and
  * are on screen faster than they leave (they leave at once). Only transform and opacity move.
  */
-.file-menu, .boards-menu, .colour-menu, .fb-font-menu { transform-origin: top left; }
-.share-panel, .toolbar-more, .role-menu { transform-origin: top right; }
+.boards-menu, .colour-menu, .fb-font-menu { transform-origin: top left; }
+.file-menu, .share-panel, .toolbar-more, .role-menu { transform-origin: top right; }
 .phone-sheet, .app.phone .cal-card { transform-origin: bottom center; }
 .cal-card { transform-origin: top right; }
 

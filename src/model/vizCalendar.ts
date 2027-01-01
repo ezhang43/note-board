@@ -3,7 +3,7 @@ import { MAX_CHART_DAYS, rangeStart, type DoneItem, type VizRange } from './visu
 
 // Past and deleted Google Calendar events for the Visualizer (owner request, 2026-11-13: "can the
 // visualizer also take into account calendar events that have passed or were deleted?"). Pure: it turns
-// the raw events Google's Calendar API sends into DoneItem-like entries so the disc, counts and chart
+// the raw events Google's Calendar API sends into DoneItem-like entries so the comb, counts and chart
 // treat them like a ticked item. Events are NOT board data: nothing here is saved, undone, synced, exported
 // or sent to Anthropic (the `event` flag keeps their titles out of Sort with AI; see aiCategories.aiEntry).
 //

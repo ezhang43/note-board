@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { VIZ_AI_AUTO_KEY, VIZ_CALM_KEY, VIZ_GROUP_KEY, parseAutoSort, parseCalm, parseGroupBy, type VizGroupBy } from '../model/visualizer';
+import { VIZ_AI_AUTO_KEY, VIZ_CALM_KEY, VIZ_GROUP_KEY, VIZ_SPEED_KEY, parseAutoSort, parseCalm, parseGroupBy, parseSpeed, type VizGroupBy, type VizSpeed } from '../model/visualizer';
 
 // Whether the Visualizer is open (owner request 2026-11-12). It is view state only: never saved, never
 // undone, and kept out of the board store so opening it can't touch the saved boards (SPEC "Visualizer").
@@ -87,6 +87,23 @@ export function saveAutoSort(on: boolean) {
 export function saveCalm(on: boolean) {
   try {
     localStorage.setItem(VIZ_CALM_KEY, on ? '1' : '0');
+  } catch {
+    // not kept: it is only a convenience
+  }
+}
+
+/** The speed saved on this device. Unreadable or blocked storage means Chaotic. */
+export function readSpeed(): VizSpeed {
+  try {
+    return parseSpeed(localStorage.getItem(VIZ_SPEED_KEY));
+  } catch {
+    return parseSpeed(null);
+  }
+}
+
+export function saveSpeed(speed: VizSpeed) {
+  try {
+    localStorage.setItem(VIZ_SPEED_KEY, speed);
   } catch {
     // not kept: it is only a convenience
   }

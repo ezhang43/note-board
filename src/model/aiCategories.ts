@@ -1,6 +1,6 @@
 // "Sort with AI" in the Visualizer (owner request, 2026-11-13): Claude sorts the finished items into a few
 // categories of its own, with the person's own key. This is the pure part: what is sent, how the answer is
-// checked, how a label is found again, and how the disc mixes the labels with the built-in rules.
+// checked, how a label is found again, and how the comb mixes the labels with the built-in rules.
 //
 // - Only item texts are sent: no board names, list titles, ids or notes. A completed sub-item goes with the text
 //   of the item it sat under, as context (owner request 2026-11-13), so "Beat the boss" under "Elden Ring" is
@@ -16,7 +16,7 @@
 import type { AiSchema } from './ai';
 import { CATEGORIES, categoryOf, isEmptyWord, parentCategory, type Categorizer, type CategoryId } from './categorize';
 
-/** At most this many AI categories on the disc, so the names round the rim still fit. */
+/** At most this many AI categories on the comb, so the names round the comb still fit. */
 export const AI_MAX_CATEGORIES = 8;
 /** A category name is cut to this many letters. */
 export const AI_LABEL_MAX = 24;
@@ -217,10 +217,10 @@ const builtIn = new Map(CATEGORIES.map((c) => [c.name.toLowerCase(), c.id] as co
  * or null). Labels are used only for items on the person's own boards (`isOwn`), and only for what aiEntry asks
  * about: an item on a board shared with them, or a sub-item whose parent gives a built-in category, keeps the
  * built-in rules (and its label, if any, does not count). The busiest AI_MAX_CATEGORIES labels among the own
- * items in `items` (the items on the disc) are used; any other item, labeled or not, goes by the built-in rules.
+ * items in `items` (the items on the comb) are used; any other item, labeled or not, goes by the built-in rules.
  */
 export function makeAiCategorizer(items: AiItem[], lookup: (text: string, parent?: string) => string | null, isOwn: (boardId: string) => boolean): Categorizer {
-  // An item with no board given (none on the disc) is not known to be own, so it gets no label.
+  // An item with no board given (none on the comb) is not known to be own, so it gets no label.
   const labelOf = (item: { text: string; context?: string[]; boardId?: string; event?: boolean }) => {
     if (item.boardId === undefined || !isOwn(item.boardId)) return null;
     const e = aiEntry(item);

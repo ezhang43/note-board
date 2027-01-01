@@ -66,7 +66,6 @@ test('everything that floats takes its corners from the radius variables', () =>
   const bad: string[] = [];
   let checked = 0;
   for (const { file, css } of loadStylesheets()) {
-    if (file.endsWith('visualizer.css')) continue; // the Visualizer has its own dark stage
     postcss.parse(css).walkRules((rule) => {
       const last = (prop: string) => rule.nodes.filter((n) => n.type === 'decl' && n.prop === prop).at(-1);
       const shadow = last('box-shadow');
@@ -86,7 +85,7 @@ test('every drop shadow comes from the shadow variables', () => {
   const bad: string[] = [];
   let checked = 0;
   for (const { file, css } of loadStylesheets()) {
-    if (file.endsWith('tokens.css') || file.endsWith('visualizer.css')) continue; // the Visualizer has its own dark stage
+    if (file.endsWith('tokens.css')) continue;
     postcss.parse(css).walkDecls('box-shadow', (decl) => {
       checked++;
       // Each shadow in the list, without the commas inside color functions. A ring or a line (no blur) is not a drop shadow.
@@ -99,5 +98,16 @@ test('every drop shadow comes from the shadow variables', () => {
     });
   }
   expect(checked).toBeGreaterThan(20);
+  expect(bad).toEqual([]);
+});
+
+// The Visualizer takes the app's own look (owner request, 2026-12-30: "more cozy and tied to the theme of the app overall"):
+// every color in it comes from the theme, so it follows the color theme and dark mode by itself.
+test('the Visualizer has no colors of its own', () => {
+  const { css } = loadStylesheets().find((s) => s.file.endsWith('visualizer.css'))!;
+  const bad: string[] = [];
+  postcss.parse(css).walkDecls((decl) => {
+    if (decl.prop.startsWith('--') || /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(decl.value)) bad.push(`${decl.source?.start?.line}: ${decl.prop}: ${decl.value}`);
+  });
   expect(bad).toEqual([]);
 });

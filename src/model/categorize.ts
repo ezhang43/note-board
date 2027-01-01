@@ -16,7 +16,7 @@ export interface Category {
 export const OTHER_CATEGORY: CategoryId = 'other';
 
 /**
- * The categories, in the order the disc shows them. This order is also the tie-break: an item that fits
+ * The categories, in the order the comb shows them. This order is also the tie-break: an item that fits
  * several categories goes to the one listed first ("Call the bank" is Calls & messages, not Money & admin).
  * Other has no words: it is what is left.
  */

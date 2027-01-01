@@ -47,13 +47,13 @@ export function VizAiSort({
   total: number;
   /** The shares are not known yet, so no board counts as own and nothing can be sent. */
   loading: boolean;
-  /** The AI category names already on the disc. */
+  /** The AI category names already on the comb. */
   known: string[];
   /** The range showing: Sort automatically runs once per open for each (and for each person and model). */
   range: string;
   /** What has already run in this open, pressed or automatic, even if cut short (the Visualizer keeps it, so it outlives By board and back). */
   tried: MutableRefObject<Set<string>>;
-  /** After a press ends (done, stopped or failed): the disc picks up the labels saved. */
+  /** After a press ends (done, stopped or failed): the comb picks up the labels saved. */
   onSorted: () => void;
 }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });

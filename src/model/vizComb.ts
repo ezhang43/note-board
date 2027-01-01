@@ -192,6 +192,14 @@ export function dealCard(cards: LiveCard[], index: number, at: number): LiveCard
   return [...rest, { index, place: oldest?.place ?? place, at, until: at + CARD_LIFE_MS }];
 }
 
+// ---- The count on the pot ----
+
+/** The label on a pot `pot` in size, for a count `em` wide (as a share of its font size): never smaller than the number on it, which is never too small to read. */
+export function potLabel(pot: number, em: number): { font: number; w: number; h: number } {
+  const font = Math.max(12, pot * 0.46);
+  return { font, w: Math.max(pot * 1.12, font * (em + 0.6)), h: Math.max(pot * 0.54, font * 1.15) };
+}
+
 // ---- Names ----
 
 /** The height of a name's pill. */

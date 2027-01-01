@@ -198,7 +198,7 @@ test('it only reads: the saved boards are the same after opening, looping and cl
 });
 
 test('it takes the app\'s own colors: the color theme, light and dark; and the board keys stay off behind it', async ({ page }) => {
-  /** The page behind the comb, a pixel of the honey on the tray's comb, and the app's own board color, as [r, g, b]. */
+  /** The Visualizer's own background and its side column's, beside the app's board and panel colors, as [r, g, b]. */
   const colors = () =>
     dialog(page).evaluate((el) => {
       const probe = document.createElement('i');

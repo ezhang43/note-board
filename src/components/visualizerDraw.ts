@@ -1,6 +1,6 @@
 import { PALETTE, type Swatch } from '../model/palette';
 import { VIZ_HUES, type VizSpeed, type Wedge } from '../model/visualizer';
-import { BAR_MS, CARD_LEAVE_MS, FALL_MS, NAME_H, PACES, TILT, combCells, combLayout, dealCard, fitLabel, landedBy, lapOf, launchAt, placeNames, seeded, showsCard, type LiveCard } from '../model/vizComb';
+import { BAR_MS, CARD_LEAVE_MS, FALL_MS, NAME_H, PACES, TILT, combCells, combLayout, dealCard, fitLabel, landedBy, lapOf, launchAt, placeNames, potLabel, seeded, showsCard, type LiveCard } from '../model/vizComb';
 
 // Draws the Visualizer's honeycomb on one canvas (owner pick 2027-01-01: the lively honeycomb in the app's own look, in
 // place of the purple disc of 2026-11-12). Nothing here touches React state or the board: it is handed the items and
@@ -587,13 +587,16 @@ export function startComb(o: CombOptions): () => void {
     ctx.fillStyle = honey;
     block(-size * 0.82, -size * 1.58, size * 1.64, size * 0.34, size * 0.17);
     [[-0.5, 0.4], [-0.1, 0.7], [0.35, 0.3]].forEach(([x, long], i) => block(size * x - size * 0.12, -size * 1.4, size * 0.24, size * (long + 0.14 * Math.sin(t * 0.006 + i * 2)), size * 0.12));
+    const count = String(landed ? Math.min(n, ((landed - 1) % lap) + 1) : 0);
+    ctx.font = `700 100px ${palette.display}`;
+    const label = potLabel(size, measure(count) / 100);
     ctx.fillStyle = dark ? '#fbf6e6' : '#fff6dc';
-    block(-size * 0.56, -size * 0.76, size * 1.12, size * 0.54, size * 0.12);
+    block(-label.w / 2, -size * 0.49 - label.h / 2, label.w, label.h, size * 0.12);
     ctx.fillStyle = '#3a2614';
-    ctx.font = `700 ${Math.max(12, size * 0.46)}px ${palette.display}`;
+    ctx.font = `700 ${label.font}px ${palette.display}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(landed ? Math.min(n, ((landed - 1) % lap) + 1) : 0), 0, -size * 0.475);
+    ctx.fillText(count, 0, -size * 0.475);
     ctx.restore();
     if (still || t <= every || since >= 1250 || !swatches.length) return;
     const u = since / 1250;

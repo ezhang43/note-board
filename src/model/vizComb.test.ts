@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_LEAVE_MS, CARD_LIFE_MS, CARD_PLACES, MAX_LABEL_CHARS, NAME_H, PACES, TILT, TRAY, combCells, combLayout, dealCard, fitLabel, lapOf, landedBy, launchAt, placeNames, showsCard, type LiveCard } from './vizComb';
+import { CARD_LEAVE_MS, CARD_LIFE_MS, CARD_PLACES, MAX_LABEL_CHARS, NAME_H, PACES, TILT, TRAY, combCells, combLayout, dealCard, fitLabel, lapOf, landedBy, launchAt, placeNames, potLabel, showsCard, type LiveCard } from './vizComb';
 import { MAX_WEDGES, VIZ_SPEEDS, type VizSpeed } from './visualizer';
 
 // The honeycomb Visualizer (owner picks 2027-01-01: "the chaotic version" "of the honeycomb", and "keep the ability for
@@ -147,6 +147,22 @@ describe('the cards: up to 8 at a time (owner request 2026-12-30)', () => {
 
   it('shows one card each for a few items, not eight copies', () => {
     for (const speed of SPEEDS) for (const s of play(3, speed, 20_000)) expect(new Set(s.cards.map((c) => c.index)).size).toBe(s.cards.length);
+  });
+});
+
+describe('potLabel: the count on the honey pot', () => {
+  it('is always wider and taller than the number on it, however small the pot', () => {
+    for (const pot of [10, 12, 18, 30, 55]) for (const digits of [1, 2, 3, 4, 5]) {
+      const label = potLabel(pot, digits * 0.6); // a digit is about 0.6 of the font size wide
+      expect(label.font).toBeGreaterThanOrEqual(12);
+      expect(label.w).toBeGreaterThan(digits * 0.6 * label.font + 4);
+      expect(label.h).toBeGreaterThan(label.font);
+    }
+  });
+
+  it('keeps its shape on a big pot, where a usual count fits', () => {
+    const label = potLabel(50, 1.2);
+    expect([label.font, label.w, label.h].map(Math.round)).toEqual([23, 56, 27]);
   });
 });
 

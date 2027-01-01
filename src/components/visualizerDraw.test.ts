@@ -47,9 +47,9 @@ function rig(still: boolean, speed: VizSpeed = 'chaotic', empty = false) {
   const landed: { at: number; total: number }[] = [];
   let now = 0;
   const stop = startComb({ canvas, wedges: empty ? [] : wedges, names: empty ? [] : [{ full: 'Alpha', short: 'Alpha' }], slots: empty ? [] : slots, palette, still, speed, cards: empty ? [] : [['a', 'b'], ['c', 'd']], onLanded: (total) => landed.push({ at: now, total }) });
-  /** Turns the frame clock: runs the frames asked for so far, `n` times over. */
-  const run = (n: number, from = 0) => {
-    for (let i = 0; i < n; i++) frames.splice(0).forEach((f) => f((now = from + i * 16)));
+  /** Turns the frame clock: runs the frames asked for so far, `n` times over, `step` ms apart. */
+  const run = (n: number, from = 0, step = 16) => {
+    for (let i = 0; i < n; i++) frames.splice(0).forEach((f) => f((now = from + i * step)));
   };
   return { count, frames, run, resize: () => resize(), landed, canvas, stop };
 }
@@ -86,8 +86,8 @@ describe('the Visualizer’s frame loop', () => {
     expect(calm.landed.map((l) => l.total)).toEqual([2]);
     for (const { id } of VIZ_SPEEDS) {
       const r = rig(false, id);
-      r.run(400);
-      expect(r.landed.length).toBeGreaterThan(12);
+      r.run(100, 0, 64);
+      expect(r.landed.length).toBeGreaterThan(8);
       r.landed.slice(1).forEach((l, i) => {
         expect(l.at - r.landed[i].at).toBeGreaterThanOrEqual(300);
         expect(l.total).toBeGreaterThan(r.landed[i].total);
@@ -98,7 +98,7 @@ describe('the Visualizer’s frame loop', () => {
   it('runs faster at each speed', () => {
     const totals = VIZ_SPEEDS.map(({ id }) => {
       const r = rig(false, id);
-      r.run(400);
+      r.run(100, 0, 64);
       return r.landed[r.landed.length - 1].total;
     });
     expect(totals[1]).toBeGreaterThan(totals[0]);

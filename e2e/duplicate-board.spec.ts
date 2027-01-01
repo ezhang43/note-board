@@ -111,3 +111,24 @@ test('on a phone the question is a bottom sheet with a tick row big enough for a
   await expect(done(page).first()).not.toBeChecked();
   await context.close();
 });
+
+test('a shared board with cleaned-up items: the question says what stays behind, and the copy isn’t shared', async ({ page }) => {
+  await page.goto(`/?demo-user=Dup${Math.random().toString(36).slice(2, 8)}`);
+  await packing(page);
+  await page.getByRole('button', { name: 'Clean up', exact: true }).first().click();
+  await expect(done(page)).toHaveCount(1);
+  const share = page.locator('header.toolbar').getByRole('button', { name: 'Share', exact: true });
+  const panel = page.getByRole('dialog', { name: /Share/ });
+  await share.click();
+  await panel.getByRole('button', { name: 'Share this board' }).click();
+  await expect(panel.getByLabel('Share link')).toHaveValue(/\?join=/);
+  await page.keyboard.press('Escape');
+  await fromBoards(page, 'Duplicate this board…');
+  await expect(question(page)).toContainText('Items you’ve already cleaned up aren’t copied. The copy is yours alone: it isn’t shared.');
+  await expect(untick(page)).toHaveCount(0); // the only tick is in Completed
+  await question(page).getByRole('button', { name: 'Duplicate' }).click();
+  await expect(boardName(page)).toHaveValue('Packing copy');
+  await expect(done(page)).toHaveCount(1);
+  await share.click();
+  await expect(panel.getByRole('button', { name: 'Share this board' })).toBeVisible();
+});

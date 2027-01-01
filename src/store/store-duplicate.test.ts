@@ -101,6 +101,31 @@ describe('duplicateBoard', () => {
     expect(s.workspace().boards[id].name).toBe('Weekly');
   });
 
+  it('waits until it is known which boards are shared: nothing is made before that (code review)', () => {
+    const { s } = setup();
+    const id = weekly(s);
+    s.setShares([], false);
+    const before = s.workspace();
+    expect(s.duplicateBoard(id, false)).toBe('loading');
+    expect(s.workspace()).toEqual(before);
+  });
+
+  it('while an old version is being looked at, copies that version; the real board stays as it is (code review)', () => {
+    const { s } = setup();
+    const id = weekly(s);
+    const old = s.workspace().boards[id];
+    s.toggleItem(firstList(s).id, firstList(s).items[0].id);
+    s.renameBoard('Weekly now');
+    const now = s.workspace().boards[id];
+    s.previewVersion({ id: 'v1', savedAt: 1, cards: 1, columns: 0 }, old);
+    expect(s.factsToDuplicate(id).ticked).toBe(true); // only the old version has a tick
+    expect(s.duplicateBoard(id, false)).toBe('copied');
+    expect(s.getState().board.name).toBe('Weekly copy');
+    expect(firstList(s).items[0].done).toBe(true);
+    expect(s.getState().ui.preview).toBeNull();
+    expect(s.workspace().boards[id]).toEqual(now);
+  });
+
   it('null, changing nothing, when the board is gone', () => {
     const { s } = setup();
     const before = s.workspace();

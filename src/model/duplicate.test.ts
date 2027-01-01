@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addCard, addColumn, createBoard, problems } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
 import { copyFacts, duplicateBoards } from './duplicate';
+import { collectTodaySummary } from './journalSummary';
 import { readWorkspace, serializeWorkspace, type Workspace } from './workspace';
 import type { Board, Card, CompletedCard, NoteCard, TodoCard, TodoItem } from './types';
 
@@ -57,14 +58,24 @@ describe('duplicateBoards', () => {
     for (const b of Object.values(made.boards)) for (const id of idsOn(b)) expect(old.has(id)).toBe(false);
   });
 
-  it('keeps ticks, Won’t do and notes, but not the day an item was ticked, so nothing counts as finished twice', () => {
+  it('keeps ticks with their day, Won’t do and notes', () => {
     const made = duplicateBoards(trip(), 'trip', false, ids())!;
     const [a, b, c] = todos(made.boards[made.id])[0].items;
-    expect(a).toMatchObject({ text: 'a', done: true, children: [{ text: 'a1', done: true, note: 'by noon' }] });
-    expect(a).not.toHaveProperty('doneOn');
-    expect(a.children[0]).not.toHaveProperty('doneOn');
+    expect(a).toMatchObject({ text: 'a', done: true, doneOn: '2026-12-30', children: [{ text: 'a1', done: true, doneOn: '2026-12-30', note: 'by noon' }] });
     expect(b.wontDo).toBe(true);
     expect(c.done).toBe(false);
+  });
+
+  it('the Journal’s summary of a day lists a finished item once, and an older one not at all once the copy is cleaned up (code review)', () => {
+    const ws = trip();
+    const made = duplicateBoards(ws, 'trip', false, ids())!;
+    const all: Workspace = { ...ws, boards: { ...ws.boards, ...made.boards } };
+    expect(collectTodaySummary(all, [], '2026-12-30', null).completed).toEqual(['a', 'a1']);
+    // Clean up on the copy two days later: the item goes into a group dated that day.
+    const copy = made.boards[made.id];
+    const cleaned: CompletedCard = { ...(createCard('note', 'done') as unknown as CompletedCard), kind: 'completed', groups: [{ date: '2027-01-01', entries: [{ item: todos(copy)[0].items[0], fromCardId: 'x', fromTitle: '', fromParentId: null }] }] };
+    all.boards[made.id] = loose(copy, cleaned, 1600);
+    expect(collectTodaySummary(all, [], '2027-01-01', null).completed).toEqual([]);
   });
 
   it('unticks every item at every level on every copied board when asked, Won’t do ones too', () => {

@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shownName } from '../model/board';
-import { copyFacts } from '../model/duplicate';
 import { boardRights } from '../model/sharing';
 import { activeTrash } from '../model/trash';
 import { boardTree } from '../model/workspace';
@@ -87,9 +86,11 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
   // Duplicate this board (owner request, 2027-01-02): asks first, since the copy isn't on Ctrl+Z, then opens it.
   const duplicate = async () => {
     button.current?.focus(); // the menu goes: the question hands focus back to the Boards button
+    const loading = () => collab.setNotice('Your shared boards are still loading. Try again in a moment.');
+    if (!appStore.getState().ui.sharesKnown) return loading(); // the question says whether the board is shared
     const id = openId;
     const name = shownName(openName);
-    const { inside, ticked, cleanedUp } = copyFacts(appStore.workspace(), id);
+    const { inside, ticked, cleanedUp } = appStore.factsToDuplicate(id);
     let untick = false;
     const body = [
       'You get a separate copy with everything on it, and it opens straight away.',
@@ -107,6 +108,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     if (!yes) return;
     const done = appStore.duplicateBoard(id, untick);
     if (done === 'copied') collab.setNotice(`You’re on the copy of “${name}”.`);
+    if (done === 'loading') loading();
     if (done === 'full') collab.setNotice(`Couldn’t duplicate “${name}”: the copy would pass your 900,000-character online limit.`);
   };
 

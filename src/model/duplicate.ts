@@ -31,12 +31,11 @@ export function copyFacts(ws: Workspace, id: string): { inside: number; ticked: 
   };
 }
 
-/** Changes fresh copies of items in place: none keeps the day it was ticked (it was finished once, not twice); `untickAll` opens them all, Won’t do ones too. */
-function restart(items: TodoItem[], untickAll: boolean): void {
+/** Opens every item in place, sub-items and Won’t do ones too. */
+function restart(items: TodoItem[]): void {
   for (const i of items) {
-    if (untickAll) untick(i);
-    else delete i.doneOn;
-    restart(i.children, untickAll);
+    untick(i);
+    restart(i.children);
   }
 }
 
@@ -47,7 +46,7 @@ function copyBoard(board: Board, name: string, opens: Map<string, string>, untic
   for (const card of Object.values(board.cards)) {
     if (isPermanent(card)) continue;
     const copy = freshCard(card, makeId);
-    if (copy.kind === 'todo') restart(copy.items, untickAll);
+    if (untickAll && copy.kind === 'todo') restart(copy.items);
     if (copy.kind === 'board') copy.boardId = opens.get(copy.boardId) ?? copy.boardId;
     ids.set(card.id, copy.id);
     cards[copy.id] = copy;

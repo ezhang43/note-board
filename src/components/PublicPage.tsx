@@ -3,12 +3,14 @@ import '../appFonts';
 import { shownName } from '../model/board';
 import { ZOOM_STEP } from '../model/constants';
 import { copyPageLink, parsePublicId, readPublicPage } from '../model/publicPage';
+import { BOARD_NAME_KEY } from '../model/search';
 import { zoomLabel } from '../model/view';
 import { appStore, useAppState } from '../store/appStore';
 import type { PublicPageReader } from '../store/publicPage';
 import { Canvas } from './Canvas';
 import { CardFocusModal } from './CardFocusModal';
 import { FindBar } from './FindBar';
+import { FindMarks } from './FindMarks';
 import { ScenesControl } from './ScenesControl';
 import { EyeIcon, FitIcon, MinusIcon, MoonIcon, PlusIcon, SearchIcon } from './icons';
 import { LiveRegion } from './LiveRegion';
@@ -99,6 +101,7 @@ function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }
   const zoom = useAppState((s) => s.view.zoom);
   const theme = useAppState((s) => s.view.theme);
   const findOpen = useAppState((s) => s.ui.find !== null);
+  const findAll = useAppState((s) => s.ui.find?.all ?? false); // board names are searched only on All boards
   const base = import.meta.env.BASE_URL;
 
   return (
@@ -106,7 +109,7 @@ function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }
       <LiveRegion />
       <header className={['toolbar', phone && 'phone', 'public-toolbar'].filter(Boolean).join(' ')}>
         <img className="public-toolbar-logo" src={`${base}busyants-icon.svg`} alt="" width={24} height={24} />
-        <h1 className="public-board-title">{name}</h1>
+        <h1 className="public-board-title">{findAll ? <FindMarks find={BOARD_NAME_KEY} text={name} /> : name}</h1>
         <span className="role-badge" title="This is a read-only published page.">
           <EyeIcon />
           View only

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addCard, addColumn, createBoard } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
-import { findMatches, findMatchesAcross, rangesIn } from './search';
+import { BOARD_NAME_KEY, findMatches, findMatchesAcross, rangesIn } from './search';
+import { CHECKLIST_NAME } from './mainChecklist';
 import type { Board, LinkCard, NoteCard, TodoCard } from './types';
 import type { Workspace } from './workspace';
 
@@ -125,5 +126,46 @@ describe('finding text on all boards', () => {
     const before = JSON.stringify(ws);
     findMatchesAcross(ws, 'recipes', 'eggs');
     expect(JSON.stringify(ws)).toBe(before);
+  });
+
+  // Board names (owner request, 2027-01-02: "search board names makes sense to me").
+
+  it('finds a board by its name, ignoring upper / lower case, and by part of it', () => {
+    expect(findMatchesAcross(workspace(), 'h', ' RECI ')).toEqual([{ boardId: 'recipes', key: BOARD_NAME_KEY, start: 0, end: 4, showInstead: null }]);
+    expect(where(workspace(), 'h', 'aris')).toEqual([`paris/${BOARD_NAME_KEY}:1`]);
+  });
+
+  it('puts boards found by name first (the starting board, then the menu order), then the matches on the boards as before', () => {
+    const ws = workspace();
+    ws.boards.h = { ...ws.boards.h, name: 'Eggs at home' };
+    ws.boards.recipes = { ...ws.boards.recipes, name: 'Egg recipes' };
+    ws.boards.paris = { ...ws.boards.paris, name: 'Best eggs in Paris' };
+    expect(where(ws, 'recipes', 'egg').slice(0, 4)).toEqual([`recipes/${BOARD_NAME_KEY}:0`, `h/${BOARD_NAME_KEY}:0`, `paris/${BOARD_NAME_KEY}:5`, 'recipes/note:n-r:0']);
+    expect(boardsOf(ws, 'recipes', 'egg').slice(3)).toEqual(['recipes', 'recipes', 'h', 'trips', 'journal']);
+  });
+
+  it('a board counts once however often its name has the words, and an unnamed board is not found as "Untitled board"', () => {
+    const ws = workspace();
+    ws.boards.paris = { ...ws.boards.paris, name: 'Paris, Paris, PARIS' };
+    ws.boards.recipes = { ...ws.boards.recipes, name: '' };
+    expect(where(ws, 'h', 'paris')).toEqual([`paris/${BOARD_NAME_KEY}:0`]);
+    expect(findMatchesAcross(ws, 'h', 'untitled')).toEqual([]);
+  });
+
+  it('the boards behind the Journal, Habits and Main checklist panels are not found by name, as the Boards menu leaves them out; what is on them still is', () => {
+    const ws = workspace();
+    ws.boards.journal = { ...createBoard(), name: 'Journal' };
+    ws.boards.habits = { ...createBoard(), name: 'Habits' };
+    ws.boards.list = { ...createBoard(), name: CHECKLIST_NAME };
+    for (const q of ['journal', 'habits', 'main checklist']) expect(findMatchesAcross(ws, 'h', q)).toEqual([]);
+    // Opening one by another match doesn't bring its name in, which would shift the list being stepped through.
+    expect(findMatchesAcross(ws, 'journal', 'journal')).toEqual([]);
+    // A Journal board the menu lists (it has a note the panel doesn't show) is found; so is one that someone shared.
+    expect(where(workspace(), 'h', 'journal')).toEqual([`journal/${BOARD_NAME_KEY}:0`]);
+    expect(findMatchesAcross(ws, 'h', 'habits', ['habits']).map((m) => m.boardId)).toEqual(['habits']);
+  });
+
+  it('one board on its own never counts its name: only what is on it', () => {
+    expect(findMatches(workspace().boards.recipes, 'recipes')).toEqual([]);
   });
 });

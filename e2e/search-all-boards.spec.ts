@@ -106,6 +106,64 @@ test('Escape and × close the bar, and the next search starts on This board agai
   await expect(scopeRadio(page, 'This board')).toHaveAttribute('aria-pressed', 'true');
 });
 
+// Board names (owner request, 2027-01-02).
+
+const nameMark = (page: Page) => page.locator('header.toolbar .board-name mark.find-mark');
+
+test('All boards finds a board by its name; Enter opens it with the name marked in the toolbar', async ({ page }) => {
+  await twoBoards(page);
+  await page.keyboard.press('Control+f');
+  await searchBox(page).fill('gara');
+  await expect(status(page)).toHaveText('No matches'); // This board looks only at what is on it
+  await scopeRadio(page, 'All boards').click();
+  await expect(status(page)).toHaveText('1 of 1 · Garage');
+  await expect(boardName(page)).toHaveValue('Home'); // finding it does not move you
+  await expect(nameMark(page)).toHaveCount(0);
+  await searchBox(page).press('Enter');
+  await expect(boardName(page)).toHaveValue('Garage');
+  await expect(status(page)).toHaveText('1 of 1 · in the board name');
+  await expect(nameMark(page)).toHaveText('Gara');
+  await expect(nameMark(page)).toHaveClass(/current/);
+  await expect(searchBox(page)).toBeFocused();
+  await searchBox(page).press('Escape');
+  await expect(nameMark(page)).toHaveCount(0);
+});
+
+test('boards found by name come before the matches on the boards, and the name is not marked on This board', async ({ page }) => {
+  await twoBoards(page);
+  await note(page, 'Clean the garage');
+  await page.keyboard.press('Control+f');
+  await searchBox(page).fill('garage');
+  await expect(status(page)).toHaveText('1 of 1');
+  await scopeRadio(page, 'All boards').click();
+  await expect(status(page)).toHaveText('1 of 2 · Garage');
+  await searchBox(page).press('Enter');
+  await expect(boardName(page)).toHaveValue('Garage');
+  await searchBox(page).press('Enter');
+  await expect(boardName(page)).toHaveValue('Home');
+  await expect(status(page)).toHaveText('2 of 2');
+  await expect(page.locator('mark.find-mark.current')).toHaveText('garage');
+
+  await searchBox(page).fill('home');
+  await expect(status(page)).toHaveText('1 of 1 · in the board name');
+  await expect(nameMark(page)).toHaveText('Home');
+  await scopeRadio(page, 'This board').click();
+  await expect(status(page)).toHaveText('No matches');
+  await expect(nameMark(page)).toHaveCount(0);
+});
+
+test("a match in the open board's own name doesn't move the board", async ({ page }) => {
+  await twoBoards(page);
+  const milk = page.locator('[data-card-id]').first();
+  const before = (await milk.boundingBox())!;
+  await page.keyboard.press('Control+f');
+  await scopeRadio(page, 'All boards').click();
+  await searchBox(page).fill('home');
+  await expect(nameMark(page)).toHaveClass(/current/);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+  expect(await milk.boundingBox()).toEqual(before);
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
@@ -151,5 +209,25 @@ test.describe('on a phone', () => {
         return !!m && m.x >= 0 && m.x + m.width <= 390 && m.y > 100 && m.y < 700;
       })
       .toBe(true);
+  });
+
+  test('a board is found by its name, which is marked in the top bar', async ({ page }) => {
+    await page.locator('.boards-menu-wrap > button').tap();
+    await page.getByRole('menuitem', { name: 'New board' }).tap();
+    await boardName(page).fill('Garage');
+    await page.locator('.boards-menu-wrap > button').tap();
+    await page.locator('.boards-menu button[role=menuitem]').first().tap(); // Home, the first in the list
+    await expect(boardName(page)).not.toHaveValue('Garage');
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Search' }).tap();
+    await scopeRadio(page, 'All boards').tap();
+    await searchBox(page).fill('garage');
+    await expect(status(page)).toHaveText('1 of 1 · Garage');
+    await page.getByRole('button', { name: 'Next match' }).tap();
+    await expect(boardName(page)).toHaveValue('Garage');
+    await expect(status(page)).toHaveText('1 of 1 · in the board name');
+    const m = (await nameMark(page).boundingBox())!;
+    expect(m.x).toBeGreaterThanOrEqual(0);
+    expect(m.x + m.width).toBeLessThanOrEqual(390);
   });
 });

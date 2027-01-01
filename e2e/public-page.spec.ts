@@ -157,6 +157,17 @@ test('sub-boards stay private unless published themselves, and leak no name or c
   await expect(viewer.locator('body')).not.toContainText('Secret Vault');
   await expect(viewer.locator('body')).not.toContainText('Top secret password');
 
+  // Search on All boards finds the page's own board by name, and nothing of the private one (owner request, 2027-01-02).
+  await viewer.keyboard.press('Control+f');
+  const search = viewer.getByRole('search');
+  await search.getByRole('button', { name: 'All boards' }).click();
+  await search.getByRole('searchbox').fill('secret');
+  await expect(search.getByRole('status')).toHaveText('No matches');
+  await search.getByRole('searchbox').fill('main');
+  await expect(search.getByRole('status')).toHaveText('1 of 1 · in the board name');
+  await expect(viewer.getByRole('heading', { name: 'Main Board' }).locator('mark.find-mark.current')).toHaveText('Main');
+  await search.getByRole('button', { name: 'Close search' }).click();
+
   // Double-clicking the private sub-board card does not open it.
   await boardCard.dblclick();
   await expect(viewer.getByRole('heading', { name: 'Main Board' })).toBeVisible();

@@ -1,0 +1,8 @@
+- 2027-01-02 (owner request: "go ahead with 1, 2, 3, 4" of the competitor report's Roadmap; this is number 3, "Drag a checklist item onto a calendar day (#16)"). Dropping an item on a day of the Google Calendar panel makes an event from it. Due dates stay removed (2026-10-16): the item keeps no date, and Google Calendar does the reminding.
+- 2027-01-02 (call) The drop opens the quick-add form, filled in, instead of adding the event at once: a checklist item usually has no time, a slip of the hand never puts something in Google Calendar, and Enter saves it. It is also what clicking a free-time gap does.
+- 2027-01-02 (call) The item stays in its list, unticked and unmarked, and isn't linked to the event, so saved boards don't change at all and undo has nothing new to cover.
+- 2027-01-02 (call) The item's time estimate sets the event's length, and a time in its words the start, as typing it in the form would. On a free-time gap the gap's own time wins, because the person pointed at it.
+- 2027-01-02 (call) Several selected items make one event with their words joined by commas, rather than a form for each.
+- 2027-01-02 (call) An item dragged from the board and let go over any right-hand panel, but not on a calendar day, goes back to its list. It used to make a new list, or join one, out of sight under the panel; a near miss of a calendar day would have hit that often.
+- 2027-01-02 (call) Escape while dragging checklist items cancels the drag. It used to close the calendar under the pointer, and letting go then made a new list on the board.
+- 2027-01-02 (call) No phone version: the calendar and the lists are never on a phone's screen together. A later way in could be a button on the item.

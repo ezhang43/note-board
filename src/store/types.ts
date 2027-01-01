@@ -117,7 +117,9 @@ export type ItemHint =
   /** A new list: loose at this point, or at the end of a (collapsed) column. */
   | { newList: Point; columnId?: string }
   /** Dropped onto an empty Main checklist panel section ('main', 'evening', or 'later') that has no card yet. */
-  | { panelSection: 'main' | 'evening' | 'later' };
+  | { panelSection: 'main' | 'evening' | 'later' }
+  /** Over a day or free-time gap of the Google Calendar panel (calendarDrop.ts): what the ghost says. The list itself stays as it is. */
+  | { calendar: string };
 
 /** Checklist items being dragged by their grip. */
 export interface ItemDrag {

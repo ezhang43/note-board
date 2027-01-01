@@ -1,9 +1,11 @@
-import { dropOnRow } from '../model/checklist';
+import { dropOnRow, findItem } from '../model/checklist';
 import { DRAG_THRESHOLD } from '../model/constants';
 import type { ItemDrag, ItemHint } from '../store/store';
 import { appStore, storeOfCard } from '../store/appStore';
+import { calendarSpotAt, dropOnCalendar, markSpot, spotLabel } from './calendarDrop';
 import { clientToBoard, clientToCanvas, isOverCanvas } from './canvasDom';
 import { followEdges, NO_EDGES } from './edgeFollow';
+import { pushEscapeLayer } from './escapeLayer';
 import { isTextField } from './textField';
 import { pressKind, type Touch } from '../model/tapZoom';
 import { HOLD_MS, onLostFinger } from './touchHold';
@@ -132,12 +134,13 @@ function placeOf(cardId: string, start: { x: number; y: number }, inPanel?: bool
  * - anywhere else in a list's box (empty space under its items, title row, collapsed): at the end of that list;
  * - on empty board, a note, a link or a column: a new list there.
  * Null means "nowhere" (e.g. over the dragged items themselves, or off the board): dropping does nothing.
- * Items dragged in the Checklist panel or Focus Modal go nowhere outside it, and items dragged on the board nowhere over it.
+ * Items dragged in the Checklist panel or Focus Modal go nowhere outside it, and items dragged on the board nowhere over it
+ * or over a panel on the right (a day of the calendar there is asked for first, by the drag itself).
  */
 function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace): ItemHint | null {
   const { board } = at.store.getState();
   const topHit = document.elementFromPoint(clientX, clientY);
-  if (at.scope ? !topHit?.closest(at.scope) : !!topHit?.closest('.checklist-panel, .focus-backdrop')) return null;
+  if (at.scope ? !topHit?.closest(at.scope) : !!topHit?.closest('.checklist-panel, .focus-backdrop, .side-panel')) return null;
   let columnId: string | undefined;
   // A lifted item (phone) has the rows slid aside: use the row where it sits without the slide, or the gap would move the hint and back.
   const slid = d.slide && rowWithoutSlide(clientX, clientY, at.zoom);
@@ -168,6 +171,15 @@ function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace
   const p = clientToBoard(clientX, clientY);
   return { newList: { x: p.x - 20, y: p.y - 20 }, columnId };
 }
+
+/** The small words on the dragged items' ghost: what letting go here does, else how many sub-items come along. */
+export function ghostExtra({ hint, extra }: ItemDrag): string {
+  if (hint && 'newList' in hint) return 'Drop to make a new list';
+  return hint && 'calendar' in hint ? hint.calendar : extra;
+}
+
+/** CSS `translate` for a ghost drawn on the page beside the pointer, kept inside the window's right edge (the calendar is there). */
+export const ghostBeside = (x: number, y: number) => `min(${x + 14}px, calc(100vw - 100% - 8px)) ${y + 10}px`;
 
 /** The drop hint over one row of a list, from the row's box on screen. */
 function hintOnRow(row: HTMLElement, r: { left: number; top: number; height: number }, clientX: number, clientY: number, d: ItemDrag, at: DragPlace): ItemHint | null {
@@ -208,7 +220,8 @@ function measureLift(cardId: string, ids: string[], zoom: number) {
 /**
  * Drag a checklist item (with its sub-items, or all selected items) from `start`, with the finger or mouse `pointerId`: past 5px, or at
  * once after a press-and-hold on a phone (`hold`: where the finger is now, and `done` to call when
- * it lets go), when the item is lifted and the other rows slide aside. Letting go drops it.
+ * it lets go), when the item is lifted and the other rows slide aside. Letting go drops it; on a day of
+ * the Google Calendar panel it stays in its list and the panel makes an event of it (owner request, 2027-01-02).
  */
 export function trackItemDrag(cardId: string, itemId: string, start: { x: number; y: number }, pointerId: number, hold?: { at: { x: number; y: number }; done: () => void }, inPanel?: boolean) {
   let started = false;
@@ -223,10 +236,14 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
       st.startItemDrag(cardId, itemId, point(ev.clientX, ev.clientY), hold && ((ids) => measureLift(cardId, ids, at.zoom)), at.panel);
     }
     const d = st.getState().ui.itemDrag;
-    if (d) st.moveItemDrag(point(ev.clientX, ev.clientY), itemHintAt(ev.clientX, ev.clientY, d, at));
+    if (!d) return;
+    const spot = calendarSpotAt(ev.clientX, ev.clientY);
+    markSpot(spot);
+    st.moveItemDrag(point(ev.clientX, ev.clientY), spot ? { calendar: spotLabel(spot) } : itemHintAt(ev.clientX, ev.clientY, d, at));
   };
-  // At the edge of the screen the board keeps moving, and the drag with it (not in the panel: the board stays put behind it).
-  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), () => started);
+  // At the edge of the screen the board keeps moving, and the drag with it (not in the panel: the board stays put behind it; nor over a calendar day at that edge).
+  const overCalendar = () => 'calendar' in (st.getState().ui.itemDrag?.hint ?? {});
+  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), () => started && !overCalendar());
   // Only the finger that pressed drags; a second one touching or lifting does not move or drop it.
   // (By id, not isPrimary: a pinch cancels this finger with a made-up event, which is not primary.)
   const onPointerMove = (ev: PointerEvent) => {
@@ -238,14 +255,29 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
     if (ev.pointerId !== pointerId) return;
     edges.stop();
     stopLost();
+    popEscape();
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', finish);
     hold?.done();
     if (!started) return;
-    if (ev.type === 'pointercancel') st.cancelItemDrag();
-    else st.dropItems();
+    markSpot(null);
+    const d = st.getState().ui.itemDrag;
+    if (ev.type === 'pointercancel' || !d) return st.cancelItemDrag();
+    // Asked again here: the wheel can have scrolled another day under a pointer that stayed still.
+    const spot = calendarSpotAt(ev.clientX, ev.clientY);
+    if (!spot) return st.dropItems();
+    const card = st.getState().board.cards[d.cardId];
+    st.cancelItemDrag();
+    if (card?.kind === 'todo') dropOnCalendar(spot, d.roots.flatMap((id) => findItem(card.items, id)?.item ?? []));
   };
+  // Escape while dragging only cancels the drag, as for a calendar event (it would close the calendar under the pointer).
+  const popEscape = pushEscapeLayer(() => {
+    if (!st.getState().ui.itemDrag) return false;
+    markSpot(null);
+    st.cancelItemDrag();
+    return true;
+  }, 'capture');
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finish);
   window.addEventListener('pointercancel', finish);

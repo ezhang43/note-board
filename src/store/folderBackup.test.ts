@@ -51,8 +51,9 @@ let kept: Map<string, BackupRecord>;
 let who: string;
 let picked: FakeFolder | Error;
 let store: Store;
-/** How many more reads of the browser's database fail. */
+/** How many more reads of, and writes to, the browser's database fail. */
 let badReads = 0;
+let badPuts = 0;
 /** Every open tab's backup, told when one of them changes the folder. */
 let tabs: ReturnType<typeof createFolderBackup>[] = [];
 
@@ -64,7 +65,10 @@ const backupWith = () => {
         if (badReads-- > 0) throw error('UnknownError');
         return kept.get(k);
       },
-      put: async (k, r) => void kept.set(k, r),
+      put: async (k, r) => {
+        if (badPuts-- > 0) throw error('QuotaExceededError');
+        kept.set(k, r);
+      },
       remove: async (k) => void kept.delete(k),
     },
     who: () => who,
@@ -90,7 +94,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2027, 0, 2, 10) });
   kept = new Map();
   who = 'me';
-  badReads = 0;
+  badReads = badPuts = 0;
   tabs = [];
   store = createStore(null);
   backup = backupWith();
@@ -400,6 +404,130 @@ describe('automatic backup to a folder', () => {
     await backup.told();
     await aMinute();
     expect(boardIn(folder).name).toBe('Waiting');
+  });
+
+  describe('from the second code review (2027-01-02)', () => {
+    /** Two tabs on the same folder, each with boards of its own, both waiting for the browser's OK. */
+    async function twoPaused() {
+      const folder = await on();
+      backup.stop();
+      folder.permission = 'prompt';
+      const otherStore = createStore(null);
+      tabs = [];
+      backup = backupWith();
+      const other = backupWith();
+      backup.start(store);
+      other.start(otherStore);
+      await settle();
+      return { folder, other, otherStore };
+    }
+
+    it('an edit made while paused is saved once Allow is pressed in another tab', async () => {
+      const { folder, other, otherStore } = await twoPaused();
+      otherStore.renameBoard('Edited in the other tab');
+      await aMinute(); // tried, still paused
+      await backup.allow();
+      await settle();
+      expect(boardIn(folder).name).not.toBe('Edited in the other tab');
+      expect(other.get().status).toBe('ok');
+      await aMinute();
+      expect(boardIn(folder).name).toBe('Edited in the other tab');
+    });
+
+    it('so is one whose save the browser stopped half way', async () => {
+      const folder = await on();
+      store.renameBoard('Stopped half way');
+      folder.fail = 'NotAllowedError';
+      await aMinute();
+      expect(backup.get().status).toBe('paused');
+      folder.fail = null;
+      await backup.told(); // the browser's OK, in another tab
+      await aMinute();
+      expect(boardIn(folder).name).toBe('Stopped half way');
+    });
+
+    it('only ever takes its own note away', async () => {
+      await twoPaused();
+      backup.stop();
+      expect(collab.notice()).toBeNull();
+      collab.setNotice('Preparing…');
+      backup.start(store);
+      backup.stop();
+      expect(collab.notice()).toBe('Preparing…');
+    });
+
+    it('turning it off in one tab takes the paused note away in the others', async () => {
+      const { folder } = await twoPaused(); // `backup` put the note up
+      expect(collab.notice()).toBe(BACKUP_PAUSED);
+      kept.clear(); // turned off in the other tab
+      await backup.told();
+      expect(backup.get().status).toBe('off');
+      expect(collab.notice()).toBeNull();
+      await aMinute();
+      expect(folder.writes).toBe(1);
+    });
+
+    it('a note that another one replaced, not the person, comes back at the next try', async () => {
+      const folder = await on();
+      backup.stop();
+      folder.permission = 'prompt';
+      backup.start(store);
+      await settle();
+      expect(collab.notice()).toBe(BACKUP_PAUSED);
+      collab.setNotice('Preparing…');
+      collab.setNotice(null);
+      store.renameBoard('Changed');
+      await aMinute();
+      expect(collab.notice()).toBe(BACKUP_PAUSED);
+      collab.setNotice(null); // closed by the person: not again, whatever else is said
+      collab.setNotice('Preparing…');
+      collab.setNotice(null);
+      store.renameBoard('Changed again');
+      await aMinute();
+      expect(collab.notice()).toBeNull();
+    });
+
+    it('a new day’s file is used again when its name couldn’t be kept, not one more empty file a minute', async () => {
+      const folder = await on();
+      vi.setSystemTime(new Date(2027, 0, 3, 9));
+      store.renameBoard('Full disk');
+      badPuts = 3;
+      for (let i = 0; i < 5; i++) await aMinute();
+      const next = 'BusyAnts - Automatic backup - 2027-01-03.json';
+      expect(names(folder)).toEqual([TODAY, next]);
+      expect(boardIn(folder, next).name).toBe('Full disk');
+      expect(backup.get().status).toBe('ok');
+    });
+
+    it('a tab whose changes are all saved doesn’t save over a newer one when told', async () => {
+      const folder = await on();
+      const otherStore = createStore(null);
+      const other = backupWith();
+      other.start(otherStore);
+      await settle();
+      store.renameBoard('First');
+      await aMinute();
+      otherStore.renameBoard('Second');
+      await aMinute();
+      await backup.told();
+      await aMinute();
+      expect(boardIn(folder).name).toBe('Second');
+    });
+
+    it.each(['here', 'in another tab'])('a file name kept for a retry isn’t used in another folder picked %s', async (where) => {
+      await on(fakeFolder('First'));
+      const second = fakeFolder('Second', { [TODAY]: 'someone else’s' });
+      picked = second;
+      if (where === 'here') await backup.choose();
+      else {
+        kept.set('me', { folder: asFolder(second), file: null, hash: null, at: null });
+        await backup.told();
+        store.renameBoard('Changed');
+        await aMinute();
+      }
+      expect(second.files[TODAY]).toBe('someone else’s');
+      expect(names(second)).toHaveLength(2);
+    });
   });
 
   it('Back up now writes even when nothing changed (the file may have been deleted)', async () => {

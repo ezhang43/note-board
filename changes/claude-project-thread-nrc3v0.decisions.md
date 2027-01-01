@@ -4,3 +4,4 @@
 - 2027-01-02 (call, folder backup) The folder is kept apart for each account on a device, in IndexedDB (localStorage can't hold a folder). Signing out stops the backup; deleting the account forgets the folder first and leaves the files, which the Delete account panel and the Privacy policy now say.
 - 2027-01-02 (call, folder backup) Android's Chrome has the same folder window, but it is left out: the request was for a folder on the person's computer.
 - 2027-01-02 (call, folder backup) When the browser wants an OK again, the notice banner says so each time the page opens, rather than only inside the panel: a backup that stopped without a word is worse than a note to close.
+- 2027-01-02 (call, folder backup) A note about a paused or failing backup counts as read only when the person closes it; if another note takes its place, it comes back at the next try.

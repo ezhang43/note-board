@@ -63,14 +63,18 @@ export function createFolderBackup(deps: Deps) {
   let state = OFF;
   let panelOpen = false;
   const listeners = new Set<() => void>();
-  /** The page's store while it is backed up. `newFile`: the day's file so far mustn't be written over (see start), which isn't noted in the record yet. */
-  let running: { store: Store; who: string; newFile: boolean; unsubscribe: () => void } | null = null;
+  /**
+   * The page's store while it is backed up. `newFile`: the day's file so far mustn't be written over (see start), which
+   * isn't noted in the record yet. `made`: the file made last, kept here too in case its name can't be noted. `unsaved`: changed since the last save.
+   */
+  let running: { store: Store; who: string; newFile: boolean; made: string | null; unsaved: boolean; unsubscribe: () => void } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** What the timer will do. */
   let next: Kind = 'changed';
   let failures = 0;
-  /** The note put up last, so one that was closed doesn't come back. */
+  /** The note put up last, so one that was closed doesn't come back; and whether it is still up. */
   let told: string | null = null;
+  let up = false;
 
   const changed = () => listeners.forEach((l) => l());
   const update = (next: FolderBackupState) => {
@@ -82,10 +86,19 @@ export function createFolderBackup(deps: Deps) {
     if (told === note || panelOpen || collab.notice()) return;
     told = note;
     collab.setNotice(note);
+    up = true;
   };
   const untell = () => {
-    if (told && collab.notice() === told) collab.setNotice(null);
+    const mine = up;
     told = null;
+    up = false;
+    if (mine) collab.setNotice(null);
+  };
+  /** The banner changed: a note that made way for another one wasn't closed, so the next try says it again. */
+  const bannerChanged = () => {
+    if (!up || collab.notice() === told) return;
+    up = false;
+    if (collab.notice() !== null) told = null;
   };
   const unschedule = () => {
     if (timer) clearTimeout(timer);
@@ -97,6 +110,13 @@ export function createFolderBackup(deps: Deps) {
   };
   /** Whether `mine` is still the page's store and holds the boards of the person it was started for. */
   const current = (mine: typeof running) => mine !== null && running === mine && deps.who() === mine.who;
+
+  function off() {
+    unschedule();
+    failures = 0;
+    update(OFF);
+    untell();
+  }
 
   function paused(record: BackupRecord) {
     update({ folder: record.folder.name, status: 'paused', at: record.at, why: '' });
@@ -136,7 +156,7 @@ export function createFolderBackup(deps: Deps) {
         // Read again each time: another tab may have saved, or turned it off.
         record = await deps.records.get(mine.who);
         if (!current(mine)) return;
-        if (!record) return update(OFF);
+        if (!record) return off();
         const { folder } = record;
         if (mine.newFile) {
           // Kept in the record, not only on this page: it may be opened again before anything is saved.
@@ -148,11 +168,13 @@ export function createFolderBackup(deps: Deps) {
         if (!current(mine)) return;
         if (!allowed) return paused(record);
         let { at } = record;
-        if (kind === 'look') schedule();
+        if (kind === 'told') mine.made = null; // it may be another folder now
+        if (kind === 'look' || (kind === 'told' && mine.unsaved)) schedule();
         else if (kind !== 'told') {
           const data = serializeWorkspace(mine.store.workspace());
           const hash = contentHash(data);
-          if (kind === 'always' || hash !== record.hash) at = await write(mine.who, record, data, hash);
+          mine.unsaved = false;
+          if (kind === 'always' || hash !== record.hash) at = await write(mine, record, data, hash);
           failures = 0;
         }
         if (!current(mine)) return;
@@ -160,6 +182,7 @@ export function createFolderBackup(deps: Deps) {
         untell();
       } catch (e) {
         if (!current(mine)) return;
+        mine.unsaved = true;
         if (record && errorName(e) === 'NotAllowedError') paused(record);
         else if (record || state.folder !== null) failed(e, record?.folder.name ?? state.folder!, record?.at ?? state.at);
         else {
@@ -172,31 +195,31 @@ export function createFolderBackup(deps: Deps) {
   }
 
   /** Writes `data` into the day's file and notes it; returns when. */
-  async function write(who: string, record: BackupRecord, data: string, hash: string) {
+  async function write(mine: NonNullable<typeof running>, record: BackupRecord, data: string, hash: string) {
     const { folder } = record;
     const day = new Date();
     const goOn = record.file !== null && isFileOf(record.file, day);
-    const file = goOn ? record.file! : await freeName(folder, day);
+    const file = goOn ? record.file! : mine.made && isFileOf(mine.made, day) ? mine.made : await freeName(folder, day);
     const handle = await folder.getFileHandle(file, { create: true });
     // Noted before it is filled, so a save that fails is tried again in the same file.
-    if (!goOn) await deps.records.put(who, { ...record, file, hash: null });
+    if (!goOn) {
+      mine.made = file;
+      await deps.records.put(mine.who, { ...record, file, hash: null });
+    }
     // The browser writes beside the file and swaps it in on close, so a save cut short leaves the earlier one whole.
     const out = await handle.createWritable();
     await out.write(data);
     await out.close();
     const at = day.getTime();
-    await deps.records.put(who, { folder, file, hash, at });
+    await deps.records.put(mine.who, { folder, file, hash, at });
     return at;
   }
 
   function stop() {
-    unschedule();
     running?.unsubscribe();
     running = null;
-    failures = 0;
-    untell();
     panelOpen = false;
-    update(OFF);
+    off();
   }
 
   return {
@@ -218,15 +241,20 @@ export function createFolderBackup(deps: Deps) {
     start(store: Store) {
       stop();
       let last = store.workspace();
-      const unsubscribe = store.subscribe(() => {
+      const unwatchStore = store.subscribe(() => {
         const ws = store.workspace();
         if (ws === last) return;
         last = ws;
-        if (state.status !== 'off') schedule();
+        if (state.status === 'off') return;
+        mine.unsaved = true;
+        schedule();
       });
+      const unwatchBanner = collab.subscribe(bannerChanged);
+      const unsubscribe = () => (unwatchStore(), unwatchBanner());
       // The save on this device couldn't be read, so the page may be on a fresh, empty board (job #160):
       // today's file may be the best copy left, and isn't written over.
-      running = { store, who: deps.who(), newFile: store.startNote !== null, unsubscribe };
+      const mine = { store, who: deps.who(), newFile: store.startNote !== null, made: null, unsaved: false, unsubscribe };
+      running = mine;
       void save('look');
     },
     stop,
@@ -255,6 +283,7 @@ export function createFolderBackup(deps: Deps) {
         return failed(e, folder.name, null);
       }
       failures = 0;
+      mine.made = null;
       await save('always');
       deps.tellTabs();
     },
@@ -275,11 +304,7 @@ export function createFolderBackup(deps: Deps) {
       unschedule();
       await deps.oneAtATime(() => deps.records.remove(mine.who));
       deps.tellTabs();
-      if (!current(mine)) return;
-      unschedule();
-      failures = 0;
-      update(OFF);
-      untell();
+      if (current(mine)) off();
     },
     /** The person's account was deleted: stops at once (the board is emptied next) and forgets their folder. */
     async forget() {

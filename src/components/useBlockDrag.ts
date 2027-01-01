@@ -2,7 +2,7 @@ import type React from 'react';
 import { blockOf } from '../model/board';
 import { DRAG_THRESHOLD } from '../model/constants';
 import { appStore, useAppState } from '../store/appStore';
-import { clientToBoard, columnUnder, dropIndex, listUnder } from './canvasDom';
+import { boardCardUnder, clientToBoard, columnUnder, dropIndex, listUnder } from './canvasDom';
 import { followEdges } from './edgeFollow';
 import { trackItemDrag } from './itemDom';
 import { isTextField } from './textField';
@@ -126,7 +126,8 @@ function trackDrag(kind: 'card' | 'column', id: string, el: HTMLElement, start: 
       Math.round(p.x - offset.x),
       Math.round(p.y - offset.y),
       card ? columnUnder(ev.clientX, ev.clientY) : null,
-      card ? listUnder(ev.clientX, ev.clientY, id) : null,
+      card ? listUnder(ev.clientX, ev.clientY) : null,
+      boardCardUnder(ev.clientX, ev.clientY),
     );
   };
 

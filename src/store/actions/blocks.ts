@@ -86,6 +86,13 @@ export function addCardsInLanes(ctx: StoreContext, cards: Card[], replaceId?: st
   return true;
 }
 
+/** "2 cards", "1 container and 3 cards": blocks `ids`, counting the cards inside the containers (one also selected only once). */
+export function blocksText(board: Board, ids: string[]): string {
+  const cols = ids.filter((id) => board.columns[id]);
+  const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
+  return [cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ');
+}
+
 /** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
 export interface Copied {
   blocks: { entries: ClipEntry[]; pastes: number } | null;
@@ -135,11 +142,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
 
   /** Deletes `ids` as one undo step, then says "Deleted 2 cards" / "Deleted 1 container and 3 cards", with Undo. */
   function deleteBlocks(ids: string[], ui: Partial<Ui> = {}) {
-    const board = ctx.state.board;
-    const cols = ids.filter((id) => board.columns[id]);
-    // The cards inside deleted containers go too (unless also selected, so none is counted twice).
-    const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
-    const text = `Deleted ${[cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ')}`;
+    const text = `Deleted ${blocksText(ctx.state.board, ids)}`;
     ctx.deleting(text, () =>
       commit((b) => {
         const next = B.deleteBlocks(b, ids);

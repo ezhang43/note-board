@@ -56,10 +56,10 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   // Where to draw it while something is being dragged (pushed aside, or moving with a group).
   const dragPos = useDragPosition(id, card ?? { x: 0, y: 0 });
   const inGroupDrag = useAppState((s) => !!s.ui.drag?.group.includes(id));
-  // A list about to take dragged items at its end, or a whole dragged list: dashed outline.
+  // A list about to take dragged items at its end, or a whole dragged list; a board card about to take what is dragged into its board: dashed outline.
   const takes = useAppState((s) => {
     const h = s.ui.itemDrag?.hint;
-    return s.ui.drag?.intoList === id || (!!h && 'cardId' in h && h.cardId === id && h.drop.mode === 'append');
+    return s.ui.drag?.intoList === id || s.ui.drag?.intoBoard === id || (!!h && 'cardId' in h && h.cardId === id && h.drop.mode === 'append');
   });
   // Search: the current match is out of sight inside this card, so the card is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);

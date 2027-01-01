@@ -29,6 +29,8 @@ export interface Drag {
   overColumn: string | null;
   /** The checklist a dragged checklist is over (dropping pours its items into it), if any. */
   intoList: string | null;
+  /** The board card the pointer is over (dropping moves the blocks to the board it opens), if any. */
+  intoBoard: string | null;
   /** Where the block will land if dropped now, when that differs from x / y (shown as a dashed outline). */
   land: Rect | null;
   /** Blocks pushed out of the way to make room, and where they would go (shown live while dragging). */
@@ -170,6 +172,8 @@ export interface Ui {
   shortcutsOpen: boolean;
   /** The Brain dump dialog (Add menu, ⋯ menu): typed lines become cards. */
   brainDumpOpen: boolean;
+  /** The Move to board dialog (Arrange menu), for the selected blocks. */
+  moveOpen: boolean;
   /** What is typed in the Brain dump box (kept while it is closed; not saved). */
   brainDumpText: string;
   /** The AI settings dialog (⋯ menu): the person's own key, model and monthly cap. Never holds the key itself. */
@@ -295,6 +299,7 @@ export const emptyUi: Ui = {
   colourMenuOpen: false,
   shortcutsOpen: false,
   brainDumpOpen: false,
+  moveOpen: false,
   brainDumpText: '',
   aiSettingsOpen: false,
   tidyNote: null,

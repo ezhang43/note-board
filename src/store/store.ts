@@ -12,6 +12,7 @@ import { gestureActions } from './actions/gestures';
 import { habitColorActions } from './actions/habitColor';
 import { habitActions } from './actions/habits';
 import { journalActions } from './actions/journal';
+import { moveActions } from './actions/moveToBoard';
 import { planActions } from './actions/plan';
 import { templateActions } from './actions/templates';
 import { weightActions } from './actions/weight';
@@ -46,6 +47,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     // Storage blocked: ignore.
   }
   const boards = boardActions(ctx);
+  const moves = moveActions(ctx, boards.hiddenBoards);
   const journal = journalActions(ctx);
   const habits = habitActions(ctx);
   const checklistPanel = checklistPanelActions(ctx);
@@ -83,7 +85,8 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     ...checklistPanel,
     ...weightActions(ctx, habits.habitsBoard),
     ...habitColorActions(ctx, habits.habitsBoard),
-    ...gestureActions(ctx),
+    ...moves,
+    ...gestureActions(ctx, moves),
     ...templateActions(ctx),
     ...planActions(ctx),
     ...aiTidyActions(ctx),

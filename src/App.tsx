@@ -11,6 +11,7 @@ import { DeleteAccountPanel } from './components/DeleteAccountPanel';
 import { AiSettingsDialog } from './components/AiSettings';
 import { AiTidyDialog } from './components/AiTidyDialog';
 import { BrainDumpDialog } from './components/BrainDumpDialog';
+import { MoveDialog } from './components/MoveDialog';
 import { FeedbackPanel } from './components/FeedbackPanel';
 import { FindBar } from './components/FindBar';
 import { FormatBar } from './components/FormatBar';
@@ -212,6 +213,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <DeleteAccountPanel />
       <FeedbackPanel />
       <BrainDumpDialog />
+      <MoveDialog />
       <AiSettingsDialog />
       <AiTidyDialog />
       <Tour />

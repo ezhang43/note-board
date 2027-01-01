@@ -9,10 +9,12 @@ import type { Board, Point, Rect } from '../../model/types';
 import type { StoreContext } from '../core';
 import type { Drag, NewDrag, Resize } from '../types';
 import { addNewCard, addNewColumn } from './blocks';
+import type { MoveActions } from './moveToBoard';
 
 // Pointer gestures on blocks: dragging a block, dragging a new block from the toolbar, resizing.
 
-export function gestureActions(ctx: StoreContext) {
+/** `moves`: how dragged blocks go to another board; left out where they can't (the Checklist panel). */
+export function gestureActions(ctx: StoreContext, moves?: MoveActions) {
   const { commit, updateUi, requestSettle, measured } = ctx;
   /** The last drag preview, kept while the pointer stays over the same grid spot. */
   /** The block being resized as it was before the drag, to tell its row and what is above it from what it now covers. */
@@ -81,7 +83,7 @@ export function gestureActions(ctx: StoreContext) {
       const group = topLevel && sel.includes(id) ? sel.filter((s) => s !== id && board.order.includes(s)) : [];
       dragPreview = null;
       updateUi({
-        drag: { kind, id, x, y, startX: x, startY: y, group, overColumn: null, intoList: null, land: null, bumped: {}, guides: [], exactX: false, exactY: false },
+        drag: { kind, id, x, y, startX: x, startY: y, group, overColumn: null, intoList: null, intoBoard: null, land: null, bumped: {}, guides: [], exactX: false, exactY: false },
         confirm: null,
       });
     },
@@ -89,8 +91,9 @@ export function gestureActions(ctx: StoreContext) {
      * The pointer moved. `overColumn`: the column it is over; `overList`: the checklist whose body it
      * is over (a dragged checklist pours into a loose one, owner request). Lists inside a column are
      * not poured into, so cards still drop into and move within columns as before.
+     * `overBoard`: the loose board card it is over, which takes whatever is dragged, several blocks too, to the board it opens.
      */
-    moveDrag(px: number, py: number, overColumn: string | null, overList: string | null = null) {
+    moveDrag(px: number, py: number, overColumn: string | null = null, overList: string | null = null, overBoard: string | null = null) {
       const d = ctx.state.ui.drag;
       if (!d) return;
       const { board } = ctx.state;
@@ -98,11 +101,13 @@ export function gestureActions(ctx: StoreContext) {
       const loose = !!overList && overList !== d.id && board.order.includes(overList);
       const pours = !d.group.length && loose && board.cards[d.id]?.kind === 'todo' && board.cards[overList!]?.kind === 'todo';
       const intoList = pours ? overList : null;
-      const over = d.group.length || intoList ? null : overColumn;
-      if (over || intoList) {
+      const opens = overBoard ? board.cards[overBoard] : undefined;
+      const intoBoard = opens?.kind === 'board' && (d.intoBoard === overBoard || moves?.canMoveTo([d.id, ...d.group], opens.boardId)) ? overBoard : null;
+      const over = d.group.length || intoList || intoBoard ? null : overColumn;
+      if (over || intoList || intoBoard) {
         dragPreview = null;
-        if (d.x === px && d.y === py && d.overColumn === over && d.intoList === intoList) return;
-        return updateUi({ drag: { ...d, x: px, y: py, overColumn: over, intoList, land: null, bumped: {}, guides: [], exactX: false, exactY: false } });
+        if (d.x === px && d.y === py && d.overColumn === over && d.intoList === intoList && d.intoBoard === intoBoard) return;
+        return updateUi({ drag: { ...d, x: px, y: py, overColumn: over, intoList, intoBoard, land: null, bumped: {}, guides: [], exactX: false, exactY: false } });
       }
       // The dragged block lines up with nearby blocks' edges and middles (alignment guides), leaving
       // out blocks it is on top of: those are about to move out of its way. Several blocks dragged
@@ -112,7 +117,7 @@ export function gestureActions(ctx: StoreContext) {
       const box = alignTo(rect, topLevelRects(board, measured, [d.id, ...d.group]).filter((o) => !overlaps(rect, o)));
       const aligned = { ...box, x: px + box.x - rect.x, y: py + box.y - rect.y };
       const { x, y } = aligned;
-      if (d.x === x && d.y === y && d.overColumn === null && d.intoList === null && d.guides.length === aligned.guides.length) return;
+      if (d.x === x && d.y === y && d.overColumn === null && d.intoList === null && d.intoBoard === null && d.guides.length === aligned.guides.length) return;
       // The block follows the pointer exactly. It will land on the grid spot under it (dashed
       // outline), and takes priority there: blocks in the way are shown moving aside right away.
       // Within the same grid spot the preview is unchanged, so it isn't worked out again.
@@ -125,7 +130,7 @@ export function gestureActions(ctx: StoreContext) {
       }
       const { at, bumped } = dragPreview!;
       const land = !d.group.length && (at.x !== x || at.y !== y) ? { ...at, ...draggedSize(d) } : null;
-      updateUi({ drag: { ...d, x, y, overColumn: null, intoList: null, land, bumped, guides: aligned.guides, exactX: aligned.alignedX, exactY: aligned.alignedY } });
+      updateUi({ drag: { ...d, x, y, overColumn: null, intoList: null, intoBoard: null, land, bumped, guides: aligned.guides, exactX: aligned.alignedX, exactY: aligned.alignedY } });
     },
     cancelDrag() {
       updateUi({ drag: null });
@@ -138,6 +143,12 @@ export function gestureActions(ctx: StoreContext) {
     dropDrag(index: number | null) {
       const d = ctx.state.ui.drag;
       if (!d) return;
+      const opens = d.intoBoard ? ctx.state.board.cards[d.intoBoard] : undefined;
+      if (opens?.kind === 'board') {
+        // Refused now (that board was deleted or became read-only meanwhile): everything stays where it was.
+        if (!moves?.moveToBoard([d.id, ...d.group], opens.boardId)) updateUi({ drag: null });
+        return;
+      }
       if (d.intoList) {
         commit((b) => pourList(b, d.id, d.intoList!), { ui: { drag: null, selection: [d.intoList] } });
         return requestSettle([d.intoList]);

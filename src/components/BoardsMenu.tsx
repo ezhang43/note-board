@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { shownName } from '../model/board';
+import { copyFacts } from '../model/duplicate';
 import { boardRights } from '../model/sharing';
 import { activeTrash } from '../model/trash';
 import { boardTree } from '../model/workspace';
@@ -83,6 +84,32 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     );
   };
 
+  // Duplicate this board (owner request, 2027-01-02): asks first, since the copy isn't on Ctrl+Z, then opens it.
+  const duplicate = async () => {
+    button.current?.focus(); // the menu goes: the question hands focus back to the Boards button
+    const id = openId;
+    const name = shownName(openName);
+    const { inside, ticked, cleanedUp } = copyFacts(appStore.workspace(), id);
+    let untick = false;
+    const body = [
+      'You get a separate copy with everything on it, and it opens straight away.',
+      inside === 1 && 'The board inside it is copied too.',
+      inside > 1 && `The ${inside} boards inside it are copied too.`,
+      cleanedUp && 'Items you’ve already cleaned up aren’t copied.',
+      shares.some((s) => s.boards.includes(id)) && 'The copy is yours alone: it isn’t shared.',
+    ];
+    const yes = await ask({
+      title: `Duplicate “${name}”?`,
+      body: body.filter(Boolean).join(' '),
+      action: 'Duplicate',
+      check: ticked ? { label: 'Untick everything in the copy', set: (on) => (untick = on) } : undefined,
+    });
+    if (!yes) return;
+    const done = appStore.duplicateBoard(id, untick);
+    if (done === 'copied') collab.setNotice(`You’re on the copy of “${name}”.`);
+    if (done === 'full') collab.setNotice(`Couldn’t duplicate “${name}”: the copy would pass your 900,000-character online limit.`);
+  };
+
   return (
     <div
       className="boards-menu-wrap"
@@ -133,6 +160,9 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
                 Add a sub-board here
               </button>
             )}
+            <button type="button" role="menuitem" aria-haspopup="dialog" title="A separate copy of this board, with everything on it" onClick={pick(() => void duplicate())}>
+              Duplicate this board…
+            </button>
             <button type="button" role="menuitem" title="A new board on its own" onClick={pick(() => appStore.newBoard())}>
               New board
             </button>

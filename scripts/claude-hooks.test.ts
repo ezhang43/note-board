@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { bashGuardHook, riskyChanges, riskyEditHook, typecheckHook } from './claude-hooks.mjs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bashGuardHook, editRoot, riskyChanges, riskyEditHook, typecheckHook, worktreePaths } from './claude-hooks.mjs';
 
 // Claude Code hooks (.claude/settings.json): a warning before Claude edits a file where a bug can
 // lose the owner's data, and a type check after it edits a TypeScript file.
@@ -17,6 +18,12 @@ describe('risky-edit hook', () => {
     expect(out?.hookSpecificOutput.hookEventName).toBe('PreToolUse');
     expect(out?.hookSpecificOutput.additionalContext).toContain('src/sync/firebase.ts');
     expect(out?.hookSpecificOutput.additionalContext).toContain('high-risk');
+  });
+
+  it('says who merges it: the crew coordinator after /check-pr, not the owner (owner, 2026-11-23)', () => {
+    const text = riskyEditHook(edit('src/sync/firebase.ts'), project)?.hookSpecificOutput.additionalContext;
+    expect(text).toContain('/check-pr');
+    expect(text).not.toContain('waits for the owner');
   });
 
   it('works with forward slashes, a different drive-letter case and relative paths', () => {
@@ -66,6 +73,12 @@ describe('typecheck hook', () => {
     expect(res.message).not.toContain('error 99');
   });
 
+  it('says the packages are missing instead of reporting type errors', () => {
+    const res = typecheckHook(edit(`${project}\\src\\App.tsx`), project, () => null);
+    expect(res.code).toBe(2);
+    expect(res.message).toContain(`node scripts/deps.mjs in ${project}`);
+  });
+
   it('skips other files, node_modules and files outside the project', () => {
     const run = () => {
       throw new Error('should not run');
@@ -79,6 +92,95 @@ describe('typecheck hook', () => {
     ]) {
       expect(typecheckHook(edit(f), project, run)).toEqual({ code: 0, message: '' });
     }
+  });
+});
+
+// Worktrees (Q19, owner "yes" 2027-01-01): a job's own copy of the project, often inside the main folder.
+describe('which copy of the project an edit belongs to', () => {
+  const inside = `${project}/.claude/worktrees/my-job`;
+  const beside = 'C:/Users/ezhan/Projects/wt-other-job';
+  const roots = [project, project.replace(/\\/g, '/'), inside, beside];
+
+  it('picks the worktree, also one that sits inside the main folder', () => {
+    expect(editRoot(`${project}\\.claude\\worktrees\\my-job\\src\\sync\\firebase.ts`, roots)).toBe(inside);
+    expect(editRoot('c:/Users/ezhan/Projects/wt-other-job/src/App.tsx', roots)).toBe(beside);
+  });
+
+  it('stays on the main folder for its own files, relative paths and anything outside', () => {
+    for (const f of [`${project}\\src\\App.tsx`, 'src/App.tsx', 'C:\\elsewhere\\src\\App.tsx', `${inside}-2/src/App.tsx`, undefined]) {
+      expect(editRoot(f, roots)).toBe(project);
+    }
+  });
+
+  it('reads the worktrees from `git worktree list --porcelain`, and none from nothing', () => {
+    const listed = `worktree C:/a b/note-board\r\nHEAD 123\r\nbranch refs/heads/main\r\n\r\nworktree ${beside}\r\nHEAD 456\r\ndetached\r\n`;
+    expect(worktreePaths(listed)).toEqual(['C:/a b/note-board', beside]);
+    expect(worktreePaths('')).toEqual([]);
+  });
+});
+
+describe('hooks run on a real worktree (Q19)', () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), 'claude-hooks.mjs');
+  let dir = '';
+  let main = '';
+  let inside = '';
+  let beside = '';
+  const run = (mode: string, file: string) =>
+    spawnSync(process.execPath, [script, mode], {
+      input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: file }, cwd: dirname(file) }),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_PROJECT_DIR: main },
+    });
+
+  const install = (root: string) => {
+    mkdirSync(join(root, 'node_modules', 'typescript'), { recursive: true });
+    writeFileSync(join(root, 'node_modules', 'typescript', 'package.json'), '{}');
+  };
+
+  beforeAll(() => {
+    dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'hooks-')));
+    main = join(dir, 'main');
+    inside = join(main, '.claude', 'worktrees', 'job');
+    beside = join(dir, 'beside');
+    mkdirSync(main);
+    const git = (...args: string[]) => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: main, encoding: 'utf8' });
+      if (r.status !== 0) throw new Error(r.stderr);
+    };
+    writeFileSync(join(main, 'package.json'), JSON.stringify({ scripts: { typecheck: 'node where.cjs' } }));
+    writeFileSync(join(main, 'where.cjs'), 'console.log("checked " + process.cwd()); process.exit(1);');
+    git('init', '-q');
+    git('add', '.');
+    git('commit', '-q', '-m', 'first');
+    git('worktree', 'add', '-q', '-b', 'job', inside);
+    git('worktree', 'add', '-q', '-b', 'beside', beside);
+    install(main); // `inside` finds these packages too, as Node and npm look in the folders above
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('reminds about a risky file in a worktree, naming it from that worktree', () => {
+    for (const root of [main, inside, beside]) {
+      expect(run('risky', join(root, 'src', 'model', 'history.ts')).stdout, root).toContain('"src/model/history.ts is a high-risk file');
+    }
+    expect(run('risky', join(dir, 'elsewhere', 'src', 'model', 'history.ts')).stdout).toBe('');
+  });
+
+  it('says how to install the packages where there are none, instead of reporting type errors', () => {
+    const res = run('typecheck', join(beside, 'src', 'App.tsx'));
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('node scripts/deps.mjs');
+    expect(res.stderr).not.toContain('typecheck failed');
+    expect(res.stderr).not.toContain('checked ');
+  });
+
+  it('type-checks the copy that was edited, and nothing for a file outside the project', () => {
+    install(beside);
+    for (const root of [main, inside, beside]) {
+      const res = run('typecheck', join(root, 'src', 'App.tsx'));
+      expect(res.status, root).toBe(2);
+      expect(res.stderr.split(/\r?\n/), root).toContain(`checked ${root}`);
+    }
+    expect(run('typecheck', join(dir, 'elsewhere', 'App.tsx')).status).toBe(0);
   });
 });
 

@@ -127,7 +127,7 @@ test('it works in dark mode', async ({ page }) => {
   await expect(tour(page)).toBeVisible();
   const bg = await tour(page).evaluate((el) => getComputedStyle(el).backgroundColor);
   // The dark panel color.
-  expect(bg).toBe('rgb(38, 34, 22)');
+  expect(bg).toBe('rgb(50, 38, 26)');
 });
 
 test.describe('on a phone', () => {

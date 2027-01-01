@@ -121,6 +121,16 @@ export async function toggleDark(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition && /color/.test(a.transitionProperty))));
 }
 
+/** What the browser makes of a color from the stylesheet (they are mixed from the theme's own; theme.test.ts checks they can be read). */
+export const themeColor = (page: Page, name: string) =>
+  page.evaluate((name) => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.color = `var(${name})`;
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, name);
+
 /**
  * Puts a link card on the board. The toolbar no longer adds links (owner request, 2026-10-05), but
  * boards can still hold them: from before, or from a Milanote import, which is used here.

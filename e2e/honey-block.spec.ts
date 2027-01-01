@@ -2,15 +2,15 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { appearance, box, clickEmpty, columns, fontsLoaded, freshBoardEachTest, toggleDark } from './helpers';
 
 // "Honey Block" (owner pick, option A of three, 2026-12-26): the website's look inside the app. A solid honey bar with
-// black pills (in dark mode a deep bar with honey pills: owner request 2026-12-27); big titles in the website's title font; flat, strong blocks of color with no outlines
-// and no shadows. What must not change: which buttons there are, and where saved blocks sit and how tall they are.
+// dark brown pills (in dark mode a deep bar with honey pills: owner request 2026-12-27); big titles in the website's title font; flat, strong blocks of color with no outlines,
+// resting on one soft shadow (owner pick 2027-01-01; they were flat). What must not change: which buttons there are, and where saved blocks sit and how tall they are.
 
 freshBoardEachTest();
 
 const HONEY = 'rgb(255, 207, 63)';
-const INK = 'rgb(28, 27, 25)';
-const WHITE = 'rgb(255, 255, 255)';
-const CREAM = 'rgb(251, 246, 230)'; // dark mode's ink
+const INK = 'rgb(58, 38, 20)';
+const PAPER = 'rgb(255, 251, 241)'; // cards, menus and the words on the dark pills
+const CREAM = 'rgb(251, 240, 220)'; // dark mode's ink
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
 const bar = (page: Page) => page.locator('header.toolbar');
@@ -39,8 +39,8 @@ const contrast = (l: Locator, prop: 'color' | 'border-top-color' | 'outline-colo
     return (Math.max(over, under) + 0.05) / (Math.min(over, under) + 0.05);
   }, prop);
 
-/** No outline and no shadow is seen. (A see-through border is fine: Windows High Contrast draws it as a real line.) */
-const flat = (l: Locator) =>
+/** Whether an outline and a shadow are seen. (A see-through border is fine: Windows High Contrast draws it as a real line.) */
+const edges = (l: Locator) =>
   l.evaluate((el) => {
     const cs = getComputedStyle(el);
     const clear = (color: string) => /, 0\)$/.test(color);
@@ -87,7 +87,7 @@ const frame = (page: Page) =>
 test('the bar is solid honey in light and a deep, calm shade in dark, with no line under it', async ({ page }) => {
   for (const dark of [false, true]) {
     if (dark) await toggleDark(page);
-    await expect(bar(page)).toHaveCSS('background-color', dark ? 'rgb(58, 52, 36)' : HONEY);
+    await expect(bar(page)).toHaveCSS('background-color', dark ? 'rgb(74, 56, 39)' : HONEY);
     await expect(bar(page)).toHaveCSS('border-bottom-width', '0px');
   }
 });
@@ -143,7 +143,7 @@ test('each color theme has a bar of its own, light and dark, and everything on i
   expect(seen.size).toBe(12);
 });
 
-test('the Add buttons are one pill: black with white words and honey pictures, in dark mode honey with black ones', async ({ page }) => {
+test('the Add buttons are one pill: dark brown with paper words and honey pictures, in dark mode honey with dark ones', async ({ page }) => {
   for (const dark of [false, true]) {
     if (dark) await toggleDark(page);
     const pill = bar(page).getByRole('group', { name: 'Add' });
@@ -152,7 +152,7 @@ test('the Add buttons are one pill: black with white words and honey pictures, i
     for (const name of ['Note', 'Checklist', 'New container', 'Brain dump']) {
       const b = pill.getByRole('button', { name, exact: true });
       await expect(b.locator('svg')).toHaveCSS('color', dark ? INK : HONEY);
-      await expect(b).toHaveCSS('color', dark ? INK : WHITE);
+      await expect(b).toHaveCSS('color', dark ? INK : PAPER);
       // The keyboard ring shows on the pill (it is drawn just outside the button, over the pill).
       await page.keyboard.press('Shift');
       await b.focus();
@@ -166,7 +166,7 @@ test('Share is a white pill with its word (a quiet one in dark mode); short of r
   const share = bar(page).getByRole('button', { name: 'Share', exact: true });
   for (const dark of [false, true]) {
     if (dark) await toggleDark(page);
-    if (!dark) await expect(share).toHaveCSS('background-color', WHITE);
+    if (!dark) await expect(share).toHaveCSS('background-color', PAPER);
     await expect(share).toHaveCSS('color', dark ? CREAM : INK);
     expect(await css(share, 'background-color')).not.toBe(await css(bar(page), 'background-color'));
     expect(await contrast(share)).toBeGreaterThanOrEqual(4.5);
@@ -191,7 +191,7 @@ test('titles are big and in the website’s title font; what is written under th
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`cards and containers are flat blocks of color, with no outline and no shadow (${theme})`, async ({ page }) => {
+  test(`cards and containers are flat blocks of color with no outline, on one soft shadow (${theme})`, async ({ page }) => {
     await openBoard(
       page,
       {
@@ -201,17 +201,17 @@ for (const theme of ['light', 'dark'] as const) {
       },
       theme,
     );
-    const [plain, sky, card] = theme === 'light' ? ['rgb(234, 220, 180)', 'rgb(194, 217, 255)', WHITE] : ['rgb(58, 52, 36)', 'rgb(28, 85, 153)', 'rgb(38, 34, 22)'];
+    const [plain, sky, card] = theme === 'light' ? ['rgb(233, 214, 169)', 'rgb(194, 217, 255)', PAPER] : ['rgb(74, 56, 39)', 'rgb(28, 85, 153)', 'rgb(50, 38, 26)'];
     for (const [id, color] of [['c', plain], ['s', sky]] as const) {
       const c = page.locator(`[data-col-id="${id}"]`);
-      expect(await flat(c), id).toEqual({ outline: false, shadow: false });
+      expect(await edges(c), id).toEqual({ outline: false, shadow: true });
       await expect(c).toHaveCSS('background-color', color);
       await expect(c).toHaveCSS('border-top-left-radius', '24px');
       expect(await contrast(c.getByLabel('Container title')), `${id}: title`).toBeGreaterThanOrEqual(4.5);
     }
     for (const id of ['a', 'l', 't']) {
       const c = page.locator(`[data-card-id="${id}"]`);
-      expect(await flat(c), id).toEqual({ outline: false, shadow: false });
+      expect(await edges(c), id).toEqual({ outline: false, shadow: true });
       await expect(c).toHaveCSS('background-color', card);
       await expect(c).toHaveCSS('border-top-left-radius', '14px');
     }
@@ -276,11 +276,11 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 
-  test(`a tick is honey with a black tick mark; an empty box is a clear outline (${theme})`, async ({ page }) => {
+  test(`a tick is honey with a dark tick mark; an empty box is a clear outline (${theme})`, async ({ page }) => {
     await openBoard(page, { cards: { a: list('a', 'Packing') }, order: ['a'] }, theme);
     const [ticked, empty] = [page.getByRole('checkbox').nth(0), page.getByRole('checkbox').nth(1)];
     await expect(ticked).toHaveCSS('background-color', HONEY);
-    expect(await css(ticked, 'background-image')).toContain('%231c1b19');
+    expect(await css(ticked, 'background-image')).toContain('%233a2614');
     await expect(empty).toHaveCSS('background-color', CLEAR);
     expect(await contrast(empty, 'border-top-color')).toBeGreaterThanOrEqual(3);
   });
@@ -330,7 +330,7 @@ test('a container keeps its size while a card is held over it', async ({ page })
   await page.mouse.up();
 });
 
-test('bottom right: round pills of one height; the tools are black with honey pictures, the other way round in dark mode', async ({ page }) => {
+test('bottom right: round pills of one height; the tools are dark brown with honey pictures, the other way round in dark mode', async ({ page }) => {
   const corner = page.locator('.corner-controls');
   const tools = corner.locator('.dock-tools');
   for (const pill of [tools, corner.getByRole('group', { name: 'Text size' }), corner.getByRole('group', { name: 'Zoom' })]) {
@@ -339,7 +339,7 @@ test('bottom right: round pills of one height; the tools are black with honey pi
   }
   for (const dark of [false, true]) {
     if (dark) await toggleDark(page);
-    const [block, words, pictures] = dark ? [HONEY, INK, INK] : [INK, WHITE, HONEY];
+    const [block, words, pictures] = dark ? [HONEY, INK, INK] : [INK, PAPER, HONEY];
     const journal = tools.getByRole('button', { name: 'Journal' });
     await expect(tools).toHaveCSS('background-color', block);
     await expect(journal).toHaveCSS('color', words);
@@ -353,7 +353,7 @@ test('bottom right: round pills of one height; the tools are black with honey pi
   }
 });
 
-test('the keyboard ring can be seen on the bar, on its black pill and on the black tools, light and dark', async ({ page }) => {
+test('the keyboard ring can be seen on the bar, on its dark pill and on the dark tools, light and dark', async ({ page }) => {
   await openSignedIn(page);
   for (const dark of [false, true]) {
     if (dark) await toggleDark(page);
@@ -380,7 +380,7 @@ test('highlighted words are marked in honey, and can still be read', async ({ pa
   expect(g, mark).toBeGreaterThan(b * 1.5);
 });
 
-test('a time estimate is a black tag with honey words (honey with black words in dark mode)', async ({ page }) => {
+test('a time estimate is a dark brown tag with honey words (honey with dark words in dark mode)', async ({ page }) => {
   await openBoard(page, { cards: { n: note('n', 'Ask Sam', { estimate: 15 }) }, order: ['n'] });
   const tag = page.locator('.estimate-chip:not(.add)');
   await expect(tag).toHaveCSS('background-color', INK);
@@ -440,12 +440,12 @@ test.describe('on a tablet', () => {
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test('the top bar is honey and the bar along the bottom is black, with white pictures and a honey +', async ({ page }) => {
+  test('the top bar is honey and the bar along the bottom is dark brown, with paper pictures and a honey +', async ({ page }) => {
     await expect(bar(page)).toHaveCSS('background-color', HONEY);
     await expect(page.getByLabel('Board name')).toHaveCSS('color', INK);
     const bottom = page.locator('.phone-bar');
     await expect(bottom).toHaveCSS('background-color', INK);
-    await expect(bottom.getByRole('button', { name: 'More', exact: true })).toHaveCSS('color', WHITE);
+    await expect(bottom.getByRole('button', { name: 'More', exact: true })).toHaveCSS('color', PAPER);
     const plus = bottom.getByRole('button', { name: 'Add', exact: true });
     await expect(plus).toHaveCSS('background-color', HONEY);
     await expect(plus).toHaveCSS('color', INK);
@@ -453,13 +453,13 @@ test.describe('on a phone', () => {
     for (const dark of [false, true]) {
       if (dark) await page.evaluate(() => localStorage.setItem('note-board:theme', 'dark')).then(() => page.reload());
       await fontsLoaded(page);
-      expect(await css(bar(page), 'background-color')).toBe(dark ? 'rgb(58, 52, 36)' : HONEY);
+      expect(await css(bar(page), 'background-color')).toBe(dark ? 'rgb(74, 56, 39)' : HONEY);
       await expect.poll(() => frame(page)).toBe(await css(bar(page), 'background-color'));
       expect(await contrast(page.getByLabel('Board name'))).toBeGreaterThanOrEqual(7);
     }
   });
 
-  test('a card open for typing brings up a black bar too, and its Done reads', async ({ page }) => {
+  test('a card open for typing brings up a dark bar too, and its Done reads', async ({ page }) => {
     await openBoard(page, { cards: { a: list('a', 'Packing', { x: 16, y: 90 }) }, order: ['a'] });
     await page.getByLabel('Item text').first().tap();
     const keys = page.locator('.item-bar');

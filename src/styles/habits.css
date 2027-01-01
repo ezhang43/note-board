@@ -340,8 +340,7 @@
 .app.phone .habit-new input[type='text'], .app.phone .habit-head input[type='text'] { font-size: 16px; }
 .app.phone .habit-head input[type='text'] { height: 36px; }
 .habits-empty { display: flex; flex-direction: column; align-items: center; padding: 28px 24px 22px; text-align: center; }
-.habits-empty-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 14px; border-radius: 16px; background: var(--accent-soft); color: var(--accent-ink); }
-.habits-empty-icon svg { width: 24px; height: 24px; }
+.habits-empty > .ant { margin-bottom: 10px; }
 .habits-empty h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
 .habits-empty p { max-width: 220px; margin: 0 0 16px; color: var(--ink-soft); font-size: 13px; line-height: 1.45; }
 .habits-empty-add { gap: 6px; height: 36px; border-color: transparent; background: var(--honey); color: var(--honey-ink); }

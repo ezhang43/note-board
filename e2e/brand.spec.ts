@@ -11,11 +11,11 @@ test('the toolbar shows the BusyAnts ant and is honey, under a window bar in the
   const toolbar = page.locator('.toolbar');
   await expect(toolbar.getByRole('link', { name: 'BusyAnts website' }).locator('img.toolbar-logo')).toBeVisible();
   await expect(toolbar).toHaveCSS('background-color', 'rgb(255, 207, 63)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#FAF3E1');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#F7ECD3');
 });
 
 test('dark mode has a deep, calm toolbar', async ({ page }) => {
   await toggleDark(page);
-  await expect(page.locator('.toolbar')).toHaveCSS('background-color', 'rgb(58, 52, 36)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#15130D');
+  await expect(page.locator('.toolbar')).toHaveCSS('background-color', 'rgb(74, 56, 39)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#211810');
 });

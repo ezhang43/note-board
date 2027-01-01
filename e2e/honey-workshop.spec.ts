@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, clickEmpty, columns, freshBoardEachTest, more } from './helpers';
+import { add, clickEmpty, columns, freshBoardEachTest, more, themeColor } from './helpers';
 
 // How the app is laid out since the "Honey Workshop" look (owner decision, 2026-10-16): Snap / Collapse all /
 // Same width / Clean up in an Arrange menu, labelled panel buttons at the bottom right, plain white cards whose
@@ -117,10 +117,10 @@ test('cards have no title band: white with a bold title, and Color colors the he
 
   await toolbar(page).getByRole('button', { name: 'Color of selected cards and containers' }).click();
   await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Tomato' }).click();
-  // The full color (Honey Block, 2026-12-26; it was a 60% tint), with the usual dark text; the card itself stays white.
+  // The full color (Honey Block, 2026-12-26; it was a 60% tint), with a title a little darker than the usual ink, to read there; the card itself stays paper.
   await expect(header).toHaveCSS('background-color', 'rgb(255, 140, 120)');
-  await expect(title).toHaveCSS('color', 'rgb(28, 27, 25)');
-  await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(title).toHaveCSS('color', await themeColor(page, '--title-ink'));
+  await expect(list).toHaveCSS('background-color', 'rgb(255, 251, 241)');
 });
 
 test('the panel buttons at the bottom right are labelled (Completed, Version history, the ? and the coffee cup are in ⋯ More now); text size and zoom stay', async ({ page }) => {

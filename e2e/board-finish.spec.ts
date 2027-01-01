@@ -50,7 +50,7 @@ test('toolbar buttons have no box until pointed at; the Add buttons sit in one g
   const group = bar.getByRole('group', { name: 'Add' });
   for (const name of ['Note', 'Checklist', 'New container', 'Brain dump']) await expect(group.getByRole('button', { name, exact: true })).toBeVisible();
   expect(await css(group, 'background-color')).not.toBe(CLEAR);
-  expect(await css(bar.getByRole('button', { name: 'Share', exact: true }), 'background-color')).toBe('rgb(255, 255, 255)');
+  expect(await css(bar.getByRole('button', { name: 'Share', exact: true }), 'background-color')).toBe('rgb(255, 251, 241)');
 
   const arrange = bar.getByRole('button', { name: 'Arrange', exact: true });
   await arrange.hover();

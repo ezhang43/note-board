@@ -65,7 +65,7 @@ test('Add Note puts a white note on the board, selected, and it grows as you typ
   const note = cards(page).first();
   await expect(note).toHaveAttribute('data-kind', 'note');
   await expect(note).toHaveClass(/selected/);
-  await expect(note).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(note).toHaveCSS('background-color', 'rgb(255, 251, 241)');
   const before = (await box(note)).height;
   await note.getByLabel('Note text').fill('one\ntwo\nthree\nfour\nfive\nsix\nseven');
   await expect.poll(async () => (await box(note)).height).toBeGreaterThan(before + 40);
@@ -74,7 +74,7 @@ test('Add Note puts a white note on the board, selected, and it grows as you typ
 test('Add Checklist starts untitled with one blank item; the cursor is in the title, and Enter moves it to the item', async ({ page }) => {
   await add(page, 'Checklist');
   const list = cards(page).first();
-  await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(list).toHaveCSS('background-color', 'rgb(255, 251, 241)');
   await expect(list.getByLabel('List title')).toHaveValue('');
   await expect(list.getByLabel('Item text')).toHaveCount(1);
   await expect(list.getByLabel('List title')).toBeFocused();
@@ -89,7 +89,7 @@ test('Add Checklist starts untitled with one blank item; the cursor is in the ti
 test('Link card opens the address in a new tab', async ({ page }) => {
   // The toolbar no longer adds links (owner request, 2026-10-05); boards can still hold them.
   const link = await importLinkCard(page, 'Inspiration', 'https://example.org');
-  await expect(link).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(link).toHaveCSS('background-color', 'rgb(255, 251, 241)');
   const open = link.locator('.link-open');
   await link.getByLabel('Link address').fill('');
   await expect(open).toHaveText('Open link');
@@ -246,7 +246,7 @@ test("Color opens with nothing selected (swatches faded, doing nothing); it tint
   await color.click(); // closes again
   await expect(empty).toHaveCount(0);
 
-  // A selected card: Color tints its header; the card stays white, text stays black.
+  // A selected card: Color tints its header; the card stays paper, text stays the usual ink.
   await add(page, 'Checklist');
   const list = cards(page).first();
   const header = list.locator('.card-header');
@@ -257,8 +257,8 @@ test("Color opens with nothing selected (swatches faded, doing nothing); it tint
   await expect(menu.getByRole('button', { name: 'Rose' })).not.toHaveAttribute('aria-disabled');
   await menu.getByRole('button', { name: 'Rose' }).click();
   await expect(header).not.toHaveCSS('background-color', usual);
-  await expect(list).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(list.getByLabel('Item text')).toHaveCSS('color', 'rgb(28, 27, 25)');
+  await expect(list).toHaveCSS('background-color', 'rgb(255, 251, 241)');
+  await expect(list.getByLabel('Item text')).toHaveCSS('color', 'rgb(58, 38, 20)');
   // Default takes the tint off (the menu stays open after picking).
   await menu.getByRole('button', { name: 'Default' }).click();
   await expect(header).toHaveCSS('background-color', usual);
@@ -275,7 +275,7 @@ test("Color opens with nothing selected (swatches faded, doing nothing); it tint
 
   await add(page, 'New container');
   const col = columns(page).first();
-  await expect(col).toHaveCSS('background-color', 'rgb(234, 220, 180)');
+  await expect(col).toHaveCSS('background-color', 'rgb(233, 214, 169)');
   await expect(color).not.toHaveAttribute('aria-disabled');
   await color.click();
   await expect(menu.locator('.swatch')).toHaveCount(24);
@@ -339,9 +339,9 @@ test('Auto-color, a button inside the Color menu, gives every column its own col
   await auto.click();
   const bgs = await columns(page).evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
   expect(new Set(bgs).size).toBe(3);
-  expect(bgs).not.toContain('rgb(234, 220, 180)');
+  expect(bgs).not.toContain('rgb(233, 214, 169)');
   await page.keyboard.press('Control+z');
-  for (const c of await columns(page).all()) await expect(c).toHaveCSS('background-color', 'rgb(234, 220, 180)');
+  for (const c of await columns(page).all()) await expect(c).toHaveCSS('background-color', 'rgb(233, 214, 169)');
 });
 
 test('everything is kept after reload', async ({ page }) => {

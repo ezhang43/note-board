@@ -37,8 +37,8 @@ test.describe('side panels on a computer set to dark mode', () => {
           if (!r.width || !r.height) continue;
           const s = getComputedStyle(e);
           if (s.visibility === 'hidden' || s.display === 'none') continue;
-          if (['rgb(255, 255, 255)', 'rgb(250, 243, 225)'].includes(s.backgroundColor)) bad.push(`${e.tagName}.${e.className} background ${s.backgroundColor}`);
-          if (s.color === 'rgb(28, 27, 25)' && !onHoney(e) && e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) bad.push(`${e.tagName}.${e.className} ink ${s.color}`);
+          if (['rgb(255, 255, 255)', 'rgb(255, 251, 241)', 'rgb(247, 236, 211)'].includes(s.backgroundColor)) bad.push(`${e.tagName}.${e.className} background ${s.backgroundColor}`);
+          if (s.color === 'rgb(58, 38, 20)' && !onHoney(e) && e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) bad.push(`${e.tagName}.${e.className} ink ${s.color}`);
         }
         return bad;
       });

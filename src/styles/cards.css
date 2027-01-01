@@ -120,7 +120,7 @@
   display: flex;
   flex-direction: column;
   padding: 0 12px 12px;
-  /* Cards are always white (a dark brown in dark mode); only columns are coloured. Flat, with no outline: the see-through edge shows as a line in Windows High Contrast. */
+  /* Cards are the theme's paper (a dark brown in dark mode); only columns are coloured. No outline, one soft shadow: the see-through edge shows as a line in Windows High Contrast. */
   --edge: var(--card-edge);
   background: var(--card-bg);
   border: 1px solid var(--edge);
@@ -134,11 +134,12 @@
 :is(.card, .column)[data-far] { content-visibility: auto; contain-intrinsic-size: var(--far-w) var(--far-h); }
 
 /*
- * No title band (owner decision 2026-10-16): cards are white with a bold title. A colour picked in
- * the Color menu fills the header, which holds a list's or link's title, edge to edge; the ink stays usual, and the
- * soft greys, too faint on a color, give way to the color's own text color (icons, count, title placeholder).
+ * No title band (owner decision 2026-10-16): cards are plain paper with a bold title. A colour picked in
+ * the Color menu fills the header, which holds a list's or link's title, edge to edge; the title is the ink a step darker, and the
+ * soft inks, too faint on a color, give way to the color's own text color (icons, count, title placeholder).
  */
 .card.tinted .card-header {
+  --ink: var(--title-ink);
   --ink-soft: var(--tint-text);
   --ink-faint: var(--tint-text);
   --placeholder: var(--tint-text);
@@ -147,6 +148,7 @@
   margin: -1px -13px 0;
   padding: 1px 7px 0 13px;
   background: var(--tint);
+  color: var(--ink);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 /* A collapsed card is all header: its color fills the whole card, whatever its height, into the rounded corners (owner request, 2026-10-21). */
@@ -450,7 +452,7 @@
 .todo-item input[type='checkbox']:checked {
   background-color: var(--honey);
   border-color: var(--honey);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.6 10.4l3.5 3.5L15.4 6.4' fill='none' stroke='%231c1b19' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.6 10.4l3.5 3.5L15.4 6.4' fill='none' stroke='%233a2614' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 /* The text box may be narrower than one letter (at 400% a narrow card has almost no room beside the tick box and the strip): the grid track gives way instead of pushing the text over the item buttons. */
 .item-text { grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); line-height: var(--line); --pad: 4px; }
@@ -550,7 +552,8 @@
 /* ---------- the Completed panel (Clean up) ---------- */
 
 .completed-panel { display: flex; flex-direction: column; gap: 6px; padding: 0 2px; }
-.completed-empty { padding: 4px; font-size: calc(13px * var(--fs, 1)); line-height: 1.45; color: var(--ink-soft); }
+.completed-empty { padding-top: 8px; }
+.ant-rest > .completed-empty { font-size: calc(13px * var(--fs, 1)); }
 .completed-empty b { color: var(--ink); font-weight: 600; }
 .completed-day { display: flex; flex-direction: column; }
 .completed-date {
@@ -609,7 +612,7 @@
 .column {
   position: absolute;
   min-height: 220px;
-  /* A flat block of color: no outline and no shadow. The last card's own 10px is the room at the bottom, as at the sides. */
+  /* A block of color: no outline, one soft shadow. The last card's own 10px is the room at the bottom, as at the sides. */
   background: var(--bg);
   border-radius: var(--radius-container);
   box-shadow: var(--shadow-container);
@@ -620,8 +623,9 @@
 .column:has(> .column-empty) { display: flex; flex-direction: column; }
 /* Collapsed there is no last card, so the room under the header is all its own: as tall as a collapsed card (60px), the title row in the middle. */
 .column.collapsed { min-height: 0; }
-/* On a coloured container the soft greys would be too faint: hints, icons and the placeholder use the colour's own dark (or, in dark mode, light) text. */
+/* On a coloured container the soft inks would be too faint: hints, icons and the placeholder use the colour's own dark (or, in dark mode, light) text, the title the ink a step darker. */
 .column.colored :is(.column-header, .column-empty) {
+  --ink: var(--title-ink);
   --ink-soft: var(--col-text);
   --ink-faint: var(--col-text);
   --placeholder: var(--col-text);
@@ -635,6 +639,7 @@
   height: var(--head);
   flex-shrink: 0;
   padding: 4px 8px 4px 12px; /* the title and buttons share one middle line */
+  color: var(--ink);
   display: grid;
   /* Title on the left, the buttons on the right. */
   grid-template-columns: minmax(0, 1fr) auto;

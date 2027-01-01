@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties } from 'react';
 import { EXAMPLE, PREVIEW_ASPECT, TEMPLATES, templateBoard, templatePreview, type Template } from '../model/templates';
 import { swatchFor } from '../model/theme';
 import { appStore, useAppState } from '../store/appStore';
-import { BoardsIcon } from './icons';
+import { CarryAnt } from './ants';
 import { usePhone } from './usePhone';
 import { toast } from './useShortcuts';
 
@@ -83,7 +83,7 @@ export function EmptyStart() {
     // the window scrolls it (not the board); otherwise it pans the board as everywhere else.
     <div className="empty-start" onWheel={(e) => !(e.ctrlKey || e.metaKey) && e.currentTarget.scrollHeight > e.currentTarget.clientHeight && e.stopPropagation()}>
       <div className="empty-start-inner" onPointerDown={(e) => e.stopPropagation()}>
-        <BoardsIcon />
+        <CarryAnt />
         <h2>Start from a template</h2>
         <p>Pick one, then change anything you like.</p>
         <TemplateGrid />

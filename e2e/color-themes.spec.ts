@@ -36,25 +36,27 @@ test('Appearance is a row in ⋯ that opens the Dark mode switch and six themes'
 
 test('Honey is the default', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'honey');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 243, 225)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 236, 211)');
   await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(255, 207, 63)');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#ffcf3f');
 });
 
-test('picking Ocean tints the board and changes the accent, but cards stay white', async ({ page }) => {
+test('picking Ocean tints the board and the paper of its cards, and changes the accent and the words', async ({ page }) => {
   await add(page, 'Note');
   await clickEmpty(page);
   const card = page.locator('.card.loose');
-  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 251, 241)');
+  await expect(card).toHaveCSS('color', 'rgb(58, 38, 20)');
   await (await appearance(page)).getByRole('button', { name: 'Ocean' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean');
   await expect(themes(page).getByRole('button', { name: 'Ocean' })).toHaveAttribute('aria-pressed', 'true');
   await expect(themes(page).getByRole('button', { name: 'Honey' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(241, 246, 249)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(233, 241, 245)');
   // The toolbar takes the theme's own color (it was honey), and the window's bar the board's.
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--honey').trim().toLowerCase())).toBe('#62b6e8');
-  await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#F1F6F9$/i);
+  await expect(card).toHaveCSS('background-color', 'rgb(251, 253, 253)');
+  await expect(card).toHaveCSS('color', 'rgb(23, 54, 74)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /^#E9F1F5$/i);
 });
 
 test('every theme has its own tint, in light and in dark', async ({ page }) => {
@@ -76,7 +78,7 @@ test('the choice is remembered on this device after a reload, and is not saved w
   await page.reload();
   await fontsLoaded(page);
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'forest');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(242, 246, 239)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(236, 242, 231)');
   await appearance(page);
   await expect(themes(page).getByRole('button', { name: 'Forest' })).toHaveAttribute('aria-pressed', 'true');
   const stored = await page.evaluate(() => ({ theme: localStorage.getItem('note-board:color-theme'), board: localStorage.getItem('note-board:v1') ?? '' }));
@@ -93,25 +95,25 @@ test('a broken saved choice falls back to Honey', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'honey');
 });
 
-test('Dark mode still works from the menu, and a theme has its own dark version; cards stay as dark mode has them', async ({ page }) => {
+test('Dark mode still works from the menu, and a theme has its own dark version, its cards too', async ({ page }) => {
   await add(page, 'Note');
   await clickEmpty(page);
   await (await appearance(page)).getByRole('button', { name: 'Ocean' }).click();
   await (await appearance(page)).getByRole('button', { name: 'Dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Dark mode' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
-  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(38, 34, 22)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 32, 42)');
+  await expect(page.locator('.card.loose')).toHaveCSS('background-color', 'rgb(31, 46, 58)');
   await page.keyboard.press('Escape');
   await page.reload();
   await fontsLoaded(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'ocean');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 22, 28)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 32, 42)');
   // Back to Honey: dark mode's own dark board, under its deep toolbar.
   await (await appearance(page)).getByRole('button', { name: 'Honey' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 19, 13)');
-  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(58, 52, 36)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(33, 24, 16)');
+  await expect(toolbar(page)).toHaveCSS('background-color', 'rgb(74, 56, 39)');
 });
 
 test('the menu opens fully on screen at 1280px and the toolbar still fits', async ({ page }) => {
@@ -154,10 +156,10 @@ test.describe('on a phone', () => {
     }
     await group.getByRole('button', { name: 'Lavender' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-color-theme', 'lavender');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 243, 250)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(240, 235, 247)');
     await group.getByRole('button', { name: 'Dark mode' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 28)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(28, 23, 40)');
     // Remembered after a reload.
     await page.reload();
     await fontsLoaded(page);

@@ -21,11 +21,11 @@ const MIN_FOLDED_WIDTH = 5.0;
 const MIN_STROKE = 2.0;
 const MIN_CONTRAST = 9;
 
-type Item = { id: string; text: string; done: boolean; children: Item[]; folded?: true };
+type Item = { id: string; text: string; done: boolean; children: Item[]; folded?: true; style?: { font: 'serif' } };
 const item = (id: string, children: Item[] = [], folded = false): Item => ({ id, text: `Item ${id}`, done: false, children, ...(folded ? { folded: true as const } : {}) });
 
-async function seed(page: Page, items: Item[] = [item('a', [item('b', [item('c'), item('c2')]), item('d', [item('f'), item('f2')], true)]), item('e', [item('g'), item('g2')], true)]) {
-  // a: an open parent with an open sub-parent (b) and a folded one (d); e: a folded top-level parent.
+async function seed(page: Page, items: Item[] = [item('a', [item('b', [item('c'), item('c2')]), item('d', [item('f'), item('f2')], true)]), { ...item('e', [item('g'), item('g2')], true), style: { font: 'serif' } }]) {
+  // a: an open parent with an open sub-parent (b) and a folded one (d); e: a folded top-level parent, in another typeface (its box sits elsewhere: checklist-centering.spec.ts).
   await page.evaluate((items) => {
     const base = { color: null, collapsed: false, h: null };
     const board = { name: 'T', snap: true, cards: { t1: { ...base, id: 't1', kind: 'todo', title: 'Plans', completedOpen: true, x: 100, y: 100, w: 800, items } }, columns: {}, order: ['t1'] };
@@ -54,7 +54,6 @@ async function measure(page: Page) {
           return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
         };
         const [l1, l2] = [lum(getComputedStyle(btn).color), lum(getComputedStyle(card).backgroundColor)].sort((x, y) => y - x);
-        const line = parseFloat(getComputedStyle(row.querySelector('.item-text') as HTMLElement).lineHeight);
         const level = Math.round(parseFloat(getComputedStyle(row).getPropertyValue('--indent') || '0') / 32);
         return {
           id: row.dataset.itemId!,
@@ -62,8 +61,8 @@ async function measure(page: Page) {
           width: (p.width + 2 * half) / scale,
           stroke: parseFloat(getComputedStyle(path).strokeWidth),
           contrast: (l1 + 0.05) / (l2 + 0.05),
-          // the glyph's middle against the middle of the item's first line, which the box sits 2.5% of a line below
-          midOff: ((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) / scale - 0.025 * line,
+          // the glyph's middle against the middle of its tick box
+          midOff: ((b.top + b.bottom) / 2 - (p.top + p.bottom) / 2) / scale,
           gap: (b.left - (p.right + half)) / scale,
           glyphToCard: (p.left - half - cardBox.left) / scale,
           // a sub-item's indent starts at its parent's tick box, 32 card px to the left of its own
@@ -94,7 +93,8 @@ async function run(page: Page, layout: 'desktop' | 'phone', theme: 'light' | 'da
       if (r.width / bb < (r.folded ? MIN_FOLDED_WIDTH : MIN_OPEN_WIDTH)) failures.push(`Too small: ${r.id}${r.folded ? ' (folded)' : ''}, ${where}: drawn ${(r.width / bb).toFixed(1)}px wide per step, should be at least ${r.folded ? MIN_FOLDED_WIDTH : MIN_OPEN_WIDTH}px`);
       if (r.stroke < MIN_STROKE) failures.push(`Too thin: ${r.id}, ${where}: stroke ${r.stroke}, should be at least ${MIN_STROKE}`);
       if (r.contrast < MIN_CONTRAST) failures.push(`Too faint: ${r.id}, ${where}: contrast ${r.contrast.toFixed(1)}:1 on the card, should be at least ${MIN_CONTRAST}:1`);
-      if (Math.abs(r.midOff) > 1) failures.push(`Off the middle of the first line: ${r.id}, ${where}: ${r.midOff.toFixed(2)}px`);
+      // A quarter of a pixel: half a pixel would let a box that moved without its arrow pass.
+      if (Math.abs(r.midOff) > 0.25) failures.push(`Off the middle of its tick box: ${r.id}, ${where}: ${r.midOff.toFixed(2)}px`);
       if (r.glyphToIndent !== null && r.glyphToIndent < 0) failures.push(`Out of its indent: ${r.id}, ${where}: the arrow starts ${(-r.glyphToIndent).toFixed(1)}px left of its parent's tick box`);
       if (size === 'normal' && !r.folded && Math.abs(r.gap - 9) > 0.6) failures.push(`Not about 9px at Normal: ${r.id}, ${where}: ${r.gap.toFixed(2)}px`);
     }

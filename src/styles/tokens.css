@@ -64,8 +64,8 @@
   --cal-green-past-edge: #5f9a7a;
   /* The outline of an unticked tick box, 3:1 against the card. */
   --tick-edge: color-mix(in srgb, var(--ink) 78%, transparent);
-  /* How far a tick box sits below the middle of its row's first line, as a share of the line (owner request 2026-11-13: 2.5%, 0.5px at Normal, to match the look the owner liked; 7.5% from 2026-11-10, 5% before). Used by a checklist's boxes and the Completed panel's. */
-  --tick-nudge: 0.025;
+  /* How far a tick box sits from the middle of its row's first line (up is minus), to be in the middle of the letters there: Nunito's stand 1px higher than the letters it was 0.5px down for (owner, 2026-11-13 and 2027-01-01). A checklist's boxes, with their fold arrows, and the Completed panel's; an item in another typeface has its own (cards.css). */
+  --tick-nudge: -0.5px;
   /* How far a list's "3/5" sits below its title's line, so the digits are centered on the title's lowercase letters (on a card and in the focus view). */
   --count-nudge: 0.238em;
   /* Honey: the toolbar, ticked boxes and the pictures on the dark pills. */

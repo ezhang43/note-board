@@ -95,7 +95,7 @@ function CompletedRow({ row, readOnly, onUntick }: { row: CompletedRowData; read
   const noteKey = find && `done-note:${find}:${entry.item.id}`;
   return (
     <div className="completed-entry" data-entry-id={entry.item.id}>
-      <div className={`completed-row${wontDo ? ' wont-do' : ''}`}>
+      <div className={`completed-row${wontDo ? ' wont-do' : ''}`} data-font={entry.item.style?.font}>
         <label className="tick">
           <input
             type="checkbox"
@@ -135,7 +135,7 @@ function CompletedChildren({ items, depth, find }: { items: TodoItem[]; depth: n
     const noteKey = find && `done-note:${find}:${it.id}`;
     return (
       <div key={it.id}>
-        <div className={`completed-row sub${it.done ? ' done' : ''}${wontDo ? ' wont-do' : ''}`} style={{ paddingLeft: depth * ITEM_INDENT }}>
+        <div className={`completed-row sub${it.done ? ' done' : ''}${wontDo ? ' wont-do' : ''}`} data-font={it.style?.font} style={{ paddingLeft: depth * ITEM_INDENT }}>
           <input
             type="checkbox"
             aria-label={wontDo ? (it.text.trim() ? `Won’t do: ${it.text.trim()}` : 'Won’t do') : it.text.trim() ? `Done: ${it.text.trim()}` : 'Done'}

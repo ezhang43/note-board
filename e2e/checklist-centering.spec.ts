@@ -6,14 +6,23 @@ import { THEME_KEY } from '../src/model/theme';
 // Checklist centering guard (owner request, 2026-10-23: "there have been a few instances in which the centering of the text
 // for checklists gets moved, so please ensure that this stays consistent going forward").
 //
-// The rule (SPEC.md, Look and feel): a tick box sits 2.5% of its item's line height BELOW the middle of the item's first line of
-// text, because the middle of lowercase letters is lower than the middle of capitals. The gap from the box to the text is
+// The rule (SPEC.md, Look and feel): a tick box sits in the middle of the letters of its item's first line. In the app's own letters
+// that is half a pixel above the middle of the line; in another typeface (Serif, Handwritten, Typewriter) 2.5% of the line below it.
+// The letters are measured too since the app's own became Nunito (owner, 2027-01-01: "take another look with the new font"): they
+// stand 1px higher on the same line than IBM Plex Sans's did, which measuring only the line could not see. The gap from the box to the text is
 // 6px times the item buttons' step (capped at 190%). This file measures both in the real app, over every case that has
 // ever moved it: all 12 A- / A+ steps, every per-item text style, open and ticked, top-level and sub-items, one line and
 // wrapped, light and dark, desktop and phone layout. All failures are collected and reported together.
 
-// A quarter of a pixel, in the card's own (unzoomed) pixels: the nudge is only 0.5px at Normal (2.5% of the line; it was 1.5px at 7.5% and 1px at 5%), so half a pixel would let a lost nudge pass.
+/** How far below the middle of the first line the box belongs (up is minus). */
+const nudge = (r: { own: boolean; lineH: number }) => (r.own ? -0.5 : 0.025 * r.lineH);
+// A quarter of a pixel, in the card's own (unzoomed) pixels: half a pixel would let a lost nudge pass.
 const TOLERANCE = 0.25;
+// The middle of the letters: halfway between the middle of a capital and the middle of a small letter, as a share of their
+// size. Browsers put a line of text on a whole pixel, so it can't be exact at every size. The letters may sit a little lower than
+// the box's middle (as they did with the old letters, up to 0.07) but hardly higher (it was 0.05 when the owner asked).
+const LETTERS_LOWER = 0.08;
+const LETTERS_HIGHER = 0.03;
 
 type Style = { size?: 'small' | 'large'; bold?: true; font?: 'serif' | 'rounded' | 'hand' | 'mono' };
 type Item = { id: string; text: string; done: boolean; children: Item[]; style?: Style };
@@ -119,7 +128,17 @@ async function measure(page: Page) {
       const first = range.getClientRects()[0];
       const firstLine = Math.floor((first.top + first.height / 2 - m.top) / scale / lineH);
       const lines = Math.round(m.height / scale / lineH);
+      // Where the letters are: the baseline (a zero-size box in the line sits on it), and how tall a capital and a small letter are in this font.
+      const probe = document.createElement('span');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      mirror.prepend(probe);
+      const baseline = (probe.getBoundingClientRect().bottom - m.top) / scale;
       mirror.remove();
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.font = `${cs.fontWeight} 1000px ${cs.fontFamily}`;
+      const fontSize = parseFloat(cs.fontSize);
+      const tall = (letter: string) => (ctx.measureText(letter).actualBoundingBoxAscent * fontSize) / 1000;
+      const boxMiddle = (t.top + t.height / 2 - a.top) / scale - padTop;
       return {
         id: rowEl.dataset.itemId!,
         lineH,
@@ -128,6 +147,9 @@ async function measure(page: Page) {
         // How far the middle of the box is below the middle of the first line of text.
         below: (t.top + t.height / 2 - a.top) / scale - (padTop + (firstLine + 0.5) * lineH),
         firstLine,
+        own: cs.fontFamily.includes('Nunito'), // the app's own letters
+        // How far the middle of the box is below the middle of the letters, as a share of their size.
+        letters: (boxMiddle - (baseline - (tall('H') + tall('x')) / 4)) / fontSize,
         gap: (a.left - t.right) / scale,
       };
     }),
@@ -152,8 +174,9 @@ async function run(page: Page, layout: 'desktop' | 'phone', theme: 'light' | 'da
     for (const r of rows) {
       const name = names.get(r.id)!;
       checked++;
-      const off = r.below - 0.025 * r.lineH;
-      if (Math.abs(off) > TOLERANCE) failures.push(`Centering moved: ${name}, ${where}: the box is ${off.toFixed(1)}px ${off > 0 ? "lower" : "higher"} than the rule puts it, 2.5% of the line height below the middle of the first line (off by ${Math.abs(off).toFixed(1)}px)`);
+      const off = r.below - nudge(r);
+      if (Math.abs(off) > TOLERANCE) failures.push(`Centering moved: ${name}, ${where}: the box is ${Math.abs(off).toFixed(1)}px ${off > 0 ? 'lower' : 'higher'} than the rule puts it, ${Math.abs(nudge(r)).toFixed(1)}px ${nudge(r) > 0 ? 'below' : 'above'} the middle of the first line`);
+      if (r.letters > LETTERS_HIGHER || r.letters < -LETTERS_LOWER) failures.push(`Letters off center: ${name}, ${where}: they sit ${r.letters > 0 ? 'higher' : 'lower'} than the middle of the box by ${Math.abs(r.letters).toFixed(3)} of their size`);
       if (Math.abs(r.gap - expectedGap) > TOLERANCE) failures.push(`Gap moved: ${name}, ${where}: box to text is ${r.gap.toFixed(1)}px, should be ${expectedGap.toFixed(1)}px`);
       if (Math.abs(r.boxSize - expectedBox) > TOLERANCE) failures.push(`Box size moved: ${name}, ${where}: ${r.boxSize}px, should be ${expectedBox}px`);
       if (r.firstLine !== 0) failures.push(`Test cannot find the first line: ${name}, ${where}: the first character is in line ${r.firstLine + 1}`);

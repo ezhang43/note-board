@@ -66,9 +66,12 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 /* The list itself: a checklist card without its frame, as wide as the panel. */
 /* The list starts --checklist-inset in from the panel's padding, so a parent's fold arrow lines up with the title "Checklist" and the tick boxes sit clear of the edge (owner, 2026-11-21). */
 .checklist-sheet.card { width: auto; padding: 0 2px 12px calc(2px + var(--checklist-inset)); background: transparent; border: none; box-shadow: none; }
-/* No time estimates in the Main checklist (owner request 2026-12-04): no pill, no clock, and no strip kept free for the clock. Estimates already saved on its items stay in the data, unseen. */
-.checklist-sheet .estimate-chip { display: none; }
-.checklist-sheet .todo-item { --clock: 0px; }
+/* Time estimates as on a board (owner request 2027-01-02, taking back 2026-12-04): the clock sits between the dots and the moon (--moon, on the rows that have one). No saved card's height hangs on this strip, so it is as wide as the clock needs at every text size. */
+.checklist-sheet .todo-item { --reach: 8px; --moon: 0px; --clock: calc(var(--clock-w) + var(--moon)); }
+.app.phone .checklist-sheet .todo-item { --reach: 12px; }
+/* No clock from 225% up, as on a board, nor in a panel too narrow for its text size (clockFits). */
+.checklist-panel[data-no-clock] .checklist-sheet .todo-item { --clock: var(--moon); }
+.checklist-panel[data-no-clock] .todo-item > .estimate-chip.add { display: none; }
 /* Collapsible "Later" divider section at the bottom of the Main checklist. */
 .checklist-later {
   margin-top: 4px;
@@ -113,15 +116,15 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
   .checklist-later-head { min-height: 44px; }
 }
 /* 1-click daytime <-> This Evening triage button on top-level rows inside the Checklist panel.
-   Reserves --clock only on rows that render the button so padding-right, .item-trash, and .item-grip
-   automatically clear it on desktop, narrow mouse windows, tablets, and phones. */
-.checklist-sheet .todo-item:has(> .item-evening) { --clock: calc(28px * var(--bb)); }
+   Reserves --moon (part of --clock) only on rows that render the button so padding-right, .item-trash, .item-grip and the
+   estimate clock automatically clear it on desktop, narrow mouse windows, tablets, and phones. */
+.checklist-sheet .todo-item:has(> .item-evening) { --moon: calc(28px * var(--bb)); }
 .checklist-sheet .item-evening {
   position: absolute;
   z-index: 1;
   top: 0;
   right: 0;
-  width: var(--clock);
+  width: var(--moon);
   height: var(--bh);
   display: inline-flex;
   align-items: center;
@@ -134,11 +137,14 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
   opacity: 0;
   cursor: pointer;
 }
+/* As big as the clock and the trash can beside it, and drawn with the same line: the moon's drawing is 24 units wide where theirs (and the sun's) are 16. */
 .checklist-sheet .item-evening svg { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
+.checklist-sheet .item-evening svg[viewBox='0 0 24 24'] { stroke-width: 2.25; }
 .checklist-sheet .todo-item:focus-within .item-evening,
 .checklist-sheet .item-evening:focus-visible { opacity: 1; }
 .checklist-sheet .item-evening:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (hover: hover) {
+  .checklist-sheet .item-evening svg { width: calc(16px * var(--bb)); height: calc(16px * var(--bb)); }
   .checklist-sheet .todo-item:hover .item-evening { opacity: 1; }
   .checklist-sheet .item-evening:hover { background: var(--hover); color: var(--accent-ink); }
 }
@@ -147,8 +153,10 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
   html:not([data-input='keys']) .checklist-sheet .item-evening:active { transform: scale(0.95); }
 }
 @media (hover: none) {
-  .checklist-sheet .todo-item:has(> .item-evening) { --clock: 44px; }
-  .checklist-sheet .item-evening { visibility: hidden; }
+  /* Two buttons to tap side by side: the clock gets 32px, and the last one on the row, the moon or a sub-item's clock, reaches over the 12px beside the row too (--reach), so the moon is 44px wide to press. Not as far on a tablet, where the panel's resize strip lies over the last 4px. */
+  .checklist-sheet .todo-item { --clock-w: max(32px, 16px * var(--bb) + 2px); }
+  .checklist-sheet .todo-item:has(> .item-evening) { --moon: calc(44px - var(--reach)); }
+  .checklist-sheet .item-evening { width: 44px; right: calc(-1 * var(--reach)); visibility: hidden; }
   .checklist-sheet .todo-item:focus-within .item-evening { visibility: visible; opacity: 1; }
   .checklist-sheet .item-evening::before { content: ''; position: absolute; top: -8px; bottom: -8px; left: 0; right: 0; }
 }

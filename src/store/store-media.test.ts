@@ -28,6 +28,13 @@ describe('adding a link card from a pasted or dropped address (job 124)', () => 
     expect(s.getState().board.cards[id]).toBeDefined();
   });
 
+  it('takes a title for the card (a page shared from a phone)', () => {
+    const s = setup();
+    expect(s.addLinkCard('https://example.com/ants', undefined, undefined, 'Ant facts')).toBe(true);
+    const { board, ui } = s.getState();
+    expect(board.cards[ui.selection[0]]).toMatchObject({ kind: 'link', url: 'https://example.com/ants', title: 'Ant facts' });
+  });
+
   it('puts the card where it was dropped, centred on the pointer', () => {
     const s = setup();
     s.addLinkCard('https://example.com/', { x: 1000, y: 600 });

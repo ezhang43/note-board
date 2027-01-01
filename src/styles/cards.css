@@ -760,7 +760,7 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   box-shadow: var(--shadow-pop);
 }
 .ask-card h2 { margin: 0; font-size: 20px; }
-.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); white-space: pre-line; overflow-wrap: anywhere; }
 .ask-card .confirm-actions { margin-top: 12px; }
 .ask-card .confirm-actions button { height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--ink); }
 .ask-card .confirm-actions .confirm-delete { color: var(--on-danger); }

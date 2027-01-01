@@ -388,12 +388,11 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       if (col.collapsed) watchExpanding(ctx, columnId);
       addNewCard(ctx, kind, { type: 'column', columnId, index: 0 }, null, col.collapsed);
     },
-    addLinkCard(url: string, at?: Point, columnId?: string): boolean {
+    addLinkCard(url: string, at?: Point, columnId?: string, title = ''): boolean {
       const address = webAddress(url);
       if (!address) return false;
-      const card = { ...createCard('link'), url: address };
-      dropCard(card, selPlace('link', at, null, columnId));
-      return true;
+      const card = { ...createCard('link'), title, url: address };
+      return dropCard(card, selPlace('link', at, null, columnId)) !== null;
     },
     /** Phone (owner request): starting to edit in block `id` (a card in a container: the container) fills the screen's width with it, and the top of the tapped block (`top.from`, in canvas pixels) goes to `top.to`. */
     fitBlockWidth(id: string, top: { from: number; to: number }) {

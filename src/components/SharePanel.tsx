@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { shownName } from '../model/board';
 import { canPublishBoard, publicPageLink } from '../model/publicPage';
 import { encodeQr, qrToSvgPath } from '../model/qr';
+import { BACKUP_PAUSED } from '../model/folderBackup';
 import { UPDATED_NOTICE } from '../model/updated';
 import { above, lowers, ROLES, type Person, type Role } from '../store/collab';
 import { appStore, useAppState } from '../store/appStore';
 import { copyText } from '../store/env';
+import { folderBackup } from '../store/folderBackup';
 import { collab, useNotice, usePublishing, useSharing } from '../sync/collabSession';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CaretIcon, CheckIcon, CloseIcon, LinkIcon, PlusIcon, QrIcon, ShareIcon } from './icons';
@@ -466,6 +468,11 @@ export function NoticeBanner() {
       {notice === UPDATED_NOTICE && (
         <button type="button" className="tb-button" onClick={() => location.reload()}>
           Reload
+        </button>
+      )}
+      {notice === BACKUP_PAUSED && (
+        <button type="button" className="tb-button" onClick={() => void folderBackup.allow()}>
+          Allow
         </button>
       )}
       <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => collab.setNotice(null)}>

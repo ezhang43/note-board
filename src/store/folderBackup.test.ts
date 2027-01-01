@@ -1,0 +1,375 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BACKUP_GAP_MS, BACKUP_PAUSED } from '../model/folderBackup';
+import { readWorkspace } from '../model/workspace';
+import { collab } from '../sync/collabSession';
+import { createFolderBackup, type BackupRecord } from './folderBackup';
+import { createStore, type Store } from './store';
+
+// Automatic backup to a folder (owner request, 2027-01-02). The folder, the browser's permission and
+// the record the browser keeps are stand-ins; e2e/folder-backup.spec.ts uses real ones.
+
+const error = (name: string) => Object.assign(new Error(name), { name });
+
+/** A folder on the computer: its files, what the browser answers about permission, and a failure to throw. */
+function fakeFolder(name = 'Backups', files: Record<string, string> = {}) {
+  const f = {
+    name,
+    files,
+    permission: 'granted' as PermissionState,
+    answer: 'granted' as PermissionState,
+    fail: null as string | null,
+    writes: 0,
+    queryPermission: async () => f.permission,
+    requestPermission: async () => (f.permission = f.answer),
+    async getFileHandle(file: string, opts?: { create?: boolean }) {
+      if (f.fail === 'NotFoundError') throw error(f.fail);
+      if (!(file in files)) {
+        if (!opts?.create) throw error('NotFoundError');
+        files[file] = '';
+      }
+      return {
+        async createWritable() {
+          if (f.fail) throw error(f.fail);
+          let text = '';
+          return {
+            write: async (t: string) => void (text += t),
+            close: async () => {
+              f.writes++;
+              files[file] = text;
+            },
+          };
+        },
+      };
+    },
+  };
+  return f;
+}
+type FakeFolder = ReturnType<typeof fakeFolder>;
+const asFolder = (f: FakeFolder) => f as unknown as BackupRecord['folder'];
+
+let kept: Map<string, BackupRecord>;
+let who: string;
+let picked: FakeFolder | Error;
+let store: Store;
+
+const backupWith = () => {
+  let last: Promise<unknown> = Promise.resolve();
+  return createFolderBackup({
+    records: {
+      get: async (k) => kept.get(k),
+      put: async (k, r) => void kept.set(k, r),
+      remove: async (k) => void kept.delete(k),
+    },
+    who: () => who,
+    pick: async () => {
+      if (picked instanceof Error) throw picked;
+      return asFolder(picked);
+    },
+    oneAtATime: (run) => (last = last.then(run, run)) as ReturnType<typeof run>,
+  });
+};
+let backup: ReturnType<typeof backupWith>;
+
+const TODAY = 'BusyAnts - Automatic backup - 2027-01-02.json';
+const names = (f: FakeFolder) => Object.keys(f.files).sort();
+const boardIn = (f: FakeFolder, file = TODAY) => Object.values(readWorkspace(f.files[file])!.ws.boards)[0];
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const aMinute = () => vi.advanceTimersByTimeAsync(BACKUP_GAP_MS);
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2027, 0, 2, 10) });
+  kept = new Map();
+  who = 'me';
+  store = createStore(null);
+  backup = backupWith();
+  collab.setNotice(null);
+});
+afterEach(() => vi.useRealTimers());
+
+/** Starts on this page with `folder` picked. */
+async function on(folder = fakeFolder()) {
+  picked = folder;
+  backup.start(store);
+  await settle();
+  await backup.choose();
+  return folder;
+}
+
+describe('automatic backup to a folder', () => {
+  it('is off until a folder is picked, and saves nothing', async () => {
+    backup.start(store);
+    store.renameBoard('Changed');
+    await aMinute();
+    expect(backup.get()).toMatchObject({ folder: null, status: 'off' });
+    expect(kept.size).toBe(0);
+  });
+
+  it('saves every board at once when a folder is picked, in a file Restore from backup can read', async () => {
+    store.renameBoard('Home');
+    const folder = await on();
+    expect(names(folder)).toEqual([TODAY]);
+    expect(store.isBackup(folder.files[TODAY])).toBe(true);
+    expect(boardIn(folder).name).toBe('Home');
+    expect(backup.get()).toMatchObject({ folder: 'Backups', status: 'ok', at: Date.now() });
+  });
+
+  it('closing the folder window changes nothing', async () => {
+    const folder = await on();
+    picked = error('AbortError');
+    await backup.choose();
+    expect(backup.get()).toMatchObject({ folder: 'Backups', status: 'ok' });
+    expect(folder.writes).toBe(1);
+  });
+
+  it('a minute after a change, the day’s file holds it; typing on doesn’t put it off', async () => {
+    const folder = await on();
+    store.renameBoard('One');
+    await vi.advanceTimersByTimeAsync(BACKUP_GAP_MS - 1000);
+    store.renameBoard('Two');
+    expect(folder.writes).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(folder.writes).toBe(2);
+    expect(names(folder)).toEqual([TODAY]);
+    expect(boardIn(folder).name).toBe('Two');
+  });
+
+  it('a change is saved at once when the page is hidden, and not again a minute later', async () => {
+    const folder = await on();
+    store.renameBoard('Leaving');
+    backup.flush();
+    await settle();
+    expect(boardIn(folder).name).toBe('Leaving');
+    await aMinute();
+    expect(folder.writes).toBe(2);
+  });
+
+  it('panning, selecting or opening a menu isn’t a change', async () => {
+    const folder = await on();
+    store.openBrainDump();
+    await aMinute();
+    backup.flush();
+    await settle();
+    expect(folder.writes).toBe(1);
+  });
+
+  it('starts a new file the next day and leaves the earlier one alone', async () => {
+    const folder = await on();
+    vi.setSystemTime(new Date(2027, 0, 3, 9));
+    store.renameBoard('Next day');
+    await aMinute();
+    expect(names(folder)).toEqual([TODAY, 'BusyAnts - Automatic backup - 2027-01-03.json']);
+    expect(boardIn(folder).name).not.toBe('Next day');
+  });
+
+  it('never writes over a file it didn’t make (another computer or account using the same folder)', async () => {
+    const folder = await on(fakeFolder('Shared', { [TODAY]: 'theirs' }));
+    expect(folder.files[TODAY]).toBe('theirs');
+    const mine = 'BusyAnts - Automatic backup - 2027-01-02 (2).json';
+    expect(names(folder)).toEqual([mine, TODAY].sort());
+    store.renameBoard('Again');
+    await aMinute();
+    expect(names(folder)).toHaveLength(2);
+    expect(boardIn(folder, mine).name).toBe('Again');
+  });
+
+  it('after a reload it goes on in the same file, and writes only if the boards changed', async () => {
+    const folder = await on();
+    backup.stop();
+    backup = backupWith();
+    backup.start(store);
+    await aMinute();
+    expect(backup.get()).toMatchObject({ folder: 'Backups', status: 'ok' });
+    expect(folder.writes).toBe(1);
+    backup.stop();
+    store.renameBoard('Changed while it wasn’t running');
+    backup = backupWith();
+    backup.start(store);
+    await aMinute();
+    expect(names(folder)).toEqual([TODAY]);
+    expect(boardIn(folder).name).toBe('Changed while it wasn’t running');
+  });
+
+  it('a page that opened on a fresh board because the saved one was damaged starts a new file, so the good one stays', async () => {
+    store.renameBoard('Good');
+    const folder = await on();
+    backup.stop();
+    const storage = new Map([['note-board:v1', '{damaged']]);
+    const fresh = createStore({ getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => void storage.set(k, v) });
+    expect(fresh.startNote).not.toBeNull();
+    backup = backupWith();
+    backup.start(fresh);
+    await aMinute();
+    expect(boardIn(folder).name).toBe('Good');
+    expect(names(folder)).toHaveLength(2);
+  });
+
+  describe('when the browser wants an OK again', () => {
+    async function reopened() {
+      const folder = await on();
+      backup.stop();
+      folder.permission = 'prompt';
+      backup = backupWith();
+      backup.start(store);
+      await settle();
+      return folder;
+    }
+
+    it('says it is paused, and saves nothing meanwhile', async () => {
+      const folder = await reopened();
+      expect(backup.get().status).toBe('paused');
+      expect(collab.notice()).toBe(BACKUP_PAUSED);
+      store.renameBoard('Waiting');
+      await aMinute();
+      expect(folder.writes).toBe(1);
+    });
+
+    it('says so once: closing the note keeps it closed', async () => {
+      await reopened();
+      collab.setNotice(null);
+      store.renameBoard('Waiting');
+      await aMinute();
+      expect(collab.notice()).toBeNull();
+    });
+
+    it('never covers another note, and says so once that one is closed', async () => {
+      collab.setNotice('Something else');
+      await reopened();
+      expect(collab.notice()).toBe('Something else');
+      collab.setNotice(null);
+      store.renameBoard('Waiting');
+      await aMinute();
+      expect(collab.notice()).toBe(BACKUP_PAUSED);
+    });
+
+    it('Allow saves what changed and takes the note away', async () => {
+      const folder = await reopened();
+      store.renameBoard('Allowed');
+      await backup.allow();
+      expect(backup.get().status).toBe('ok');
+      expect(boardIn(folder).name).toBe('Allowed');
+      expect(collab.notice()).toBeNull();
+    });
+
+    it('stays paused when the person says no', async () => {
+      const folder = await reopened();
+      folder.answer = 'denied';
+      await backup.allow();
+      expect(backup.get().status).toBe('paused');
+      expect(folder.writes).toBe(1);
+    });
+  });
+
+  describe('when saving fails', () => {
+    it('says so at once when the folder is gone, and carries on in a folder picked again', async () => {
+      const folder = await on();
+      folder.fail = 'NotFoundError';
+      store.renameBoard('Lost?');
+      await aMinute();
+      expect(backup.get()).toMatchObject({ status: 'failed', why: expect.stringContaining('can’t be found') });
+      expect(collab.notice()).toContain('can’t be found');
+      picked = fakeFolder('New');
+      await backup.choose();
+      expect(backup.get()).toMatchObject({ folder: 'New', status: 'ok' });
+      expect(boardIn(picked as FakeFolder).name).toBe('Lost?');
+      expect(collab.notice()).toBeNull();
+    });
+
+    it('tries a busy file again a minute later, and only speaks up if that fails too', async () => {
+      const folder = await on();
+      folder.fail = 'NoModificationAllowedError';
+      store.renameBoard('Busy');
+      await aMinute();
+      expect(collab.notice()).toBeNull();
+      await aMinute();
+      expect(collab.notice()).toContain('couldn’t save in “Backups”');
+      folder.fail = null;
+      await aMinute();
+      expect(backup.get().status).toBe('ok');
+      expect(names(folder)).toEqual([TODAY]);
+      expect(boardIn(folder).name).toBe('Busy');
+      expect(collab.notice()).toBeNull();
+    });
+  });
+
+  it('Back up now writes even when nothing changed (the file may have been deleted)', async () => {
+    const folder = await on();
+    delete folder.files[TODAY];
+    await backup.backUpNow();
+    expect(names(folder)).toEqual([TODAY]);
+  });
+
+  it('Turn off forgets the folder and leaves its files', async () => {
+    const folder = await on();
+    await backup.turnOff();
+    store.renameBoard('After');
+    await aMinute();
+    expect(backup.get()).toMatchObject({ folder: null, status: 'off' });
+    expect(kept.size).toBe(0);
+    expect(folder.writes).toBe(1);
+  });
+
+  describe('several accounts on one computer', () => {
+    it('another account’s boards never go into this one’s folder', async () => {
+      const folder = await on();
+      store.renameBoard('Mine');
+      who = 'someone else'; // signed in before this page's board closed
+      store.renameBoard('Theirs');
+      await aMinute();
+      backup.flush();
+      await settle();
+      expect(folder.writes).toBe(1);
+      backup.stop();
+      backup.start(store);
+      await aMinute();
+      expect(backup.get().status).toBe('off');
+      expect(folder.writes).toBe(1);
+    });
+
+    it('each keeps its own folder', async () => {
+      await on(fakeFolder('A'));
+      backup.stop();
+      who = 'b';
+      await on(fakeFolder('B'));
+      backup.stop();
+      who = 'me';
+      backup.start(store);
+      await settle();
+      expect(backup.get().folder).toBe('A');
+    });
+  });
+
+  it('deleting the account forgets the folder first, so the emptied board never goes over the day’s file', async () => {
+    store.renameBoard('Precious');
+    const folder = await on();
+    await backup.forget();
+    store.renameBoard('');
+    backup.flush();
+    await aMinute();
+    expect(kept.size).toBe(0);
+    expect(boardIn(folder).name).toBe('Precious');
+  });
+
+  it.each([0, 1, 2, 3, 4, 5, 6, 8, 10])('deleting the account while a save is under way (%i steps in): the emptied board isn’t what gets saved', async (steps) => {
+    store.renameBoard('Precious');
+    const folder = await on();
+    store.renameBoard('Still precious');
+    backup.flush(); // reads the record and asks the browser about the folder first
+    for (let i = 0; i < steps; i++) await Promise.resolve();
+    const forgotten = backup.forget();
+    store.renameBoard('Emptied');
+    await forgotten;
+    await settle();
+    expect(boardIn(folder).name).toMatch(/precious/i);
+    expect(kept.size).toBe(0);
+  });
+
+  it('a file being written when the page stops or turns off doesn’t bring the folder back', async () => {
+    await on();
+    store.renameBoard('Late');
+    backup.flush();
+    await backup.turnOff();
+    await settle();
+    expect(kept.size).toBe(0);
+    expect(backup.get().status).toBe('off');
+  });
+});

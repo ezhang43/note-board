@@ -322,6 +322,18 @@ test.describe('on a touch screen, narrow cards', () => {
     }
   });
 
+  test('the button is drawn whole beside a count that moved for it, with nothing of the title showing between', async ({ page }) => {
+    await seed(page, { cards: { a: list('a', { w: 260, title: 'Trip' }), b: list('b', { w: 260, title: 'Weekend shopping', x: 400 }) }, order: ['a', 'b'] });
+    const pictures = [];
+    for (const id of ['a', 'b']) {
+      const card = page.locator(`.card[data-card-id="${id}"]`);
+      await card.evaluate((el) => el.classList.add('selected')); // what a tap does
+      const f = await box(card.getByRole('button', { name: 'Focus card' }));
+      pictures.push((await page.screenshot({ clip: { x: f.x - 2, y: f.y, width: f.width + 2, height: f.height } })).toString('base64'));
+    }
+    expect(pictures[1] === pictures[0], 'the same picture as on a list with room to spare').toBe(true);
+  });
+
   test('a list’s whole count can be read there too, on a selected list of any width', async ({ page }) => {
     const all: Record<string, object> = {};
     [200, 220, 240, 280].forEach((w, j) => [2, 12].forEach((n, k) => {
@@ -470,5 +482,65 @@ test.describe('the clock on a checklist item', () => {
       const text = await box(row.locator('textarea'));
       expect(Math.abs(card.x + card.width - 12 - (text.x + text.width) - (46 * Math.min(size, 1.9) + 26)), `at ${size}`).toBeLessThanOrEqual(1.5);
     }
+  });
+});
+
+/** The empty room, in px, between the drawn icons at a row's right end: [trash can to dots, dots to clock]. Measured on a picture, since each icon has its own empty margin. */
+async function iconGaps(page: Page, row: Locator) {
+  const [t, c] = [await box(row.locator('.item-trash')), await box(row.locator('.estimate-chip.add'))];
+  const clip = { x: Math.floor(t.x), y: Math.floor(t.y), width: Math.ceil(c.x + c.width) - Math.floor(t.x), height: Math.floor(Math.min(t.height, c.height)) };
+  const png = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
+  return page.evaluate(async (src) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${src}`;
+    await img.decode();
+    const ctx = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')!;
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, img.width, img.height);
+    const inked = (x: number) => Array.from({ length: img.height }, (_, y) => (y * img.width + x) * 4).some((i) => Math.abs(data[i] - data[0]) > 40);
+    const gaps: number[] = [];
+    let last = -1;
+    for (let x = 0; x < img.width; x++) if (inked(x)) { if (last >= 0 && x - last > 8) gaps.push(x - last - 1); last = x; }
+    return gaps;
+  }, png);
+}
+
+// Owner, 2027-01-01: "is the trash can next to an individual item too far away from the 6 dots icon?" (at 175% it was 23px, and 14px from the dots to the clock).
+test.describe('an item’s trash can, dots and clock', () => {
+  const evenAtEverySize = async (page: Page, show: (row: Locator) => Promise<void>, widths: { trash: number; grip: number }) => {
+    await seed(page, { cards: { a: list('a', { w: 320 }) }, order: ['a'] });
+    const row = page.locator('[data-item-id="a-1"]');
+    for (const size of [1, 1.15, 1.3, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      await show(row);
+      await expect(row.locator('.item-trash')).toHaveCSS('opacity', '1');
+      await page.waitForTimeout(150); // the fade
+      const gaps = await iconGaps(page, row);
+      expect(gaps, `at ${size}`).toHaveLength(2);
+      expect(Math.abs(gaps[0] - gaps[1]), `at ${size}: ${gaps}`).toBeLessThanOrEqual(2);
+      // The click areas are as they were, side by side, so a press meant for the dots is no nearer to deleting.
+      const k = Math.min(size, 1.9);
+      const [t, g] = [await box(row.locator('.item-trash')), await box(row.locator('.item-grip'))];
+      expect(Math.abs(t.width - widths.trash * k), `at ${size}`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(g.width - widths.grip * k), `at ${size}`).toBeLessThanOrEqual(0.5);
+      expect(g.x - (t.x + t.width), `at ${size}`).toBeGreaterThanOrEqual(-0.5);
+      const hit = (x: number) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className ?? '', [x, t.y + t.height / 2]);
+      expect(await hit(t.x + 3), `at ${size}`).toContain('item-trash');
+    }
+  };
+
+  test.describe('with a mouse', () => {
+    freshBoardEachTest();
+    test('are evenly apart at every text size, with their click areas as they were', async ({ page }) => {
+      await evenAtEverySize(page, (row) => row.hover(), { trash: 28, grip: 18 });
+    });
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+    freshBoardEachTest();
+    test('are evenly apart there too', async ({ page }) => {
+      await evenAtEverySize(page, (row) => row.locator('textarea').focus(), { trash: 24, grip: 14 });
+    });
   });
 });

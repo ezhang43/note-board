@@ -398,7 +398,9 @@
 /* A collapsed loose card keeps free room on the left of its preview, to center it: the button goes there, off the words. */
 .card.loose.collapsed .focus-chip { right: calc(100% + 4px); }
 /* In a container the preview starts at the left: it is cut short (with an …) while the button shows. */
-.canvas:not([data-big-text]) .card.in-column.collapsed:is(:hover, .selected, :focus-within) .focus-slot + .card-preview { margin-right: clamp(0px, (100% - 25px - var(--after)) * 999, 30px + var(--after)); /* none where there is no room for the button (above) */ }
+.card.in-column.collapsed .focus-slot + .card-preview { margin-right: clamp(0px, (100% - 25px - var(--after)) * 999, var(--chip, 0px)); } /* none where there is no room for the button (above) */
+.canvas:not([data-big-text]) .card:is(.selected, :focus-within) { --chip: calc(30px + var(--after)); }
+@media (hover: hover) { .canvas:not([data-big-text]) .card:hover { --chip: calc(30px + var(--after)); } }
 /* An open note's row is empty and is what the note is dragged by: the button keeps to its left part, off the middle, and moves further left where there is less room. */
 .card[data-kind='note']:not(.collapsed) .focus-chip { right: auto; left: min(54px, calc(100% - 26px - var(--after))); }
 /*
@@ -412,27 +414,35 @@
 .title-cell > .focus-slot { order: 1; flex: 1 1 0; margin: 0 calc(-1 * var(--over)) 0 -2px; /* the cell's column-gap */ }
 .title-cell .focus-chip { right: calc(var(--over) + var(--after)); }
 @container title-cell (max-width: calc(3em + 32px)) {
-  .title-count { --stop: -999px; } /* never moves */
+  .title-cell > .title-count { --stop: auto; } /* never moves */
   @container (max-width: 128px) { .title-cell .focus-chip { display: none; } }
 }
 /* While the title is typed in its letters stay uncovered: no count moves over them, and the button goes where their line is full. */
 @container (max-width: 128px) { .title-cell:has(> .card-title > input:focus) .focus-chip { display: none; } }
-/* (From 225% text up there is no button to make room for.) */
-.canvas:not([data-big-text]) .card:is(.selected, :focus-within, :has(> .card-header:hover)) > .card-header > .title-cell:not(:has(> .card-title > input:focus)) {
-  /* What "sticky" measures from. The padding, over the header's other buttons but never in their way, keeps the button and a wide count from being cut off. */
-  overflow: hidden;
+/* Making room: the cell becomes what "sticky" measures from. Its padding, over the header's other buttons but never in their way, keeps the button and a wide count from being cut off. */
+.title-cell {
+  overflow: var(--clip, visible);
   padding: 0 calc(2 * var(--btn)) 13px 0;
   margin: 0 calc(-2 * var(--btn)) -13px 0;
   pointer-events: none;
   & > * { pointer-events: auto; }
   & > .title-count {
-    position: sticky;
-    right: var(--stop, calc(30px + var(--after))); /* from the padding's inner edge */
-    z-index: 3;
-    background: var(--header-bg);
-    box-shadow: 0 0 0 min(4px * var(--fs, 1), 6px) var(--header-bg), var(--after) 0 0 min(4px * var(--fs, 1), 6px) var(--header-bg); /* covers the title up to the button */
+    position: var(--stick, relative);
+    top: auto;
+    translate: 0 0.195em; /* was "top", which means something else to "sticky" */
+    right: var(--stop, auto); /* from the padding's inner edge */
+    z-index: 1; /* over the title, under the button */
+    background: var(--cover, transparent);
+    box-shadow: 0 0 0 min(4px * var(--fs, 1), 6px) var(--cover, transparent), 10px 0 0 min(4px * var(--fs, 1), 6px) var(--cover, transparent); /* covers the title up to the button and behind its round corners */
   }
 }
+.canvas[data-big-text] .title-cell { padding: 0; margin: 0; } /* it has a least width there, for the title alone */
+/* While the button shows (from 225% text up there is none), in both rules, since a tap leaves :hover on. */
+.canvas:not([data-big-text]) .card:is(.selected, :focus-within) > .card-header { --clip: hidden; --stick: sticky; --stop: calc(30px + var(--after)); --cover: var(--header-bg); }
+@media (hover: hover) {
+  .canvas:not([data-big-text]) .card-header:hover { --clip: hidden; --stick: sticky; --stop: calc(30px + var(--after)); --cover: var(--header-bg); }
+}
+.card-header > .title-cell:has(> .card-title > input:focus) { --clip: visible; --stick: relative; --stop: auto; --cover: transparent; }
 .focus-chip.ci::after { width: calc(16px * min(var(--hb), 1.5)); height: calc(16px * min(var(--hb), 1.5)); } /* grows like the buttons beside it, as far as its 26px allow */
 .focus-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .canvas[data-big-text] .card-header .focus-chip { display: none; }
@@ -451,7 +461,7 @@
   .card { --after: 12px; }
   @container (max-width: 37px) { .card:not(.loose.collapsed) .card-meta .focus-chip { display: none; } }
   @container title-cell (max-width: calc(3em + 44px)) {
-    .title-count { --stop: -999px; }
+    .title-cell > .title-count { --stop: auto; }
     @container (max-width: 140px) { .title-cell .focus-chip { display: none; } }
   }
   @container (max-width: 140px) { .title-cell:has(> .card-title > input:focus) .focus-chip { display: none; } }

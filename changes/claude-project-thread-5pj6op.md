@@ -5,3 +5,4 @@
 - It never covers a checklist's count ("0/2") either. With a long title the button sits on the count's line; where title and count fill the line, the count moves left a little while you point at the title row, and back again after.
 - The **clock** on a checklist item is now as big as the trash can beside it, with the same line thickness, and grows with the text size like the trash can and the dots.
 - A collapsed container now shows its title in the middle, like a collapsed checklist. While its buttons show, a longer title slides left just enough to stay clear of them.
+- An item's **trash can** sits closer to the 6 dots at bigger text sizes, as close as the dots are to the clock. Where you press to delete hasn't moved.

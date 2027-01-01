@@ -73,6 +73,12 @@ describe('typecheck hook', () => {
     expect(res.message).not.toContain('error 99');
   });
 
+  it('says the packages are missing instead of reporting type errors', () => {
+    const res = typecheckHook(edit(`${project}\\src\\App.tsx`), project, () => null);
+    expect(res.code).toBe(2);
+    expect(res.message).toContain(`node scripts/deps.mjs in ${project}`);
+  });
+
   it('skips other files, node_modules and files outside the project', () => {
     const run = () => {
       throw new Error('should not run');
@@ -126,6 +132,11 @@ describe('hooks run on a real worktree (Q19)', () => {
       env: { ...process.env, CLAUDE_PROJECT_DIR: main },
     });
 
+  const install = (root: string) => {
+    mkdirSync(join(root, 'node_modules', 'typescript'), { recursive: true });
+    writeFileSync(join(root, 'node_modules', 'typescript', 'package.json'), '{}');
+  };
+
   beforeAll(() => {
     dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'hooks-')));
     main = join(dir, 'main');
@@ -143,6 +154,7 @@ describe('hooks run on a real worktree (Q19)', () => {
     git('commit', '-q', '-m', 'first');
     git('worktree', 'add', '-q', '-b', 'job', inside);
     git('worktree', 'add', '-q', '-b', 'beside', beside);
+    install(main); // `inside` finds these packages too, as Node and npm look in the folders above
   });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -153,7 +165,16 @@ describe('hooks run on a real worktree (Q19)', () => {
     expect(run('risky', join(dir, 'elsewhere', 'src', 'model', 'history.ts')).stdout).toBe('');
   });
 
+  it('says how to install the packages where there are none, instead of reporting type errors', () => {
+    const res = run('typecheck', join(beside, 'src', 'App.tsx'));
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('node scripts/deps.mjs');
+    expect(res.stderr).not.toContain('typecheck failed');
+    expect(res.stderr).not.toContain('checked ');
+  });
+
   it('type-checks the copy that was edited, and nothing for a file outside the project', () => {
+    install(beside);
     for (const root of [main, inside, beside]) {
       const res = run('typecheck', join(root, 'src', 'App.tsx'));
       expect(res.status, root).toBe(2);

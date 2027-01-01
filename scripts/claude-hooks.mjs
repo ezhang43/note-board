@@ -8,7 +8,8 @@
 // claude-hooks.test.ts; only the bottom of this file touches stdin, stdout and npm.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isRiskyFile } from './publish-rules.mjs';
 
@@ -92,12 +93,15 @@ export function riskyChanges(changedFiles) {
  * fails, hand the errors back to Claude (exit code 2). Otherwise exit code 0 and no message.
  * @param {HookInput} input
  * @param {string} projectDir
- * @param {() => { ok: boolean, output: string }} runTypecheck
+ * @param {() => { ok: boolean, output: string } | null} runTypecheck null: no packages to run it with
  */
 export function typecheckHook(input, projectDir, runTypecheck) {
   const file = projectPath(input.tool_input?.file_path, projectDir);
   if (file === null || !/\.tsx?$/.test(file) || file.startsWith('node_modules/')) return { code: 0, message: '' };
-  const { ok, output } = runTypecheck();
+  const result = runTypecheck();
+  // A new worktree: every import would look like a type error.
+  if (!result) return { code: 2, message: `Not type-checked: no packages installed. Run node scripts/deps.mjs in ${projectDir}` };
+  const { ok, output } = result;
   if (ok) return { code: 0, message: '' };
   const lines = output.trim().split(/\r?\n/);
   const shown = lines.slice(0, MAX_LINES).join('\n');
@@ -176,6 +180,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } catch {
     process.exit(0); // nothing usable on stdin: never block Claude over a hook problem
   }
+  /** npm and TypeScript look for packages in the folder itself, then in each one above it. @type {(dir: string) => boolean} */
+  const hasPackages = (dir) => existsSync(join(dir, 'node_modules', 'typescript')) || (dirname(dir) !== dir && hasPackages(dirname(dir)));
   // CLAUDE_PROJECT_DIR stays on the main folder when Claude works in a worktree (Q19).
   const editedCopy = () => {
     const listed = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: projectDir, encoding: 'utf8' });
@@ -191,6 +197,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else if (mode === 'typecheck') {
     const root = editedCopy();
     const res = typecheckHook(input, root, () => {
+      if (!hasPackages(root)) return null;
       const r = spawnSync('npm', ['run', '--silent', 'typecheck'], { cwd: root, encoding: 'utf8', shell: true });
       return { ok: r.status === 0, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
     });

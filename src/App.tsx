@@ -41,6 +41,7 @@ import { clampPanelWidth, expandedMonthWidth, expandedSplitWidths, PANEL_MIN } f
 import { panelWidths, usePanelWidths } from './store/panelWidths';
 import { calendar } from './store/calendar';
 import { announce } from './store/announce';
+import { watchSpace } from './store/onlineSpace';
 import { useShortcuts } from './components/useShortcuts';
 import { useDropPaste } from './components/useDropPaste';
 
@@ -64,6 +65,8 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
   useEffect(() => {
     if (saveNote === null) announce('Couldn’t save online. Changes are on this device only.');
   }, [saveNote]);
+  // Says so before the online space is full (owner OK, 2027-01-02).
+  useEffect(() => watchSpace(appStore), []);
   const phone = usePhone();
   // Only "Saved" makes the reassurance true. "Saving…" is not enough (signing out sends the waiting changes
   // but doesn't wait for them to arrive), and no note at all means the board isn't synced online (the demo page).

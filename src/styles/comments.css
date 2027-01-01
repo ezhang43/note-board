@@ -271,6 +271,8 @@ button.estimate-chip:active { transform: scale(0.97); }
   color: var(--ink);
   font-size: 14px;
 }
+/* On a phone as wide as its words need, up to the screen: placed from the middle, it would otherwise stop at half of it. */
+.app.phone .notice-banner { width: max-content; }
 
 /* Focus timer (owner request: Pomodoro), shown in the side panel (the right-hand spot, like Version history). */
 .pomodoro { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 0; font-size: 14px; }

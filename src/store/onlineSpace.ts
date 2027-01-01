@@ -1,6 +1,7 @@
 import { serializeWorkspace } from '../model/workspace';
 import type { StorageLike } from '../model/persist';
 import { collab } from '../sync/collabSession';
+import { onPersonChange } from '../sync/personChange';
 import { deviceStorage } from './env';
 import type { Store } from './store';
 import { ONLINE_LIMIT } from './syncLimits';
@@ -35,51 +36,51 @@ export function ownSpaceUsed(store: Store): number | null {
 export const NEARLY_FULL = 0.8;
 /** From here the note comes once more. */
 export const ALMOST_FULL = 0.95;
-/** After a note, this much must be freed before it can come again (so typing around 80% doesn't repeat it). */
+/** Closed at one of these, the note comes there again only after the space was this much below it (so typing around 80% doesn't repeat it). */
 const FREED = 0.05;
 /** The boards are measured once nothing has changed for this long. */
-export const HINT_WAIT_MS = 3000;
-/** How full the space was called last on this device (0.8 or 0.95). A setting like the tour's: no board data, and not one person's. */
-const HINTED_KEY = 'note-board:space-hinted';
+export const NOTE_WAIT_MS = 3000;
+/** The level (0.8 or 0.95) the note was last closed at on this device. No board data; forgotten when another person signs in. */
+const CLOSED_KEY = 'note-board:space-note-closed';
 
-const hint = (used: number) =>
-  `Your online space is ${Math.floor(used * 100)}% full. Once it’s full, new changes stay on this device only. File in the ⋯ menu shows how to make room.`;
+export interface SpaceNote {
+  text: string;
+  /** Closes it, also for the next time the app opens. */
+  close: () => void;
+}
 
-/** Watches the boards and shows the note once at each of the two levels; returns a function that stops it. */
-export function watchSpace(store: Store, storage: StorageLike | null = deviceStorage()) {
-  let hinted = 0;
+/**
+ * Watches the boards and calls `show` with the note there should be now (null: none). Over the limit there is
+ * none: the red "Couldn’t save online" banner says it. Returns a function that stops watching.
+ */
+export function watchSpace(store: Store, show: (note: SpaceNote | null) => void, storage: StorageLike | null = deviceStorage()) {
+  let closed = 0;
   try {
-    hinted = Number(storage?.getItem(HINTED_KEY)) || 0;
+    closed = Number(storage?.getItem(CLOSED_KEY)) || 0;
   } catch {
-    // Blocked storage: the note may come again the next time the app opens.
+    // Blocked storage: the note comes again the next time the app opens.
   }
-  const remember = (level: number) => {
-    if (level === hinted) return;
-    hinted = level;
+  const closeAt = (level: number) => {
+    closed = level;
     try {
-      storage?.setItem(HINTED_KEY, String(level));
+      storage?.setItem(CLOSED_KEY, String(level));
     } catch {
       // As above.
     }
-  };
-  /** The note as shown from here, if it is the one still on screen. */
-  let shown: string | null = null;
-  const takeAway = () => {
-    if (shown !== null && collab.notice() === shown) collab.setNotice(null);
-    shown = null;
   };
   const check = () => {
     const used = ownSpaceUsed(store);
     if (used === null) return;
     const level = used >= ALMOST_FULL ? ALMOST_FULL : used >= NEARLY_FULL ? NEARLY_FULL : 0;
-    const freed = used < hinted - FREED;
-    if (!level || freed) takeAway();
-    if (freed) remember(level); // making room is no news
-    // Over the limit the red "Couldn’t save online" banner says it; another note isn't replaced (this one comes after a later change).
-    if (level <= hinted || used > 1 || (collab.notice() !== null && collab.notice() !== shown)) return;
-    remember(level);
-    shown = hint(used);
-    collab.setNotice(shown);
+    if (used < closed - FREED) closeAt(level); // making room is no news, filling up again later is
+    if (level <= closed || used > 1) return show(null);
+    show({
+      text: `Your online space is ${Math.floor(used * 100)}% full. Once it’s full, new changes stay on this device only. File in the ⋯ menu shows how to make room.`,
+      close: () => {
+        closeAt(level);
+        show(null);
+      },
+    });
   };
   let seen: unknown[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -89,13 +90,12 @@ export function watchSpace(store: Store, storage: StorageLike | null = deviceSto
     if (now.every((part, i) => part === seen[i])) return;
     seen = now;
     clearTimeout(timer);
-    timer = setTimeout(check, HINT_WAIT_MS);
+    timer = setTimeout(check, NOTE_WAIT_MS);
   };
-  const unsubscribe = store.subscribe(changed);
+  const stops = [store.subscribe(changed), onPersonChange(() => closeAt(0))];
   changed();
   return () => {
     clearTimeout(timer);
-    unsubscribe();
-    takeAway(); // signing out: not for whoever is next
+    stops.forEach((stop) => stop());
   };
 }

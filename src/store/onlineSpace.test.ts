@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard } from '../model/board';
 import { collab } from '../sync/collabSession';
-import { HINT_WAIT_MS, ownSpaceUsed, spaceUsed, watchSpace } from './onlineSpace';
+import { personChanged } from '../sync/personChange';
+import { NOTE_WAIT_MS, ownSpaceUsed, spaceUsed, watchSpace, type SpaceNote } from './onlineSpace';
 import type { Sharing } from './sharing';
 import { createStore } from './store';
 import { ONLINE_LIMIT, overLimit } from './syncLimits';
@@ -29,7 +30,7 @@ function fill(store: ReturnType<typeof createStore>, part: number) {
   store.renameBoard('');
   const rest = Math.round(ownSpaceUsed(store)! * ONLINE_LIMIT);
   store.renameBoard('x'.repeat(Math.round(part * ONLINE_LIMIT) - rest));
-  vi.advanceTimersByTime(HINT_WAIT_MS);
+  vi.advanceTimersByTime(NOTE_WAIT_MS);
 }
 
 beforeEach(() => void vi.useFakeTimers());
@@ -37,7 +38,6 @@ afterEach(() => {
   vi.useRealTimers();
   SHARED.clear();
   collab.set(null, null);
-  collab.setNotice(null);
 });
 
 describe('how much of the online space is used', () => {
@@ -84,109 +84,128 @@ describe('how much of the online space is used', () => {
   });
 });
 
-describe('the hint before it is full', () => {
-  it('comes once at 80% and once more at 95%, each with how full it is and what to do', () => {
+describe('the note before it is full', () => {
+  /** The app open on `store`: the note showing now, and a way to close it. */
+  function open(store: ReturnType<typeof createStore>, storage: Parameters<typeof watchSpace>[2] = memory()) {
+    let note: SpaceNote | null = null;
+    const stop = watchSpace(store, (n) => (note = n), storage);
+    vi.advanceTimersByTime(NOTE_WAIT_MS);
+    return { text: () => note?.text ?? null, close: () => note!.close(), stop };
+  }
+
+  it('comes at 80% and, closed, once more at 95%, each with how full it is and what to do', () => {
     const store = signedIn();
-    const stop = watchSpace(store, memory());
+    const page = open(store);
     fill(store, 0.79);
-    expect(collab.notice()).toBeNull();
+    expect(page.text()).toBeNull();
     fill(store, 0.815);
-    expect(collab.notice()).toMatch(/^Your online space is 81% full\. .*stay on this device only\. File in the ⋯ menu/);
-    collab.setNotice(null);
+    expect(page.text()).toMatch(/^Your online space is 81% full\. .*stay on this device only\. File in the ⋯ menu/);
+    fill(store, 0.825);
+    expect(page.text()).toContain('82% full');
+    page.close();
+    expect(page.text()).toBeNull();
     fill(store, 0.9);
-    expect(collab.notice()).toBeNull();
+    expect(page.text()).toBeNull();
     fill(store, 0.955);
-    expect(collab.notice()).toContain('95% full');
-    collab.setNotice(null);
+    expect(page.text()).toContain('95% full');
+    page.close();
     fill(store, 0.99);
-    expect(collab.notice()).toBeNull();
-    stop();
+    expect(page.text()).toBeNull();
+    page.stop();
   });
 
-  it('is there as the app opens with nearly full boards, but not again at every opening', () => {
+  it('is there as the app opens, until it is closed; closed, it stays away at the next openings', () => {
     const storage = memory();
     const store = signedIn();
     fill(store, 0.85);
-    watchSpace(store, storage)();
-    const stop = watchSpace(store, storage);
-    vi.advanceTimersByTime(HINT_WAIT_MS);
-    expect(collab.notice()).toContain('85% full');
-    stop();
-    // Signed out: it isn't news for whoever is next.
-    expect(collab.notice()).toBeNull();
-    const again = watchSpace(store, storage);
-    vi.advanceTimersByTime(HINT_WAIT_MS);
-    expect(collab.notice()).toBeNull();
-    again();
+    open(store, storage).stop();
+    const second = open(store, storage);
+    expect(second.text()).toContain('85% full');
+    second.close();
+    second.stop();
+    expect(open(store, storage).text()).toBeNull();
+  });
+
+  it('closed by one person, still comes for the next one to sign in on the device', () => {
+    const storage = memory();
+    const store = signedIn();
+    fill(store, 0.96);
+    const first = open(store, storage);
+    first.close();
+    personChanged(); // signed out
+    first.stop();
+    fill(store, 0.92);
+    expect(open(store, storage).text()).toContain('92% full');
   });
 
   it('goes once there is room again, and comes back if the space fills up again later', () => {
     const store = signedIn();
-    const stop = watchSpace(store, memory());
+    const page = open(store);
     fill(store, 0.82);
-    expect(collab.notice()).toContain('82% full');
-    // Just under the line it goes, and a little more typing doesn't bring it straight back.
+    expect(page.text()).toContain('82% full');
     fill(store, 0.79);
-    expect(collab.notice()).toBeNull();
-    fill(store, 0.81);
-    expect(collab.notice()).toBeNull();
-    fill(store, 0.5);
-    fill(store, 0.81);
-    expect(collab.notice()).toContain('81% full');
-    stop();
-  });
-
-  it('making room, but not enough to get under 80%, takes the old note away and says nothing new', () => {
-    const store = signedIn();
-    const stop = watchSpace(store, memory());
-    fill(store, 0.96);
-    expect(collab.notice()).toContain('96% full');
+    expect(page.text()).toBeNull();
     fill(store, 0.82);
-    expect(collab.notice()).toBeNull();
-    fill(store, 0.96);
-    expect(collab.notice()).toContain('96% full');
-    stop();
+    page.close();
+    // Closed, typing around 80% doesn't bring it back; well under it and up again does.
+    fill(store, 0.79);
+    fill(store, 0.81);
+    expect(page.text()).toBeNull();
+    fill(store, 0.7);
+    fill(store, 0.81);
+    expect(page.text()).toContain('81% full');
+    page.stop();
   });
 
-  it('waits for a pause in the typing, and never replaces another note: it comes after the next change', () => {
+  it('closed at 95%, making some room says nothing new, and filling up again does', () => {
     const store = signedIn();
-    const stop = watchSpace(store, memory());
-    collab.setNotice('Copied “Trip” to your boards.');
+    const page = open(store);
+    fill(store, 0.96);
+    page.close();
+    fill(store, 0.82);
+    expect(page.text()).toBeNull();
+    fill(store, 0.96);
+    expect(page.text()).toContain('96% full');
+    page.stop();
+  });
+
+  it('waits for a pause in the typing', () => {
+    const store = signedIn();
     fill(store, 0.85);
-    expect(collab.notice()).toBe('Copied “Trip” to your boards.');
-    collab.setNotice(null);
+    let note: SpaceNote | null = null;
+    const stop = watchSpace(store, (n) => (note = n), memory());
+    vi.advanceTimersByTime(NOTE_WAIT_MS - 1);
     store.renameBoard(`${store.getState().board.name}y`);
-    vi.advanceTimersByTime(HINT_WAIT_MS - 1);
-    store.renameBoard(`${store.getState().board.name}y`);
-    vi.advanceTimersByTime(HINT_WAIT_MS - 1);
-    expect(collab.notice()).toBeNull();
+    vi.advanceTimersByTime(NOTE_WAIT_MS - 1);
+    expect(note).toBeNull();
     vi.advanceTimersByTime(1);
-    expect(collab.notice()).toContain('85% full');
+    expect(note).not.toBeNull();
     stop();
   });
 
   it('is left to the red “Couldn’t save online” banner once it is over the limit', () => {
     const store = signedIn();
-    const stop = watchSpace(store, memory());
+    const page = open(store);
+    fill(store, 0.96);
+    expect(page.text()).toContain('96% full');
     fill(store, 1.01);
-    expect(collab.notice()).toBeNull();
-    // Back under it, but only just: that is worth saying.
+    expect(page.text()).toBeNull();
     fill(store, 0.97);
-    expect(collab.notice()).toContain('97% full');
-    stop();
+    expect(page.text()).toContain('97% full');
+    page.stop();
   });
 
-  it('with the device’s storage blocked it still comes only once', () => {
+  it('with the device’s storage blocked it can still be closed', () => {
     const blocked = () => {
       throw new Error('blocked');
     };
     const store = signedIn();
-    const stop = watchSpace(store, { getItem: blocked, setItem: blocked });
+    const page = open(store, { getItem: blocked, setItem: blocked });
     fill(store, 0.85);
-    expect(collab.notice()).toContain('85% full');
-    collab.setNotice(null);
+    expect(page.text()).toContain('85% full');
+    page.close();
     fill(store, 0.86);
-    expect(collab.notice()).toBeNull();
-    stop();
+    expect(page.text()).toBeNull();
+    page.stop();
   });
 });

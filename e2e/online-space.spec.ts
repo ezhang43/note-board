@@ -43,6 +43,11 @@ test('nothing about online space where nothing is saved online', async ({ page }
 test('over 80% full a note says so once; deleting a board for good makes room', async ({ page }) => {
   await openWith(page, 0.85);
   await expect(note(page)).toContainText('Your online space is 85% full.');
+  // Another note (an empty board has no picture) takes its place, and it is back once that one is closed.
+  await (await openFile(page)).getByRole('menuitem', { name: 'Download as picture (PNG)' }).click();
+  await expect(note(page)).toHaveText('Nothing on this board to save yet.');
+  await note(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(note(page)).toContainText('Your online space is 85% full.');
   await note(page).getByRole('button', { name: 'Dismiss' }).click();
   await openFile(page);
   await expect(space(page)).toContainText('85% used');

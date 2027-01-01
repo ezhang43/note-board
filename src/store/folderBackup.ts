@@ -36,6 +36,8 @@ interface Deps {
   pick(): Promise<Folder>;
   /** Runs one at a time over every open tab, so two never write the same file at once. */
   oneAtATime<T>(run: () => Promise<T>): Promise<T>;
+  /** Tells the other open tabs that the folder, or whether it may be saved in, changed (they call `told`). */
+  tellTabs(): void;
 }
 
 export interface FolderBackupState {
@@ -49,15 +51,23 @@ export interface FolderBackupState {
   why: string;
 }
 const OFF: FolderBackupState = { folder: null, status: 'off', at: null, why: '' };
+/**
+ * look: as the page opens, whether the folder can be saved in (then what changed since the last backup is saved a minute
+ * later); told: the same, after another tab changed something (what this tab shows may be older, so its next change is the
+ * first it saves); changed: save unless the folder holds these boards already; always: even then.
+ */
+type Kind = 'look' | 'told' | 'changed' | 'always';
 const errorName = (e: unknown) => (e as { name?: string } | null)?.name ?? '';
 
 export function createFolderBackup(deps: Deps) {
   let state = OFF;
   let panelOpen = false;
   const listeners = new Set<() => void>();
-  /** The page's store while it is backed up. `newFile`: the day's file so far mustn't be written over (see start). */
+  /** The page's store while it is backed up. `newFile`: the day's file so far mustn't be written over (see start), which isn't noted in the record yet. */
   let running: { store: Store; who: string; newFile: boolean; unsubscribe: () => void } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** What the timer will do. */
+  let next: Kind = 'changed';
   let failures = 0;
   /** The note put up last, so one that was closed doesn't come back. */
   let told: string | null = null;
@@ -81,7 +91,10 @@ export function createFolderBackup(deps: Deps) {
     if (timer) clearTimeout(timer);
     timer = null;
   };
-  const schedule = () => void (timer ??= setTimeout(() => void save(), BACKUP_GAP_MS));
+  const schedule = (kind: Kind = 'changed') => {
+    if (!timer || kind === 'always') next = kind;
+    timer ??= setTimeout(() => void save(next), BACKUP_GAP_MS);
+  };
   /** Whether `mine` is still the page's store and holds the boards of the person it was started for. */
   const current = (mine: typeof running) => mine !== null && running === mine && deps.who() === mine.who;
 
@@ -96,7 +109,7 @@ export function createFolderBackup(deps: Deps) {
     update({ folder, status: 'failed', at, why });
     // A file another app has open for a moment (a cloud drive, a virus check) is tried again before saying anything.
     if (++failures > 1 || errorName(e) === 'NotFoundError') tell(`Automatic backup isn’t working. ${why} See ⋯ › File › Automatic backup.`);
-    schedule();
+    schedule('always'); // still owed, even if the boards go back to what the last good file holds
   }
 
   /** The first name of `day` that no file in `folder` has. */
@@ -112,48 +125,68 @@ export function createFolderBackup(deps: Deps) {
     }
   }
 
-  /** Saves every board in the folder, unless they are what it holds already (`always`: even then). */
-  async function save(always = false): Promise<void> {
-    unschedule();
+  /** Saves every board in the folder, or only looks at it (see Kind). */
+  async function save(kind: Kind): Promise<void> {
+    if (kind !== 'told') unschedule(); // a change of this tab's own still waiting is saved after all
     const mine = running;
     if (!mine) return;
     await deps.oneAtATime(async () => {
-      // Read again each time: another tab may have saved, or turned it off.
-      const record = await deps.records.get(mine.who).catch(() => undefined);
-      if (!current(mine)) return;
-      if (!record) return update(OFF);
-      const { folder } = record;
+      let record: BackupRecord | undefined;
       try {
-        if ((await folder.queryPermission(WRITE)) !== 'granted') return paused(record);
+        // Read again each time: another tab may have saved, or turned it off.
+        record = await deps.records.get(mine.who);
         if (!current(mine)) return;
-        const data = serializeWorkspace(mine.store.workspace());
-        const hash = contentHash(data);
-        let { file, at } = record;
-        if (always || hash !== record.hash) {
-          const day = new Date();
-          const goOn = file && isFileOf(file, day) && !mine.newFile;
-          file = goOn ? file! : await freeName(folder, day);
-          const handle = await folder.getFileHandle(file, { create: true });
-          // Kept before it is written, so a save that fails is tried again in the same file.
-          if (!goOn) await deps.records.put(mine.who, { ...record, file });
+        if (!record) return update(OFF);
+        const { folder } = record;
+        if (mine.newFile) {
+          // Kept in the record, not only on this page: it may be opened again before anything is saved.
+          record = { ...record, file: null, hash: null };
+          await deps.records.put(mine.who, record);
           mine.newFile = false;
-          // The browser writes beside the file and swaps it in on close, so a save cut short leaves the earlier one whole.
-          const out = await handle.createWritable();
-          await out.write(data);
-          await out.close();
-          at = day.getTime();
-          await deps.records.put(mine.who, { folder, file, hash, at });
         }
-        failures = 0;
+        const allowed = (await folder.queryPermission(WRITE)) === 'granted';
+        if (!current(mine)) return;
+        if (!allowed) return paused(record);
+        let { at } = record;
+        if (kind === 'look') schedule();
+        else if (kind !== 'told') {
+          const data = serializeWorkspace(mine.store.workspace());
+          const hash = contentHash(data);
+          if (kind === 'always' || hash !== record.hash) at = await write(mine.who, record, data, hash);
+          failures = 0;
+        }
         if (!current(mine)) return;
         update({ folder: folder.name, status: 'ok', at, why: '' });
         untell();
       } catch (e) {
         if (!current(mine)) return;
-        if (errorName(e) === 'NotAllowedError') paused(record);
-        else failed(e, folder.name, record.at);
+        if (record && errorName(e) === 'NotAllowedError') paused(record);
+        else if (record || state.folder !== null) failed(e, record?.folder.name ?? state.folder!, record?.at ?? state.at);
+        else {
+          // Not known yet whether there is a folder: looked at again in a minute.
+          console.warn('Automatic backup', e);
+          schedule('look');
+        }
       }
     });
+  }
+
+  /** Writes `data` into the day's file and notes it; returns when. */
+  async function write(who: string, record: BackupRecord, data: string, hash: string) {
+    const { folder } = record;
+    const day = new Date();
+    const goOn = record.file !== null && isFileOf(record.file, day);
+    const file = goOn ? record.file! : await freeName(folder, day);
+    const handle = await folder.getFileHandle(file, { create: true });
+    // Noted before it is filled, so a save that fails is tried again in the same file.
+    if (!goOn) await deps.records.put(who, { ...record, file, hash: null });
+    // The browser writes beside the file and swaps it in on close, so a save cut short leaves the earlier one whole.
+    const out = await handle.createWritable();
+    await out.write(data);
+    await out.close();
+    const at = day.getTime();
+    await deps.records.put(who, { folder, file, hash, at });
+    return at;
   }
 
   function stop() {
@@ -164,21 +197,6 @@ export function createFolderBackup(deps: Deps) {
     untell();
     panelOpen = false;
     update(OFF);
-  }
-
-  /** Whether the folder can be saved in, as the page opens; then what changed since the last backup is saved a minute later. */
-  async function look(mine: NonNullable<typeof running>) {
-    try {
-      const record = await deps.records.get(mine.who);
-      if (!record || !current(mine)) return;
-      const allowed = (await record.folder.queryPermission(WRITE)) === 'granted';
-      if (!current(mine) || state.status !== 'off') return;
-      if (!allowed) return paused(record);
-      update({ folder: record.folder.name, status: 'ok', at: record.at, why: '' });
-      schedule();
-    } catch (e) {
-      console.warn('Automatic backup', e);
-    }
   }
 
   return {
@@ -209,14 +227,16 @@ export function createFolderBackup(deps: Deps) {
       // The save on this device couldn't be read, so the page may be on a fresh, empty board (job #160):
       // today's file may be the best copy left, and isn't written over.
       running = { store, who: deps.who(), newFile: store.startNote !== null, unsubscribe };
-      void look(running);
+      void save('look');
     },
     stop,
     /** Saves a change still waiting, now (the page is being hidden or closed). */
     flush() {
-      if (timer) void save();
+      if (timer) void save(next);
     },
-    backUpNow: () => save(true),
+    /** Another tab picked a folder, turned it off or got the browser's OK. */
+    told: () => save('told'),
+    backUpNow: () => save('always'),
     /** Picks a folder (must be called from a click) and saves there straight away. Rejects if the folder window couldn't be used. */
     async choose() {
       const mine = running;
@@ -235,7 +255,8 @@ export function createFolderBackup(deps: Deps) {
         return failed(e, folder.name, null);
       }
       failures = 0;
-      await save(true);
+      await save('always');
+      deps.tellTabs();
     },
     /** Asks the browser to let BusyAnts save in the folder again (must be called from a click). */
     async allow() {
@@ -243,7 +264,9 @@ export function createFolderBackup(deps: Deps) {
       const record = mine && (await deps.records.get(mine.who).catch(() => undefined));
       if (!record) return;
       const answer = await record.folder.requestPermission(WRITE).catch(() => 'denied');
-      if (answer === 'granted' && current(mine)) await save();
+      if (answer !== 'granted' || !current(mine)) return;
+      await save('always');
+      deps.tellTabs();
     },
     /** Forgets the folder. The files in it stay. */
     async turnOff() {
@@ -251,6 +274,7 @@ export function createFolderBackup(deps: Deps) {
       if (!mine) return;
       unschedule();
       await deps.oneAtATime(() => deps.records.remove(mine.who));
+      deps.tellTabs();
       if (!current(mine)) return;
       unschedule();
       failures = 0;
@@ -262,6 +286,7 @@ export function createFolderBackup(deps: Deps) {
       const who = running?.who ?? deps.who();
       stop();
       await deps.oneAtATime(() => deps.records.remove(who));
+      deps.tellTabs();
     },
   };
 }
@@ -286,6 +311,8 @@ function onRecords<T>(mode: IDBTransactionMode, use: (folders: IDBObjectStore) =
 /** Whether this browser can keep a folder backed up: Chrome, Edge and the like, on a computer. */
 export const canBackUpToFolder = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window && !/Android/i.test(navigator.userAgent);
 
+const tabs = canBackUpToFolder() ? new BroadcastChannel('note-board:folder-backup') : null;
+
 export const folderBackup = createFolderBackup({
   records: {
     get: (who) => onRecords<BackupRecord | undefined>('readonly', (f) => f.get(who)),
@@ -295,7 +322,9 @@ export const folderBackup = createFolderBackup({
   who: () => collab.me()?.uid ?? demoUser()?.uid ?? 'this-device',
   pick: () => (window as unknown as { showDirectoryPicker: PickFolder }).showDirectoryPicker({ id: 'busyants-backup', mode: 'readwrite', startIn: 'documents' }),
   oneAtATime: (run) => navigator.locks.request('note-board:folder-backup', run),
+  tellTabs: () => tabs?.postMessage('changed'),
 });
+if (tabs) tabs.onmessage = () => void folderBackup.told();
 
 if (canBackUpToFolder()) {
   flushWhenHidden(document, window, folderBackup.flush);

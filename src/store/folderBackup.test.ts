@@ -51,12 +51,19 @@ let kept: Map<string, BackupRecord>;
 let who: string;
 let picked: FakeFolder | Error;
 let store: Store;
+/** How many more reads of the browser's database fail. */
+let badReads = 0;
+/** Every open tab's backup, told when one of them changes the folder. */
+let tabs: ReturnType<typeof createFolderBackup>[] = [];
 
 const backupWith = () => {
   let last: Promise<unknown> = Promise.resolve();
-  return createFolderBackup({
+  const made = createFolderBackup({
     records: {
-      get: async (k) => kept.get(k),
+      get: async (k) => {
+        if (badReads-- > 0) throw error('UnknownError');
+        return kept.get(k);
+      },
       put: async (k, r) => void kept.set(k, r),
       remove: async (k) => void kept.delete(k),
     },
@@ -66,7 +73,10 @@ const backupWith = () => {
       return asFolder(picked);
     },
     oneAtATime: (run) => (last = last.then(run, run)) as ReturnType<typeof run>,
+    tellTabs: () => tabs.forEach((tab) => tab !== made && void tab.told()),
   });
+  tabs.push(made);
+  return made;
 };
 let backup: ReturnType<typeof backupWith>;
 
@@ -80,6 +90,8 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2027, 0, 2, 10) });
   kept = new Map();
   who = 'me';
+  badReads = 0;
+  tabs = [];
   store = createStore(null);
   backup = backupWith();
   collab.setNotice(null);
@@ -203,6 +215,28 @@ describe('automatic backup to a folder', () => {
     expect(names(folder)).toHaveLength(2);
   });
 
+  it('… also when the page is opened again before anything could be saved (code review, 2027-01-02)', async () => {
+    store.renameBoard('Good');
+    const folder = await on();
+    backup.stop();
+    folder.permission = 'prompt';
+    const storage = new Map([['note-board:v1', '{damaged']]);
+    const device = { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v) };
+    backup = backupWith();
+    backup.start(createStore(device)); // paused: nothing is written
+    await aMinute();
+    backup.stop();
+    storage.delete('note-board:v1'); // opened again, this time with nothing wrong
+    const again = createStore(device);
+    expect(again.startNote).toBeNull();
+    backup = backupWith();
+    backup.start(again);
+    await settle();
+    await backup.allow();
+    expect(boardIn(folder).name).toBe('Good');
+    expect(names(folder)).toHaveLength(2);
+  });
+
   describe('when the browser wants an OK again', () => {
     async function reopened() {
       const folder = await on();
@@ -289,6 +323,83 @@ describe('automatic backup to a folder', () => {
       expect(boardIn(folder).name).toBe('Busy');
       expect(collab.notice()).toBeNull();
     });
+  });
+
+  it('a failed Back up now stays failed until something is really written (code review, 2027-01-02)', async () => {
+    const folder = await on();
+    folder.fail = 'NotFoundError';
+    await backup.backUpNow();
+    expect(backup.get().status).toBe('failed');
+    await aMinute();
+    expect(backup.get().status).toBe('failed');
+    folder.fail = null;
+    await aMinute();
+    expect(backup.get().status).toBe('ok');
+    expect(folder.writes).toBe(2);
+  });
+
+  it('a new day’s file that couldn’t be filled is written after the page is opened again', async () => {
+    const folder = await on();
+    vi.setSystemTime(new Date(2027, 0, 3, 9));
+    folder.fail = 'QuotaExceededError';
+    await backup.backUpNow(); // the file is made, but stays empty
+    backup.stop();
+    folder.fail = null;
+    backup = backupWith();
+    backup.start(store);
+    await aMinute();
+    const next = 'BusyAnts - Automatic backup - 2027-01-03.json';
+    expect(names(folder)).toEqual([TODAY, next]);
+    expect(boardIn(folder, next).name).toBe(store.getState().board.name);
+  });
+
+  it('a browser database that can’t be read for a moment doesn’t turn it off (code review, 2027-01-02)', async () => {
+    const folder = await on();
+    badReads = 1;
+    store.renameBoard('During');
+    await aMinute();
+    expect(backup.get()).toMatchObject({ folder: 'Backups', status: 'failed' });
+    await aMinute();
+    expect(backup.get().status).toBe('ok');
+    expect(boardIn(folder).name).toBe('During');
+    // As the page opens, too.
+    backup.stop();
+    backup = backupWith();
+    badReads = 1;
+    backup.start(store);
+    await settle();
+    await aMinute();
+    expect(backup.get()).toMatchObject({ folder: 'Backups', status: 'ok' });
+  });
+
+  it('a tab already open joins in when a folder is picked in another, and stops when that one turns it off (code review, 2027-01-02)', async () => {
+    const other = backupWith();
+    other.start(store);
+    await settle();
+    expect(other.get().status).toBe('off');
+    const folder = await on();
+    backup.stop(); // that tab is closed
+    await settle();
+    expect(other.get()).toMatchObject({ folder: 'Backups', status: 'ok' });
+    await aMinute();
+    expect(folder.writes).toBe(1); // what it shows may be older than what was just saved
+    store.renameBoard('In the other tab');
+    await aMinute();
+    expect(boardIn(folder).name).toBe('In the other tab');
+    backup = backupWith();
+    backup.start(store);
+    await settle();
+    await backup.turnOff();
+    await settle();
+    expect(other.get().status).toBe('off');
+  });
+
+  it('a change waiting to be saved isn’t dropped when another tab changes something', async () => {
+    const folder = await on();
+    store.renameBoard('Waiting');
+    await backup.told();
+    await aMinute();
+    expect(boardIn(folder).name).toBe('Waiting');
   });
 
   it('Back up now writes even when nothing changed (the file may have been deleted)', async () => {

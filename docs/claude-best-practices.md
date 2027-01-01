@@ -3,7 +3,7 @@
 Owner request, 2026-10-29: follow Anthropic's Claude Code best-practices pages, and when a page
 changes, apply the change that day.
 
-- **Last checked: 2026-12-30** (all 17 URLs below were fetched and fingerprinted; changelog skimmed through 2.1.358; `llms.txt` checked for new pages).
+- **Last checked: 2027-01-01** (all 21 URLs below were fetched and every fingerprint matched; changelog skimmed through 2.1.358, still the newest; `llms.txt` checked for new pages).
   2026-12-16, partial check (changelog skimmed to 2.1.348; page fingerprints not refreshed): applied
   `worktree.symlinkDirectories`, a root `REVIEW.md`, and a shorter `CLAUDE.md` rules 9 and 10 (rows below).
   The 2026-11-15 check was the last one with the installed Claude Code at 2.1.325.
@@ -56,6 +56,17 @@ changes, apply the change that day.
 
 Pages 11 to 15 were added on 2026-11-29 (owner approved); pages 16 and 17 were added later that day (owner
 approved); pages 18 to 21 were added on 2026-12-30 (owner approved Q16). All loaded, none 404.
+
+**Check, 2027-01-01.** Nothing changed on Anthropic's side: all 21 fingerprints match and no version is newer
+than 2.1.358. Gemini (second opinion) could not open the live pages, so it compared this file with our own
+repo instead. Each finding was checked against the saved pages and the code:
+- Held up, corrected below: who signs off high-risk work (page 1), the `includeGitInstructions` note (page 2),
+  `spec-checker` being read-only by instruction only (page 4), what the `risky` hook does (page 6), which cloud
+  sessions skip our settings (page 7), and how `/check-pr` names its target (page 18).
+- Held up, needs the owner: two hooks look at the main folder when the work is in a worktree (**Q19**).
+- Did not hold up: "the push guard misses `Monitor` commands". The hooks reference says a `Bash` matcher
+  receives a Monitor command as a Bash call, so the guard does read it.
+- Found by Claude: 13 project skills, not 12; and an untracked page with a best-practices section (**Q20**).
 
 **Full check, 2026-12-30.** All 17 fingerprints refreshed (all changed since 2026-11-29; Page 16 was wording-only, the rest had material updates reflected below) and summaries added for Pages 11–15. Changelog skimmed 2.1.349 to 2.1.358:
 - **2.1.358 (Dec 24)**: Windows auto mode now inspects indirect Git Bash `rm` targets (e.g. `cd out && rm -rf *`).
@@ -200,7 +211,7 @@ Related resources.
 | Deny rules for secrets | Followed | The repo holds no secrets (`.env.production` has public client IDs only); the connector's local credential folders are denied. See Q5 for an optional extra. |
 | Sandbox, auto mode, effort, model, `/clear`, steering | Not applicable | Per-person or per-session choices, not repo files. (`autoMode` is ignored in project settings anyway.) |
 | Subagent cost controls | Partly followed | `spec-checker` has a limited tool list. No `model` set: Q6. |
-| Unattended-run checklist (done, check, touch, stop, sign-off) | Mostly followed | Done = spec and tests; check = finish-step and CI; touch = worktrees plus the bash guard; sign-off = PR, CI, owner for high-risk. No turn or spend cap is visible in the repo: Q7. |
+| Unattended-run checklist (done, check, touch, stop, sign-off) | Mostly followed | Done = spec and tests; check = finish-step and CI; touch = worktrees plus the bash guard; sign-off = PR and CI, plus the coordinator's `/check-pr` for high-risk (the owner only for a real bug, clash or data-loss risk; rule 9). No turn or spend cap is visible in the repo: Q7. |
 | Worktree per parallel session | Followed | The crew runs one worktree per job, each on its own test ports. No `.worktreeinclude` needed: nothing gitignored is required to build. |
 | Protect `main` with a branch rule | Cannot verify from the repo | GitHub setting: Q8. |
 | Run `/doctor prompt-audit` | Not done yet | Needs an interactive session: Q9. |
@@ -238,8 +249,9 @@ edit with `/memory`; Troubleshoot memory issues.
 2026-12-30 check: `CLAUDE_CONFIG_DIR` (2.1.347+) no longer auto-loads `~/.claude/CLAUDE.md` or
 `~/.claude/rules/`; `MEMORY.md` enforces its 200-line / 25 KB cap on writes and warns at startup / `/status`;
 external symlinks in `.claude/rules/` need approval and UNC symlinks are ignored. Gaps fixed earlier:
-`CLAUDE.local.md` ignored, compaction note. Open: Q2, Q9. Not applicable: `CLAUDE.md` doesn't set
-commit-message rules, so `includeGitInstructions`/`attribution` stay untouched.
+`CLAUDE.local.md` ignored, compaction note. Open: Q2, Q9. `CLAUDE.md` does set pull request
+rules (5, 8, 9, 10) but no commit-message format; they add to the built-in instructions and no clash has been
+seen, so `includeGitInstructions`/`attribution` stay untouched. Revisit if Claude follows the built-in ones instead.
 
 ## 3. Extend Claude with skills
 
@@ -266,7 +278,7 @@ Evaluate and iterate; Share skills; Troubleshooting.
   unused skills; `skill-creator` runs evals. A project skill named `verify` or `simplify` is run before
   each commit by the built-in commit instructions (not for docs or tests).
 
-**What we do:** 12 project skills in `.claude/skills/`. Checked: frontmatter validates
+**What we do:** 13 project skills in `.claude/skills/`. Checked: frontmatter validates
 (`claude plugin validate .claude/skills` passed), every description is under 830 characters, none holds
 angle brackets, and none clashes with reserved names (`synced`, `anthropic-skills*`, `ship`/`ship-local`/`steward`).
 2026-12-30 updates noted: MCP server skills are GA (their local frontmatter and `!` commands are ignored),
@@ -294,7 +306,7 @@ copy. Custom subagents start in the background by default while fork mode is on,
 frontmatter. Claude Code watches `.claude/agents/` and picks up edits within seconds.
 
 **What we do:** one agent, `spec-checker`, read-only by design (`Read, Grep, Glob, Bash`; Bash is needed
-for git diffs; omits `Agent`, so no nesting), with a clear "use after tests pass" description. The same
+for git diffs, so "never edit" is an instruction there, not enforced; omits `Agent`, so no nesting), with a clear "use after tests pass" description. The same
 checklist exists as the `spec-check` skill because background workers cannot start subagents; both files
 say to keep them identical. Open: Q6.
 
@@ -321,7 +333,7 @@ and `onFailure: "block"` on `command`/`http`/`mcp_tool`. Default command timeout
 practices: validate input, quote shell variables (or use exec form), block path traversal, use absolute paths,
 skip sensitive files. `/hooks` lists hooks; `--debug-file` logs them.
 
-**What we do:** Followed: our three hooks use exec form (`"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`, applied 2026-12-30 per owner approval of Q15), exit 2 with a stderr reason, set explicit timeouts (10 s, 10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`, including end-to-end exec-form spawn checks on Windows). One deliberate difference: a hook that cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`).
+**What we do:** Followed: our three hooks use exec form (`"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`, applied 2026-12-30 per owner approval of Q15), exit 2 with a stderr reason (`bash` and `typecheck`; `risky` only adds a reminder and exits 0), set explicit timeouts (10 s, 10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`, including end-to-end exec-form spawn checks on Windows). One deliberate difference: a hook that cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`). Known gap: in some worktree sessions `typecheck` and `risky` look at the main folder (Q19).
 
 ## 7. Settings files and precedence
 
@@ -336,8 +348,9 @@ settings for specific safeguards. `permissions.defaultMode` values `auto`/`bypas
 env vars are ignored in project/local settings. Multi-repo cloud sessions read only `enabledPlugins` and
 `extraKnownMarketplaces`; cloud threads in Projects ignore `.claude/settings.json` permissions/hooks/`env`.
 
-**What we do:** Followed: shared hooks, deny rules and plugin list are committed, so cloud and local
-sessions match (`CLAUDE.md` "Claude Code setup" section and the plugins rule). Note from 2.1.349: on a fresh
+**What we do:** Followed: shared hooks, deny rules and plugin list are committed, so local
+sessions and cloud sessions on this one repository match (`CLAUDE.md` "Claude Code setup" section and the
+plugins rule). Cloud threads in a Project and multi-repo cloud sessions do not get our hooks or deny rules. Note from 2.1.349: on a fresh
 machine, uninstalled plugins in `enabledPlugins` + `extraKnownMarketplaces` need installing or `/reload-plugins`.
 Gap fixed earlier: `.claude/settings.local.json` added to `.gitignore`.
 
@@ -486,7 +499,8 @@ The crew removes a worker's worktree once its pull request is merged. Per owner 
 subagent worktrees branch from local `HEAD` (`build/v1`) instead of `origin/HEAD` (`main`).
 Our hooks use exec form with `${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs`, which per the page runs the
 project root's copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so
-an edit to the hook script in a worktree does not run there until it lands in the main checkout. No change needed.
+an edit to the hook script in a worktree does not run there until it lands in the main checkout. That part is
+fine, but the page also says to read the worktree's path from the hook's `cwd` field, and our script does not: **Q19**.
 
 ## 18. Review locally with `/code-review`
 
@@ -503,8 +517,9 @@ compares against your branch's upstream (skipping already-pushed commits) unless
 such as `build/v1...my-branch` or a PR number.
 
 **What we do:** Followed: `CLAUDE.md` rule 10 and `/finish-step` match the review effort (`low`/`medium`/`high`)
-to risk, root `REVIEW.md` is live on `main` (published 2026-12-30), and `/check-pr` passes explicit PR numbers
-or branch ranges so pushed commits are always included.
+to risk, root `REVIEW.md` is live on `main` (published 2026-12-30), and the crew coordinator passes an
+explicit PR number. `/check-pr` says to review "the pull request" and `/finish-step` names no target; that is
+fine on Opus 5.5 and later, where no target means the whole branch (only Opus 5 skips pushed commits).
 
 ## 19. Customize Code Review (`REVIEW.md`)
 
@@ -640,3 +655,14 @@ and relies on `permissions.deny` + `PreToolUse` hooks for hard boundaries that h
   **Owner answer 2026-12-30: yes. Applied:** `"typescript-lsp@claude-plugins-official": true` added to
   `.claude/settings.json`, and `typescript-language-server` + `typescript` installed globally on the Windows PC
   (verified via `scripts/claude-hooks.test.ts`).
+- **Q19. Make the `typecheck` and `risky` hooks follow the worktree?** Pages 6 and 17 say that when Claude
+  enters a worktree during a session, or a desktop-app session starts in one, `${CLAUDE_PROJECT_DIR}` stays on
+  the main folder and the worktree's path arrives in the hook's `cwd` field. `scripts/claude-hooks.mjs` never
+  reads `cwd`. Reproduced 2027-01-01 by feeding the script such an edit of `src/model/history.ts`: no high-risk reminder.
+  From the code, `typecheck` would also check the main folder instead of the edited copy. The push guard is not affected, and
+  GitHub's "All tests" still type-checks every pull request. Recommend: **yes**, tests first, using the
+  worktree's path for those two hooks only, and correct the reminder's old "waits for the owner" wording.
+  Not applied: the same script holds the push guard.
+- **Q20. Track the Security page too?** (`https://code.claude.com/docs/en/security.md`, which has a "Security best
+  practices" section and advice on untrusted content). Recommend: **yes**; it is short, and it costs one more
+  fetch per check.

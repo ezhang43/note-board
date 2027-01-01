@@ -25,6 +25,7 @@ import { CalendarButton } from './CalendarPanel';
 import { ChecklistButton } from './ChecklistPanel';
 import { JournalButton } from './JournalButton';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
+import { trying } from '../model/trialKey';
 import { ai, useAiSettings } from '../store/ai';
 import { collab } from '../sync/collabSession';
 import { account, useAccountRemover } from '../sync/account';
@@ -303,8 +304,12 @@ export function FeedbackButton({ onOpen, tile }: { onOpen?: () => void; tile?: b
   );
 }
 
-/** AI settings (wow plan, job 12a): a row in ⋯ (on the toolbar and on a phone) that opens the dialog for the person's own AI key. */
+/**
+ * AI settings (wow plan, job 12a): a row in ⋯ (on the toolbar and on a phone) that opens the dialog for the person's own AI key.
+ * Not on a board tried before signing in: the key would be kept for nobody, and signing in drops it.
+ */
 export function AiSettingsButton({ onOpen }: { onOpen?: () => void }) {
+  if (trying()) return null;
   return (
     <button
       type="button"

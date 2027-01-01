@@ -8,7 +8,8 @@ interface Props {
   /** The person just deleted their account (job #63). */
   deleted?: boolean;
   onSignIn: () => void;
-  onSignOut: () => void;
+  /** Left out where nobody is signed in (a board to try that couldn't be loaded). */
+  onSignOut?: () => void;
 }
 
 /** Google's own "G", unmodified (Google's Sign in with Google branding guidelines). */
@@ -79,9 +80,11 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
             <button type="button" className="tb-button" onClick={() => location.reload()}>
               Try again
             </button>
-            <button type="button" className="tb-button" onClick={onSignOut}>
-              Sign out
-            </button>
+            {onSignOut && (
+              <button type="button" className="tb-button" onClick={onSignOut}>
+                Sign out
+              </button>
+            )}
           </>
         )}
         <nav className="sign-in-links" aria-label="About BusyAnts">

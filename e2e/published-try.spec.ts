@@ -52,6 +52,16 @@ test('the About page’s "Try it without signing in" opens it', async ({ page })
   await expect(page.getByText('Start from a template')).toBeVisible();
 });
 
+test('a board to try whose code can’t be downloaded says so, with a way to try again, instead of a blank page', async ({ page }) => {
+  await page.route(/TrialApp-.*\.js$/, (r) => r.abort());
+  await page.goto('./?try');
+  await expect(page.getByText('Your board couldn’t be loaded.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0); // nobody is signed in
+  await page.unroute(/TrialApp-.*\.js$/);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Start from a template')).toBeVisible();
+});
+
 test('a board being tried opens without internet after one visit', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', "Playwright's WebKit can't fake offline past a service worker");
   await page.goto('./?try');

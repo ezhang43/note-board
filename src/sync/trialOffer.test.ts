@@ -51,7 +51,7 @@ const trialRaw = () => device.getItem(`${TRIAL}${BOARD_KEY}`);
 const texts = (s: Store) => Object.values(s.workspace().boards).flatMap((b) => Object.values(b.cards).map((c) => (c.kind === 'note' ? c.text : '')));
 const yes = () => vi.fn(async () => true);
 const no = () => vi.fn(async () => false);
-const offer = (askUser: () => Promise<boolean>, who = account()) => offerTrial(store, device, who, askUser);
+const offer = (askUser: () => Promise<boolean | null>, who = account()) => offerTrial(store, device, who, askUser);
 
 beforeEach(() => {
   device = memory();
@@ -147,18 +147,39 @@ describe('a board tried before signing in', () => {
     expect(texts(store)).toContain('Milk');
   });
 
-  it('on its way into one account, it is not offered to another', async () => {
+  it('on its way into one account, another that signs in is asked too, by its own name; after its "Not now" the first one finishes, without adding it twice', async () => {
+    tryBoard('Milk');
+    online.saved = false;
+    await offer(yes());
+    const alices = store;
+    signedIn = 'bob';
+    store = createStore(null, (fn) => fn());
+    const ask = vi.fn(async (_q: { title: string; body: string }) => false);
+    await offer(ask as never, account('bob'));
+    saved(true); // bob's boards, not alice's
+    expect(ask.mock.calls[0][0].body).toContain('bob@example.com');
+    expect(texts(store)).not.toContain('Milk');
+    expect(trialRaw()).not.toBeNull();
+
+    signedIn = 'alice';
+    store = alices;
+    const again = yes();
+    await offer(again);
+    expect(again).not.toHaveBeenCalled();
+    expect(texts(store).filter((t) => t === 'Milk')).toHaveLength(1);
+    expect(trialRaw()).toBeNull();
+  });
+
+  it('on its way into an account that was deleted: the next one can still have it', async () => {
     tryBoard('Milk');
     online.saved = false;
     await offer(yes());
     signedIn = 'bob';
     store = createStore(null, (fn) => fn());
-    const ask = yes();
-    await offer(ask, account('bob'));
-    saved(true); // bob's boards, not alice's
-    expect(ask).not.toHaveBeenCalled();
-    expect(texts(store)).not.toContain('Milk');
-    expect(trialRaw()).not.toBeNull();
+    await offer(yes(), account('bob'));
+    expect(texts(store)).toContain('Milk');
+    saved(true);
+    expect(trialRaw()).toBeNull();
   });
 
   it('changed again while it was being saved: what is there now is kept', async () => {
@@ -221,6 +242,51 @@ describe('a board tried before signing in', () => {
     expect(store.workspace()).toBe(before);
     expect(trialRaw()).not.toBeNull();
     expect(collab.notice()).toMatch(/900,000-character/);
+  });
+
+  it('boards shared with the account don’t count towards its limit', async () => {
+    tryBoard('b'.repeat(500_000));
+    const theirs = store.newBoard();
+    store.addCard('note');
+    store.setNoteText(store.getState().ui.selection[0], 'a'.repeat(ONLINE_LIMIT - 450_000));
+    store.setShares([{ id: 's', root: theirs, boards: [theirs], owner: false, ownerUid: 'sam', people: [] } as never], true);
+    const ask = yes();
+    await offer(ask);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(collab.notice()).toMatch(/Added/);
+  });
+
+  it('waits until it is known which boards are shared, so a shared Journal isn’t taken for the account’s own', async () => {
+    tryBoard('Milk');
+    store.setShares([], false);
+    const ask = yes();
+    const asking = offer(ask);
+    await Promise.resolve();
+    expect(ask).not.toHaveBeenCalled();
+    store.setShares([], true);
+    await asking;
+    expect(ask).toHaveBeenCalledOnce();
+    expect(texts(store)).toContain('Milk');
+  });
+
+  it('signed out while waiting for that: never asked', async () => {
+    tryBoard('Milk');
+    store.setShares([], false);
+    const ask = yes();
+    const asking = offer(ask);
+    signedIn = 'bob';
+    store.setShares([], true);
+    await asking;
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('a question the app itself closed is no "Not now": it is asked again next time', async () => {
+    tryBoard('Milk');
+    await offer(async () => null);
+    expect(device.getItem(NOT_NOW_KEY)).toBeNull();
+    const again = no();
+    await offer(again);
+    expect(again).toHaveBeenCalledOnce();
   });
 
   it('a trial that can’t be read (damaged, or saved by a newer version) is left as it is', async () => {

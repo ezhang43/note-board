@@ -1,7 +1,7 @@
 import { newId } from './cards';
 import { DEFAULT_BOARD_NAME } from './constants';
 import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
-import { JOURNAL_NAME, findJournalBoard, hiddenJournal } from './journal';
+import { JOURNAL_NAME, findJournalBoard, hiddenJournal, readsAsDay } from './journal';
 import { CHECKLIST_NAME, findChecklistBoard, hiddenChecklist } from './mainChecklist';
 import type { Board, Card, TodoItem } from './types';
 import { boardLinks, type Workspace } from './workspace';
@@ -19,15 +19,22 @@ const PANEL_BOARDS: [string, (ws: Workspace, shared: string[]) => string | null]
   [CHECKLIST_NAME, findChecklistBoard],
 ];
 
+/** A Journal page with only its date: the panel adds today's whenever it is opened. */
+const onlyDated = (c: Card) => c.kind === 'note' && readsAsDay(c.text) && c.text.trim().split(/\s+/).length === 4;
 const emptyItem = (i: TodoItem): boolean => !i.text.trim() && !i.note?.trim() && i.children.every(emptyItem);
 /** `titles`: whether a checklist's title counts as something written (not the Main checklist's own ones). */
 const emptyCard = (c: Card, titles: boolean) => (c.kind === 'note' ? !c.text.trim() : c.kind === 'todo' && !(titles && c.title.trim()) && c.items.every(emptyItem));
 
 /** Nothing was written on it, and it wasn't named. */
 function untouched(b: Board): boolean {
-  const named = !['', DEFAULT_BOARD_NAME, ...PANEL_BOARDS.map(([name]) => name)].includes(b.name.trim());
-  return !named && !Object.keys(b.columns).length && Object.values(b.cards).every((c) => emptyCard(c, b.name !== CHECKLIST_NAME));
+  const name = b.name.trim();
+  if (b.weightGoal || b.scenes?.length || Object.keys(b.columns).length) return false;
+  if (!['', DEFAULT_BOARD_NAME, ...PANEL_BOARDS.map(([n]) => n)].includes(name)) return false;
+  return Object.values(b.cards).every((c) => emptyCard(c, name !== CHECKLIST_NAME) || (name === JOURNAL_NAME && onlyDated(c)));
 }
+
+/** Whether anything was written on the trial, on any of its boards: then there is something to keep. */
+export const written = (trial: Workspace): boolean => Object.values(trial.boards).some((b) => !untouched(b));
 
 /**
  * The boards `trial` adds to `account` (`shared`: the boards in it that came with a share), under new ids and with their

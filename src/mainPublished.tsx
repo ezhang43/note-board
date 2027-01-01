@@ -1,19 +1,24 @@
 import { StrictMode } from 'react';
 import { root } from './boot';
+import { SignInScreen } from './components/SignInScreen';
 import { trying } from './model/trialKey';
 
 // The published site (VITE_SYNC=on, see .env.production) syncs the board to its owner's Google account and works
 // offline. Its sign-in screen loads without the board's code (job 165a): PublishedApp brings that in when needed.
 // With ?try in the address it is a board to try before signing in, which loads none of the sign-in or sync code.
 const loaded = trying()
-  ? import('./TrialApp').then(({ startTrial, TrialApp }) => {
-      startTrial();
-      root.render(
-        <StrictMode>
-          <TrialApp />
-        </StrictMode>,
-      );
-    })
+  ? import('./TrialApp').then(
+      ({ startTrial, TrialApp }) => {
+        startTrial();
+        root.render(
+          <StrictMode>
+            <TrialApp />
+          </StrictMode>,
+        );
+      },
+      // Its code couldn't be downloaded (no connection, or the site was just updated): said, with Try again, as for an account's board.
+      () => root.render(<SignInScreen status="error" error="" onSignIn={() => {}} />),
+    )
   : import('./PublishedApp').then(({ PublishedApp }) =>
       root.render(
         <StrictMode>

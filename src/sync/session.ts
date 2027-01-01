@@ -184,7 +184,7 @@ async function start(user: User, quiet = false) {
         // A board tried in this browser before signing in: asked once whether to add it (owner request, 2027-01-02).
         if (linked || !trialKept(() => localStorage)) return;
         const same = () => mine === turn;
-        const saved = () => saveNote() === 'Saved' && !sync?.sending() && appStore.getState().ui.sharesKnown;
+        const saved = () => saveNote() === 'Saved' && !!sync && !sync.sending() && appStore.getState().ui.sharesKnown;
         void import('./trialOffer')
           .then((m) => (same() ? m.offerTrial(appStore, localStorage, { uid: user.uid, name: user.email ?? 'your account', same, saved, subscribe: session.subscribe }) : undefined))
           .catch(console.error);

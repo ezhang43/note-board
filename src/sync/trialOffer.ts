@@ -1,4 +1,4 @@
-import { ask } from '../components/ConfirmDialog';
+import { askInTurn } from '../components/ConfirmDialog';
 import { shownName } from '../model/board';
 import { BOARD_KEY } from '../model/persist';
 import { trialBoards } from '../model/trial';
@@ -69,8 +69,25 @@ function clearOnceSaved(device: Device, account: Account, of: string) {
   check();
 }
 
+/** Waits until it is known which boards are shared. */
+function sharesKnown(store: Store): Promise<void> {
+  return new Promise((resolve) => {
+    let stop = () => {};
+    const check = () => {
+      if (!store.getState().ui.sharesKnown) return;
+      stop();
+      resolve();
+    };
+    stop = store.subscribe(check);
+    check();
+  });
+}
+
 /** Call once the account's own boards, as they are online, are in `store`. */
-export async function offerTrial(store: Store, device: Device, account: Account, askUser: typeof ask = ask): Promise<void> {
+export async function offerTrial(store: Store, device: Device, account: Account, askUser: typeof askInTurn = askInTurn): Promise<void> {
+  // Until it is known which boards are shared, one of those could be taken for the account's own.
+  await sharesKnown(store);
+  if (!account.same()) return;
   const shared = () => store.getState().ui.shares.flatMap((s) => s.boards);
   /** The trial as it is now, and what it adds to the account as that is now; null when there is nothing to add, or it can't be read (then it stays as it is). */
   const look = () => {
@@ -82,7 +99,9 @@ export async function offerTrial(store: Store, device: Device, account: Account,
   /** Whether it fits under the online limit; if not it stays in this browser, and a note says so. */
   const fits = ({ of, add }: NonNullable<ReturnType<typeof look>>) => {
     const ws = store.workspace();
-    if (!overLimit(serializeWorkspace({ ...ws, boards: { ...ws.boards, ...add.boards } }))) return true;
+    // Boards in a share are saved apart and don't count (as in duplicateBoard).
+    const own = Object.entries(ws.boards).filter(([id]) => id === ws.home || !shared().includes(id));
+    if (!overLimit(serializeWorkspace({ ...ws, boards: { ...Object.fromEntries(own), ...add.boards } }))) return true;
     note(device, NOT_NOW_KEY, of);
     collab.setNotice('The board you tried couldn’t be added: it would pass your 900,000-character online limit. It’s still in this browser.');
     return false;
@@ -90,27 +109,34 @@ export async function offerTrial(store: Store, device: Device, account: Account,
 
   const trial = look();
   if (!trial) return;
-  const before = readAdded(device);
-  if (before?.of === trial.of) {
-    // Added already, by a page that closed before it was known to be saved online. Another account's: theirs to finish.
-    if (before.uid !== account.uid) return;
+  /** The boards this trial, as it is now, was added to this account as (another account's are theirs to finish). */
+  const addedAs = (of: string) => {
+    const got = readAdded(device);
+    return got?.of === of && got.uid === account.uid ? got.boards : null;
+  };
+  const before = addedAs(trial.of);
+  if (before) {
+    // Added already, by a page that closed before it was known to be saved online.
     const { boards, trash } = store.workspace();
-    if (before.boards.some((id) => boards[id] || trash?.[id])) return clearOnceSaved(device, account, trial.of);
+    if (before.some((id) => boards[id] || trash?.[id])) return clearOnceSaved(device, account, trial.of);
     device.removeItem(ADDED_KEY); // it didn't get in
   } else if (device.getItem(NOT_NOW_KEY) === trial.of) return;
   if (!fits(trial)) return;
 
   const many = trial.add.shown > 1;
-  const yes = await askUser({
-    title: many ? `Add the ${trial.add.shown} boards you tried?` : 'Add the board you tried?',
-    body: `${many ? 'They were' : 'It was'} made in this browser before signing in. ${many ? 'They go' : 'It goes'} into ${account.name} as ${many ? 'new boards' : 'a new board'}. The boards already there don’t change.`,
-    action: many ? 'Add boards' : 'Add board',
-    cancel: 'Not now',
-  });
+  const yes = await askUser(
+    {
+      title: many ? `Add the ${trial.add.shown} boards you tried?` : 'Add the board you tried?',
+      body: `${many ? 'They were' : 'It was'} made in this browser before signing in. ${many ? 'They go' : 'It goes'} into ${account.name} as ${many ? 'new boards' : 'a new board'}. The boards already there don’t change.`,
+      action: many ? 'Add boards' : 'Add board',
+      cancel: 'Not now',
+    },
+    account.same,
+  );
   if (!account.same()) return;
   // Looked at again: another tab may have changed it meanwhile, or asked too and added it already.
   const now = look();
-  if (!now || readAdded(device)?.of === now.of) return;
+  if (!now || addedAs(now.of) || yes === null) return;
   if (!yes) return note(device, NOT_NOW_KEY, now.of);
   if (!fits(now)) return;
   const { boards, open } = now.add;

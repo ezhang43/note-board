@@ -6,3 +6,5 @@
 - 2027-01-02 (call, recommended) Boards deleted in the trial (its Trash) and its version history are not carried into the account.
 - 2027-01-02 (call, recommended) The Privacy policy's date moved to January 2, 2027, as it says it does when what is stored changes.
 - 2027-01-02 (call, recommended) The About page got a link and a few words only; its video and pictures are left as they are (owner, 2027-01-02: hold off on retaking them).
+- 2027-01-02 (call, recommended, from the code review) AI settings aren't shown on a board being tried: the key would be kept for nobody, where the next person to open it could use it.
+- 2027-01-02 (call, recommended, from the code review) Two tabs trying a board combine what was typed in both, with the same rules as two devices on one account, instead of the last one replacing the other.

@@ -110,7 +110,7 @@ vi.mock('./database', async () => {
   };
 });
 
-vi.mock('../components/ConfirmDialog', () => ({ ask: (q: { title: string; body: string }) => h.ask(q) }));
+vi.mock('../components/ConfirmDialog', () => ({ askInTurn: (q: { title: string; body: string }) => h.ask(q) }));
 vi.mock('../store/appStore', async () => ({ appStore: (await import('../store/store')).createStore(null, (fn) => fn()) }));
 
 const remote = (uid: string) => h.remotes.get(uid) as FakeRemote;
@@ -624,6 +624,24 @@ describe('session: deleting the account', () => {
     s.appStore.renameBoard('Still saving');
     vi.advanceTimersByTime(800);
     expect(remote('alice').writes.length).toBeGreaterThan(0);
+  });
+
+  it('a board tried before signing in, added but not saved online yet, stays in the browser when a delete stops syncing', async () => {
+    const TRIED = 'trial:note-board:v1';
+    const s = await load();
+    s.appStore.replaceWorkspace(parseWorkspace(null));
+    await import('./trialOffer');
+    const ws = parseWorkspace(null);
+    local.setItem(TRIED, serializeWorkspace({ ...ws, boards: { [ws.home]: { ...ws.boards[ws.home], name: 'Trip' } } }));
+    h.ask = async () => true;
+    await signInReady(alice, { data: serializeWorkspace(ws), client: 'other' });
+    expect(s.appStore.getState().board.name).toBe('Trip');
+    remote('alice').fail.on = true;
+    h.account = fakeAccount(true);
+    await expect(s.account.remover()!()).rejects.toMatchObject({ code: 'unavailable' });
+    expect(local.getItem(TRIED)).not.toBeNull();
+    await settle();
+    expect(local.getItem(TRIED)).not.toBeNull();
   });
 
   it('a delete that works clears the offline copy, then the device, notes it for the sign-in screen and reloads', async () => {

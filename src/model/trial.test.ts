@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { addCard, createBoard, renameBoard } from './board';
 import { DEFAULT_BOARD_NAME } from './constants';
+import { HABITS_NAME } from './habits';
 import { JOURNAL_NAME, findJournalBoard } from './journal';
 import { CHECKLIST_NAME, CHECKLIST_TITLE } from './mainChecklist';
-import { TRIAL_NAME, trialBoards } from './trial';
+import { TRIAL_NAME, trialBoards, written } from './trial';
 import type { Board, Card } from './types';
 import { HOME_ID, type Workspace } from './workspace';
 
@@ -85,6 +86,27 @@ describe('the boards a trial adds to an account', () => {
     expect(trialBoards(ws({ [HOME_ID]: createBoard(), m: holding(CHECKLIST_NAME, todo(CHECKLIST_TITLE, '')) }), empty, [], null, makeId)).toBeNull();
     const got = trialBoards(ws({ [HOME_ID]: holding('', todo('Groceries', '')) }), empty, [], null, makeId)!;
     expect(got.shown).toBe(1);
+  });
+
+  it('a weight goal or a saved view alone is something to keep', () => {
+    const got = trialBoards(ws({ [HOME_ID]: createBoard(), h: { ...renameBoard(createBoard(), HABITS_NAME), weightGoal: { targetKg: 70 } } }), empty, [], null, makeId)!;
+    expect(Object.values(got.boards)).toMatchObject([{ name: HABITS_NAME, weightGoal: { targetKg: 70 } }]);
+    const view = trialBoards(ws({ [HOME_ID]: { ...createBoard(), scenes: [{ id: 's1', name: 'Start', x: 0, y: 0, zoom: 1 }] } }), empty, [], null, makeId)!;
+    expect(view.shown).toBe(1);
+  });
+
+  it('a Journal page that was only opened (its date, nothing under it) is nothing to keep; one with a word on it is', () => {
+    const day = (text: string) => ws({ [HOME_ID]: createBoard(), j: holding(JOURNAL_NAME, note(text)) });
+    expect(trialBoards(day('Fri 1 Jan 2027\n\n'), empty, [], null, makeId)).toBeNull();
+    expect(trialBoards(day('Fri 1 Jan 2027\n\nHi'), empty, [], null, makeId)).not.toBeNull();
+    expect(trialBoards(day('Fri 1 Jan 2027 Beach\n\n'), empty, [], null, makeId)).not.toBeNull();
+    // The same words on a board of the person's own are theirs.
+    expect(trialBoards(ws({ [HOME_ID]: holding('', note('Fri 1 Jan 2027')) }), empty, [], null, makeId)).not.toBeNull();
+  });
+
+  it('whether anything was written counts every board, not only the open one', () => {
+    expect(written(empty)).toBe(false);
+    expect(written(ws({ [HOME_ID]: createBoard(), j: holding(JOURNAL_NAME, note('Fri 1 Jan 2027\n\nHi')) }))).toBe(true);
   });
 
   it('changes neither the trial nor the account it is given', () => {

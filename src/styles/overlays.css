@@ -359,13 +359,26 @@
 }
 
 /* ---------- Card Focus Reader / Editor Modal (Wave 1, 3-state density) ---------- */
-/* Positioned out of flex flow against .card (not .card-header, keeping .card-header static so top resize grips stay above it).
-   Takes 0px from titles, centered collapsed labels, note estimate chips, header drag zones, and touch targets. */
+/*
+ * Left of the header's other buttons, so it can never lie over them, whatever their size (owner report 2027-01-01: it had a
+ * fixed spot, and from 130% text the collapse arrow grew into it). Its slot is as wide as the room left on its line but takes
+ * none of it: no title is narrower and no card taller for it. The slot has no height, so the resize grip along the card's top
+ * edge stays free. --after: more room before the next button, on a touch screen.
+ */
+.card { --after: 0px; }
+.focus-slot {
+  flex: 0 0 100%;
+  align-self: center;
+  position: relative;
+  z-index: 2;
+  height: 0;
+  margin-right: -100%;
+  container-type: inline-size;
+}
 .focus-chip {
   position: absolute;
-  z-index: 2;
-  top: 5px;
-  left: 68px;
+  top: -13px;
+  right: var(--after);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -374,37 +387,87 @@
   padding: 0;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background: var(--header-bg);
   color: var(--ink-faint);
   cursor: pointer;
 }
-.card.collapsed > .card-header > .focus-chip {
-  top: 0;
-  bottom: 0;
-  margin: auto 0;
+.card { --header-bg: var(--card-bg); }
+.card.tinted { --header-bg: var(--tint); }
+/* Beside a note's estimate or the comments there can be too little room for it. */
+@container (max-width: 25px) { .card:not(.loose.collapsed) .card-meta .focus-chip { display: none; } }
+/* A collapsed loose card keeps free room on the left of its preview, to center it: the button goes there, off the words. */
+.card.loose.collapsed .focus-chip { right: calc(100% + 4px); }
+/* In a container the preview starts at the left: it is cut short (with an …) while the button shows. */
+.card.in-column.collapsed .focus-slot + .card-preview { margin-right: clamp(0px, (100% - 25px - var(--after)) * 999, var(--chip, 0px)); } /* none where there is no room for the button (above) */
+.canvas:not([data-big-text]) .card:is(.selected, :focus-within) { --chip: calc(30px + var(--after)); }
+@media (hover: hover) { .canvas:not([data-big-text]) .card:hover { --chip: calc(30px + var(--after)); } }
+/* An open note's row is empty and is what the note is dragged by: the button keeps to its left part, off the middle, and moves further left where there is less room. */
+.card[data-kind='note']:not(.collapsed) .focus-chip { right: auto; left: min(54px, calc(100% - 26px - var(--after))); }
+/*
+ * An open list: the slot is the rest of the line its count is on, so a long title (its count on the next line) is never under
+ * the button. Where title and count fill their line, the button shows while the title row is pointed at, and the count moves
+ * over the title's end, never under the button (owner, 2027-01-01: "covering up the second number"). The count's "sticky" does
+ * that: it only moves as far as it must, and the lines stay as they are. On a card too narrow for both, the count wins.
+ * --over: the slot goes on past its line by this much, so a count wider than its line can't push it to a line of its own.
+ */
+.title-cell { --over: 100px; container: title-cell / inline-size; font-size: calc(13px * var(--fs, 1) * var(--ts, 1)); /* the count's, for the query's em */ }
+.title-cell > .focus-slot { order: 1; flex: 1 1 0; margin: 0 calc(-1 * var(--over)) 0 -2px; /* the cell's column-gap */ }
+.title-cell .focus-chip { right: calc(var(--over) + var(--after)); }
+@container title-cell (max-width: calc(3em + 32px)) {
+  .title-cell > .title-count { --stop: auto; } /* never moves */
+  @container (max-width: 128px) { .title-cell .focus-chip { display: none; } }
 }
-/* Expanded checklists keep their title on the left: place Focus clear of Collapse's left touch area (-10px). */
-.card[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip {
-  left: auto;
-  right: 90px;
-  top: calc((var(--title-row) - 27px) / 2);
-  background: var(--card-bg);
+/* While the title is typed in its letters stay uncovered: no count moves over them, and the button goes where their line is full. */
+@container (max-width: 128px) { .title-cell:has(> .card-title > input:focus) .focus-chip { display: none; } }
+/* Making room: the cell becomes what "sticky" measures from. Its padding, over the header's other buttons but never in their way, keeps the button and a wide count from being cut off. */
+.title-cell {
+  overflow: var(--clip, visible);
+  padding: 0 calc(2 * var(--btn)) 13px 0;
+  margin: 0 calc(-2 * var(--btn)) -13px 0;
+  pointer-events: none;
+  & > * { pointer-events: auto; }
+  & > .title-count {
+    position: var(--stick, relative);
+    top: auto;
+    translate: 0 0.195em; /* was "top", which means something else to "sticky" */
+    right: var(--stop, auto); /* from the padding's inner edge */
+    z-index: 1; /* over the title, under the button */
+    background: var(--cover, transparent);
+    box-shadow: 0 0 0 min(4px * var(--fs, 1), 6px) var(--cover, transparent), 10px 0 0 min(4px * var(--fs, 1), 6px) var(--cover, transparent); /* covers the title up to the button and behind its round corners */
+  }
 }
-:root:not([data-theme='dark']) .card.tinted[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip {
-  background: var(--tint);
-}
-.focus-chip.ci::after { width: 14px; height: 14px; }
-.focus-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.canvas[data-big-text] .card-header > .focus-chip { display: none; }
+.canvas[data-big-text] .title-cell { padding: 0; margin: 0; } /* it has a least width there, for the title alone */
+/* While the button shows (from 225% text up there is none), in both rules, since a tap leaves :hover on. */
+.canvas:not([data-big-text]) .card:is(.selected, :focus-within) > .card-header { --clip: hidden; --stick: sticky; --stop: calc(30px + var(--after)); --cover: var(--header-bg); }
 @media (hover: hover) {
-  .card-header > .focus-chip { opacity: 0; pointer-events: none; transition: opacity 120ms, transform 100ms var(--ease-out); }
-  :is(.card:hover, .card.selected, .card:focus-within) > .card-header > .focus-chip,
+  .canvas:not([data-big-text]) .card-header:hover { --clip: hidden; --stick: sticky; --stop: calc(30px + var(--after)); --cover: var(--header-bg); }
+}
+.card-header > .title-cell:has(> .card-title > input:focus) { --clip: visible; --stick: relative; --stop: auto; --cover: transparent; }
+.focus-chip.ci::after { width: calc(16px * min(var(--hb), 1.5)); height: calc(16px * min(var(--hb), 1.5)); } /* grows like the buttons beside it, as far as its 26px allow */
+.focus-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.canvas[data-big-text] .card-header .focus-chip { display: none; }
+@media (hover: hover) {
+  .card-header .focus-chip { opacity: 0; pointer-events: none; transition: opacity 120ms, transform 100ms var(--ease-out); }
+  :is(.card:hover, .card.selected, .card:focus-within) > .card-header .focus-chip,
   .focus-chip:focus-visible { opacity: 1; pointer-events: auto; }
-  .card-header > .focus-chip:hover { box-shadow: inset 0 0 0 99px var(--hover); color: var(--ink); }
+  /* Pointing at the items of a list whose title and count fill their line: nothing moves, so the button waits for the title row. */
+  @container (max-width: 128px) {
+    .card:not(.selected, :focus-within) > .card-header:not(:hover) > .title-cell .focus-chip { opacity: 0; pointer-events: none; }
+  }
+  .card-header .focus-chip:hover { box-shadow: inset 0 0 0 99px var(--hover); color: var(--ink); }
 }
 @media (pointer: coarse) {
-  .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -6px; right: -6px; }
-  .card[data-kind='todo']:not(.collapsed) > .card-header > .focus-chip::before { left: -12px; right: -2px; }
+  /* Clear of the next button's press area, which reaches up to 10px to its left. */
+  .card { --after: 12px; }
+  @container (max-width: 37px) { .card:not(.loose.collapsed) .card-meta .focus-chip { display: none; } }
+  @container title-cell (max-width: calc(3em + 44px)) {
+    .title-cell > .title-count { --stop: auto; }
+    @container (max-width: 140px) { .title-cell .focus-chip { display: none; } }
+  }
+  @container (max-width: 140px) { .title-cell:has(> .card-title > input:focus) .focus-chip { display: none; } }
+  .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -12px; right: -2px; }
+  .title-cell .focus-chip::before { bottom: -2px; } /* off the first item's buttons, when the count is on a line of its own */
+  .card.loose.collapsed .focus-chip::before { left: -6px; } /* off the resize grip down the card's left edge */
   .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; pointer-events: none; }
 }
 

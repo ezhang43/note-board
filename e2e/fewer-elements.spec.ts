@@ -93,7 +93,7 @@ test('a hovered row shows its controls with their icons at the same sizes, and t
   for (const b of [up, down, trash, grip, clock]) await expect(b).toHaveCSS('opacity', '1');
   // The same sizes as the SVG icons they replace (Normal text).
   const near = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(0.6);
-  const sizes: [Locator, number, number][] = [[up, 18, 18], [down, 18, 18], [trash, 16, 16], [grip, 10, 15], [clock, 14, 14]];
+  const sizes: [Locator, number, number][] = [[up, 18, 18], [down, 18, 18], [trash, 16, 16], [grip, 10, 15], [clock, 16, 16]]; // the clock as big as the trash can (owner request 2027-01-01)
   for (const [b, w, h] of sizes) {
     const i = await icon(b);
     expect(i.drawn).toBe(true);
@@ -163,7 +163,7 @@ test('a card\'s header buttons and resize corner draw their icons too; the arrow
   const card = page.locator('[data-card-id="n1"]');
   await card.hover();
   const near = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(0.6);
-  const sizes: [string, number, number][] = [['Add a time estimate', 14, 14], ['Collapse card', 16, 16], ['Delete card', 16, 16], ['Resize card', 10, 10]];
+  const sizes: [string, number, number][] = [['Add a time estimate', 16, 16], ['Collapse card', 16, 16], ['Delete card', 16, 16], ['Resize card', 10, 10]];
   for (const [name, w, h] of sizes) {
     const i = await icon(card.getByRole('button', { name }));
     expect(i.drawn, name).toBe(true);

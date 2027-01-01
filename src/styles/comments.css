@@ -62,10 +62,12 @@
 }
 button.estimate-chip { cursor: pointer; }
 button.estimate-chip:active { transform: scale(0.97); }
-.estimate-chip.ci::after { width: 14px; height: 14px; }
+/* The clock: drawn like the trash can beside it, and as big (owner request 2027-01-01), so it grows with the text size too. In a note's header it stops where it still fits its 26px button. */
+.estimate-chip.ci::after { width: calc(16px * min(var(--hb), 1.5)); height: calc(16px * min(var(--hb), 1.5)); }
 .estimate-chip:not(.add) { background: var(--accent); color: var(--on-accent); font-weight: 600; } /* a time is a small solid tag */
 .estimate-chip.add { width: 26px; padding: 0; background: transparent; color: var(--ink-faint); }
 .card-header > .estimate-chip { margin-right: 4px; }
+.card-header > .estimate-chip.add { height: 26px; }
 /* A collapsed card's one-line header keeps its room for the preview: no clock to add an estimate (expand the card
    first), and from 225% up no pill either, so the buttons still fit a 200px card. */
 .card.collapsed > .card-header > .estimate-chip.add,
@@ -79,13 +81,19 @@ button.estimate-chip:active { transform: scale(0.97); }
 .todo-item > .estimate-chip.add {
   position: absolute;
   z-index: 1;
+  /* As wide as its icon needs, from 175% text up more than the strip's 26px: the rest reaches into the card's padding, so the text keeps its width and no item wraps differently. */
   top: 0;
-  right: 0;
-  width: var(--clock);
+  right: calc(var(--clock) - var(--clock-w));
+  width: var(--clock-w); /* checklists.css: .todo-item */
   height: var(--bh);
   border-radius: 5px;
   opacity: 0;
   transition: opacity 120ms, transform 100ms var(--ease-out);
+}
+/* The same size as the trash can's (.item-trash::after), which is smaller on a touch screen. */
+.todo-item > .estimate-chip.add::after { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
+@media (hover: hover) {
+  .todo-item > .estimate-chip.add::after { width: calc(16px * var(--bb)); height: calc(16px * var(--bb)); }
 }
 /* The row's other estimate-less case: the strip has no room for it at 225% and up (--clock is 0 there). */
 .canvas[data-big-text] .todo-item > .estimate-chip.add { display: none; }

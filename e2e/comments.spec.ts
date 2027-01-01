@@ -215,3 +215,28 @@ test('on a phone the thread is a sheet from the bottom, with 44px buttons and a 
   expect(await bob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect([...alice.errors, ...bob.errors]).toEqual([]);
 });
+
+test('on a shared board the Focus button, Comments, the collapse arrow and the trash can are all clear of each other', async ({ browser }) => {
+  const alice = await person(browser, `Alice${tag()}`);
+  await aliceSharesTrip(alice);
+  await alice.keyboard.press('Escape');
+  await toolbar(alice).getByRole('button', { name: 'Checklist', exact: true }).click();
+  await alice.keyboard.type('Weekly shopping list');
+  await alice.keyboard.press('Escape');
+  for (const kind of ['note', 'todo']) {
+    const card = alice.locator(`article[data-kind="${kind}"]`);
+    await card.hover();
+    const boxes = [];
+    for (const name of ['Focus card', 'Add comment', 'Collapse card', 'Delete card']) boxes.push(await box(card.getByRole('button', { name })));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i - 1].x + boxes[i - 1].width, `${kind}: button ${i} and the next`).toBeLessThanOrEqual(boxes[i].x);
+  }
+  // Made as narrow as a card goes, at 200% text, there is no room for it beside Comments: it goes, rather than stick out of the card.
+  const list = alice.locator('article[data-kind="todo"]');
+  await list.getByRole('button', { name: 'Resize card', exact: true }).focus();
+  for (let i = 0; i < 3; i++) await alice.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i++) await alice.getByRole('button', { name: 'Larger text' }).click();
+  await list.hover();
+  await expect(list.getByRole('button', { name: 'Collapse card' })).toBeVisible();
+  expect((await box(list)).width).toBe(200);
+  for (const b of await list.locator('.card-header button:visible').all()) expect((await box(b)).x).toBeGreaterThanOrEqual((await box(list)).x);
+});

@@ -158,7 +158,7 @@
  * Move up / Move down are not in that strip: they float in a small pill over the free end of the row above
  * (owner pick, 2026-10-22, replacing the 92px strip that held all four and left the text 97px of a 226px card).
  */
-.todo-item { --clock: 26px; padding-right: calc(40px * var(--bb) + var(--clock)); }
+.todo-item { --clock: 26px; --clock-w: max(26px, 16px * var(--bb) + 2px); padding-right: calc(40px * var(--bb) + var(--clock)); }
 /* From 225% up the strip keeps no room for the clock (as a note's header shows none then). */
 .canvas[data-big-text] .todo-item { --clock: 0px; }
 .item-grip,
@@ -184,9 +184,18 @@
 .item-grip { top: 3px; right: var(--clock); width: calc(14px * var(--bb)); height: calc(var(--bh) - 4px); cursor: default; touch-action: none; }
 .item-grip::after { width: calc(8px * var(--bb)); height: calc(12px * var(--bb)); }
 .item-trash { top: 2px; right: calc(16px * var(--bb) + var(--clock)); width: calc(24px * var(--bb)); height: calc(var(--bh) - 4px); border-radius: 5px; cursor: pointer; color: var(--ink-faint); }
+/*
+ * Its icon is as far from the dots as the dots are from the clock, at every text size (owner, 2027-01-01: "too far away from the 6
+ * dots icon?"; from 115% the icons grew and the clock's 26px didn't). Only the icon and its tint move, by the empty left side: the
+ * click area stays where it was, no nearer to the dots. Not in the Main checklist, which has no clock.
+ */
+.todo-item { --trash-in: calc(27px * var(--bb) - var(--clock-w)); }
+.checklist-sheet .todo-item { --trash-in: 0px; }
+.item-trash { padding-left: var(--trash-in); border-radius: calc(5px + var(--trash-in)) 5px 5px calc(5px + var(--trash-in)) / 5px; /* 5px on the tint's own corners */ }
 .item-trash::after { width: calc(14px * var(--bb)); height: calc(14px * var(--bb)); }
 @media (hover: hover) {
   .item-trash:hover, .block-trash:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); }
+  .item-trash:hover { background-clip: content-box; }
 }
 /*
  * On a computer the controls are bigger (owner request, 2026-10-19): trash 28px, grip 18px, flush with each other, so

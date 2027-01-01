@@ -40,6 +40,11 @@
   .canvas .card:not(.selected, :focus-within) > .card-header > .estimate-chip.add,
   .canvas .card:not(.selected, :focus-within) > .list-foot > .list-clean-up,
   .canvas .column:not(.selected) .column-header:not(:focus-within) .column-actions > .icon-button { visibility: hidden; }
+  /* ...so a collapsed container's title has the row to itself until then, and sits in the middle. */
+  .canvas .column.collapsed:not(.selected) > .column-header:not(:focus-within) {
+    &::before { content: none; }
+    & > .column-actions { position: absolute; }
+  }
 
   /* The welcome tour. */
   .tour-head .icon-button { width: 44px; height: 44px; margin: -8px -10px -8px 0; }

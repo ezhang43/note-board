@@ -193,11 +193,6 @@ export const VIZ_SPEED_KEY = 'note-board:viz-speed';
 /** The speed as saved on this device, or Chaotic. */
 export const parseSpeed = (saved: string | null): VizSpeed => VIZ_SPEEDS.find((s) => s.id === saved)?.id ?? VIZ_DEFAULT_SPEED;
 
-/** Where this device remembers the Calm button (owner, 2026-11-13: the Visualizer always plays full motion unless Calm is on). */
-export const VIZ_CALM_KEY = 'note-board:viz-calm';
-/** Calm as saved on this device: on only for "1"; anything else, or nothing, is off. */
-export const parseCalm = (saved: string | null): boolean => saved === '1';
-
 /** Where this device remembers Sort with AI's "Sort automatically" box (owner request 2026-11-13, job "viz-ai-autosort"). */
 export const VIZ_AI_AUTO_KEY = 'note-board:viz-ai-auto';
 /** The box as saved on this device: off only for "0"; anything else, or nothing, is on (the default). */

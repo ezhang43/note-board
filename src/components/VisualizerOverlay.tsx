@@ -12,7 +12,7 @@ import { collab, useSharing } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
-import { closeVisualizer, readCalm, readGroupBy, readSpeed, saveCalm, saveGroupBy, saveSpeed } from './visualizerState';
+import { closeVisualizer, readGroupBy, readSpeed, saveGroupBy, saveSpeed } from './visualizerState';
 import { readPalette, startComb } from './visualizerDraw';
 import { VizAiSort } from './VizAiSort';
 
@@ -47,13 +47,8 @@ export function VisualizerOverlay() {
     'modal',
   );
 
-  // Always full motion, whatever the system says (owner, 2026-11-13); only the Calm button turns the quiet drawing on.
-  const [calm, setCalmNow] = useState(readCalm);
+  // Always full motion, whatever the system says (owner, 2026-11-13; the Calm button that stopped it is gone, 2027-01-01).
   const [speed, setSpeed] = useState(readSpeed);
-  const setCalm = (on: boolean) => {
-    setCalmNow(on);
-    saveCalm(on);
-  };
   const [range, setRange] = useState<VizRange>(VIZ_DEFAULT_RANGE);
   const [group, setGroup] = useState<VizGroupBy>(readGroupBy);
   // The real boards, even while Version history is showing an old one: this is a read, never a write.
@@ -117,8 +112,8 @@ export function VisualizerOverlay() {
     const el = canvas.current;
     if (!el) return;
     setLanded(0);
-    return startComb({ canvas: el, wedges: comb.wedges, names, slots: comb.slots, palette: readPalette(el), speed, still: calm, cards, onLanded: setLanded });
-  }, [comb, names, cards, calm, speed]);
+    return startComb({ canvas: el, wedges: comb.wedges, names, slots: comb.slots, palette: readPalette(el), speed, cards, onLanded: setLanded });
+  }, [comb, names, cards, speed]);
 
   const feed = recent(landed, items.length, FEED_ROWS);
   const nowDay = feed.length ? days.findIndex((d) => d.date === items[feed[0]].date) : -1;
@@ -157,16 +152,12 @@ export function VisualizerOverlay() {
               ))}
             </div>
             <div className="viz-range" role="group" aria-label="Motion">
-              <button type="button" aria-pressed={calm} title="Calm: nothing moves" onClick={() => setCalm(!calm)}>
-                Calm
-              </button>
               {VIZ_SPEEDS.map((s) => (
                 <button
                   key={s.id}
                   type="button"
-                  aria-pressed={!calm && speed === s.id}
+                  aria-pressed={speed === s.id}
                   onClick={() => {
-                    setCalm(false);
                     setSpeed(s.id);
                     saveSpeed(s.id);
                   }}

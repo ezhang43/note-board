@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { VIZ_AI_AUTO_KEY, VIZ_CALM_KEY, VIZ_GROUP_KEY, VIZ_SPEED_KEY, parseAutoSort, parseCalm, parseGroupBy, parseSpeed, type VizGroupBy, type VizSpeed } from '../model/visualizer';
+import { VIZ_AI_AUTO_KEY, VIZ_GROUP_KEY, VIZ_SPEED_KEY, parseAutoSort, parseGroupBy, parseSpeed, type VizGroupBy, type VizSpeed } from '../model/visualizer';
 
 // Whether the Visualizer is open (owner request 2026-11-12). It is view state only: never saved, never
 // undone, and kept out of the board store so opening it can't touch the saved boards (SPEC "Visualizer").
@@ -52,15 +52,6 @@ export function saveGroupBy(by: VizGroupBy) {
   }
 }
 
-/** The Calm button's choice saved on this device. Unreadable or blocked storage means off. */
-export function readCalm(): boolean {
-  try {
-    return parseCalm(localStorage.getItem(VIZ_CALM_KEY));
-  } catch {
-    return false;
-  }
-}
-
 // A choice this visit could not save (storage blocked or full): it holds until the page is reloaded, so an untick
 // (which stops sending without a press) is not undone by an older saved value or the default.
 let unsaved: boolean | null = null;
@@ -81,14 +72,6 @@ export function saveAutoSort(on: boolean) {
     unsaved = null;
   } catch {
     unsaved = on;
-  }
-}
-
-export function saveCalm(on: boolean) {
-  try {
-    localStorage.setItem(VIZ_CALM_KEY, on ? '1' : '0');
-  } catch {
-    // not kept: it is only a convenience
   }
 }
 

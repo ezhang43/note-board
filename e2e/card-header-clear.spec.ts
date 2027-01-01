@@ -59,14 +59,17 @@ test.describe('the Focus button and the collapse arrow', () => {
       inList: list('inList', { w: null }),
       inShutList: list('inShutList', { w: null, collapsed: true }),
       inNote: note('inNote', { w: null, h: null }),
+      // In the narrowest container, with an estimate beside the buttons: no room left at 200%.
+      inTimedNote: note('inTimedNote', { w: null, h: null, collapsed: true, estimate: 90 }),
     };
-    await seed(page, { cards: all, columns: { c: container('c', 'Weekend', ['inList', 'inShutList', 'inNote'], { x: 900 }) }, order: [...Object.keys(all).filter((k) => !k.startsWith('in')), 'c'] });
+    const columns = { c: container('c', 'Weekend', ['inList', 'inShutList', 'inNote'], { x: 900 }), d: container('d', 'Narrow', ['inTimedNote'], { x: 900, y: 700, w: 240 }) };
+    await seed(page, { cards: all, columns, order: [...Object.keys(all).filter((k) => !k.startsWith('in')), 'c', 'd'] });
     for (let step = 0; step < 12; step++) {
       const at = await scale(page);
       for (const id of Object.keys(all)) {
         const names = await expectClear(page.locator(`[data-card-id="${id}"]`), `${id} at ${at}`);
-        // Hidden only above 200%, or on an open note too narrow to hold it beside its time estimate.
-        if (at <= 2 && !['narrowNote', 'timedNote'].includes(id)) expect(names, `${id} at ${at}`).toContain('Focus card');
+        // Hidden only above 200%, or on a card too narrow to hold it beside a time estimate.
+        if (at <= 2 && !['narrowNote', 'timedNote', 'inTimedNote'].includes(id)) expect(names, `${id} at ${at}`).toContain('Focus card');
         if (at <= 1.15) expect(names, `${id} at ${at}`).toContain('Focus card');
       }
       if ((await larger(page).getAttribute('aria-disabled')) === 'true') break;
@@ -159,6 +162,25 @@ test.describe('on a touch screen', () => {
   });
 });
 
+test.describe('on a touch screen, narrow cards', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+  freshBoardEachTest();
+
+  test('the Focus button, set further from the next one there, never sticks out of the card', async ({ page }) => {
+    const all: Record<string, object> = {
+      a: list('a', { w: 200 }),
+      b: note('b', { w: 210, x: 400 }),
+      c: list('c', { w: 200, y: 400, collapsed: true }),
+      d: note('d', { w: 240, x: 400, y: 400, estimate: 90 }),
+    };
+    await seed(page, { cards: all, order: Object.keys(all) });
+    for (const size of [1, 1.3, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      for (const id of Object.keys(all)) await expectClear(page.locator(`[data-card-id="${id}"]`), `${id} at ${size}`);
+    }
+  });
+});
+
 test.describe('a collapsed container', () => {
   freshBoardEachTest();
 
@@ -183,7 +205,7 @@ test.describe('a collapsed container', () => {
   const expectSame = async (page: Page, when: string) => {
     const card = page.locator('[data-card-id="a"]');
     const col = columns(page).first();
-    const [a, c] = [await offCenter(card, card.locator('.card-meta')), await offCenter(col, col.locator('.column-title'))];
+    const [a, c] = [await offCenter(card, card.locator('.card-preview')), await offCenter(col, col.locator('.column-title'))];
     expect(Math.abs(c.x), `${when}, in the middle`).toBeLessThanOrEqual(1.5);
     expect(Math.abs(c.y - a.y), `${when}, down`).toBeLessThanOrEqual(1.5);
     return Math.abs(c.x - a.x);
@@ -205,7 +227,7 @@ test.describe('a collapsed container', () => {
     expect((await box(col.locator('.column-title'))).x - (await box(col)).x).toBeLessThanOrEqual(13);
   });
 
-  test('is in the middle at bigger text too, where its buttons would reach past it; selected, the title slides left just enough to clear them', async ({ page }) => {
+  test('is in the middle at bigger text too; while its buttons show, the title slides left just enough to stay readable beside them', async ({ page }) => {
     await seed(page, both('Weekend', 280));
     const col = columns(page).first();
     const title = col.locator('.column-title');
@@ -213,13 +235,15 @@ test.describe('a collapsed container', () => {
       while ((await scale(page)) < size) await larger(page).click();
       await page.mouse.move(5, 400);
       await expectSame(page, `left alone at ${size}`);
-      await col.hover();
-      await expectSame(page, `pointed at, at ${size}`);
+      await col.hover({ position: { x: 9, y: 30 } });
+      const shown = await box(title);
+      const gap = (await box(col.getByRole('button', { name: 'Add a checklist' }))).x - (shown.x + shown.width);
+      expect(gap, `pointed at, at ${size}`).toBeGreaterThanOrEqual(0);
+      expect(gap, `pointed at, at ${size}`).toBeLessThanOrEqual(6);
+      // A click then selects it without moving the title under the pointer.
       await col.locator('.column-header').click({ position: { x: 9, y: 30 } });
       await expect(col).toHaveClass(/selected/);
-      const gap = (await box(col.getByRole('button', { name: 'Add a checklist' }))).x - ((await box(title)).x + (await box(title)).width);
-      expect(gap, `selected at ${size}`).toBeGreaterThanOrEqual(0);
-      expect(gap, `selected at ${size}`).toBeLessThanOrEqual(6);
+      expect(Math.abs((await box(title)).x - shown.x), `selected at ${size}`).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
       await expect(col).not.toHaveClass(/selected/);
     }

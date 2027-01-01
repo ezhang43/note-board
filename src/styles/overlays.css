@@ -360,23 +360,31 @@
 
 /* ---------- Card Focus Reader / Editor Modal (Wave 1, 3-state density) ---------- */
 /*
- * In the button row, before the other buttons, so it can never lie over them, whatever their size (owner report 2027-01-01:
- * it had a fixed spot, and from 130% text the collapse arrow grew into it). Its margin gives back the room it takes, so it
- * lies over the end of the title or preview, on the card's own color, and no title is narrower and no card taller for it.
- * The header itself is not positioned: the resize grips along the card's top edge stay above it.
+ * Left of the header's other buttons, so it can never lie over them, whatever their size (owner report 2027-01-01: it had a
+ * fixed spot, and from 130% text the collapse arrow grew into it). Its slot, in a list's title cell or beside a collapsed
+ * card's preview, is as wide as the room those buttons leave but takes none of it: no title is narrower and no card taller
+ * for it. The button lies over the end of the title or preview, on the card's own color, and goes where the room is smaller
+ * than itself. The slot has no height, so the resize grip along the card's top edge stays free.
  */
-.focus-chip {
-  --after: 0px; /* extra room between it and the next button */
+.focus-slot {
+  flex: 0 0 100%;
+  align-self: center;
   position: relative;
   z-index: 2;
-  flex-shrink: 0;
+  height: 0;
+  margin-right: calc(-100% - var(--slot-gap, 0px));
+  container-type: inline-size;
+}
+.title-cell { --slot-gap: 2px; } /* its column-gap */
+.focus-chip {
+  position: absolute;
+  top: -13px;
+  right: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 26px;
   height: 26px;
-  margin-right: var(--after);
-  margin-left: calc(-30px - var(--after)); /* its width and the row's 4px gap */
   padding: 0;
   border: 0;
   border-radius: 7px;
@@ -384,17 +392,12 @@
   color: var(--ink-faint);
   cursor: pointer;
 }
-/* On the title's line, as the arrow is, when a list's count drops to a second line. */
-.card-header:has(> .title-cell > .title-count) > .focus-chip { margin-top: calc((var(--row) - 26px) / 2); }
 .card.tinted .focus-chip { background: var(--tint); }
-/* A collapsed loose card keeps free room on the left of its preview, to center it (--mid): the button goes there, off the words. */
-.card.loose.collapsed > .card-header > .focus-chip { order: -1; margin-left: calc(var(--mid) - 30px); margin-right: calc(-1 * var(--mid)); }
-/* An open note's row has nothing to lie over: the button sits at the end of the free room, and is left out where a narrow note has too little of it beside a time estimate or the comments. */
-.card[data-kind='note']:not(.collapsed) > .card-header > .card-meta { container-type: inline-size; display: flex; justify-content: flex-end; padding-left: 0; overflow: visible; }
-.card-meta > .focus-chip { margin-left: 0; }
-@container (max-width: 25px) { .card-meta > .focus-chip { display: none; } }
+@container (max-width: 25px) { .card:not(.loose.collapsed) .focus-chip { display: none; } }
+/* A collapsed loose card keeps free room on the left of its preview, to center it: the button goes there, off the words. */
+.card.loose.collapsed .focus-chip { right: calc(100% + 4px); }
 /* While the title is typed in, it would lie over the last letters. */
-.card-header:has(.card-title > input:focus) > .focus-chip { display: none; }
+.title-cell:has(> .card-title > input:focus) .focus-chip { display: none; }
 .focus-chip.ci::after { width: 14px; height: 14px; }
 .focus-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .canvas[data-big-text] .card-header .focus-chip { display: none; }
@@ -406,9 +409,10 @@
 }
 @media (pointer: coarse) {
   /* Clear of the next button's press area, which reaches up to 10px to its left. */
-  .focus-chip { --after: 12px; }
+  .card:not(.loose.collapsed) .focus-chip { right: 12px; }
+  @container (max-width: 37px) { .card:not(.loose.collapsed) .focus-chip { display: none; } }
   .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -12px; right: -2px; }
-  .card.loose.collapsed > .card-header > .focus-chip::before { left: -6px; } /* off the resize grip down the card's left edge */
+  .card.loose.collapsed .focus-chip::before { left: -6px; } /* off the resize grip down the card's left edge */
   .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; pointer-events: none; }
 }
 

@@ -315,18 +315,17 @@
 /* A board card's name is plain text, so it wraps (a long board name) rather than being cut off. */
 .board-title { padding: 6px 4px; overflow-wrap: anywhere; }
 .card-meta {
+  display: flex;
+  align-items: center;
   flex-grow: 1;
   min-width: 0;
   padding-left: 2px;
   font-size: calc(12px * var(--fs, 1));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.card-preview { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card.collapsed .card-meta { font-size: calc(13px * var(--fs, 1)); font-weight: 500; }
 /* A collapsed loose card shows its title in the middle: the left padding matches the buttons on the right (never more than 30%, so big buttons at A+ don't push past a narrow card). */
-.card.loose.collapsed { --mid: min(calc(2 * var(--btn) + 2px), 30%, calc(100% - 2 * var(--btn) - 10px)); }
-.card.loose.collapsed .card-meta { padding-left: var(--mid); text-align: center; }
+.card.loose.collapsed .card-meta { padding-left: min(calc(2 * var(--btn) + 2px), 30%, calc(100% - 2 * var(--btn) - 10px)); text-align: center; }
 .card.loose.collapsed[data-kind='completed'] .card-meta { padding-left: min(calc(var(--btn) - 2px), 30%, calc(100% - 2 * var(--btn) - 10px)); }
 
 .note-text { font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); line-height: 1.55; }
@@ -647,8 +646,8 @@
 /*
  * A collapsed container's title is in the middle of it, as a collapsed card's is (owner request 2027-01-01). While its buttons
  * show in the row, the same room is kept on its left as they take on its right, and a longer title slides into that room to
- * stay clear of them. While they are out of the way (see below, and phone.css; a read-only board or a picture has none), it
- * is simply in the middle.
+ * stay clear of them. While they are hidden (see below, and phone.css; a read-only board or a picture has none), it is simply
+ * in the middle.
  */
 .column.collapsed > .column-header {
   --acts: calc(3 * var(--btn) + 8px);
@@ -665,10 +664,11 @@
  * With a mouse the buttons only show while pointing at the container, so the title has the whole row and they lie over its end,
  * on the container's own color. Selected, or typed in, the title keeps clear of them (as it always does on a touch screen, and
  * from 225% text up, where they would cover all of it). Placed from the container, not the title row: a positioned row would
- * lie over the resize strips along the container's edges.
+ * lie over the resize strips along the container's edges. Not on a collapsed one: in its middle, a title would be lost under
+ * them, so there it moves clear as they show.
  */
 @media (hover: hover) {
-  .canvas:not([data-big-text]) .column:not(.selected) > .column-header:not(:has(.column-title > input:focus)) {
+  .canvas:not([data-big-text]) .column:not(.selected, .collapsed:is(:hover, :focus-within)) > .column-header:not(:has(.column-title > input:focus)) {
     grid-template-columns: minmax(0, 1fr);
     & > .column-actions { position: absolute; top: 5px; right: 8px; height: calc(var(--head) - 10px); align-items: center; padding-left: 20px; }
     &::before { content: none; }

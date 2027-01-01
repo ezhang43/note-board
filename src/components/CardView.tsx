@@ -123,10 +123,9 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       {/* A (not collapsed) list's title row counts as part of the list when items or a whole list are dropped on it (data-todo-of), as its title did when it sat in the body. */}
       <div className="card-header" data-todo-of={card.kind === 'todo' && !card.collapsed ? id : undefined}>
         <span className="card-meta">
-          {card.collapsed ? card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card) : card.kind === 'note' && <FocusButton id={id} />}
+          {(card.kind === 'note' || (card.kind === 'todo' && card.collapsed)) && <FocusButton id={id} />}
+          {card.collapsed && <span className="card-preview">{card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)}</span>}
         </span>
-        {/* First of the buttons, over the end of the title or preview, so it takes no room from them (styles.css: .focus-chip). An open note's sits in its empty row, above. */}
-        {(card.kind === 'todo' || (card.kind === 'note' && card.collapsed)) && <FocusButton id={id} />}
         {!publicView && <CommentChip id={id} />}
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
         <button
@@ -165,17 +164,19 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   );
 });
 
-/** Opens a note or checklist in focus mode. */
+/** Opens a note or checklist in focus mode. Its slot is as wide as the room the header's other buttons leave, and takes none of it (styles.css: .focus-slot). */
 function FocusButton({ id }: { id: string }) {
   return (
-    <button
-      type="button"
-      className="focus-chip ci ci-focus"
-      aria-label="Focus card"
-      title="Open in focus mode"
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={() => focusCard.open(id)}
-    />
+    <span className="focus-slot">
+      <button
+        type="button"
+        className="focus-chip ci ci-focus"
+        aria-label="Focus card"
+        title="Open in focus mode"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => focusCard.open(id)}
+      />
+    </span>
   );
 }
 
@@ -186,6 +187,7 @@ const CardTitle = memo(function CardTitle({ card, boardName }: { card: Card; boa
       // The cell lets the count share the title's line when there is room and drop under it when there is not; the arrow and trash can stay on the title's line either way.
       return (
         <div className="title-cell">
+          <FocusButton id={card.id} />
           <TodoTitle card={card} />
         </div>
       );

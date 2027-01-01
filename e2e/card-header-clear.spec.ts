@@ -93,13 +93,13 @@ test.describe('the Focus button and the collapse arrow', () => {
   });
 
   // Owner, 2027-01-01: "in the after, the focus button is covering up the second number of the number of items in the checklist".
-  const titles = { short: 'Trip', fills: 'Shopping', long: 'Weekly shopping list for the whole family' };
+  const titles = { tiny: 'Hi', short: 'Trip', fills: 'Shopping', long: 'Weekly shopping list for the whole family' };
   const meets = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
     Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5;
 
   for (const [name, title] of Object.entries(titles))
   test(`a list’s whole count can be read while the button shows, and the list never changes height (a title that is ${name})`, async ({ page }) => {
-    const items = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, text: 'Milk', done: false, children: [] }));
+    const items = Array.from({ length: name === 'tiny' ? 2 : 12 }, (_, i) => ({ id: `i${i}`, text: 'Milk', done: false, children: [] }));
     const all: Record<string, object> = {};
     [200, 240, 320].forEach((w, j) => (all[`w${w}`] = list(`w${w}`, { title, w, x: [60, 320, 620][j], items: items.map((it) => ({ ...it, id: `${w}${it.id}` })) })));
     await seed(page, { cards: all, order: Object.keys(all) });
@@ -134,9 +134,9 @@ test.describe('the Focus button and the collapse arrow', () => {
         // It has moved only as far as the button needs, and not at all where there is room.
         const moved = rest[1].x - (await box(count)).x;
         const room = await arrow.evaluate((el, r) => el.getBoundingClientRect().x - r, rest[1].x + rest[1].width);
-        expect(moved, `${what}, moved`).toBeLessThanOrEqual(Math.max(0, 34 - room) + 0.5);
+        expect(moved, `${what}, moved`).toBeLessThanOrEqual((await shows()) ? Math.max(0, 34 - room) + 0.5 : 0);
         // Too narrow for both, the count wins and the button goes.
-        if (id === 'w320' || size <= 1.5) expect(await shows(), `${what}, the button shows`).toBe(true);
+        if (id === 'w320' || size <= (name === 'tiny' ? 1.3 : 1.5)) expect(await shows(), `${what}, the button shows`).toBe(true);
         if (await shows()) {
           expect(meets(await box(focus), await box(count)), `${what}, count and button`).toBe(false);
           expect(await focus.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el; }), `${what}, the button can be pressed`).toBe(true);
@@ -159,6 +159,35 @@ test.describe('the Focus button and the collapse arrow', () => {
         expect(meets(await box(card.getByRole('button', { name: 'Focus card' })), await box(card.locator('.card-preview'))), `${id} at ${size}`).toBe(false);
       }
     }
+  });
+
+  test('a collapsed card in a container too narrow for the button keeps its whole preview', async ({ page }) => {
+    await seed(page, { cards: { n: note('n', { w: null, h: null, collapsed: true, estimate: 90 }) }, columns: { c: container('c', 'Weekend', ['n'], { w: 240 }) }, order: ['c'] });
+    for (const size of [1, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      const card = page.locator('.card[data-card-id="n"]');
+      await page.mouse.move(5, 600);
+      const before = (await box(card.locator('.card-preview'))).width;
+      await card.hover();
+      const shown = await card.getByRole('button', { name: 'Focus card' }).count();
+      const after = (await box(card.locator('.card-preview'))).width;
+      if (!shown) expect(after, `at ${size}`).toBe(before);
+      if (size === 2) expect(shown).toBe(0);
+    }
+  });
+
+  test('reached by the keyboard beside a count on its own line, its focus ring is not cut off', async ({ page }) => {
+    await seed(page, { cards: { a: list('a', { title: titles.long }) }, order: ['a'] });
+    const card = page.locator('[data-card-id="a"]');
+    const focus = card.getByRole('button', { name: 'Focus card' });
+    await card.getByRole('button', { name: 'Delete card' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(focus).toBeFocused();
+    await expect(focus).toHaveCSS('opacity', '1');
+    const cell = await box(card.locator('.title-cell'));
+    const f = await box(focus);
+    expect(cell.y + cell.height - (f.y + f.height)).toBeGreaterThanOrEqual(4); // a 2px ring, 2px out
+    expect(cell.x + cell.width - (f.x + f.width)).toBeGreaterThanOrEqual(4);
   });
 
   test('from 225% text up there is no Focus button, so pointing at a card or selecting it moves nothing for one', async ({ page }) => {
@@ -290,6 +319,27 @@ test.describe('on a touch screen, narrow cards', () => {
     for (const size of [1, 1.3, 1.5, 1.75, 2]) {
       while ((await scale(page)) < size) await larger(page).click();
       for (const id of Object.keys(all)) await expectClear(page.locator(`[data-card-id="${id}"]`), `${id} at ${size}`);
+    }
+  });
+
+  test('a list’s whole count can be read there too, on a selected list of any width', async ({ page }) => {
+    const all: Record<string, object> = {};
+    [200, 220, 240, 280].forEach((w, j) => [2, 12].forEach((n, k) => {
+      const id = `w${w}n${n}`;
+      all[id] = list(id, { w, title: j % 2 ? 'Weekend shopping' : 'Trip', x: 20 + j * 300, y: 80 + k * 300, items: Array.from({ length: n }, (_, i) => ({ id: `${id}i${i}`, text: 'Milk', done: false, children: [] })) });
+    }));
+    await seed(page, { cards: all, order: Object.keys(all) });
+    for (const size of [1, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      const wrong = await page.evaluate(() => [...document.querySelectorAll('.card')].flatMap((card) => {
+        card.classList.add('selected'); // what a tap does; here to all at once
+        const [c, f, cell] = ['.title-count', '.focus-chip', '.title-cell'].map((s) => card.querySelector(s)!.getBoundingClientRect());
+        const meet = f.width > 0 && Math.min(c.right, f.right) - Math.max(c.x, f.x) > 0.5 && Math.min(c.bottom, f.bottom) - Math.max(c.y, f.y) > 0.5;
+        const cut = c.x < cell.x - 0.5 || c.right > cell.right + 0.5;
+        card.classList.remove('selected');
+        return meet || cut ? [`${card.getAttribute('data-card-id')}: ${meet ? 'under the button' : 'cut off'}`] : [];
+      }));
+      expect(wrong, `at ${size}`).toEqual([]);
     }
   });
 });

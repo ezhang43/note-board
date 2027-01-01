@@ -44,6 +44,9 @@ describe('sharedCard', () => {
     expect(card('Buy', 'Buying guide for tents')).toEqual({ text: 'Buy\nBuying guide for tents' });
     expect(card('', 'Look https://example.com/ants', 'https://example.com/ants')).toEqual({ text: 'Look https://example.com/ants' });
     expect(card('same', 'same', 'same')).toEqual({ text: 'same' });
+    // An address that only begins a longer one of the text is another page, so it is kept.
+    expect(card('', 'Compare https://example.com/ants/2', 'https://example.com/ants')).toEqual({ text: 'Compare https://example.com/ants/2\nhttps://example.com/ants' });
+    expect(card('', 'Look (https://example.com/ants).', 'https://example.com/ants')).toEqual({ text: 'Look (https://example.com/ants).' });
   });
 
   it('only http(s) addresses make a link card', () => {

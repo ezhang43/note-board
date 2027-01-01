@@ -2,6 +2,8 @@
 import { act, createElement, Fragment } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createBoard } from '../model/board';
+import { NO_LINKS } from '../store/collab';
 import { appStore } from '../store/appStore';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useLaunch } from './useLaunch';
@@ -71,5 +73,32 @@ describe('something shared from another app', () => {
     expect(host.textContent).toContain('This board has a public page');
     await press('Add');
     expect(texts()).toEqual(['Buy milk']);
+  });
+});
+
+describe('a shortcut on the app’s icon', () => {
+  it('Brain dump leaves a board that may only be viewed for the person’s own first board', async () => {
+    const { home } = appStore.getState().boards;
+    const theirs = appStore.addBoardFromCopy(createBoard());
+    appStore.openBoard(theirs);
+    appStore.setShares([{ id: 's1', root: theirs, boards: [theirs], owner: false, ownerUid: 'sam', people: [], links: NO_LINKS, role: 'view' }], true);
+    expect(appStore.viewOnly()).toBe(true);
+    history.replaceState(null, '', '/?open=brain-dump');
+    await open();
+    expect(appStore.getState().boards.open).toBe(home);
+    expect(appStore.getState().ui.brainDumpOpen).toBe(true);
+    expect(location.search).toBe('');
+    appStore.closeBrainDump();
+  });
+
+  it('waits until it is known which boards are shared, so the right Journal opens', async () => {
+    appStore.setShares([], false);
+    history.replaceState(null, '', '/?open=journal');
+    await open();
+    expect(appStore.getState().ui.sidePanel).toBeNull();
+    expect(location.search).toBe('?open=journal');
+    await act(async () => appStore.setShares([], true));
+    expect(appStore.getState().ui.sidePanel).toBe('journal');
+    expect(location.search).toBe('');
   });
 });

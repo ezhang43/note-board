@@ -146,17 +146,18 @@ export function combLayout(w: number, h: number): CombLayout {
   const pot = cy - cell * 1.1;
   const right = cx + gap + cardW / 2;
   const left = cx - gap - cardW / 2;
+  const high = clamp((pot - 2 * cardH - 10) / 62, 0, 1); // on a very short stage the top cards move up, clear of the ones beside the pot
   const places = small
     ? Array.from({ length: CARD_PLACES }, (_, i) => ({ x: cx + (i % 2 ? 1 : -1) * (cardW / 2 + 5), y: floor + 6 + Math.floor(i / 2) * (cardH + 12) }))
     : [
         // Scattered over the back of the comb and on both sides of the pot; one card after another goes to a far-off place.
-        { x: w * 0.14, y: 26 },
+        { x: w * 0.14, y: 26 * high },
         { x: right, y: pot - cardH - 6 },
-        { x: w * 0.62, y: 20 },
+        { x: w * 0.62, y: 20 * high },
         { x: left - 14, y: pot + 14 },
-        { x: w * 0.38, y: 62 },
+        { x: w * 0.38, y: 62 * high },
         { x: right + 16, y: pot + 12 },
-        { x: w * 0.86, y: 58 },
+        { x: w * 0.86, y: 58 * high },
         { x: left, y: pot - cardH - 8 },
       ];
   return { w, floor, small, cx, cy, rx, cell, cardW, cardH, places };
@@ -192,7 +193,13 @@ export function dealCard(cards: LiveCard[], index: number, at: number): LiveCard
   return [...rest, { index, place: oldest?.place ?? place, at, until: at + CARD_LIFE_MS }];
 }
 
-// ---- The count on the pot ----
+// ---- The pot ----
+
+/** How often the pot bursts, and how long the pieces fly: never into the next burst. */
+export function potBurst({ burst }: Pace): { every: number; lasts: number } {
+  const every = BAR_MS * burst;
+  return { every, lasts: Math.min(1250, every) };
+}
 
 /** The label on a pot `pot` in size, for a count `em` wide (as a share of its font size): never smaller than the number on it, which is never too small to read. */
 export function potLabel(pot: number, em: number): { font: number; w: number; h: number } {

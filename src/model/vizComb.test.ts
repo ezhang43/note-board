@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARD_LEAVE_MS, CARD_LIFE_MS, CARD_PLACES, MAX_LABEL_CHARS, NAME_H, PACES, TILT, TRAY, combCells, combLayout, dealCard, fitLabel, lapOf, landedBy, launchAt, placeNames, potLabel, showsCard, type LiveCard } from './vizComb';
+import { CARD_LEAVE_MS, CARD_LIFE_MS, CARD_PLACES, MAX_LABEL_CHARS, NAME_H, PACES, TILT, TRAY, combCells, combLayout, dealCard, fitLabel, lapOf, landedBy, launchAt, placeNames, potBurst, potLabel, showsCard, type LiveCard } from './vizComb';
 import { MAX_WEDGES, VIZ_SPEEDS, type VizSpeed } from './visualizer';
 
 // The honeycomb Visualizer (owner picks 2027-01-01: "the chaotic version" "of the honeycomb", and "keep the ability for
@@ -65,7 +65,7 @@ describe('the comb', () => {
 });
 
 /** Stages the Visualizer really gets: big and small computers, a narrow window, phones upright and on their side. */
-const STAGES: [number, number][] = [[1500, 1000], [1040, 900], [960, 700], [900, 600], [620, 800], [420, 700], [300, 700], [390, 546], [375, 480], [360, 480], [320, 480], [544, 390], [500, 320]];
+const STAGES: [number, number][] = [[1500, 1000], [1040, 900], [960, 700], [900, 600], [620, 800], [420, 700], [300, 700], [390, 546], [375, 480], [360, 480], [320, 480], [544, 390], [500, 320], [900, 280], [367, 260], [600, 220]];
 
 describe('combLayout', () => {
   for (const [w, h] of STAGES) {
@@ -147,6 +147,16 @@ describe('the cards: up to 8 at a time (owner request 2026-12-30)', () => {
 
   it('shows one card each for a few items, not eight copies', () => {
     for (const speed of SPEEDS) for (const s of play(3, speed, 20_000)) expect(new Set(s.cards.map((c) => c.index)).size).toBe(s.cards.length);
+  });
+});
+
+describe('potBurst: the pot bursting on the beat', () => {
+  it('is over before the next one starts, at every speed, so no piece vanishes in the air', () => {
+    for (const s of SPEEDS) {
+      const { every, lasts } = potBurst(PACES[s]);
+      expect(lasts).toBeLessThanOrEqual(every);
+      expect(lasts).toBeGreaterThan(800);
+    }
   });
 });
 

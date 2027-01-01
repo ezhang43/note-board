@@ -1,6 +1,6 @@
 import { PALETTE, type Swatch } from '../model/palette';
 import { VIZ_HUES, type VizSpeed, type Wedge } from '../model/visualizer';
-import { BAR_MS, CARD_LEAVE_MS, FALL_MS, NAME_H, PACES, TILT, combCells, combLayout, dealCard, fitLabel, landedBy, lapOf, launchAt, placeNames, potLabel, seeded, showsCard, type LiveCard } from '../model/vizComb';
+import { BAR_MS, CARD_LEAVE_MS, FALL_MS, NAME_H, PACES, TILT, combCells, combLayout, dealCard, fitLabel, landedBy, lapOf, launchAt, placeNames, potBurst, potLabel, seeded, showsCard, type LiveCard } from '../model/vizComb';
 
 // Draws the Visualizer's honeycomb on one canvas (owner pick 2027-01-01: the lively honeycomb in the app's own look, in
 // place of the purple disc of 2026-11-12). Nothing here touches React state or the board: it is handed the items and
@@ -97,6 +97,9 @@ export function startComb(o: CombOptions): () => void {
   const wall = dark ? mix(honey, '#1b1408', 0.76) : mix(honey, '#7a4a00', 0.34);
   const cellar = dark ? mix(honey, '#120d05', 0.82) : mix(honey, '#7a4a00', 0.16);
   const honeyEdge = mix(honey, '#7a4a00', 0.35);
+  const stream = dark ? honey : mix(honey, '#b36b00', 0.35);
+  const sun = see(honey, dark ? 0.055 : 0.2);
+  const inCell = swatches.map((s) => mix(s.bg, s.edge, 0.12));
   const wood = dark ? mix(palette.wood, '#8a5a2c', 0.45) : mix(palette.wood, '#b5793c', 0.36);
   const woodEdge = mix(wood, '#000000', 0.2);
 
@@ -356,7 +359,7 @@ export function startComb(o: CombOptions): () => void {
     ctx.translate(g.cx, g.cy);
     ctx.scale(1, 0.8);
     ctx.rotate(-t * 0.00012);
-    ctx.fillStyle = see(honey, dark ? 0.055 : 0.2);
+    ctx.fillStyle = sun;
     const far = Math.max(w, h) * 1.2;
     const half = 0.115 + 0.03 * thump;
     for (let i = 0; i < 14; i++) {
@@ -405,9 +408,8 @@ export function startComb(o: CombOptions): () => void {
       ctx.fill();
       const age = full.get(c.i);
       if (age === undefined) continue;
-      const s = swatches[cells[c.i].group];
       const fresh = age < 700;
-      ctx.fillStyle = mix(s.bg, s.edge, 0.12);
+      ctx.fillStyle = inCell[cells[c.i].group];
       hexagon(c.x, c.top - (fresh ? Math.exp(-age / 170) * size * 0.3 : 0), spin, fresh ? 0.8 * (1 + 0.5 * Math.exp(-age / 150) * Math.cos(age / 48)) : 0.8);
       ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
@@ -551,7 +553,7 @@ export function startComb(o: CombOptions): () => void {
         const a = turn * along;
         return [mouth[0] + dx * Math.cos(a) - dy * Math.sin(a), mouth[1] + (dx * Math.sin(a) + dy * Math.cos(a)) * TILT - Math.sin(Math.PI * p) * size * (1.6 + r * 3)];
       };
-      ctx.strokeStyle = j % 2 ? e.swatch.edge : dark ? honey : mix(honey, '#b36b00', 0.35);
+      ctx.strokeStyle = j % 2 ? e.swatch.edge : stream;
       ctx.lineWidth = size * 0.15;
       ctx.globalAlpha = 0.75;
       ctx.beginPath();
@@ -568,7 +570,7 @@ export function startComb(o: CombOptions): () => void {
   /** The honey pot with the count on it: an ant peeks out, and it bursts on the beat. */
   const drawPot = (pot: [number, number], mouth: [number, number], gulp: number, thump: number) => {
     const size = g.cell * 1.35;
-    const every = BAR_MS * pace.burst;
+    const { every, lasts } = potBurst(pace);
     const since = t % every;
     const grow = 1 + 0.09 * gulp + 0.05 * thump;
     ctx.save();
@@ -598,8 +600,8 @@ export function startComb(o: CombOptions): () => void {
     ctx.textBaseline = 'middle';
     ctx.fillText(count, 0, -size * 0.475);
     ctx.restore();
-    if (still || t <= every || since >= 1250 || !swatches.length) return;
-    const u = since / 1250;
+    if (still || t <= every || since >= lasts || !swatches.length) return;
+    const u = since / lasts;
     ctx.globalAlpha = unit((1 - u) * 3);
     for (let j = 0; j < 26; j++) {
       const r = seeded(j * 11 + Math.floor(t / every));

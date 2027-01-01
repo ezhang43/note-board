@@ -14,6 +14,7 @@ import { habitActions } from './actions/habits';
 import { journalActions } from './actions/journal';
 import { planActions } from './actions/plan';
 import { templateActions } from './actions/templates';
+import { duplicateActions } from './actions/duplicate';
 import { weightActions } from './actions/weight';
 import { announce } from './announce';
 import { createCore } from './core';
@@ -85,6 +86,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     ...habitColorActions(ctx, habits.habitsBoard),
     ...gestureActions(ctx),
     ...templateActions(ctx),
+    ...duplicateActions(ctx),
     ...planActions(ctx),
     ...aiTidyActions(ctx),
     ...checklistActions(ctx, copied),

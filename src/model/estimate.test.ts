@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ESTIMATE, estimateLabel, readDay, readEstimate, tickedOn } from './estimate';
+import { MAX_ESTIMATE, clockFits, estimateLabel, readDay, readEstimate, tickedOn } from './estimate';
 
 // Time estimates on notes and checklist items, and the day an item was ticked (job saved-estimate-doneon).
 
@@ -46,5 +46,15 @@ describe('tickedOn: the day an item was ticked, only while it is ticked', () => 
   });
   it('a day left on an open item (another device unticked it at the same time) counts for nothing', () => {
     expect(tickedOn({ ...item, done: false, doneOn: '2026-11-11' })).toBeNull();
+  });
+});
+
+describe('clockFits: whether items in the Checklist panel have room for the clock', () => {
+  it('at Normal at every width, and at bigger text as long as the panel is wide enough', () => {
+    for (const [width, scale] of [[300, 0.9], [300, 1], [300, 1.3], [420, 1.5], [420, 2], [800, 2]]) expect(clockFits(width, scale), `${width}px at ${scale}`).toBe(true);
+    for (const [width, scale] of [[300, 1.5], [300, 2], [340, 1.75], [400, 2]]) expect(clockFits(width, scale), `${width}px at ${scale}`).toBe(false);
+  });
+  it('never from 225% up, as on a board', () => {
+    for (const scale of [2.25, 3, 4]) expect(clockFits(2000, scale)).toBe(false);
   });
 });

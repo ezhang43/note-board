@@ -524,13 +524,8 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
   };
 
   const copy = (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
-    const sel = readSel(e.currentTarget);
-    if (!sel || collapsed(sel)) return;
-    e.preventDefault();
-    e.clipboardData.setData('text/plain', R.plainOfSel(cur.current, sel));
-    // The lines with their looks ride along under our own type (other apps never see it), so a paste in the Journal keeps them.
-    e.clipboardData.setData(JOURNAL_MARKER, encodeRich(R.sliceSel(cur.current, sel)));
-    if (cut) {
+    const sel = copySel(e, cur.current);
+    if (sel && cut) {
       const edit = R.deleteSel(cur.current, sel);
       apply(edit.rich, at(edit.at), true);
     }
@@ -561,6 +556,29 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
       }}
     />
   );
+}
+
+/**
+ * A note shown for reading only (owner request, 2027-01-02: an old day opens for reading), drawn as the editor draws it.
+ * Nothing in it can be typed, pasted or cut; its words can be selected and copied, with their looks.
+ */
+export function RichReader({ value, label }: { value: Rich; label: string }) {
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    draw(root.current!, value);
+  }, [value]);
+  return <article ref={root} className="rich" aria-label={label} onCopy={(e) => copySel(e, value)} />;
+}
+
+/** Puts the selected words of the note shown in `e.currentTarget` on the clipboard. The selection, or null when there is none (the browser's own copy). */
+function copySel(e: React.ClipboardEvent<HTMLElement>, rich: Rich): Sel | null {
+  const sel = readSel(e.currentTarget);
+  if (!sel || collapsed(sel)) return null;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', R.plainOfSel(rich, sel));
+  // The lines with their looks ride along under our own type (other apps never see it), so a paste in the Journal keeps them.
+  e.clipboardData.setData(JOURNAL_MARKER, encodeRich(R.sliceSel(rich, sel)));
+  return sel;
 }
 
 /** The lines to paste from what is on the clipboard: Journal lines, or copied checklist items as a bulleted list; undefined for anything else or anything unreadable. */

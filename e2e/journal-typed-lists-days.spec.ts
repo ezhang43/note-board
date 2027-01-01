@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Typed lists work in every day's entry, not only in the general notes (owner report, 2026-11-21: "it should
-// work for journal entries for days as well"): today's page and an earlier day opened in place, on a fresh
+// work for journal entries for days as well"): today's page and an earlier day being edited, on a fresh
 // line and on the first line under the date.
 
 // The browser's clock is fixed to Wed 14 Oct 2026; Tue 13 Oct (with words) and Mon 12 Oct (empty) are earlier days.
@@ -13,6 +13,7 @@ const MONDAY = 'Mon 12 Oct 2026';
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Journal' });
 const day = (page: Page, date: string) => panel(page).getByRole('button', { name: new RegExp(`^${date}`) });
 const box = (page: Page, date: string) => panel(page).getByRole('textbox', { name: `Journal, ${date}` });
+const edit = (page: Page, date: string) => panel(page).getByRole('button', { name: `Edit ${date}` });
 const lines = (page: Page, date: string) => box(page, date).locator(':scope > div');
 const types = (page: Page, date: string) => lines(page, date).evaluateAll((els) => els.map((el) => `${(el as HTMLElement).dataset.type}:${el.textContent}`));
 const openJournal = (page: Page) => page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true }).click();
@@ -61,9 +62,9 @@ test("today's page: a fresh line and the first line under the date both start li
   await expect.poll(() => types(page, TODAY)).toEqual(['number:morning', 'number:one', 'number:two', 'bullet:three', 'bullet:four']);
 });
 
-test('an earlier day opened in place: a fresh line and the first line under the date both start lists', async ({ page }) => {
+test('an earlier day being edited: a fresh line and the first line under the date both start lists', async ({ page }) => {
   await day(page, TUESDAY).click();
-  await box(page, TUESDAY).click();
+  await edit(page, TUESDAY).click();
   await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('1. one');
@@ -99,7 +100,7 @@ test("today's page: a trigger at the start of a list item switches its kind", as
 
 test('an empty earlier day: "1. " on its first line starts a list', async ({ page }) => {
   await day(page, MONDAY).click();
-  await box(page, MONDAY).click();
+  await edit(page, MONDAY).click();
   await page.keyboard.type('1. first');
   await expect.poll(() => types(page, MONDAY)).toEqual(['number:first']);
 });

@@ -12,7 +12,7 @@ import { pomodoro } from '../store/pomodoroStore';
 import { BOARD_SAVE_DELAY } from '../store/store';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CaretIcon, CollapseAllIcon, PlusIcon, TrashIcon } from './icons';
-import { RichEditor, type RichEditorHandle } from './RichEditor';
+import { RichEditor, RichReader, type RichEditorHandle } from './RichEditor';
 import { SidePanel } from './SidePanel';
 import { SizeBox } from './SizeBox';
 
@@ -36,7 +36,7 @@ const count = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`;
  * last typed in. The page-and-timeline design (owner pick, 2026-10-22): today is a page of its own
  * on top, with its date as the heading and the cursor ready; the earlier days are a timeline below
  * it, grouped Month > Week (Year too for other years), each day a row that shows its first line and
- * opens in place to edit. Only the groups holding today start open.
+ * opens in place to read, with an Edit button (owner request, 2027-01-02). Only the groups holding today start open.
  */
 export function JournalPanel({ onClose }: { onClose: () => void }) {
   const board = useAppState((s) => {
@@ -142,6 +142,11 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     if (todayEntry) days.delete(todayEntry.id);
     sessionFolds = { notes: shutNotes, days, firstId };
   }, [shutNotes, turned, firstId, todayEntry?.id]);
+  /**
+   * The one day, other than today, that can be typed in now (owner request, 2027-01-02: an old day opens for reading, so
+   * it isn't changed by accident). View state, kept only while its text box is shown (see the layout effect below).
+   */
+  const [editing, setEditing] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<RichEditorHandle>(null);
   /** The entry being typed in, so the panel keeps the keyboard if undo takes that entry away. */
@@ -178,7 +183,14 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     first.current?.focusEnd();
   }, []);
 
+  // Edit puts the cursor at the end of that day, as on today's page.
   useLayoutEffect(() => {
+    if (editing) handles.current.get(editing)?.focusEnd();
+  }, [editing]);
+
+  useLayoutEffect(() => {
+    // The day being edited was folded, its group was shut, or its note went away: it opens for reading next time.
+    if (editing && !handles.current.has(editing)) setEditing(null);
     if (refocusName.current && !renaming) {
       root.current?.querySelector<HTMLElement>(`[data-note="${CSS.escape(refocusName.current)}"] .jn-name`)?.focus();
       refocusName.current = null;
@@ -210,6 +222,9 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   });
 
   const act = (fn: (h: RichEditorHandle) => void) => {
+    // With words of a day being read selected, the bar does nothing: that day can't be changed, and the note typed in last isn't the one meant.
+    const sel = document.getSelection();
+    if (sel && !sel.isCollapsed && [...(root.current?.querySelectorAll('article.rich') ?? [])].some((el) => sel.containsNode(el, true))) return;
     const h = active.current?.el?.isConnected ? active.current : first.current;
     if (h) fn(h);
   };
@@ -254,7 +269,11 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     };
     const peek = shut ? journalPeek(e.body) : '';
     const key = journalDayKey(e.date);
-    const editor = !shut && (
+    const label = `Journal, ${e.date}`;
+    const canType = isToday || editing === e.id;
+    const text = shut ? null : !canType ? (
+      <RichReader value={value} label={label} />
+    ) : (
       <RichEditor
         ref={(h) => {
           if (e.id === (todayEntry ?? entries[0])?.id) first.current = h;
@@ -262,7 +281,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
           else handles.current.delete(e.id);
         }}
         value={value}
-        label={`Journal, ${e.date}`}
+        label={label}
         placeholder={isToday && !e.body.trim() ? PLACEHOLDER : undefined}
         onChange={(rich, typed) => {
           appStore.setJournal(e.id, rich, typed);
@@ -321,7 +340,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
               )}
             </button>
           </h3>
-          {editor}
+          {text}
           {!shut && (
             <div className="journal-foot">
               <button type="button" className="journal-summary-btn" onClick={insertSummary}>
@@ -351,7 +370,22 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
             {peek && <span className="jg-peek">{peek}</span>}
           </button>
         </h3>
-        {editor}
+        {!shut && (
+          <button
+            type="button"
+            className="journal-edit"
+            aria-label={`${canType ? 'Done editing' : 'Edit'} ${e.date}`}
+            onClick={(ev) => {
+              // Done: the keyboard stays on this button, not in the text box that goes (a click doesn't focus a button in Safari).
+              typing.current = null;
+              ev.currentTarget.focus();
+              setEditing(canType ? null : e.id);
+            }}
+          >
+            {canType ? 'Done' : 'Edit'}
+          </button>
+        )}
+        {text}
       </section>
     );
   };

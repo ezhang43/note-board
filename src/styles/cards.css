@@ -93,6 +93,7 @@
 
 /* Text box that grows taller with its text: an invisible copy of the text sets the height. */
 .grow { display: grid; min-width: 0; }
+.grow, .completed-text { letter-spacing: var(--font-fit); } /* worked out again here: from this text's own size, and "normal" in another typeface */
 .grow::after,
 .grow > textarea {
   grid-area: 1 / 1;

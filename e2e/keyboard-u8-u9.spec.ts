@@ -40,7 +40,7 @@ test('Alt+F10 moves into the format bar; arrows and Tab stay inside it; the Font
   await page.keyboard.press('Enter');
   const menu = page.getByRole('menu', { name: 'Fonts' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitemradio', { name: 'Plex Sans' })).toBeFocused();
+  await expect(menu.getByRole('menuitemradio', { name: 'Standard' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitemradio', { name: 'Serif' })).toBeFocused();
   await page.keyboard.press('Enter');

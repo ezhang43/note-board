@@ -3,8 +3,8 @@ import * as B from './board';
 import { createCard, createColumn } from './cards';
 import { enterItem, freshCopies, mergeNextItem } from './checklist';
 import { parseBoard, serializeBoard } from './persist';
-import { applyStyle, boxesOf, parseStyle, plainPx, shownPx, sizeKeyDir, sizesOf, styleCss, styleOf, toggleChange, type Box } from './textStyle';
-import type { Board, TodoCard, TodoItem } from './types';
+import { applyStyle, boxesOf, fontChoices, parseStyle, plainPx, shownPx, sizeKeyDir, sizesOf, styleCss, styleOf, toggleChange, type Box } from './textStyle';
+import type { Board, TextStyle, TodoCard, TodoItem } from './types';
 
 const item = (id: string, children: TodoItem[] = []): TodoItem => ({ id, text: id, done: false, children });
 
@@ -67,10 +67,27 @@ describe('formatting a whole text box (owner request)', () => {
       fontWeight: 600,
       fontStyle: 'italic',
       fontFamily: 'var(--font-mono)',
+      '--font-fit': 'normal', // the app's own letters sit a touch closer together; the other typefaces keep their own spacing
     });
+    expect(styleCss({ font: 'rounded' })).toEqual({ fontFamily: 'var(--font-rounded)' }); // the app's own letters, spaced like the rest
     expect(styleCss({ size: 'small' }, 15)).toEqual({ '--ts': 0.85 }); // the old words look exactly as before
     expect(styleCss({ size: 21 })).toEqual({ '--ts': 1.5 }); // 21px on 14px text
     expect(styleCss({ size: 30 }, 15)).toEqual({ '--ts': 2 }); // 30px on a 15px title
+  });
+});
+
+// The app's own letters are the rounded ones now (owner pick, 2027-01-01), so Rounded is only listed where it looks different.
+describe('the Font menu', () => {
+  const labels = (title: boolean, now?: TextStyle['font']) => fontChoices(title, now).map((f) => f.label);
+  it('offers a note or an item four typefaces, the usual one first', () => {
+    expect(labels(false)).toEqual(['Standard', 'Serif', 'Handwritten', 'Typewriter']);
+    expect(labels(false, 'serif')).toEqual(['Standard', 'Serif', 'Handwritten', 'Typewriter']);
+  });
+  it('offers a title Rounded too: its usual letters are the title font', () => {
+    expect(labels(true)).toEqual(['Standard', 'Serif', 'Rounded', 'Handwritten', 'Typewriter']);
+  });
+  it('lists Rounded for any text already saved with it', () => {
+    expect(labels(false, 'rounded')).toContain('Rounded');
   });
 });
 

@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent } from 'react';
-import { FONTS, sizesOf, styleOf, type Box, type TextFont } from '../model/textStyle';
+import { fontChoices, FONTS, plainPx, sizesOf, styleOf, TEXT_PX, type Box, type TextFont } from '../model/textStyle';
 import type { FormatAsk } from '../store/actions/format';
 import { appStore, storeOfCard, useAppState, useViewOnly } from '../store/appStore';
 import { useEscapeLayer } from './escapeLayer';
@@ -270,6 +270,8 @@ export function FormatBar() {
   const now = styleOf(shownBoard, target.boxes[0]) ?? {};
   const px = sizesOf(shownBoard, target.boxes); // null when the boxes' sizes differ
   const font: TextFont = now.font ?? 'sans';
+  const title = target.boxes.some((b) => plainPx(shownBoard, b) !== TEXT_PX);
+  const fontVar = (f: TextFont) => (f !== 'sans' ? `var(--font-${f})` : title ? 'var(--display)' : 'var(--font)');
   // Above the text (below the toolbar); else below it if that fits on screen; the bar never covers the highlighted words.
   const above = target.top - BAR_H - 6;
   const up = above > 72;
@@ -366,7 +368,7 @@ export function FormatBar() {
         </button>
         {fontsOpen && (
           <div ref={fontMenu} className="fb-font-menu" role="menu" aria-label="Fonts">
-            {FONTS.map((f) => (
+            {fontChoices(title, now.font).map((f) => (
               <button
                 key={f.key}
                 type="button"
@@ -388,5 +390,3 @@ export function FormatBar() {
     </div>
   );
 }
-
-const fontVar = (f: TextFont) => (f === 'sans' ? 'var(--font)' : `var(--font-${f})`);

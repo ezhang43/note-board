@@ -179,7 +179,7 @@ test('Share is a white pill with its word (a quiet one in dark mode); short of r
   await expect(share).toBeVisible();
 });
 
-test('titles are big and in the website’s title font; what is written under them stays in Plex Sans', async ({ page }) => {
+test('titles are big and in the website’s title font; what is written under them is in the app’s rounder letters', async ({ page }) => {
   await openBoard(page, { cards: { a: list('a', 'Packing'), n: note('n', 'Gate closes early') }, columns: { c: container('c', 'Trip', ['a', 'n']) }, order: ['c'] });
   for (const [title, size] of [[page.getByLabel('Board name'), 27], [page.getByLabel('Container title'), 20], [page.getByLabel('List title'), 16]] as const) {
     expect(await css(title, 'font-family')).toMatch(/^"?Familjen Grotesk/);
@@ -187,7 +187,7 @@ test('titles are big and in the website’s title font; what is written under th
     await expect(title).toHaveCSS('font-size', `${size}px`);
   }
   expect(await page.evaluate(() => document.fonts.check('700 20px "Familjen Grotesk"')), 'the title font has arrived').toBe(true);
-  for (const words of [page.getByLabel('Item text').first(), page.getByLabel('Note text')]) expect(await css(words, 'font-family')).toMatch(/^"?IBM Plex Sans/);
+  for (const words of [page.getByLabel('Item text').first(), page.getByLabel('Note text')]) expect(await css(words, 'font-family')).toMatch(/^"?Nunito/);
 });
 
 for (const theme of ['light', 'dark'] as const) {

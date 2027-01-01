@@ -442,7 +442,7 @@
   & > .title-count {
     position: var(--stick, relative);
     top: auto;
-    translate: 0 0.195em; /* was "top", which means something else to "sticky" */
+    translate: 0 0.238em; /* was "top", which means something else to "sticky" */
     right: var(--stop, auto); /* from the padding's inner edge */
     z-index: 1; /* over the title, under the button */
     background: var(--cover, transparent);

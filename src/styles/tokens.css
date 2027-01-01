@@ -107,12 +107,14 @@
   /* Motion (Emil Kowalski's skills, owner request 2026-10-19): strong curves, defined once. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  /* The app's letters (owner pick 2027-01-01): round Nunito at 500 and 700 (index.html), drawn a touch closer together so lines hold as many words as before. */
+  --font: 'Nunito', system-ui, sans-serif;
+  --font-fit: -0.01em;
   /* Titles: the website's own title font (owner pick 2026-12-26). */
-  --display: 'Familjen Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  --display: 'Familjen Grotesk', 'Nunito', system-ui, sans-serif;
   /* Typefaces a text box can be given (text formatting, owner request). */
   --font-serif: 'Lora', Georgia, serif;
-  --font-rounded: 'Nunito', system-ui, sans-serif;
+  --font-rounded: var(--font); /* saved before the app's own letters were the rounded ones */
   --font-hand: 'Caveat', 'Segoe Print', cursive;
   --font-mono: 'IBM Plex Mono', Consolas, monospace;
   /* Highlight colours for words in the Journal (its only colours; owner request, 2026-10-19). */

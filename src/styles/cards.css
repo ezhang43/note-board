@@ -342,6 +342,8 @@
 .todo-item {
   /* The item's first line of text, and the item buttons' size step: they grow with A+ (never under today's, so Small keeps it). */
   --line: calc(20px * var(--fs, 1) * var(--ts, 1));
+  /* How far the tick box and the fold arrow sit from the middle of that line (up is minus), to be in the middle of its letters: 2.5% of the line down, less what the app's own letters rose. */
+  --tick-nudge: calc(var(--line) * 0.025 - var(--letter-rise));
   /* The item text's font size (see .item-text), for what has to be as wide as some of its letters. */
   --tfs: calc(14px * var(--fs, 1) * var(--ts, 1));
   --bs: max(1, var(--fs, 1));
@@ -361,9 +363,8 @@
   --inset: min(calc(var(--indent, 0px) * var(--bs)), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
-/* An item in another typeface: its letters sit lower on their line than the app's own (2.5% of it fits all three, as it did before the app's own became Nunito). */
-.todo-item[data-font]:not([data-font='rounded']) { --tick-nudge: calc(var(--line) * 0.025); }
-.completed-row[data-font]:not([data-font='rounded']) { --tick-nudge: 0.5px; }
+/* An item in another typeface: its letters did not rise. */
+:is(.todo-item, .completed-row)[data-font]:not([data-font='rounded']) { --letter-rise: 0px; }
 /* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much", and vertical spacing scales with --bs so board checklists match the Main checklist proportionally at every text size): 6px * --bs between checkboxes (26px * --bs pitch for single-line items, vs 31.5px * --bs for top-level items). Negative adjustment tucks over the text box's empty padding; positive adjustment goes in padding-bottom so there is no dead gap between rows. */
 .todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: var(--bh); }
 .todo-item:has(+ .sub) { padding-bottom: max(0px, calc(6px * var(--bs) - 8px)); }
@@ -567,7 +568,7 @@
   font-weight: 600;
   color: var(--ink-soft);
 }
-.completed-row { min-height: 28px; display: flex; align-items: flex-start; gap: 6px; padding-right: 2px; }
+.completed-row { --tick-nudge: calc(20px * 0.025 - var(--letter-rise)); min-height: 28px; display: flex; align-items: flex-start; gap: 6px; padding-right: 2px; }
 .completed-row input[type='checkbox'] {
   width: 16px;
   height: 16px;

@@ -7,7 +7,7 @@ import { THEME_KEY } from '../src/model/theme';
 // for checklists gets moved, so please ensure that this stays consistent going forward").
 //
 // The rule (SPEC.md, Look and feel): a tick box sits in the middle of the letters of its item's first line. In the app's own letters
-// that is half a pixel above the middle of the line; in another typeface (Serif, Handwritten, Typewriter) 2.5% of the line below it.
+// that is 2.5% of the line below its middle, less 1px (half a pixel above it at Normal); in another typeface (Serif, Handwritten, Typewriter) just the 2.5%.
 // The letters are measured too since the app's own became Nunito (owner, 2027-01-01: "take another look with the new font"): they
 // stand 1px higher on the same line than IBM Plex Sans's did, which measuring only the line could not see. The gap from the box to the text is
 // 6px times the item buttons' step (capped at 190%). This file measures both in the real app, over every case that has
@@ -15,13 +15,13 @@ import { THEME_KEY } from '../src/model/theme';
 // wrapped, light and dark, desktop and phone layout. All failures are collected and reported together.
 
 /** How far below the middle of the first line the box belongs (up is minus). */
-const nudge = (r: { own: boolean; lineH: number }) => (r.own ? -0.5 : 0.025 * r.lineH);
+const nudge = (r: { own: boolean; lineH: number }) => 0.025 * r.lineH - (r.own ? 1 : 0);
 // A quarter of a pixel, in the card's own (unzoomed) pixels: half a pixel would let a lost nudge pass.
 const TOLERANCE = 0.25;
 // The middle of the letters: halfway between the middle of a capital and the middle of a small letter, as a share of their
 // size. Browsers put a line of text on a whole pixel, so it can't be exact at every size. The letters may sit a little lower than
 // the box's middle (as they did with the old letters, up to 0.07) but hardly higher (it was 0.05 when the owner asked).
-const LETTERS_LOWER = 0.08;
+const LETTERS_LOWER = 0.07;
 const LETTERS_HIGHER = 0.03;
 
 type Style = { size?: 'small' | 'large'; bold?: true; font?: 'serif' | 'rounded' | 'hand' | 'mono' };

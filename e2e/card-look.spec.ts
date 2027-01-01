@@ -31,8 +31,9 @@ async function checkTicks(list: Locator) {
   for (const n of [0, 1, 2]) {
     const row = list.locator('[data-item-id]').nth(n);
     const { tick, line } = await centers(row);
-    // The box sits half a pixel above the middle of the first line, in the middle of its letters (e2e/checklist-centering.spec.ts).
-    expect(Math.abs(tick - line + 0.5), `item ${n}`).toBeLessThanOrEqual(0.25);
+    // In the middle of the letters: 2.5% of the line below its middle, less 1px (e2e/checklist-centering.spec.ts).
+    const nudge = (await row.getByLabel('Item text').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))) * 0.025 - 1;
+    expect(Math.abs(tick - line - nudge), `item ${n}`).toBeLessThanOrEqual(0.25);
   }
 }
 

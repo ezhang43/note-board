@@ -73,7 +73,7 @@ test('with the Calendar not opened, a quiet line offers to include events and no
   const page = await person(browser, `Cal${tag()}`);
   await openVisualizer(page);
   await expect(dialog(page).getByText('Open Calendar once to include your events.')).toBeVisible();
-  // Only the one board item is on the disc; no event, no calendar mark.
+  // Only the one board item is on the comb; no event, no calendar mark.
   await expect(canvas(page)).toHaveAttribute('aria-label', /^1 item cleaned up/);
   await expect(dialog(page).locator('.viz-feed-mark')).toHaveCount(0);
   for (const title of EVENTS) await expect(feed(page).getByText(title)).toHaveCount(0);

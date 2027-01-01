@@ -218,7 +218,7 @@ const BATCH_TIMEOUT_MS = 90_000;
  * Sends `entries` (already picked by toSend) to Claude in batches of AI_BATCH, one counted use each, and saves
  * each batch's labels as it comes back. Stops at the first failure with its message (batches already done
  * stay saved, and a batch Claude answered with no labels is saved as asked, see notSorted). `known` is the
- * category names already on the disc, so new items reuse them. An answer that comes back after Cancel, or after `stillValid` says the key or model changed, is not saved.
+ * category names already on the comb, so new items reuse them. An answer that comes back after Cancel, or after `stillValid` says the key or model changed, is not saved.
  */
 export async function sortWithAi({
   ask,

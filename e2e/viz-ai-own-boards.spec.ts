@@ -83,7 +83,7 @@ test(`${auto ? 'Sort automatically' : 'Sort with AI'} never sends an item from a
 
   await openVisualizer(bob);
   const canvas = dialog(bob).locator('canvas.viz-canvas');
-  // Both items are on the disc; only Bob's own one would be sent, and the hint says so.
+  // Both items are on the comb; only Bob's own one would be sent, and the hint says so.
   await expect(canvas).toHaveAttribute('aria-label', /^2 items cleaned up/);
   if (!auto) {
     await expect(dialog(bob).getByText('Sends the text of 1 finished item from your own boards to Anthropic', { exact: false })).toBeVisible();

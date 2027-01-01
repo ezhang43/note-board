@@ -1,6 +1,7 @@
 import { addDays, weekStart } from './calendar';
 import { CATEGORIES, categoryIndex, categoryOf, isEmptyWord, type Categorizer } from './categorize';
 import { completedCardOf } from './completed';
+import type { ColorKey } from './palette';
 import type { TodoItem } from './types';
 import { boardTree, type Workspace } from './workspace';
 
@@ -152,27 +153,22 @@ export function chartPath(days: DayCount[], w: number, h: number): { line: strin
   return { line, area: `${line} L${w} ${h} L0 ${h} Z`, x };
 }
 
-// ---- The disc: boards are wedges, the lists items came from are the cells in a wedge ----
+// ---- The groups: each category (or board) is a wedge of the comb ----
 
 export const MAX_WEDGES = 16;
-export const MAX_CELLS = 18;
 export const OTHER_BOARDS = 'Other boards';
-export const OTHER_LISTS = 'Other lists';
-
-export interface Cell {
-  list: string;
-  count: number;
-}
 
 export interface Wedge {
   /** The board's id, or the category's id (empty for the "Other boards" wedge). */
   key: string;
   name: string;
   count: number;
-  cells: Cell[];
-  /** Which of the nine `--viz-hue-*` colors it is drawn in (the ninth is the neutral one, for Other). */
+  /** Which of the nine VIZ_HUES it is drawn in (the ninth is the neutral one, for Other). */
   hue: number;
 }
+
+/** The colors of the groups, from the app's own palette (owner request 2026-12-30, "tied to the theme of the app"): the categories in their order, Other the neutral stone. */
+export const VIZ_HUES: readonly ColorKey[] = ['peach', 'sky', 'lavender', 'mint', 'coral', 'butter', 'aqua', 'rose', 'stone'];
 
 /** What the wedges are: the categories (the default), or the boards the items came from. */
 export type VizGroupBy = 'category' | 'board';
@@ -183,6 +179,19 @@ export const VIZ_GROUPS: { id: VizGroupBy; label: string }[] = [
 export const VIZ_DEFAULT_GROUP: VizGroupBy = 'category';
 /** Where this device remembers the switch (a per-device view choice, like the text size: not board data, not synced). */
 export const VIZ_GROUP_KEY = 'note-board:viz-group';
+
+/** How lively it is (owner request 2027-01-01: "the ability for users to select upbeat vs chaotic vs wild"). */
+export type VizSpeed = 'upbeat' | 'chaotic' | 'wild';
+export const VIZ_SPEEDS: { id: VizSpeed; label: string }[] = [
+  { id: 'upbeat', label: 'Upbeat' },
+  { id: 'chaotic', label: 'Chaotic' },
+  { id: 'wild', label: 'Wild' },
+];
+export const VIZ_DEFAULT_SPEED: VizSpeed = 'chaotic';
+/** Where this device remembers the speed (like the By category / By board switch). */
+export const VIZ_SPEED_KEY = 'note-board:viz-speed';
+/** The speed as saved on this device, or Chaotic. */
+export const parseSpeed = (saved: string | null): VizSpeed => VIZ_SPEEDS.find((s) => s.id === saved)?.id ?? VIZ_DEFAULT_SPEED;
 
 /** Where this device remembers the Calm button (owner, 2026-11-13: the Visualizer always plays full motion unless Calm is on). */
 export const VIZ_CALM_KEY = 'note-board:viz-calm';
@@ -201,30 +210,22 @@ export const parseGroupBy = (saved: string | null): VizGroupBy => (saved === 'bo
 const BOARD_HUES = 8;
 
 /**
- * The disc for `items` (given in loop order). By board: one wedge per board in menu order, the busiest
+ * The groups of `items` (given in loop order). By board: one wedge per board in menu order, the busiest
  * boards only past MAX_WEDGES (the rest share one "Other boards" wedge; calendar events are their own
  * "Calendar" wedge after it, counted in MAX_WEDGES). By category: one wedge per
- * category that has items, in the categories' own order (Other last), each in its own fixed color. In a
- * wedge, one cell per list title (the busiest first, so the same title on two boards is one cell); past
- * MAX_CELLS the rest share "Other lists". `slots[i]` says which wedge and cell `items[i]` lands in.
+ * category that has items, in the categories' own order (Other last), each in its own fixed color.
+ * `slots[i]` says which wedge `items[i]` lands in.
  * `categorize` is asked once per item (see categorize.ts); an id it makes up is Other, a name it gives is a wedge of its own.
  */
-export function discOf(items: DoneItem[], by: VizGroupBy = VIZ_DEFAULT_GROUP, categorize: Categorizer = categoryOf): { wedges: Wedge[]; slots: { wedge: number; cell: number }[] } {
+export function groupsOf(items: DoneItem[], by: VizGroupBy = VIZ_DEFAULT_GROUP, categorize: Categorizer = categoryOf): { wedges: Wedge[]; slots: number[] } {
   const groups = by === 'category' ? categoryGroups(items, categorize) : boardGroups(items);
-  const where = new Map<DoneItem, { wedge: number; cell: number }>();
-  const wedges = groups.map((g, wedge): Wedge => {
-    const byList = new Map<string, number>();
-    for (const i of g.items) byList.set(i.list, (byList.get(i.list) ?? 0) + 1);
-    const ranked = [...byList].sort((a, b) => b[1] - a[1]); // a stable sort: equal counts stay in the order they first landed
-    const keptLists = ranked.length > MAX_CELLS ? ranked.slice(0, MAX_CELLS - 1) : ranked;
-    const cells: Cell[] = keptLists.map(([list, count]) => ({ list, count }));
-    if (keptLists.length < ranked.length) cells.push({ list: OTHER_LISTS, count: ranked.slice(keptLists.length).reduce((n, [, c]) => n + c, 0) });
-    const at = new Map(keptLists.map(([list], cell) => [list, cell]));
-    for (const i of g.items) where.set(i, { wedge, cell: at.get(i.list) ?? cells.length - 1 });
-    return { key: g.key, name: g.name, count: g.items.length, cells, hue: g.hue ?? wedge % BOARD_HUES };
-  });
+  const where = new Map(groups.flatMap((g, wedge) => g.items.map((i) => [i, wedge] as const)));
+  const wedges = groups.map((g, wedge): Wedge => ({ key: g.key, name: g.name, count: g.items.length, hue: g.hue ?? wedge % BOARD_HUES }));
   return { wedges, slots: items.map((i) => where.get(i)!) };
 }
+
+/** A group's name on a small stage: a built-in category loses its second half ("Errands & shopping" is "Errands"). */
+export const shortName = (wedge: Wedge, by: VizGroupBy): string => (by === 'category' && CATEGORIES.some((c) => c.id === wedge.key) ? wedge.name.split(' & ')[0] : wedge.name);
 
 interface Group {
   key: string;
@@ -244,7 +245,7 @@ function boardGroups(items: DoneItem[]): Group[] {
     boards.set(i.boardId, b);
   }
   const all = [...boards].map(([key, b]) => ({ key, ...b }));
-  // Leave room for the Calendar wedge (if any events) so the disc never goes past MAX_WEDGES.
+  // Leave room for the Calendar wedge (if any events) so there are never more than MAX_WEDGES.
   const room = MAX_WEDGES - (events.length ? 1 : 0);
   const kept = all.length > room ? [...all].sort((a, b) => b.items.length - a.items.length || a.rank - b.rank).slice(0, room - 1) : all;
   const groups: (Group & { rank: number })[] = kept.sort((a, b) => a.rank - b.rank);
@@ -277,49 +278,16 @@ function categoryGroups(items: DoneItem[], categorize: Categorizer): Group[] {
   return [...own, ...builtIn].map((g, k) => ({ ...g, hue: g.hue === other ? other : k % BOARD_HUES }));
 }
 
-/** A summary in words for a screen reader (the disc is a picture): "12 items: Home 8, Garage 4". */
+/** A summary in words for a screen reader (the comb is a picture): "12 items: Home 8, Garage 4". */
 export function summaryOf(wedges: Wedge[], total: number): string {
   if (!total) return 'Nothing cleaned up in this range.';
   return `${total} ${total === 1 ? 'item' : 'items'} cleaned up: ${wedges.map((w) => `${w.name} ${w.count}`).join(', ')}.`;
 }
 
-// ---- Pace ----
-// A steady stream (owner request 2026-11-13, "I don't want there to be really any pauses. essentially things should
-// always be flowing in"): items launch one after another at an even beat, round and round the list, so there is
-// never a moment with nothing in the air. No loop length, no wave, no rest at the end.
+/** The places in a list of `n` of the last `most` items to land, newest first, when `landed` have landed in all, round and round the list. Never the same item twice. */
+export const recent = (landed: number, n: number, most: number): number[] => Array.from({ length: Math.min(landed, n, most) }, (_, i) => (landed - 1 - i) % n);
 
-/** How many trips are in the air together once the stream is going (owner 2026-11-13, "slower... but with more things coming in"; below MAX_FLYING, so none is cut short). */
-export const STREAM_FLYING = 20;
-/** Launches are never further apart than this, however long a trip is. */
-export const MAX_LAUNCH_GAP_MS = 1000;
-/** The most beams and fountains drawn at once, so a very busy stream stays inside the frame (the oldest are cut short). */
-export const MAX_FLYING = 24;
-
-/** Time between one launch and the next: a trip shared out over STREAM_FLYING launches (about 200ms for a 4s trip), at most a second. */
-export const launchGapMs = (flight: number): number => Math.min(MAX_LAUNCH_GAP_MS, flight / STREAM_FLYING);
-
-/** When launch number `k` (0, 1, 2, ... counted round and round the list, so item `k % n`) starts, in ms from the start. */
-export const startOf = (k: number, flight: number): number => k * launchGapMs(flight);
-
-/**
- * Where the stream is `t` ms after it started: how many launches have landed so far (counted without end; launch
- * `k` is item `k % n`), and which trips are still animating (with how far along, 0 to 1; at most MAX_FLYING, the
- * newest). A launch has "landed" `strike` ms into its `flight` ms trip (by default at the end of it): that is
- * when its cell lights and its row joins the feed, while its fountain may still be on the way to the core.
- * Every launch still lands when the stream is busy; only the drawing of the oldest is cut short.
- */
-export function playhead(t: number, n: number, flight: number, strike: number = flight): { landed: number; flying: { index: number; progress: number }[] } {
-  if (n <= 0 || t < 0) return { landed: 0, flying: [] };
-  const gap = launchGapMs(flight);
-  const startedBy = (offset: number) => (t < offset ? 0 : Math.floor((t - offset) / gap) + 1); // launches whose start plus `offset` is at or before t
-  const started = startedBy(0);
-  const done = startedBy(flight);
-  const flying: { index: number; progress: number }[] = [];
-  for (let k = Math.max(done, started - MAX_FLYING); k < started; k++) flying.push({ index: k % n, progress: (t - startOf(k, flight)) / flight });
-  return { landed: startedBy(strike), flying };
-}
-
-/** The two lines on the small card that floats by the core for an item that just landed: its text, then "category · board" (or "list · board" By board). Plain text only. */
+/** The two lines on the card of an item that just landed: its text, then "category · board" (or "list · board" By board). Plain text only. */
 export function cardLines(item: DoneItem, wedgeName: string | undefined, by: VizGroupBy): [string, string] {
   return [item.text.trim() || 'Untitled item', [by === 'category' ? wedgeName : item.list, item.boardName].filter(Boolean).join(' · ')];
 }

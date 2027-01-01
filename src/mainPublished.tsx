@@ -1,15 +1,26 @@
 import { StrictMode } from 'react';
 import { root } from './boot';
+import { trying } from './model/trialKey';
 
 // The published site (VITE_SYNC=on, see .env.production) syncs the board to its owner's Google account and works
 // offline. Its sign-in screen loads without the board's code (job 165a): PublishedApp brings that in when needed.
-const loaded = import('./PublishedApp').then(({ PublishedApp }) =>
-  root.render(
-    <StrictMode>
-      <PublishedApp />
-    </StrictMode>,
-  ),
-);
+// With ?try in the address it is a board to try before signing in, which loads none of the sign-in or sync code.
+const loaded = trying()
+  ? import('./TrialApp').then(({ startTrial, TrialApp }) => {
+      startTrial();
+      root.render(
+        <StrictMode>
+          <TrialApp />
+        </StrictMode>,
+      );
+    })
+  : import('./PublishedApp').then(({ PublishedApp }) =>
+      root.render(
+        <StrictMode>
+          <PublishedApp />
+        </StrictMode>,
+      ),
+    );
 registerOfflineCache(loaded);
 
 /** Lets the page open without internet once it has been visited online (see public/sw.js). */

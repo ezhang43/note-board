@@ -30,6 +30,7 @@ const h = vi.hoisted(() => ({
   silentShares: false,
   user: null as null | { uid: string },
   calls: [] as string[],
+  ask: (async () => false) as (q: { title: string; body: string }) => Promise<boolean>,
 }));
 
 function memory(initial: Record<string, string> = {}) {
@@ -109,6 +110,7 @@ vi.mock('./database', async () => {
   };
 });
 
+vi.mock('../components/ConfirmDialog', () => ({ ask: (q: { title: string; body: string }) => h.ask(q) }));
 vi.mock('../store/appStore', async () => ({ appStore: (await import('../store/store')).createStore(null, (fn) => fn()) }));
 
 const remote = (uid: string) => h.remotes.get(uid) as FakeRemote;
@@ -117,6 +119,7 @@ const signIn = { gone: true };
 const alice = {
   uid: 'alice',
   displayName: 'Alice',
+  email: 'alice@example.com',
   photoURL: null,
   getIdToken: async () => {
     if (signIn.gone) throw Object.assign(new Error('gone'), { code: 'auth/user-token-expired' });
@@ -299,6 +302,77 @@ describe('session: signing in', () => {
     await settle();
     expect(s.session.getStatus()).toBe('signed-out');
     expect(s.session.getSignInError()).toMatch(/Sign-in didn.t work/);
+  });
+});
+
+describe('session: a board tried before signing in', () => {
+  const TRIED = 'trial:note-board:v1';
+  const aliceOnline = (name = 'Alice’s home') => {
+    const ws = parseWorkspace(null);
+    return serializeWorkspace({ ...ws, boards: { [ws.home]: { ...ws.boards[ws.home], name } } });
+  };
+  /** Loads the page with a board named Trip tried in this browser before. */
+  async function tried(answer: boolean) {
+    const s = await load();
+    s.appStore.replaceWorkspace(parseWorkspace(null)); // the pretend store is the same one in every test
+    await import('./trialOffer'); // here already, so it arrives at once
+    const ws = parseWorkspace(null);
+    local.setItem(TRIED, serializeWorkspace({ ...ws, boards: { [ws.home]: { ...ws.boards[ws.home], name: 'Trip' } } }));
+    const ask = vi.fn(async (_q: { title: string; body: string }) => answer);
+    h.ask = ask;
+    return { s, ask };
+  }
+  const names = (data: string) => Object.values(JSON.parse(data).boards as Record<string, { name: string }>).map((b) => b.name).sort();
+
+  it('is added beside the account’s boards after a yes, and leaves this browser only once that is saved online', async () => {
+    const { s, ask } = await tried(true);
+    await signInReady(alice, { data: aliceOnline(), client: 'other' });
+    expect(ask).toHaveBeenCalledOnce();
+    expect(ask.mock.calls[0][0].body).toContain('alice@example.com');
+    expect(s.appStore.getState().board.name).toBe('Trip');
+    expect(remote('alice').writes).toEqual([]);
+    expect(local.getItem(TRIED)).not.toBeNull(); // not sent yet
+    vi.advanceTimersByTime(800);
+    await settle();
+    expect(names(remote('alice').writes.at(-1)!.data)).toEqual(['Alice’s home', 'Trip']);
+    expect(local.getItem(TRIED)).toBeNull();
+  });
+
+  it('stays in this browser when saving online is refused', async () => {
+    const { s } = await tried(true);
+    await signInReady(alice, { data: aliceOnline(), client: 'other' });
+    remote('alice').fail.on = true;
+    vi.advanceTimersByTime(800);
+    await settle();
+    expect(s.session.getSaveFailed()).toBe(true);
+    expect(local.getItem(TRIED)).not.toBeNull();
+  });
+
+  it('is never uploaded as the account’s own board, asked about or not', async () => {
+    const { ask } = await tried(false);
+    await signInReady(); // no online copy yet: this device's boards go up, and the trial isn't among them
+    vi.advanceTimersByTime(800);
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+    for (const w of remote('alice').writes) expect(names(w.data)).not.toContain('Trip');
+    expect(local.getItem(TRIED)).not.toBeNull();
+  });
+
+  it('waits for the server’s copy of the boards, not this device’s offline one', async () => {
+    const { ask } = await tried(true);
+    await signInReady(alice, { data: aliceOnline(), client: 'other', cached: true });
+    expect(ask).not.toHaveBeenCalled();
+    remote('alice').send({ data: aliceOnline(), client: 'other' });
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
+  it('is not asked about on a visit from a share or copy link', async () => {
+    const { ask } = await tried(true);
+    loc.search = '?copy=abcd1234EFGH5678ijkl9012';
+    await signInReady(alice, { data: aliceOnline(), client: 'other' });
+    expect(ask).not.toHaveBeenCalled();
+    expect(local.getItem(TRIED)).not.toBeNull();
   });
 });
 

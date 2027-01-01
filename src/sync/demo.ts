@@ -1,4 +1,5 @@
 import type { StorageLike } from '../model/persist';
+import { fromLink, trialKept } from '../model/trialKey';
 import { serverBackend, type CollabServer, type Person } from '../store/collab';
 import type { PublicPageBackend, PublicPageDoc, PublicPageReader } from '../store/publicServer';
 
@@ -153,12 +154,13 @@ export function devPublicReader(): PublicPageReader {
 
 /** Starts editing together for a demo person (local runs only). */
 export async function startDemo(person: Person) {
-  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { copyFromAddress }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
+  const [{ appStore }, { startSharing }, { startPublishing }, { collab, joinFromAddress }, { copyFromAddress }, { offerTrial }, { flushWhenHidden }, { activeVersionStore }, { deleteAccountData }, { account, finishDeletion }, { feedback }] = await Promise.all([
     import('../store/appStore'),
     import('../store/sharing'),
     import('../store/publicPage'),
     import('./collabSession'),
     import('./publicCopy'),
+    import('./trialOffer'),
     import('./pageHide'),
     import('../store/versions'),
     import('../store/account'),
@@ -171,6 +173,7 @@ export async function startDemo(person: Person) {
     if (!res.ok) throw new Error('Not sent');
   });
   const { collab: backend, pub: pubBackend } = demoBackends(person);
+  const linked = fromLink();
   const start = () => {
     const next = startSharing(appStore, backend, {
       client: crypto.randomUUID(),
@@ -179,6 +182,9 @@ export async function startDemo(person: Person) {
       onReady: () => {
         joinFromAddress(appStore, next);
         copyFromAddress(appStore, pubBackend);
+        // A board tried in this browser before (?try), as on the published site (session.ts); a demo person's boards are saved on this device alone.
+        if (!linked && trialKept(() => localStorage))
+          void offerTrial(appStore, localStorage, { uid: person.uid, name: `${person.name}’s account`, same: () => collab.me() === person, saved: () => true, subscribe: () => () => {} });
       },
       versions: activeVersionStore,
     });

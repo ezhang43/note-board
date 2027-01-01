@@ -139,6 +139,9 @@ h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; margin: 0 0 20px; }
   .start:hover { filter: brightness(1.06); }
 }
 .hero .start { margin-top: 28px; }
+/* The quiet second choice under the start button: a board to try, without an account. */
+.hero .try { margin: 4px 0 0; font-size: 16px; }
+.hero .try a { display: inline-block; padding: 10px 12px; }
 .shot {
   display: block;
   width: 100%;

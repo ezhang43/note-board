@@ -11,6 +11,7 @@ import { feedback } from './feedback';
 import { confirmSignIn, currentUser, signInWithGoogle, signOutUser, watchUser, type User } from './firebase';
 import { flushWhenHidden } from './pageHide';
 import { personChanged } from './personChange';
+import { fromLink, trialKept } from '../model/trialKey';
 
 /** Firebase's database code, downloaded once someone is signed in, so the sign-in screen doesn't carry it (job 169). */
 const database = () => import('./database');
@@ -115,6 +116,8 @@ watchUser((user) => {
 async function start(user: User, quiet = false) {
   if (!quiet) update('loading');
   const mine = turn;
+  // simple: on a visit from a share or copy link a board tried before isn't asked about, only on the next one. Looked at now, as the link is taken out of the address.
+  const linked = fromLink();
   const [db, pages] = await Promise.all([
     database().catch((e: unknown) => {
       // Couldn't be downloaded (offline, and not kept from an earlier visit), or didn't start: nothing starts.
@@ -176,7 +179,16 @@ async function start(user: User, quiet = false) {
             .catch(() => {});
         }
       },
-      onFresh: () => publishing?.boardsReady(),
+      onFresh: () => {
+        publishing?.boardsReady();
+        // A board tried in this browser before signing in: asked once whether to add it (owner request, 2027-01-02).
+        if (linked || !trialKept(() => localStorage)) return;
+        const same = () => mine === turn;
+        const saved = () => saveNote() === 'Saved' && !sync?.sending() && appStore.getState().ui.sharesKnown;
+        void import('./trialOffer')
+          .then((m) => (same() ? m.offerTrial(appStore, localStorage, { uid: user.uid, name: user.email ?? 'your account', same, saved, subscribe: session.subscribe }) : undefined))
+          .catch(console.error);
+      },
       onSaveState: (state) => {
         saveState = state;
         listeners.forEach((l) => l());

@@ -1,0 +1,64 @@
+import { newId } from './cards';
+import { DEFAULT_BOARD_NAME } from './constants';
+import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
+import { JOURNAL_NAME, findJournalBoard, hiddenJournal } from './journal';
+import { CHECKLIST_NAME, findChecklistBoard, hiddenChecklist } from './mainChecklist';
+import type { Board, Card, TodoItem } from './types';
+import { boardLinks, type Workspace } from './workspace';
+
+// What of a board tried before signing in (trialKey.ts) goes into the account (owner request, 2027-01-02): every board
+// with something on it, each as a new board beside the account's own. Nothing the account has is changed or replaced.
+
+/** What the trial's home board is called in the account when the person didn't name it. */
+export const TRIAL_NAME = 'Trial board';
+
+/** Boards the side panels find by their name: the account keeps its own. */
+const PANEL_BOARDS: [string, (ws: Workspace, shared: string[]) => string | null][] = [
+  [JOURNAL_NAME, findJournalBoard],
+  [HABITS_NAME, findHabitsBoard],
+  [CHECKLIST_NAME, findChecklistBoard],
+];
+
+const emptyItem = (i: TodoItem): boolean => !i.text.trim() && !i.note?.trim() && i.children.every(emptyItem);
+/** `titles`: whether a checklist's title counts as something written (not the Main checklist's own ones). */
+const emptyCard = (c: Card, titles: boolean) => (c.kind === 'note' ? !c.text.trim() : c.kind === 'todo' && !(titles && c.title.trim()) && c.items.every(emptyItem));
+
+/** Nothing was written on it, and it wasn't named. */
+function untouched(b: Board): boolean {
+  const named = !['', DEFAULT_BOARD_NAME, ...PANEL_BOARDS.map(([name]) => name)].includes(b.name.trim());
+  return !named && !Object.keys(b.columns).length && Object.values(b.cards).every((c) => emptyCard(c, b.name !== CHECKLIST_NAME));
+}
+
+/**
+ * The boards `trial` adds to `account` (`shared`: the boards in it that came with a share), under new ids and with their
+ * board cards opening those; null when nothing was written on it. `open`: the one to open (the one last open in the
+ * trial, `last`, else its home board; null when only a panel's hidden board came). `shown`: how many of them the Boards
+ * menu lists. A Journal, Habits or Main checklist the account already has stays the one its panel uses: the trial's
+ * comes as an ordinary board with "(tried)" in its name.
+ * simple: boards deleted in the trial (its Trash) and its version history aren't carried over.
+ */
+export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId) {
+  const wanted = new Set(Object.keys(trial.boards).filter((id) => !untouched(trial.boards[id])));
+  // And the empty ones their cards open, so no card opens nothing (a Set goes on to what is added to it meanwhile).
+  for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to]) wanted.add(to);
+  if (!wanted.size) return null;
+
+  const ids = new Map([...wanted].map((id) => [id, makeId('b')]));
+  const nameOf = (id: string) => {
+    const { name } = trial.boards[id];
+    if (id === trial.home && ['', DEFAULT_BOARD_NAME].includes(name.trim())) return TRIAL_NAME;
+    const panel = PANEL_BOARDS.find(([n]) => n === name);
+    return panel?.[1](account, shared) ? `${name} (tried)` : name;
+  };
+  const boards: Record<string, Board> = {};
+  for (const [id, to] of ids) {
+    const cards = Object.entries(trial.boards[id].cards).map(([cid, c]): [string, Card] => [cid, c.kind === 'board' ? { ...c, boardId: ids.get(c.boardId) ?? c.boardId } : c]);
+    boards[to] = { ...trial.boards[id], name: nameOf(id), cards: Object.fromEntries(cards) };
+  }
+
+  const after = { home: account.home, boards: { ...account.boards, ...boards } };
+  const hidden = [hiddenJournal(after, shared), hiddenHabits(after, shared), hiddenChecklist(after, shared)];
+  const listed = Object.keys(boards).filter((id) => !hidden.includes(id));
+  const open = [last, trial.home].map((id) => id && ids.get(id)).find((id) => id && listed.includes(id)) ?? listed[0] ?? null;
+  return { boards, open, shown: listed.length };
+}

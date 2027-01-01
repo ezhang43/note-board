@@ -146,6 +146,11 @@ export function boardActions(ctx: StoreContext) {
       openBoard(id);
       return id;
     },
+    /** Adds boards tried before signing in (src/sync/trialOffer.ts) beside the ones here, changing none of those, and opens `open`. */
+    addBoards(added: Record<string, Board>, open: string | null) {
+      setOthers((o) => ({ ...added, ...o }));
+      if (open) openBoard(open);
+    },
     /**
      * Add a board here: a new board inside this one, with a card on this board that opens it ('' on a read-only board).
      * The card is placed like a new card (into the selected column, else the middle of the screen).

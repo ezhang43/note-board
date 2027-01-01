@@ -22,6 +22,7 @@ import { NoticeBanner } from './components/SharePanel';
 import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Visualizer } from './components/lazyPanels';
 import { Tour } from './components/Tour';
+import { TrialNote } from './components/TrialNote';
 import { Toolbar } from './components/Toolbar';
 import { ScenesControl } from './components/ScenesControl';
 import { ZoomControl } from './components/ZoomControl';
@@ -56,8 +57,9 @@ const closeHabits = () => appStore.toggleSidePanel('habits');
  * `onSignOut` and `saveNote` ("Saving…" / "Saved" / offline) are given on the published site, where
  * the board is synced to its owner's account. Every Sign out on the board (toolbar, folded ⋯, phone ⋯)
  * asks first (owner request, 2026-11-12); the ones on the sign-in screen's own error cards don't.
+ * `onSignIn` is given on a board tried before signing in (TrialApp.tsx).
  */
-export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?: string | null }) {
+export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void; onSignIn?: () => void; saveNote?: string | null }) {
   useShortcuts();
   useDropPaste();
   // null = saving online failed (the banner shows): said aloud too, as it appears.
@@ -208,6 +210,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <DeleteCompleted />
       <NoticeBanner />
       <ViewOnlyNote />
+      {onSignIn && <TrialNote onSignIn={onSignIn} />}
       <UndoToast />
       <DeleteAccountPanel />
       <FeedbackPanel />

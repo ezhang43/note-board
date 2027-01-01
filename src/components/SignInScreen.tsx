@@ -1,4 +1,5 @@
 import { parseJoin } from '../model/sharing';
+import { trialKept } from '../model/trialKey';
 import type { SessionStatus } from '../sync/session';
 
 interface Props {
@@ -25,6 +26,10 @@ function GoogleG() {
 /** Shown instead of the board until an account is signed in and its board has loaded. */
 export function SignInScreen({ status, error, deleted = false, onSignIn, onSignOut }: Props) {
   const base = import.meta.env.BASE_URL;
+  const joining = typeof location !== 'undefined' && !!parseJoin(location.search);
+  const copying = typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search);
+  // A board tried in this browser before signing in (?try); a share or copy link is for another board, so it isn't mentioned there.
+  const tried = trialKept(() => localStorage);
   return (
     <main className="sign-in">
       <div className="sign-in-panel">
@@ -40,15 +45,19 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
               </p>
             )}
             {/* Opened from a share link (owner request: editing together); it is joined after signing in. */}
-            {typeof location !== 'undefined' && parseJoin(location.search) && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
-            {typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search) && (
-              <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>
-            )}
+            {joining && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
+            {copying && <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>}
+            {tried && !joining && !copying && <p className="sign-in-text">Sign in to keep the board you tried.</p>}
             <button type="button" className="google-button" onClick={onSignIn}>
               <GoogleG />
               <span>Sign in with Google</span>
             </button>
             <p className="sign-in-note">Your board is saved online with your Google account so it opens on all your devices. Only you can see it.</p>
+            {!joining && !copying && (
+              <a className="sign-in-try" href={`${base}?try`}>
+                {tried ? 'Back to the board you tried' : 'Try it without signing in'}
+              </a>
+            )}
             {error && (
               <p className="sign-in-error" role="alert">
                 {error}

@@ -222,6 +222,8 @@
 .rich [data-u] { text-decoration-line: underline; }
 .rich [data-s] { text-decoration-line: line-through; }
 .rich [data-u][data-s] { text-decoration-line: underline line-through; }
+.rich, .rich * { letter-spacing: var(--font-fit); } /* by each word's own size */
+.rich [data-font]:not([data-font='rounded']) { --font-fit: normal; }
 .rich [data-font='serif'] { font-family: var(--font-serif); }
 .rich [data-font='rounded'] { font-family: var(--font-rounded); }
 .rich [data-font='hand'] { font-family: var(--font-hand); }

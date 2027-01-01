@@ -23,14 +23,17 @@ export const TEXT_PX = 14;
 /** The words saved before the size box, as a share of the box's usual size: still drawn exactly so. */
 const OLD_SCALE = { small: 0.85, large: 1.3 };
 
-/** The typefaces, in the order the Font menu lists them. */
+/** The typefaces, in the order the Font menu lists them: the box's usual letters first. */
 export const FONTS: { key: TextFont; label: string }[] = [
-  { key: 'sans', label: 'Plex Sans' },
+  { key: 'sans', label: 'Standard' },
   { key: 'serif', label: 'Serif' },
   { key: 'rounded', label: 'Rounded' },
   { key: 'hand', label: 'Handwritten' },
   { key: 'mono', label: 'Typewriter' },
 ];
+
+/** What the Font menu lists: Rounded is the app's own letters now, so only for a title (usually in the title font) and for text saved with it. */
+export const fontChoices = (title: boolean, now: TextStyle['font']) => FONTS.filter((f) => f.key !== 'rounded' || title || now === 'rounded');
 
 /** Keeps only what differs from the usual look; undefined when nothing does. */
 function tidy(s: TextStyle): TextStyle | undefined {
@@ -163,6 +166,7 @@ export function styleCss(style: TextStyle | undefined, plain = TEXT_PX): Record<
   if (style.bold) css.fontWeight = 600;
   if (style.italic) css.fontStyle = 'italic';
   if (style.font) css.fontFamily = `var(--font-${style.font})`;
+  if (style.font && style.font !== 'rounded') css['--font-fit'] = 'normal'; // only the app's own letters are fitted
   return css;
 }
 

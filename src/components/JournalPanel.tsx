@@ -6,7 +6,7 @@ import { dayKey } from '../model/completed';
 import { deepEqual } from '../model/merge';
 import { dropPlace, placeAmong, sortShift, type ListDrag } from '../model/listDrag';
 import { HIGHLIGHTS, journalRich, sizePx, type Look, type Toggle } from '../model/richText';
-import { FONTS } from '../model/textStyle';
+import { fontChoices } from '../model/textStyle';
 import { appStore, useAppState } from '../store/appStore';
 import { pomodoro } from '../store/pomodoroStore';
 import { BOARD_SAVE_DELAY } from '../store/store';
@@ -701,7 +701,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
               <div className="jt-row">
                 <span className="jt-label">Font</span>
                 <div className="jt-fonts" role="group" aria-label="Font">
-                  {FONTS.map((f) => choice(f.label, is('font', f.key === 'sans' ? '' : f.key), () => act((h) => h.setMark('font', f.key === 'sans' ? undefined : f.key)), { fontFamily: `var(--font${f.key === 'sans' ? '' : `-${f.key}`})` }))}
+                  {fontChoices(false, look.font).map((f) => choice(f.label, is('font', f.key === 'sans' ? '' : f.key), () => act((h) => h.setMark('font', f.key === 'sans' ? undefined : f.key)), { fontFamily: `var(--font${f.key === 'sans' ? '' : `-${f.key}`})` }))}
                 </div>
               </div>
               <div className="jt-row">

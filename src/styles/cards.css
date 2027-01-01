@@ -93,6 +93,7 @@
 
 /* Text box that grows taller with its text: an invisible copy of the text sets the height. */
 .grow { display: grid; min-width: 0; }
+.grow, .completed-text { letter-spacing: var(--font-fit); } /* worked out again here: from this text's own size, and "normal" in another typeface */
 .grow::after,
 .grow > textarea {
   grid-area: 1 / 1;
@@ -291,7 +292,7 @@
 .title-count {
   flex: none;
   position: relative;
-  top: 0.195em; /* see .item-count below (more than a line in one typeface needs: the title's letters sit lower) */
+  top: var(--count-nudge); /* more than a line in one typeface needs: the title's letters sit lower */
   font-size: calc(13px * var(--fs, 1) * var(--ts, 1));
   line-height: calc(15px * var(--fs, 1) * var(--ts, 1)); /* on a line of its own it takes the room it always did, so no saved list grows */
   font-weight: 600;

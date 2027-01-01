@@ -317,8 +317,8 @@ test('the Aa menu holds Style, Size, Font and Highlight, shows the selection’s
   for (const group of ['Style', 'Text size', 'Font', 'Highlight']) await expect(styleMenu(page).getByRole('group', { name: group })).toBeVisible();
   await expect(choice(page, 'Style', 'Normal')).toHaveAttribute('aria-pressed', 'true');
   await expect(sizeBox(page)).toHaveValue('14');
-  await expect(choice(page, 'Font', 'Plex Sans')).toHaveAttribute('aria-pressed', 'true');
-  await expect(styleMenu(page).getByRole('group', { name: 'Font' }).getByRole('button')).toHaveText(['Plex Sans', 'Serif', 'Rounded', 'Handwritten', 'Typewriter']);
+  await expect(choice(page, 'Font', 'Standard')).toHaveAttribute('aria-pressed', 'true');
+  await expect(styleMenu(page).getByRole('group', { name: 'Font' }).getByRole('button')).toHaveText(['Standard', 'Serif', 'Handwritten', 'Typewriter']);
   await expect(styleMenu(page).getByRole('group', { name: 'Highlight' }).getByRole('button')).toHaveCount(5); // four colors and None
   await expect(editor(page)).toBeFocused(); // using the menu never takes the cursor away
   // Escape shuts the menu first: the panel stays and the cursor stays in the note.

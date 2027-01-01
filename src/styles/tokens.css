@@ -66,6 +66,8 @@
   --tick-edge: color-mix(in srgb, var(--ink) 78%, transparent);
   /* How far a tick box sits below the middle of its row's first line, as a share of the line (owner request 2026-11-13: 2.5%, 0.5px at Normal, to match the look the owner liked; 7.5% from 2026-11-10, 5% before). Used by a checklist's boxes and the Completed panel's. */
   --tick-nudge: 0.025;
+  /* How far a list's "3/5" sits below its title's line, so the digits are centered on the title's lowercase letters (on a card and in the focus view). */
+  --count-nudge: 0.238em;
   /* Honey: the toolbar, ticked boxes and the pictures on the dark pills. */
   --honey: #ffcf3f;
   /* The Undo message's button: honey on the dark pill (light mode), a deep honey on the light pill (dark mode). */
@@ -107,12 +109,14 @@
   /* Motion (Emil Kowalski's skills, owner request 2026-10-19): strong curves, defined once. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --font: 'IBM Plex Sans', system-ui, sans-serif;
+  /* The app's letters (owner pick 2027-01-01): round Nunito at 500 and 700 (index.html), drawn a touch closer together so lines hold as many words as before. */
+  --font: 'Nunito', system-ui, sans-serif;
+  --font-fit: -0.015em;
   /* Titles: the website's own title font (owner pick 2026-12-26). */
-  --display: 'Familjen Grotesk', 'IBM Plex Sans', system-ui, sans-serif;
+  --display: 'Familjen Grotesk', 'Nunito', system-ui, sans-serif;
   /* Typefaces a text box can be given (text formatting, owner request). */
   --font-serif: 'Lora', Georgia, serif;
-  --font-rounded: 'Nunito', system-ui, sans-serif;
+  --font-rounded: var(--font); /* saved before the app's own letters were the rounded ones */
   --font-hand: 'Caveat', 'Segoe Print', cursive;
   --font-mono: 'IBM Plex Mono', Consolas, monospace;
   /* Highlight colours for words in the Journal (its only colours; owner request, 2026-10-19). */

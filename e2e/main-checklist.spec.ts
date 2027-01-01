@@ -566,7 +566,7 @@ test('with the Main checklist board open, an old version of it leaves the panel 
 
 // Header (owner request, 2026-11-19): "Clean up" is as big as the title, and the done count sits level with it, whatever
 // the font's own proportions (the app's font is the first one; the others stand in for fonts with other metrics).
-for (const font of ["'IBM Plex Sans', sans-serif", 'Inter, sans-serif', "'DejaVu Sans', sans-serif", 'Carlito, sans-serif']) {
+for (const font of ["'Nunito', sans-serif", "'IBM Plex Sans', sans-serif", 'Inter, sans-serif', "'DejaVu Sans', sans-serif", 'Carlito, sans-serif']) {
   test(`in the panel header Clean up is as big as the title and the done count sits level with it (${font.split(',')[0]})`, async ({ page }) => {
     await openWith(page, ['one', 'two']);
     await panel(page).getByRole('checkbox').first().check();

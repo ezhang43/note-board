@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 // since job 169 loads Firebase's database code only once someone is signed in: about 470; ~521 KB as of 2026-11-23).
 const BUDGET_KB = 540;
 
-test('the sign-in screen loads without the board code and with only IBM Plex Sans and Roboto Medium', async ({ page }) => {
+test('the sign-in screen loads without the board code and with only the app’s own letters and Roboto Medium', async ({ page }) => {
   const reading: Promise<string>[] = [];
   const fontSheets: string[] = [];
   page.on('response', (r) => {
@@ -32,12 +32,14 @@ test('the sign-in screen loads without the board code and with only IBM Plex San
   expect(scripts.some((js) => js.includes('identitytoolkit.googleapis.com')), 'Firebase sign-in').toBe(true);
   expect(scripts.some((js) => js.includes('firestore.googleapis.com')), 'Firestore').toBe(false);
 
-  // One font sheet: the upright Plex Sans weights the screen uses, none of the typefaces only the board offers.
+  // One font sheet: the two upright Nunito weights the app is written in, none of the typefaces only the board offers.
   expect(fontSheets).toHaveLength(1);
-  expect(fontSheets[0]).toContain('family=IBM+Plex+Sans:wght@400;500;600');
+  expect(fontSheets[0]).toContain('family=Nunito:wght@500;700');
   // Plus Roboto Medium, the typeface Google's own sign-in button is set in (job #165b).
   expect(fontSheets[0]).toContain('family=Roboto:wght@500');
-  expect(fontSheets[0]).not.toMatch(/Mono|Lora|Nunito|Caveat|ital/);
+  // In Google's own letters and spacing, not fitted like the app's.
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toHaveCSS('letter-spacing', 'normal');
+  expect(fontSheets[0]).not.toMatch(/Plex|Mono|Lora|Caveat|ital/);
 });
 
 test('the sign-in screen downloads less script than before the board code was split off', async ({ page }) => {

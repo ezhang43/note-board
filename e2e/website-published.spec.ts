@@ -83,3 +83,11 @@ test('on the published address the counter is added and sent the page path witho
   await page.goto('https://ezhang43.github.io/note-board/about/?join=s_ab12cd34.k3y9secret');
   await expect.poll(() => page.evaluate(() => (window as unknown as { __gc?: unknown }).__gc)).toEqual({ site: 'https://busyants.goatcounter.com/count', settings: '{"path":"/note-board/about/","no_onload":true}', sent: { q: '' } });
 });
+
+// The counter is also told which page someone came from (count.js sends document.referrer): from a share link's sign-in screen that must not hold the key.
+test("a page opened from a share link's sign-in screen isn't told the link's key", async ({ page }) => {
+  await page.goto('./?join=s_ab12cd34.k3y9secret');
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy policy');
+  expect(await page.evaluate(() => document.referrer)).toBe(`${new URL(page.url()).origin}/`);
+});

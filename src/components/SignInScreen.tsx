@@ -44,8 +44,6 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
             {typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search) && (
               <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>
             )}
-            {/* Shared from another app on a phone (model/launch.ts); added after signing in. */}
-            {typeof location !== 'undefined' && /[?&]share-(?:title|text|url)=[^&]/.test(location.search) && <p className="sign-in-text">Sign in to add what you shared.</p>}
             <button type="button" className="google-button" onClick={onSignIn}>
               <GoogleG />
               <span>Sign in with Google</span>

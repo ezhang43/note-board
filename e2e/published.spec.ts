@@ -1,4 +1,3 @@
-import { launchFrom } from '../src/model/launch';
 import { expect, test } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 
@@ -70,45 +69,6 @@ test('can be installed as an app (manifest and icons)', async ({ page, request }
   expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(
     expect.arrayContaining(['192x192', '512x512']),
   );
-});
-
-test('has the three icon shortcuts and is in Android’s share list, as the browser reads the manifest', async ({ page, request }) => {
-  await page.goto('./');
-  const cdp = await page.context().newCDPSession(page);
-  const read = (await cdp.send('Page.getAppManifest')) as { url: string; data?: string; errors: unknown[] };
-  expect(read.errors).toEqual([]);
-  const manifest = JSON.parse(read.data!);
-
-  // Chrome on Android shows three at most.
-  expect(manifest.shortcuts.map((s: { name: string }) => s.name)).toEqual(['Brain dump', 'Checklist', 'Journal']);
-  for (const s of manifest.shortcuts) {
-    const url = new URL(s.url, read.url);
-    expect(url.href.startsWith(page.url()), s.url).toBe(true);
-    expect(launchFrom(url.search), s.url).not.toBeNull();
-    const icon = await request.get(new URL(s.icons[0].src, read.url).href);
-    expect(icon.headers()['content-type'], s.icons[0].src).toContain('image/png');
-  }
-
-  const { action, method, params } = manifest.share_target;
-  expect(new URL(action, read.url).href).toBe(page.url());
-  expect(method).toBe('GET');
-  const sent = new URLSearchParams({ [params.title]: 'Ant facts', [params.text]: 'https://example.com/ants', [params.url]: '' });
-  expect(launchFrom(`?${sent}`)).toEqual({ share: { title: 'Ant facts', text: 'https://example.com/ants', url: '' } });
-});
-
-test('something shared while signed out, or without internet, is kept until signing in', async ({ page, context, browserName }) => {
-  await page.goto('./?share-title=&share-text=Buy+milk&share-url=');
-  await expect(page.getByText('Sign in to add what you shared.')).toBeVisible();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect
-    .poll(() => page.evaluate(async () => (await (await caches.open('busyants-v6')).keys()).length))
-    .toBeGreaterThan(2);
-  test.skip(browserName === 'webkit', "Playwright's WebKit can't fake offline past a service worker");
-  await context.setOffline(true);
-  await page.goto('./?share-title=&share-text=Call+mom&share-url=');
-  await expect(page.getByText('Sign in to add what you shared.')).toBeVisible();
-  expect(page.url()).toContain('share-text=Call+mom');
-  await context.setOffline(false);
 });
 
 test('the ant icon has new file names, so installed apps and browser tabs drop the old cached icon', async ({ page, request }) => {

@@ -7,17 +7,6 @@
   "display": "standalone",
   "background_color": "#F6F4F0",
   "theme_color": "#F7ECD3",
-  "shortcuts": [
-    { "name": "Brain dump", "url": "./?open=brain-dump", "icons": [{ "src": "busyants-brain-dump-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Checklist", "url": "./?open=checklist", "icons": [{ "src": "busyants-checklist-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Journal", "url": "./?open=journal", "icons": [{ "src": "busyants-journal-192.png", "sizes": "192x192", "type": "image/png" }] }
-  ],
-  "share_target": {
-    "action": "./",
-    "method": "GET",
-    "enctype": "application/x-www-form-urlencoded",
-    "params": { "title": "share-title", "text": "share-text", "url": "share-url" }
-  },
   "icons": [
     { "src": "busyants-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "busyants-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

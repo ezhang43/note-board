@@ -62,31 +62,3 @@ describe('adding a link card from a pasted or dropped address (job 124)', () => 
     expect(s.getState().board.columns[colId].cardIds).toHaveLength(1);
   });
 });
-
-describe('something shared from another app (job android-share)', () => {
-  it('a web address becomes a selected link card with its title, as one undo step', () => {
-    const s = setup();
-    expect(s.addShared({ url: 'https://example.com/ants', title: 'Ant facts' })).toBe(true);
-    const { board, ui } = s.getState();
-    expect(board.cards[ui.selection[0]]).toMatchObject({ kind: 'link', url: 'https://example.com/ants', title: 'Ant facts' });
-    s.undo();
-    expect(Object.keys(s.getState().board.cards)).toHaveLength(0);
-  });
-
-  it('text becomes a note as it is, also when it begins like an address a paste refuses', () => {
-    const s = setup();
-    for (const text of ['Buy milk\nand eggs', 'Data:2026 results are in']) {
-      expect(s.addShared({ text }), text).toBe(true);
-      const { board, ui } = s.getState();
-      expect(board.cards[ui.selection[0]]).toMatchObject({ kind: 'note', text });
-    }
-  });
-
-  it('adds nothing to a board that may only be viewed', () => {
-    const s = setup();
-    const id = s.getState().boards.open;
-    s.setShares([{ id: 's', root: id, boards: [id], owner: false, ownerUid: 'x', people: [], links: {}, role: 'view', comments: [], seen: 0 } as never], true);
-    expect(s.addShared({ text: 'Hi' })).toBe(false);
-    expect(Object.keys(s.getState().board.cards)).toHaveLength(0);
-  });
-});

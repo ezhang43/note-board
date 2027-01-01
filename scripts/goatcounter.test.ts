@@ -30,7 +30,7 @@ describe('GoatCounter loader', () => {
     // As count.js has it (gc.zgo.at/count.js, 2027-01-02): `q: location.search`, whatever its settings say.
     const sent: unknown[] = [];
     const goatcounter = {
-      get_data: (vars?: { path?: string }) => ({ p: vars?.path ?? '/note-board/', q: '?share-text=my+private+thought' }),
+      get_data: (vars?: { path?: string }) => ({ p: vars?.path ?? '/note-board/', q: '?join=s_ab12cd34.k3y9secret' }),
       count: (vars?: { path?: string }) => void sent.push(goatcounter.get_data(vars)),
     };
     const script: { dataset: object; onload?: () => void } = { dataset: {} };

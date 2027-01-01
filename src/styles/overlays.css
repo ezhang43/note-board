@@ -381,7 +381,7 @@
 .move-board .boards-shared { flex: none; margin-left: 0; }
 .move-board-why { flex: none; margin-left: auto; font-size: 12px; }
 .move-board[aria-disabled='true'] { color: var(--ink-soft); cursor: default; }
-.move-board:focus-visible { background: var(--hover); }
+.move-board:focus-visible, .move-board:active:not([aria-disabled='true']) { background: var(--hover); }
 @media (hover: hover) {
   .move-board:hover:not([aria-disabled='true']) { background: var(--hover); }
 }

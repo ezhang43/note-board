@@ -21,6 +21,14 @@ export function readDay(v: unknown): string | undefined {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d ? v : undefined;
 }
 
+/**
+ * Whether items in the Checklist panel, `width` px wide with its text at `scale`, have the clock that adds an
+ * estimate. Not from 225% up, as on a board, nor when its room would leave an item only a few letters a line.
+ */
+export function clockFits(width: number, scale: number): boolean {
+  return scale < 2.25 && width >= 205 * scale;
+}
+
 /** "45m", "1h", "1h 30m". */
 export function estimateLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);

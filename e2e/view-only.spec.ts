@@ -204,3 +204,20 @@ test('on a phone, a viewer has the badge and no Undo, Redo or Add in the bottom 
   expect(await bob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(bob.errors).toEqual([]);
 });
+
+// Found while the Main checklist got its clock back (owner request 2027-01-02): a board that can't be changed hid the item buttons in the Checklist panel too.
+test('with a view-only board open, the person’s own Checklist keeps its item buttons', async ({ browser }) => {
+  const t = tag();
+  const alice = await person(browser, `Alice${t}`);
+  await aliceSharesTrip(alice);
+  const bob = await joins(browser, await linkFor(alice, 'Can view'), `Bob${t}`);
+  await expect(badge(bob)).toHaveText('View only', { timeout: 8000 });
+  await bob.locator('.corner-controls').getByRole('button', { name: 'Checklist', exact: true }).click();
+  await bob.keyboard.type('Pack');
+  const row = bob.getByRole('complementary', { name: 'Checklist', exact: true }).locator('[data-item-id]').first();
+  await row.hover();
+  for (const name of ['Delete item', 'Drag item', 'Add a time estimate', 'Move to This Evening']) await expect(row.getByRole('button', { name })).toBeVisible();
+  await expect(bob.locator('.canvas').getByRole('button', { name: 'Drag item' })).toHaveCount(0);
+  await expect(bob.locator('.canvas').getByRole('button', { name: 'Add a time estimate' })).toHaveCount(0);
+  expect([...alice.errors, ...bob.errors]).toEqual([]);
+});

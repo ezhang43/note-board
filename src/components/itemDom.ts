@@ -140,7 +140,7 @@ function placeOf(cardId: string, start: { x: number; y: number }, inPanel?: bool
 function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace): ItemHint | null {
   const { board } = at.store.getState();
   const topHit = document.elementFromPoint(clientX, clientY);
-  if (at.scope ? !topHit?.closest(at.scope) : !!topHit?.closest('.checklist-panel, .focus-backdrop, .side-panel')) return null;
+  if (at.scope ? !topHit?.closest(at.scope) : !!topHit?.closest('.checklist-panel, .focus-backdrop, .history-panel')) return null;
   let columnId: string | undefined;
   // A lifted item (phone) has the rows slid aside: use the row where it sits without the slide, or the gap would move the hint and back.
   const slid = d.slide && rowWithoutSlide(clientX, clientY, at.zoom);
@@ -242,12 +242,19 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
     st.moveItemDrag(point(ev.clientX, ev.clientY), spot ? { calendar: spotLabel(spot) } : itemHintAt(ev.clientX, ev.clientY, d, at));
   };
   // At the edge of the screen the board keeps moving, and the drag with it (not in the panel: the board stays put behind it; nor over a calendar day at that edge).
-  const overCalendar = () => 'calendar' in (st.getState().ui.itemDrag?.hint ?? {});
-  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), () => started && !overCalendar());
+  const overBoard = () => {
+    const d = st.getState().ui.itemDrag; // gone after Escape, with the button still held
+    return !!d && !(d.hint && 'calendar' in d.hint);
+  };
+  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), () => started && overBoard());
+  // The wheel scrolled the calendar's days (or a list) under a pointer that stays still: what is under it now counts.
+  let last: PointerEvent | null = null;
+  const onScroll = () => last && !hold && onMove(last);
   // Only the finger that pressed drags; a second one touching or lifting does not move or drop it.
   // (By id, not isPrimary: a pinch cancels this finger with a made-up event, which is not primary.)
   const onPointerMove = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
+    last = ev;
     edges.track(ev);
     onMove(ev);
   };
@@ -259,12 +266,13 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', finish);
+    window.removeEventListener('scroll', onScroll, true);
     hold?.done();
     if (!started) return;
     markSpot(null);
     const d = st.getState().ui.itemDrag;
     if (ev.type === 'pointercancel' || !d) return st.cancelItemDrag();
-    // Asked again here: the wheel can have scrolled another day under a pointer that stayed still.
+    // Asked again here: a refresh of the events can have moved the days since the pointer last did.
     const spot = calendarSpotAt(ev.clientX, ev.clientY);
     if (!spot) return st.dropItems();
     const card = st.getState().board.cards[d.cardId];
@@ -281,6 +289,7 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finish);
   window.addEventListener('pointercancel', finish);
+  window.addEventListener('scroll', onScroll, true);
   // A finger lost without its lift-off reaching the page ends the drag as cancelled: the items stay where they were (job 197).
   const stopLost = onLostFinger(pointerId, finish);
   if (hold) onMove({ clientX: hold.at.x, clientY: hold.at.y });

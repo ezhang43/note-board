@@ -40,6 +40,15 @@ describe('itemDraft: a new event from checklist items let go on a calendar day',
     expect(itemDraft(DAY, null, [item('Class 8-10pm', { estimate: 30 })])).toMatchObject({ title: 'Class', startTime: '20:00', endTime: '22:00' });
   });
 
+  it('keeps a long estimate whole when the words start it early', () => {
+    expect(itemDraft(DAY, null, [item('Hike 6am', { estimate: 14 * 60 })])).toMatchObject({ title: 'Hike', startTime: '06:00', endTime: '20:00' });
+  });
+
+  it('leaves times in the words of several items, which could each have their own', () => {
+    expect(itemDraft(DAY, null, [item('Dentist 3pm'), item('Milk')])).toMatchObject({ title: 'Dentist 3pm, Milk', startTime: '12:00', endTime: '13:00' });
+    expect(itemDraft(DAY, null, [item('Milk'), item('3pm'), item('Eggs')]).title).toBe('Milk, 3pm, Eggs');
+  });
+
   it('on a free-time gap fills the gap, or only as much of it as the estimate; the gap’s time wins over one in the words', () => {
     const gap = { startTime: '09:15', endTime: '10:00' };
     expect(itemDraft(DAY, gap, [item('Call')])).toMatchObject({ startTime: '09:15', endTime: '10:00' });

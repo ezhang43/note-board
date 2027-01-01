@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, box, cards, fontsLoaded } from './helpers';
+import { add, box, cards, fontsLoaded, toggleHistory } from './helpers';
 
 // Dragging a checklist item onto a day of the Google Calendar panel (owner request, 2027-01-02): it opens the
 // new-event form with the item's words in it, and the item stays in its list.
@@ -196,4 +196,56 @@ test('Escape while an item is dragged over the calendar only cancels the drag: t
   await expect(form(page)).toHaveCount(0);
   await expect(cards(page)).toHaveCount(1);
   expect(await texts(cards(page).first())).toEqual(['one']);
+});
+
+test('after that Escape the board stays still too, with the button still held by the window’s edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await open(page);
+  await page.mouse.click(300, 700);
+  await add(page, 'Checklist');
+  await page.keyboard.type('one');
+  await openCalendar(page);
+  await calendar(page).getByRole('button', { name: 'Month' }).click();
+  const canvas = page.getByTestId('canvas');
+  const pan = await canvas.getAttribute('data-pan-x');
+  const r = await box(calendar(page).getByRole('gridcell', { name: new RegExp(`^${label(daysFromToday(13))}`) }));
+  await hold(page, cards(page).first(), 0, r.x + r.width - 12, r.y + r.height / 2);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(250); // time for the edge to have moved the board, were it to
+  expect(await canvas.getAttribute('data-pan-x')).toBe(pan);
+  await page.mouse.up();
+});
+
+test('the wheel scrolls the days under an item held still: the outline, the label and the form follow', async ({ page }) => {
+  await open(page);
+  await inChecklist(page, ['Call the bank']);
+  await openCalendar(page);
+  const at = await middle(day(page, daysFromToday(4)));
+  await hold(page, checklist(page), 0, at.x, at.y);
+  await expect(ghost(page)).toContainText('Add to Thu 19 Nov');
+  await page.mouse.wheel(0, 120);
+  await expect(ghost(page)).not.toContainText('Thu 19 Nov');
+  const now = calendar(page).locator('.cal-day[data-drop]');
+  await expect(now).toHaveCount(1);
+  const date = (await now.getAttribute('data-day'))!;
+  expect(date > '2026-11-19').toBe(true);
+  await expect(ghost(page)).toContainText(`Add to ${await now.getAttribute('aria-label')}`);
+  await page.mouse.up();
+  await expect(form(page).getByLabel('Start date')).toHaveValue(date);
+});
+
+test('let go over Version history, an item from the board goes back too', async ({ page }) => {
+  await open(page);
+  await page.mouse.click(300, 700);
+  await add(page, 'Checklist');
+  await page.keyboard.type('one');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('two');
+  await toggleHistory(page);
+  const at = await middle(page.getByRole('complementary', { name: 'Version history' }));
+  await hold(page, cards(page).first(), 0, at.x, at.y);
+  await expect(ghost(page)).not.toContainText('Drop to make a new list');
+  await page.mouse.up();
+  await expect(cards(page)).toHaveCount(1);
+  expect(await texts(cards(page).first())).toEqual(['one', 'two']);
 });

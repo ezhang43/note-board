@@ -396,6 +396,8 @@
 @container (max-width: 25px) { .card:not(.loose.collapsed) .focus-chip { display: none; } }
 /* A collapsed loose card keeps free room on the left of its preview, to center it: the button goes there, off the words. */
 .card.loose.collapsed .focus-chip { right: calc(100% + 4px); }
+/* An open note's row is empty and is what the note is dragged by: the button keeps to its left part, off the middle, and moves further left where there is less room. */
+.card[data-kind='note']:not(.collapsed) .focus-chip { right: auto; left: min(54px, calc(100% - 26px)); }
 /* While the title is typed in, it would lie over the last letters. */
 .title-cell:has(> .card-title > input:focus) .focus-chip { display: none; }
 .focus-chip.ci::after { width: 14px; height: 14px; }
@@ -410,6 +412,7 @@
 @media (pointer: coarse) {
   /* Clear of the next button's press area, which reaches up to 10px to its left. */
   .card:not(.loose.collapsed) .focus-chip { right: 12px; }
+  .card[data-kind='note']:not(.collapsed) .focus-chip { right: auto; left: min(54px, calc(100% - 38px)); }
   @container (max-width: 37px) { .card:not(.loose.collapsed) .focus-chip { display: none; } }
   .focus-chip::before { content: ''; position: absolute; top: -6px; bottom: -6px; left: -12px; right: -2px; }
   .card.loose.collapsed .focus-chip::before { left: -6px; } /* off the resize grip down the card's left edge */

@@ -108,6 +108,24 @@ test.describe('the Focus button and the collapse arrow', () => {
     await expect(modal).toHaveCount(0);
   });
 
+  test('an open note can still be dragged by the middle of its empty top row: the button is off it at every text size', async ({ page }) => {
+    await seed(page, { cards: { a: note('a', { w: 240 }) }, order: ['a'] });
+    const card = page.locator('[data-card-id="a"]');
+    const at = await box(card);
+    await page.mouse.move(at.x + at.width / 2, at.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.width / 2 + 60, at.y + 80, { steps: 5 });
+    await expect(card).toHaveClass(/dragging/);
+    await page.mouse.up();
+    for (const size of [1, 1.15, 1.3, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      await card.hover();
+      const c = await box(card);
+      const f = await box(card.getByRole('button', { name: 'Focus card' }));
+      expect(c.x + c.width / 2 - (f.x + f.width), `at ${size}`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
   test('the Focus button takes no room: a list is as tall, and its title as wide, as before it is pointed at', async ({ page }) => {
     await seed(page, { cards: { a: list('a', { w: 240 }) }, order: ['a'] });
     const card = page.locator('[data-card-id="a"]');

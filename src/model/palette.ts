@@ -100,7 +100,7 @@ export const AUTO_COLOUR_ORDER: readonly ColorKey[] = [
 ];
 
 /** A column that has never been recoloured: a deeper shade of the board, set by each colour theme (tokens.css). */
-export const COLUMN_DEFAULT: Swatch = { label: 'Default', bg: 'var(--column-bg)', edge: 'transparent', text: '#1C1B19' };
+export const COLUMN_DEFAULT: Swatch = { label: 'Default', bg: 'var(--column-bg)', edge: 'transparent', text: 'var(--ink)' };
 
 export function isColorKey(x: unknown): x is ColorKey {
   return typeof x === 'string' && (COLOR_KEYS as readonly string[]).includes(x);

@@ -58,7 +58,7 @@ test('the Share this board button keeps its own filled look, not the toolbar Con
   await alice.getByRole('button', { name: 'Boards', exact: true }).click();
   await alice.getByRole('menu', { name: 'Boards' }).getByRole('menuitem', { name: 'New board' }).click();
   await openShare(alice);
-  await expect(sharePanel(alice).getByRole('button', { name: 'Share this board' })).toHaveCSS('background-color', 'rgb(28, 27, 25)');
+  await expect(sharePanel(alice).getByRole('button', { name: 'Share this board' })).toHaveCSS('background-color', 'rgb(58, 38, 20)');
   await alice.context().close();
 });
 

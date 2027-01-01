@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { add, appearance, arrange, cards, clickEmpty, columns, dragTo, freshBoardEachTest, importLinkCard, openShortcuts, toggleDark } from './helpers';
+import { add, appearance, arrange, cards, clickEmpty, columns, dragTo, freshBoardEachTest, importLinkCard, openShortcuts, themeColor, toggleDark } from './helpers';
 
 // Design fixes from the 2026-10-02 Impeccable review.
 
@@ -43,9 +43,9 @@ test('placeholder text is dark enough to read (light and dark mode)', async ({ p
   await clickEmpty(page);
   await add(page, 'Note');
   const note = page.getByLabel('Note text');
-  expect(await style(note, 'color', '::placeholder')).toBe('rgb(113, 106, 88)');
+  expect(await style(note, 'color', '::placeholder')).toBe(await themeColor(page, '--placeholder'));
   await toggleDark(page);
-  expect(await style(note, 'color', '::placeholder')).toBe('rgb(171, 160, 131)');
+  expect(await style(note, 'color', '::placeholder')).toBe('rgb(184, 162, 131)');
 });
 
 test('faded toolbar buttons are a little stronger in dark mode', async ({ page }) => {
@@ -80,7 +80,7 @@ test('Add Note, Checklist and Container look alike, each with its icon (Honey Wo
 });
 
 test('the Add group stands apart with no dividers, and the toolbar’s tools are quiet until hovered', async ({ page }) => {
-  // The Add group, a black pill, stands apart by itself (owner request, 2026-12-26); with the rest in ⋯ no divider is left (owner pick, 2026-12-31).
+  // The Add group, a dark pill, stands apart by itself (owner request, 2026-12-26); with the rest in ⋯ no divider is left (owner pick, 2026-12-31).
   await expect(page.locator('header.toolbar').getByRole('group', { name: 'Add' })).toBeVisible();
   await expect(page.locator('header.toolbar .toolbar-divider')).toHaveCount(0);
   const arrange = toolbarButton(page, 'Arrange');
@@ -258,8 +258,8 @@ test('card and column delete buttons show the same trash can as checklist items,
   const col = columns(page).first();
   const colDelete = col.getByRole('button', { name: 'Delete container and its cards' });
   expect(await icon(colDelete)).toBe(trash);
-  // A container's fill is deeper than a card's white: its buttons take the soft ink there, not the faint one.
-  await expect(colDelete).toHaveCSS('color', 'rgb(87, 80, 63)');
+  // A container's fill is deeper than a card's paper: its buttons take the soft ink there, not the faint one.
+  await expect(colDelete).toHaveCSS('color', await themeColor(page, '--ink-soft'));
 
   await colDelete.click(); // empty: it goes without asking, with Undo (owner, 2026-10-22)
   await expect(page.getByRole('alertdialog')).toHaveCount(0);

@@ -324,14 +324,26 @@ test.describe('on a touch screen, narrow cards', () => {
 
   test('the button is drawn whole beside a count that moved for it, with nothing of the title showing between', async ({ page }) => {
     await seed(page, { cards: { a: list('a', { w: 260, title: 'Trip' }), b: list('b', { w: 260, title: 'Weekend shopping', x: 400 }) }, order: ['a', 'b'] });
-    const pictures = [];
+    const pictures: string[] = [];
     for (const id of ['a', 'b']) {
       const card = page.locator(`.card[data-card-id="${id}"]`);
       await card.evaluate((el) => el.classList.add('selected')); // what a tap does
       const f = await box(card.getByRole('button', { name: 'Focus card' }));
       pictures.push((await page.screenshot({ clip: { x: f.x - 2, y: f.y, width: f.width + 2, height: f.height } })).toString('base64'));
     }
-    expect(pictures[1] === pictures[0], 'the same picture as on a list with room to spare').toBe(true);
+    // The biggest difference of any pixel, 0 to 255: on paper-colored cards the cover's soft edge rounds one step off (owner's cozier look, 2027-01-01), which no eye sees.
+    const off = await page.evaluate(async (pictures) => {
+      const [a, b] = await Promise.all(pictures.map(async (png) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+        g.drawImage(img, 0, 0);
+        return [img.width, img.height, ...g.getImageData(0, 0, img.width, img.height).data];
+      }));
+      return a.length === b.length ? Math.max(...a.map((v, i) => Math.abs(v - b[i]))) : 255;
+    }, pictures);
+    expect(off, 'the same picture as on a list with room to spare').toBeLessThanOrEqual(2);
   });
 
   test('a list’s whole count can be read there too, on a selected list of any width', async ({ page }) => {

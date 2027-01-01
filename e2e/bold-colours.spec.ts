@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { add, box, clickEmpty, columns, dragTo, freshBoardEachTest } from './helpers';
+import { add, box, clickEmpty, columns, dragTo, freshBoardEachTest, themeColor } from './helpers';
 
 // Owner request (2026-10-15): a third row of 8 bold, clearly different colors.
 
@@ -60,7 +60,7 @@ test('on a colored header the icons and the title placeholder use the color’s 
   await expect(list.locator('.block-trash')).toHaveCSS('color', rgb('#1F4A8A'));
   await clickEmpty(page);
 
-  // Cards no longer take a band from their container (Honey Workshop, 2026-10-16): with Default, a list in an Ocean container is plain white with the usual grey icons.
+  // Cards no longer take a band from their container (Honey Workshop, 2026-10-16): with Default, a list in an Ocean container is plain paper with the usual faint icons.
   await add(page, 'New container');
   const col = columns(page).first();
   await color.click();
@@ -72,7 +72,7 @@ test('on a colored header the icons and the title placeholder use the color’s 
   await col.locator('[data-card-id]').click({ position: { x: 60, y: 60 } });
   await color.click();
   await menu.getByRole('button', { name: 'Default' }).click();
-  await expect(col.locator('[data-card-id] .block-trash')).toHaveCSS('color', rgb('#6B6350'));
+  await expect(col.locator('[data-card-id] .block-trash')).toHaveCSS('color', await themeColor(page, '--ink-faint'));
   await expect(col.locator('[data-card-id] .card-header')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 

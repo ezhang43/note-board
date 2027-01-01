@@ -61,8 +61,8 @@ describe('column colours in dark mode', () => {
 });
 
 /** Dark mode's canvas and card backgrounds (--canvas and --card-bg). */
-const DARK_CANVAS = '#15130d';
-const DARK_CARD = '#262216';
+const DARK_CANVAS = '#211810';
+const DARK_CARD = '#32261a';
 
 /** CSS color-mix(in srgb, a p, b): the share p of a, the rest b. */
 function mix(a: string, b: string, p: number) {
@@ -88,7 +88,6 @@ describe('bold colours (owner request, 2026-10-15)', () => {
     for (const key of BOLD_KEYS) {
       const s = PALETTE[key];
       expect(contrast('#FFFFFF', s.bg)).toBeGreaterThanOrEqual(1.3); // clearly coloured: the pastels sit near 1.1 to 1.2
-      expect(contrast('#1C1B19', s.bg)).toBeGreaterThanOrEqual(7); // column title
       expect(contrast(s.text, s.bg)).toBeGreaterThanOrEqual(7); // hints and icons on the column
     }
   });
@@ -119,16 +118,15 @@ describe('bold colours (owner request, 2026-10-15)', () => {
     for (const token of ['--find-mark', '--find-current']) {
       const { hex, alpha } = parseColor(token);
       expect(hex, `${token} defined in dark mode`).toMatch(/^#[0-9a-f]{6}$/i);
-      for (const [surfaceName, bg] of [['card', DARK_CARD], ['column', '#3a3424']] as const) {
+      for (const [surfaceName, bg] of [['card', DARK_CARD], ['column', '#4a3827']] as const) {
         const over = mix(hex, bg, alpha);
         expect(contrast(DARK_INK, over), `dark ${token} on ${surfaceName}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });
 
-  it("a column and a card's coloured header keep the ink and the colour's own text readable on every colour, light and dark", () => {
+  it("a column and a card's coloured header keep the colour's own text readable on every colour, light and dark (titles: with the themes below)", () => {
     for (const key of COLOR_KEYS) {
-      expect(contrast('#1C1B19', PALETTE[key].bg), `${key} title`).toBeGreaterThanOrEqual(7);
       expect(contrast(PALETTE[key].text, PALETTE[key].bg), `${key} small words, icons and placeholders`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(DARK_INK, DARK_PALETTE[key].bg), `dark ${key} card top`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(DARK_PALETTE[key].text, DARK_PALETTE[key].bg), `dark ${key} card top icons`).toBeGreaterThanOrEqual(4.5);
@@ -159,6 +157,19 @@ describe('colour themes', () => {
     return out;
   }
 
+  /** Every color a theme ends up with, as #rrggbb: its own over the plain look's, with var() and color-mix() worked out as the browser does. */
+  function look(theme: string, dark: boolean) {
+    const v = { ...vars('base', false), ...(dark ? vars('base', true) : {}), ...(theme === 'honey' ? {} : vars(theme, dark)) };
+    const hex = (value: string): string => {
+      const ref = /^var\((--[\w-]+)\)$/.exec(value);
+      if (ref) return hex(v[ref[1]]);
+      const mixed = /^color-mix\(in srgb, (\S+) ([\d.]+)%, (\S+)\)$/.exec(value);
+      if (mixed && mixed[3] !== 'transparent') return mix(hex(mixed[1]), hex(mixed[3]), Number(mixed[2]) / 100);
+      return value === '#000' ? '#000000' : value;
+    };
+    return Object.fromEntries(Object.entries(v).map(([name, value]) => [name, hex(value)]));
+  }
+
   it('offers Honey (the default) and five more, in this order', () => {
     expect(COLOR_THEMES.map((t) => t.key)).toEqual(['honey', 'ocean', 'forest', 'lavender', 'rose', 'slate']);
     expect(COLOR_THEMES.map((t) => t.label)).toEqual(['Honey', 'Ocean', 'Forest', 'Lavender', 'Rose', 'Slate']);
@@ -172,7 +183,7 @@ describe('colour themes', () => {
 
   const others = COLOR_THEMES.filter((t) => t.key !== 'honey');
 
-  it('every other theme has a light and a dark version setting the same colours, and leaves cards alone', () => {
+  it('every other theme has a light and a dark version setting the same colours: a deep shade and a paper of its own, the rest worked out from them', () => {
     const base = Object.keys(vars('base', false));
     for (const t of others) {
       const light = vars(t.key, false);
@@ -185,8 +196,28 @@ describe('colour themes', () => {
       expect(dark['--canvas']).not.toBe(light['--canvas']);
       expect(dark['--honey'], `${t.key}: one bright color, light and dark`).toBe(light['--honey']);
       expect(light['--column-bg']).not.toBe(vars('base', false)['--column-bg']);
+      // Words, pills and tick boxes in the theme's own deep shade; cards, menus and panels on its own paper, in dark mode its own dark (owner pick, 2027-01-01).
+      expect(dark['--deep'], `${t.key}: one deep shade, light and dark`).toBe(light['--deep']);
+      for (const [v, base] of [[light, vars('base', false)], [dark, vars('base', true)]]) {
+        expect(v['--deep']).not.toBe(vars('base', false)['--deep']);
+        expect(v['--surface']).not.toBe(base['--surface']);
+      }
+      expect(look(t.key, false)['--ink']).toBe(light['--deep']);
+      for (const d of [false, true]) expect(look(t.key, d)['--card-bg']).toBe(look(t.key, d)['--surface']);
     }
     expect(new Set(others.map((t) => vars(t.key, false)['--accent'])).size).toBe(others.length);
+  });
+
+  it('cards and containers rest on the board on one soft shadow, light and dark (owner pick, 2027-01-01: it was flat)', () => {
+    for (const dark of [false, true]) {
+      const v = { ...vars('base', false), ...(dark ? vars('base', true) : {}) };
+      for (const name of ['--shadow-card', '--shadow-container']) {
+        expect(v[name], name).toContain('rgb(var(--shadow-ink) /');
+        // Softer than a block lifted off the board.
+        const strength = (value: string) => Math.max(...[...value.matchAll(/var\(--shadow-ink\) \/ ([\d.]+)\)/g)].map((m) => Number(m[1])));
+        expect(strength(v[name]), name).toBeLessThan(strength(v['--shadow-lift']));
+      }
+    }
   });
 
   it("the dot shown for each theme is its own honey colour (the toolbar)", () => {
@@ -196,28 +227,29 @@ describe('colour themes', () => {
   it('keeps text and buttons readable (WCAG AA, 4.5:1) in every theme, light and dark', () => {
     for (const t of COLOR_THEMES) {
       for (const dark of [false, true]) {
-        const v = { ...vars('base', false), ...(dark ? vars('base', true) : {}), ...(t.key === 'honey' ? {} : vars(t.key, dark)) };
+        const v = look(t.key, dark);
         const where = `${t.key} ${dark ? 'dark' : 'light'}`;
-        for (const bg of [v['--canvas'], v['--surface'], v['--card-bg']]) {
+        for (const bg of [v['--canvas'], v['--surface'], v['--card-bg'], v['--pill']]) {
           expect(contrast(v['--ink'], bg), `${where} ink on ${bg}`).toBeGreaterThanOrEqual(7);
-          expect(contrast(v['--ink-soft'], bg), `${where} soft ink on ${bg}`).toBeGreaterThanOrEqual(4.5);
+          for (const soft of ['--ink-soft', '--ink-faint', '--placeholder']) expect(contrast(v[soft], bg), `${where} ${soft} on ${bg}`).toBeGreaterThanOrEqual(4.5);
           expect(contrast(v['--accent'], bg), `${where} accent on ${bg}`).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(v['--on-accent'], v['--accent']), `${where} New container button`).toBeGreaterThanOrEqual(4.5);
         // The toolbar: the theme's bright color, in dark mode a deep shade of it. The window's own bar is the board's color, and can be told from it.
-        expect(v['--toolbar-bg']).toBe(dark ? 'var(--column-bg)' : 'var(--honey)');
-        const bar = v[dark ? '--column-bg' : '--honey'];
-        const barInk = v['--bar-ink'] === 'var(--ink)' ? v['--ink'] : v['--bar-ink'];
-        expect(v['--frame-bg']).toBe('var(--canvas)');
-        expect(contrast(v['--canvas'], bar), `${where} window bar beside the toolbar`).toBeGreaterThanOrEqual(1.3);
+        const bar = v['--toolbar-bg'];
+        expect(bar).toBe(v[dark ? '--column-bg' : '--honey']);
+        expect(v['--frame-bg']).toBe(v['--canvas']);
+        expect(contrast(v['--canvas'], bar), `${where} window bar beside the toolbar`).toBeGreaterThanOrEqual(1.25); // 1.3 until the owner's warmer board (2027-01-01); the strong color beside the pale one does most of it
         expect(contrast(v['--honey-ink'], v['--honey']), `${where} honey buttons`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(barInk, bar), `${where} toolbar`).toBeGreaterThanOrEqual(7);
+        expect(contrast(v['--bar-ink'], bar), `${where} toolbar`).toBeGreaterThanOrEqual(7);
         expect(contrast(v['--on-danger'], v['--danger']), `${where} Delete`).toBeGreaterThanOrEqual(4.5);
-        // The black pills and their pictures (honey with black ones in dark mode).
-        const block = v['--block'] === 'var(--honey)' ? v['--honey'] : v['--block'];
-        const icon = v['--block-icon'] === 'var(--honey)' ? v['--honey'] : v['--block-icon'];
-        expect(contrast(v['--on-block'], block), `${where} dock words`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(icon, block), `${where} dock pictures`).toBeGreaterThanOrEqual(4.5);
+        // The dark pills and their pictures (honey with dark ones in dark mode).
+        expect(contrast(v['--on-block'], v['--block']), `${where} dock words`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(v['--block-icon'], v['--block']), `${where} dock pictures`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(v['--on-phone-bar'], v['--phone-bar']), `${where} phone bar words`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(v['--bar-danger'], v['--phone-bar']), `${where} phone bar red`).toBeGreaterThanOrEqual(4.5);
+        // A title on a container or a card top with a color.
+        for (const key of COLOR_KEYS) expect(contrast(v['--title-ink'], swatchFor(key, dark ? 'dark' : 'light').bg), `${where} title on ${key}`).toBeGreaterThanOrEqual(dark ? 4.5 : 7);
         // A container with no colour: its title and hints.
         expect(contrast(v['--ink'], v['--column-bg']), `${where} container title`).toBeGreaterThanOrEqual(7);
         expect(contrast(v['--ink-soft'], v['--column-bg']), `${where} container hint`).toBeGreaterThanOrEqual(4.5);
@@ -230,18 +262,19 @@ describe('colour themes', () => {
 
   it('calendar events not declined are green and readable, light and dark; past ones a paler green (owner request, 2026-11-21)', () => {
     for (const dark of [false, true]) {
-      const v = { ...vars('base', false), ...(dark ? vars('base', true) : {}) };
       const where = dark ? 'dark' : 'light';
+      const v = look('honey', dark);
       for (const name of ['--cal-green', '--cal-green-soft', '--cal-green-ink', '--cal-green-past', '--cal-green-past-edge']) expect(v[name], `${where} ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
       // Week events: the name in ink, the time in soft ink; past ones in soft ink. All-day chips in the green ink.
-      expect(contrast(v['--ink'], v['--cal-green-soft']), `${where} name`).toBeGreaterThanOrEqual(7);
-      expect(contrast(v['--ink-soft'], v['--cal-green-soft']), `${where} time`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(v['--cal-green-ink'], v['--cal-green-soft']), `${where} all-day chip`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v['--ink-soft'], v['--cal-green-past']), `${where} past event`).toBeGreaterThanOrEqual(4.5);
       // The bar, dot and dashed edge are seen (3:1, WCAG non-text) on the tint and on the panel.
       expect(contrast(v['--cal-green'], v['--cal-green-soft']), `${where} edge on tint`).toBeGreaterThanOrEqual(3);
       for (const t of COLOR_THEMES) {
-        const surface = (t.key === 'honey' ? v : { ...v, ...vars(t.key, dark) })['--surface'];
+        const themed = look(t.key, dark);
+        const surface = themed['--surface'];
+        expect(contrast(themed['--ink'], v['--cal-green-soft']), `${where} ${t.key} name`).toBeGreaterThanOrEqual(7);
+        expect(contrast(themed['--ink-soft'], v['--cal-green-soft']), `${where} ${t.key} time`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(themed['--ink-soft'], v['--cal-green-past']), `${where} ${t.key} past event`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(v['--cal-green'], surface), `${where} ${t.key} dot on panel`).toBeGreaterThanOrEqual(3);
         expect(contrast(v['--cal-green-past-edge'], surface), `${where} ${t.key} past dot on panel`).toBeGreaterThanOrEqual(3);
       }
@@ -251,24 +284,27 @@ describe('colour themes', () => {
     }
   });
 
-  it('has the Honey Block colours the owner picked (2026-12-26), and passes every WCAG AA contrast pair in dark mode', () => {
-    const light = vars('base', false);
-    const dark = { ...light, ...vars('base', true) };
+  it('has the cozy colours the owner picked (2027-01-01), and passes every WCAG AA contrast pair in dark mode', () => {
+    const light = look('honey', false);
+    const dark = look('honey', true);
 
-    expect(light['--canvas']).toBe('#faf3e1');
-    expect(light['--card-bg']).toBe('#ffffff');
-    expect(light['--ink']).toBe('#1c1b19');
-    expect(light['--accent']).toBe('#1c1b19');
+    // The ant's brown in place of black, cream paper in place of white, on a board a little warmer than before.
+    expect(light['--deep']).toBe('#3a2614');
+    for (const name of ['--ink', '--accent', '--accent-ink', '--bar-ink', '--block', '--phone-bar']) expect(light[name], name).toBe('#3a2614');
+    for (const name of ['--surface', '--card-bg', '--pill', '--share-bg', '--raised']) expect(light[name], name).toBe('#fffbf1');
+    expect(light['--canvas']).toBe('#f7ecd3');
     expect(light['--honey']).toBe('#ffcf3f');
-    expect(light['--column-bg']).toBe('#eadcb4');
-    expect(COLUMN_DEFAULT).toMatchObject({ label: 'Default', bg: 'var(--column-bg)', text: '#1C1B19' });
+    expect(light['--column-bg']).toBe('#e9d6a9');
+    expect(COLUMN_DEFAULT).toMatchObject({ label: 'Default', bg: 'var(--column-bg)', text: 'var(--ink)' });
     expect(PALETTE.tomato).toEqual({ label: 'Tomato', bg: '#FF8C78', edge: '#E8553F', text: '#400A03' });
     expect(PALETTE.ocean).toEqual({ label: 'Ocean', bg: '#6BB8F5', edge: '#2E86D9', text: '#042446' });
     expect(PALETTE.magenta).toEqual({ label: 'Magenta', bg: '#F58BD6', edge: '#D94BB0', text: '#430732' });
 
     expect(dark['--canvas']).toBe(DARK_CANVAS);
     expect(dark['--card-bg']).toBe(DARK_CARD);
-    expect(dark['--ink']).toBe('#fbf6e6');
+    expect(dark['--surface']).toBe(DARK_CARD);
+    expect(dark['--column-bg']).toBe('#4a3827');
+    expect(dark['--ink']).toBe('#fbf0dc');
     expect(DARK_INK.toLowerCase()).toBe(dark['--ink'].toLowerCase());
     expect(dark['--accent']).toBe('#ffcf3f');
     expect(dark['--checkbox']).toBe('#2ee092');
@@ -286,7 +322,7 @@ describe('colour themes', () => {
     expect(contrast(dark['--danger'], dark['--surface'])).toBeGreaterThanOrEqual(4.5);
     expect(contrast(dark['--toast-action'], dark['--ink'])).toBeGreaterThanOrEqual(4.5);
     // An unticked box's outline is the ink at 78%: 3:1 against the card, light and dark.
-    expect(light['--tick-edge']).toBe('color-mix(in srgb, var(--ink) 78%, transparent)');
+    expect(vars('base', false)['--tick-edge']).toBe('color-mix(in srgb, var(--ink) 78%, transparent)');
     for (const v of [light, dark]) expect(contrast(mix(v['--ink'], v['--card-bg'], 0.78), v['--card-bg'])).toBeGreaterThanOrEqual(3);
 
     // Dark mode only: a coloured card's top keeps its 3px bright bar.

@@ -201,7 +201,7 @@ test.describe('welcome tour dark mode', () => {
     await fontsLoaded(page);
     await expect(page.locator('.tour-spot')).toBeVisible();
     const shadow = await page.locator('.tour-spot').evaluate((el) => getComputedStyle(el).boxShadow);
-    // Extract the dim backdrop color (the 100vmax shadow); in dark mode it must be dark, not cream rgb(251, 246, 230).
+    // Extract the dim backdrop color (the 100vmax shadow); in dark mode it must be dark, not cream rgb(251, 240, 220).
     const matches = [...shadow.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g)];
     const last = matches[matches.length - 1];
     expect(last, `expected rgb color in box-shadow: ${shadow}`).toBeTruthy();

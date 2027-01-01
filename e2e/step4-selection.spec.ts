@@ -47,7 +47,7 @@ test('Ctrl + click and Shift + click add and remove blocks; Color recolors all s
   await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Sky' }).click();
   await expect(c1).toHaveCSS('background-color', 'rgb(194, 217, 255)');
   await expect(c2).toHaveCSS('background-color', 'rgb(194, 217, 255)');
-  await expect(a).toHaveCSS('background-color', 'rgb(255, 255, 255)'); // the card stays white
+  await expect(a).toHaveCSS('background-color', 'rgb(255, 251, 241)'); // the card stays paper
   await expect(a.locator('.card-header')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)'); // its header is tinted
 });
 
@@ -205,7 +205,7 @@ test('undo and redo buttons undo moves, colors and deletes', async ({ page }) =>
   await expect(columns(page)).toHaveCount(1);
   await expect(columns(page).first()).toHaveCSS('background-color', 'rgb(255, 207, 167)');
   await undoButton(page).click();
-  await expect(columns(page).first()).toHaveCSS('background-color', 'rgb(234, 220, 180)');
+  await expect(columns(page).first()).toHaveCSS('background-color', 'rgb(233, 214, 169)');
   await undoButton(page).click();
   expect(await boardPos(columns(page).first())).toEqual(p0);
   await undoButton(page).click();

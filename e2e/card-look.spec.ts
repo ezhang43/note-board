@@ -181,7 +181,7 @@ for (const dark of [false, true]) {
 }
 
 // Tick boxes drawn by the app (owner request, 2026-10-23: "the checkboxes look a bit clunky"), growing with the text step: since Honey
-// Block (owner pick, 2026-12-26) a clear box with a dark outline, and a honey square with a black tick once ticked.
+// Block (owner pick, 2026-12-26) a clear box with a dark outline, and a honey square with a dark tick once ticked.
 
 async function seedTicks(page: Page) {
   await page.evaluate(() => {
@@ -216,7 +216,7 @@ const contrast = (a: number[], b: number[]) => { const [hi, lo] = [luminance(a),
 const cssVar = (page: Page, name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
 for (const dark of [false, true]) {
-  test(`a tick box is a dark outline, solid honey with a black tick when ticked, and its text softer and struck through (${dark ? 'dark' : 'light'})`, async ({ page }) => {
+  test(`a tick box is a dark outline, solid honey with a dark tick when ticked, and its text softer and struck through (${dark ? 'dark' : 'light'})`, async ({ page }) => {
     await seedTicks(page);
     if (dark) await toggleDark(page);
     const open = page.locator('[data-item-id="a"]');
@@ -239,8 +239,8 @@ for (const dark of [false, true]) {
     const t = await style(done);
     expect(await rgbOf(page, t.bg)).toEqual(honey);
     expect(await rgbOf(page, t.edge)).toEqual(honey);
-    expect(t.image).toContain('%231c1b19'); // the tick mark is black on the honey: what tells ticked from not
-    expect(contrast([28, 27, 25], honey)).toBeGreaterThanOrEqual(4.5);
+    expect(t.image).toContain('%233a2614'); // the tick mark is dark brown on the honey: what tells ticked from not
+    expect(contrast([58, 38, 20], honey)).toBeGreaterThanOrEqual(4.5);
     // Ticked text: a softer strike line (not the full text color) and faded.
     const text = await done.getByLabel('Item text').evaluate((el) => {
       const cs = getComputedStyle(el);

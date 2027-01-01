@@ -586,7 +586,7 @@ export function startComb(o: CombOptions): () => void {
     const count = String(landed ? Math.min(n, ((landed - 1) % lap) + 1) : 0);
     ctx.font = `700 100px ${palette.display}`;
     const label = potLabel(size, measure(count) / 100);
-    ctx.fillStyle = dark ? '#fbf6e6' : '#fff6dc';
+    ctx.fillStyle = dark ? '#fbf0dc' : '#fff6dc';
     block(-label.w / 2, -size * 0.49 - label.h / 2, label.w, label.h, size * 0.12);
     ctx.fillStyle = '#3a2614';
     ctx.font = `700 ${label.font}px ${palette.display}`;

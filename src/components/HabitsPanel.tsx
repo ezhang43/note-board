@@ -6,6 +6,7 @@ import { BOLD_KEYS, PALETTE, type BoldKey } from '../model/palette';
 import type { TodoCard } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
+import { AntLine } from './ants';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CheckIcon, HabitsIcon, MoreIcon, PlusIcon } from './icons';
 import { usePhone } from './usePhone';
@@ -299,9 +300,7 @@ export function HabitsPanel() {
       <div className={`habit-sheet habit-sheet-${view}`}>
         {n === 0 && (
           <div className="habits-empty">
-            <span className="habits-empty-icon" aria-hidden>
-              <HabitsIcon />
-            </span>
+            <AntLine />
             <h3>No habits yet</h3>
             <p>Add one, then tick each day you do it.</p>
             {adding ? (

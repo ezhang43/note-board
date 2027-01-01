@@ -339,7 +339,7 @@
 
 /*
  * The computer toolbar (owner request 2026-12-26; Honey Block the same day): no box round every button. Tools are plain, in
- * the bar's ink, and shade when pointed at or open; what adds to the board sits together in one black pill (honey in dark
+ * the bar's ink, and shade when pointed at or open; what adds to the board sits together in one dark pill (honey in dark
  * mode); Share is a white one (a lighter patch of the bar in dark mode). Child selectors, so the buttons inside the menus that open from here keep their own look.
  */
 .toolbar:not(.phone) > .tb-button,

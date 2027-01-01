@@ -32,7 +32,7 @@ export function startingColorTheme(saved: string | null): ColorTheme {
 }
 
 /** Text colour on dark backgrounds (dark mode's --ink). */
-export const DARK_INK = '#FBF6E6';
+export const DARK_INK = '#FBF0DC';
 
 /** The choice saved on this device; with none saved, follow the computer's setting. */
 export function startingTheme(saved: string | null, prefersDark: boolean): Theme {

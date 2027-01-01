@@ -1,5 +1,6 @@
 import { use, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
+import { TeaAnt } from './ants';
 import { GrowTextarea } from './GrowTextarea';
 import { BoardReadOnly, ChecklistPanelSection } from './textBox';
 import { doneCount, hasTicked } from '../model/checklist';
@@ -88,6 +89,9 @@ export function ChecklistPanel() {
   const { done, total } = card ? doneCount(card.items) : { done: 0, total: 0 };
   const eveningCount = eveningCard ? doneCount(eveningCard.items) : { done: 0, total: 0 };
   const laterCount = laterCard ? doneCount(laterCard.items) : { done: 0, total: 0 };
+  // Everything for today is ticked: the main list and This Evening. Later isn't today.
+  const today = total + eveningCount.total;
+  const allDone = !previewing && today > 0 && done + eveningCount.done === today;
   const anyTicked =
     !!id && ((!!card && hasTicked(card.items)) || (!!eveningCard && hasTicked(eveningCard.items)) || (!!laterCard && hasTicked(laterCard.items)));
   const dropOnMain = useAppState((s) => {
@@ -189,6 +193,14 @@ export function ChecklistPanel() {
             ) : (
               <EmptyList phone={phone} section="evening" dropOver={false} />
             ))}
+          {/* Under what it counts, so nothing moves under the finger that ticks the last item; in this section, so an item dropped on it lands here. */}
+          {allDone && (
+            <div className="ant-rest all-done">
+              <TeaAnt />
+              <h3>All done for today</h3>
+              <p>Put your feet up.</p>
+            </div>
+          )}
         </section>
         <section
           className={dropOnLater ? 'checklist-later drop-over' : 'checklist-later'}

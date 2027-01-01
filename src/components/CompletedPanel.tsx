@@ -5,6 +5,7 @@ import { completedCardOf, dayLabel, mergeCompleted, type CompletedRow as Complet
 import { styleCss } from '../model/textStyle';
 import type { TodoItem } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
+import { TeaAnt } from './ants';
 import { FindMarks } from './FindMarks';
 import { CompletedIcon } from './icons';
 
@@ -64,7 +65,10 @@ export function CompletedPanel() {
   return (
     <div className="completed-panel" ref={ref} tabIndex={-1}>
       {!days.length ? (
-        <p className="completed-empty">Ticked items stay in their list. Press <b>Clean up</b> (in a list or the toolbar) to move them here, grouped by day.</p>
+        <div className="ant-rest">
+          <TeaAnt />
+          <p className="completed-empty">Ticked items stay in their list. Press <b>Clean up</b> (in a list or the toolbar) to move them here, grouped by day.</p>
+        </div>
       ) : (
         days.map((g) => (
           <section key={g.date} className="completed-day" aria-label={dayLabel(g.date)}>

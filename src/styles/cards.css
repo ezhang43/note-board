@@ -761,6 +761,9 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
 }
 .ask-card h2 { margin: 0; font-size: 20px; }
 .ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); white-space: pre-line; overflow-wrap: anywhere; }
+.ask-check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; cursor: pointer; }
+.ask-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+@media (pointer: coarse) { .ask-check { min-height: 44px; } }
 .ask-card .confirm-actions { margin-top: 12px; }
 .ask-card .confirm-actions button { height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--ink); }
 .ask-card .confirm-actions .confirm-delete { color: var(--on-danger); }
@@ -768,6 +771,8 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
 .app.phone dialog.ask[open] { align-items: flex-end; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
 .app.phone .ask-card { max-width: none; padding: 20px 16px 16px; border-radius: var(--radius-pop); }
 /* The action nearest the thumb comes first; the safe button under it. */
+.app.phone .ask-check { min-height: 44px; margin-top: 0; }
+.app.phone .ask-check input { width: 20px; height: 20px; }
 .app.phone .ask-card .confirm-actions { flex-direction: column-reverse; gap: 8px; }
 .app.phone .ask-card .confirm-actions button { height: 48px; font-size: 15px; }
 

@@ -111,7 +111,7 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   /* The app's letters (owner pick 2027-01-01): round Nunito at 500 and 700 (index.html), drawn a touch closer together so lines hold as many words as before. */
   --font: 'Nunito', system-ui, sans-serif;
-  --font-fit: -0.01em;
+  --font-fit: -0.015em;
   /* Titles: the website's own title font (owner pick 2026-12-26). */
   --display: 'Familjen Grotesk', 'Nunito', system-ui, sans-serif;
   /* Typefaces a text box can be given (text formatting, owner request). */

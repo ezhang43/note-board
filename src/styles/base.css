@@ -9,7 +9,7 @@ button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: no
 
 body {
   font-family: var(--font);
-  letter-spacing: var(--font-fit);
+  letter-spacing: calc(var(--font-fit) * 0.7); /* 0.17px of this 16px; menus and panels take it in px, and their words are 11 to 14px */
   color: var(--ink);
   background: var(--canvas);
   overflow: hidden;

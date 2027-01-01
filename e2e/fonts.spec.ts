@@ -31,7 +31,7 @@ test('cards, menus and panels are in the rounder letters, at a medium weight and
   for (const l of [note, page.locator('header.toolbar').getByRole('button', { name: 'Note', exact: true }), addHabit]) {
     expect(await css(l, 'font-family')).toMatch(/^"?Nunito/);
     expect(await spacing(l)).toBeLessThan(-0.008);
-    expect(await spacing(l)).toBeGreaterThan(-0.015);
+    expect(await spacing(l)).toBeGreaterThan(-0.018);
   }
   await fontsLoaded(page);
   // Regular text has no weight of its own here, so the browser takes the medium one (500), and bold takes 700.
@@ -59,7 +59,7 @@ test('words in the Journal are spaced by their own size, and by their own typefa
     p.className = 'rich';
     p.innerHTML = '<p data-type="p"><span id="big" style="font-size: 4em">Big</span><span id="serif" data-font="serif" style="font-size: 2em">Serif</span></p>';
   });
-  expect(await spacing(page.locator('#big'))).toBeCloseTo(-0.01, 3);
+  expect(await spacing(page.locator('#big'))).toBeCloseTo(-0.015, 3);
   expect(await css(page.locator('#serif'), 'letter-spacing')).toBe('normal');
 });
 

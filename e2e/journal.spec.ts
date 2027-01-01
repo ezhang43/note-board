@@ -102,6 +102,9 @@ test('Ctrl+Z in the panel undoes the journal typing, never the board behind it',
 });
 
 test('what is written is kept after a reload, and earlier days are listed below today', async ({ page }) => {
+  // A fixed clock (as in journal-groups.spec.ts): the earlier day below must be in today's year, which 2026 stopped being on 1 Jan 2027.
+  await page.clock.setFixedTime(new Date(2026, 9, 14, 10, 0, 0));
+  today = 'Wed 14 Oct 2026';
   await journalButton(page).click();
   await page.keyboard.type('kept');
   await page.waitForTimeout(400);

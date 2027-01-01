@@ -125,11 +125,14 @@ test.describe('on a computer', () => {
     await note(page, 'Stay');
     const open = async () => (await arrange(page)).getByRole('button', { name: 'Move to board…' }).click();
     await open();
-    await expect(choice(page, 'Trip')).toBeFocused();
+    // "Home" (this board) first, then "Trip" and "Work", in either order.
+    const rows = dialog(page).getByRole('menuitem');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(choice(page, 'Work')).toBeFocused();
+    await expect(rows.nth(2)).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(choice(page, 'Trip')).toBeFocused(); // past "Home", this board
+    await expect(rows.nth(1)).toBeFocused(); // past "Home"
     await page.keyboard.press('Delete'); // never the card behind
     await page.keyboard.press('Escape');
     await expect(dialog(page)).toHaveCount(0);

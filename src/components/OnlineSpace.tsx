@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { appStore } from '../store/appStore';
 import { ALMOST_FULL, NEARLY_FULL, ownSpaceUsed, watchSpace, type SpaceNote } from '../store/onlineSpace';
-import { useNotice } from '../sync/collabSession';
 import { CloseIcon } from './icons';
 
 /**
@@ -27,16 +26,15 @@ export function OnlineSpace() {
 }
 
 /**
- * The note that the online space is nearly full, in the note banner's place. Not one of its notes: those come first (one may say
- * that versions stopped saving), and this one is back once theirs is gone.
+ * The note that the online space is nearly full, in the note banner's place. Any other note there comes first (one may say
+ * that versions stopped saving): the stylesheet hides this one meanwhile.
  */
 export function OnlineSpaceNote() {
   const [note, setNote] = useState<SpaceNote | null>(null);
   useEffect(() => watchSpace(appStore, setNote), []);
-  const other = useNotice();
-  if (!note || other) return null;
+  if (!note) return null;
   return (
-    <p className="notice-banner" role="status">
+    <p className="notice-banner online-space-note" role="status">
       {note.text}
       <button type="button" className="icon-button" aria-label="Dismiss" onClick={note.close}>
         <CloseIcon />

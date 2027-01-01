@@ -6,7 +6,7 @@ import { fontsLoaded, more, openFile } from './helpers';
 
 const LIMIT = 900_000;
 const space = (page: Page) => page.getByRole('group', { name: 'Online space' });
-const note = (page: Page) => page.locator('.notice-banner');
+const note = (page: Page) => page.locator('.notice-banner:visible');
 
 /** Opens the app as a demo person whose Trash holds a board of `part` of the online limit (Trash counts, and isn't drawn). */
 async function openWith(page: Page, part: number) {
@@ -47,6 +47,10 @@ test('over 80% full a note says so once; deleting a board for good makes room', 
   await (await openFile(page)).getByRole('menuitem', { name: 'Download as picture (PNG)' }).click();
   await expect(note(page)).toHaveText('Nothing on this board to save yet.');
   await note(page).getByRole('button', { name: 'Dismiss' }).click();
+  await expect(note(page)).toContainText('Your online space is 85% full.');
+  // So does the one about ticked items, which goes by itself.
+  await page.keyboard.press('Control+Shift+Backspace');
+  await expect(note(page)).toHaveText('No completed items on this board');
   await expect(note(page)).toContainText('Your online space is 85% full.');
   await note(page).getByRole('button', { name: 'Dismiss' }).click();
   await openFile(page);

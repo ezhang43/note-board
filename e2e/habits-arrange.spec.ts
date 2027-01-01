@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshBoardEachTest } from './helpers';
+import { add, cards, freshBoardEachTest } from './helpers';
 
 // Rearranging and archiving habits (owner request, 2027-01-02): a grip on a habit's row drags it to a new
 // place in the Week view, Alt+Up / Alt+Down moves it for the keyboard in any view, and Archive habit in its ⋯
@@ -71,6 +71,44 @@ test('dragging a habit by its grip moves it with its ticks; Ctrl+Z and Ctrl+Y st
   await page.waitForTimeout(400);
   await page.reload();
   await open(page);
+  expect(await names(page)).toEqual(['B', 'A', 'C']);
+});
+
+test('Ctrl+Z straight after a drag undoes it, wherever the keyboard was before', async ({ page }) => {
+  await add(page, 'Note');
+  await page.keyboard.type('on home');
+  await page.keyboard.press('Escape');
+  await open(page);
+  await addHabits(page, 'A', 'B', 'C');
+  await expect(panel(page).getByRole('textbox', { name: 'New habit' })).toBeFocused();
+  await drag(page, 0, 2);
+  expect(await names(page)).toEqual(['B', 'C', 'A']);
+  await page.keyboard.press('Control+z');
+  expect(await names(page)).toEqual(['A', 'B', 'C']);
+  // With the keyboard on the board behind, its own last change is left alone.
+  await page.getByTestId('canvas').click({ position: { x: 300, y: 500 } });
+  await drag(page, 2, 0);
+  expect(await names(page)).toEqual(['C', 'A', 'B']);
+  await page.keyboard.press('Control+z');
+  expect(await names(page)).toEqual(['A', 'B', 'C']);
+  await expect(cards(page)).toContainText('on home');
+});
+
+test('a drag cut off without the button going up (the window lost the mouse) moves nothing, and the next one works', async ({ page }) => {
+  await open(page);
+  await addHabits(page, 'A', 'B', 'C');
+  await row(page, 0).hover();
+  const g = (await grip(page, 0).boundingBox())!;
+  await page.mouse.move(g.x + 8, g.y + 14);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 8, g.y + 100, { steps: 5 });
+  await expect(panel(page).locator('.habit.lifted')).toHaveCount(1);
+  await grip(page, 0).evaluate((el) => el.releasePointerCapture(1));
+  await page.mouse.move(g.x + 8, g.y + 104);
+  await expect(panel(page).locator('.habit.lifted')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await names(page)).toEqual(['A', 'B', 'C']);
+  await drag(page, 0, 1);
   expect(await names(page)).toEqual(['B', 'A', 'C']);
 });
 

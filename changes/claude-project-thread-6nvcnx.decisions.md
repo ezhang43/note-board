@@ -4,3 +4,4 @@
 - 2027-01-02 (call) Archiving happens at once with the Undo message, like deleting, since it can be undone and restored. Restore puts the habit at the end of the list, not in its old place, which may no longer make sense; Undo does put it back in its old place.
 - 2027-01-02 (call) An archived habit shows its name and how many days it keeps, not its calendar: restore it to look through its days.
 - 2027-01-02 (call) The Journal's "Insert today's summary" still counts a habit that was ticked today and archived afterwards, because it was done today.
+- 2027-01-02 (call) After a habit is dragged the keyboard is on the panel, not back in the New habit box, so Ctrl+Z takes the move back. A habit goes into a container the person made on the Habits board only when it is dropped between two that are in it, so moving habits never regroups them by surprise.

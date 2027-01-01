@@ -269,7 +269,11 @@ export function HabitsPanel() {
   const sort = useListDrag(
     habits.map((h) => h.id),
     (id) => inputs.current.get(id)?.closest<HTMLElement>('.habit'),
-    appStore.moveHabit,
+    (id, to) => {
+      appStore.moveHabit(id, to);
+      // The keyboard may have been in the New habit box or on the board behind, where Ctrl+Z would undo something else.
+      root.current?.focus({ preventScroll: true });
+    },
   );
   const moveKeys = (place: number) => (e: React.KeyboardEvent) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;

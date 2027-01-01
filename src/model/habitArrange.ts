@@ -1,4 +1,4 @@
-import { addColumn, columnOf, deleteBlocks, moveCard } from './board';
+import { addColumn, columnOf, deleteBlocks, moveCard, topLevelOf } from './board';
 import { createColumn } from './cards';
 import { CARD_W, COLUMN_W, NEW_BLOCK_H } from './constants';
 import { ARCHIVE_TITLE, archivedHabits, habitList, isArchive, isHabit } from './habits';
@@ -19,20 +19,20 @@ export function moveHabit(board: Board, id: string, to: number): Board {
   const rest = ids.filter((i) => i !== id);
   const at = Math.max(0, Math.min(to, rest.length));
   if (from < 0 || at === from) return board;
-  // It goes right after the habit above it, or right before the one below: whichever shares its container
-  // (or is loose as it is), so a habit in a container the person made only leaves it when it has to.
-  const [above, below] = [rest[at - 1], rest[at]];
+  // In a container the person made it stays there while it can, and a habit goes into one only between two that are
+  // in it; anywhere else it is loose, beside them. So only the order changes, not what is grouped with what.
   const home = columnOf(board, id);
-  const beside = [above, below].find((i) => i && columnOf(board, i)?.id === home?.id) ?? above ?? below;
-  const placed = (list: string[]) => {
-    const others = list.filter((i) => i !== id);
-    return others.indexOf(beside) + (beside === above ? 1 : 0);
-  };
-  const column = columnOf(board, beside);
-  if (column) return moveCard(board, id, { type: 'column', columnId: column.id, index: placed(column.cardIds) });
+  const [above, below] = [rest[at - 1], rest[at]];
+  const [over, under] = [above, below].map((i) => (i ? columnOf(board, i) : null));
+  const into = over && (over.id === under?.id || over.id === home?.id) ? over : under && under.id === home?.id ? under : null;
+  const spotIn = (list: string[], aboveId: string | undefined, belowId: string) => (aboveId ? list.indexOf(aboveId) + 1 : list.indexOf(belowId));
+  if (into) {
+    const index = spotIn(into.cardIds.filter((i) => i !== id), into === over ? above : undefined, below);
+    return moveCard(board, id, { type: 'column', columnId: into.id, index });
+  }
   const loose = home ? moveCard(board, id, { type: 'loose', ...habitSpot(board) }) : board;
   const order = loose.order.filter((i) => i !== id);
-  order.splice(placed(loose.order), 0, id);
+  order.splice(spotIn(order, above && topLevelOf(board, above), topLevelOf(board, below)), 0, id);
   return { ...loose, order };
 }
 

@@ -31,7 +31,8 @@ export function useListDrag(ids: string[], rowOf: (id: string) => HTMLElement | 
     const others = ids.filter((i) => i !== id);
     const startY = ev.clientY;
     const pointer = ev.pointerId;
-    ev.currentTarget.setPointerCapture(pointer);
+    const grip = ev.currentTarget;
+    grip.setPointerCapture(pointer);
     let to = from;
     let moved = false;
     const move = (e: PointerEvent) => {
@@ -46,6 +47,7 @@ export function useListDrag(ids: string[], rowOf: (id: string) => HTMLElement | 
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      grip.removeEventListener('lostpointercapture', end);
       cancel.current = null;
       setDrag(null);
     };
@@ -58,6 +60,7 @@ export function useListDrag(ids: string[], rowOf: (id: string) => HTMLElement | 
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+    grip.addEventListener('lostpointercapture', end); // the window lost the mouse: no pointerup is coming
     cancel.current = stop;
   };
 

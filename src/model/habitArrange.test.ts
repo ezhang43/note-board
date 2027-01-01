@@ -62,6 +62,22 @@ describe('rearranging habits', () => {
       }
     expect(moveHabit(b, 'C', 2).columns.k.cardIds).toEqual(['D', 'C']);
     expect(moveHabit(b, 'B', 1).columns.k.cardIds).toEqual(['C', 'D']); // after A, still loose
+    // At a container's edge a loose habit stays loose: it only goes in between two habits that are both in it.
+    expect(moveHabit(b, 'A', 2).columns.k.cardIds).toEqual(['C', 'D']);
+    expect(moveHabit(b, 'A', 1).columns.k.cardIds).toEqual(['C', 'A', 'D']);
+    const edges = { ...b, order: ['A', 'k'], cards: { ...b.cards } };
+    delete edges.cards.B;
+    expect(moveHabit(edges, 'A', 2)).toMatchObject({ order: ['k', 'A'], columns: { k: { cardIds: ['C', 'D'] } } }); // to the very end
+    const first = { ...edges, order: ['k', 'A'] };
+    expect(moveHabit(first, 'A', 0)).toMatchObject({ order: ['A', 'k'], columns: { k: { cardIds: ['C', 'D'] } } }); // to the very top
+    expect(moveHabit(edges, 'A', 2).cards).toBe(edges.cards);
+    // One that leaves its container goes loose beside it, not into the next container.
+    const two = addCard(addColumn(edges, { ...createColumn('m'), title: 'Evening' }), habit('E'), { type: 'column', columnId: 'm', index: 0 });
+    expect(names(two)).toEqual(['A', 'C', 'D', 'E']);
+    const out = moveHabit(two, 'C', 3);
+    expect(names(out)).toEqual(['A', 'D', 'E', 'C']);
+    expect([out.columns.k.cardIds, out.columns.m.cardIds, out.order]).toEqual([['D'], ['E'], ['A', 'k', 'm', 'C']]);
+    expect(problems(out)).toEqual([]);
   });
 });
 

@@ -12,7 +12,8 @@ import { BoardReadOnly } from './textBox';
 /** Quick choices, in minutes. */
 const QUICK = [15, 30, 45, 60, 120];
 
-type Target = { cardId: string; itemId: string | null };
+/** `root` is where its chip was pressed: with the Main checklist board open, its items are on the page twice (on the board and in the Checklist panel); so is a card open in focus mode. */
+type Target = { cardId: string; itemId: string | null; root: ParentNode };
 /** Which estimate the box is open for (screen state only). */
 let open: Target | null = null;
 const listeners = new Set<() => void>();
@@ -26,10 +27,11 @@ function setOpen(next: Target | null) {
 }
 const useOpen = () => useSyncExternalStore(subscribe, () => open);
 const keyOf = (cardId: string, itemId: string | null) => `${cardId}:${itemId ?? ''}`;
-/** Prefer the active Focus Modal when open so twin DOM controls never anchor to the inert canvas copy behind it. */
-const estimateScope = () => document.querySelector('.focus-modal') ?? document;
 /** The chip the box belongs to, as drawn now (a redraw can replace it; folded away, it is gone). */
-const chipOf = (t: Target) => estimateScope().querySelector<HTMLElement>(`[data-estimate-for="${CSS.escape(keyOf(t.cardId, t.itemId))}"]`);
+const chipOf = (t: Target) => {
+  const chip = t.root.querySelector<HTMLElement>(`[data-estimate-for="${CSS.escape(keyOf(t.cardId, t.itemId))}"]`);
+  return chip?.isConnected ? chip : null; // (a closed panel still holds its old one)
+};
 
 /** The chip on a note's header (`itemId` null), or on a checklist item: a faint clock in its hover strip, the estimate once set. */
 export function EstimateChip({ cardId, itemId, estimate }: { cardId: string; itemId: string | null; estimate: number | undefined }) {
@@ -54,7 +56,7 @@ export function EstimateChip({ cardId, itemId, estimate }: { cardId: string; ite
           // Pressed again to close: the keyboard stays on the button, not the page (the box had it).
           setOpen(null);
           e.currentTarget.focus({ preventScroll: true });
-        } else setOpen({ cardId, itemId });
+        } else setOpen({ cardId, itemId, root: e.currentTarget.closest('.focus-modal, .checklist-panel, .canvas') ?? document });
       }}
     >
       {label}
@@ -93,7 +95,7 @@ function OpenPicker({ which }: { which: Target | null }) {
 }
 
 function Picker({ target, estimate }: { target: Target; estimate: number | null }) {
-  const { cardId, itemId } = target;
+  const { cardId, itemId, root } = target;
   const ref = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(estimate ? String(estimate) : '');
@@ -109,7 +111,7 @@ function Picker({ target, estimate }: { target: Target; estimate: number | null 
     // A cleared item has no pill left (and no clock), so the keyboard goes back into the item's text.
     const text =
       minutes === null && itemId !== null
-        ? estimateScope().querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(itemId)}"] [aria-label="Item text"]`)
+        ? root.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id="${CSS.escape(itemId)}"] [aria-label="Item text"]`)
         : null;
     close(text);
   };
@@ -133,6 +135,9 @@ function Picker({ target, estimate }: { target: Target; estimate: number | null 
       if (!opener) return setOpen(null);
       opener.setAttribute('aria-expanded', 'true'); // (again: a redraw can replace the button)
       const r = opener.getBoundingClientRect();
+      // Scrolled out of its panel: the box would hang over nothing, or off the screen with the keyboard in it.
+      const pane = opener.closest('.checklist-panel, .focus-modal-body')?.getBoundingClientRect();
+      if (pane && (r.bottom <= pane.top || r.top >= pane.bottom)) return close();
       const left = Math.max(8, Math.min(r.right - size.w, window.innerWidth - size.w - 8));
       const below = r.bottom + 6;
       const top = below + size.h > window.innerHeight - 8 ? Math.max(8, r.top - 6 - size.h) : below;
@@ -152,11 +157,13 @@ function Picker({ target, estimate }: { target: Target; estimate: number | null 
     };
     const unsubscribe = appStore.subscribe(later);
     window.addEventListener('resize', measure);
+    window.addEventListener('scroll', later, true); // the Checklist panel and a card in focus mode scroll
     return () => {
       cancelAnimationFrame(frame);
       unsubscribe();
       resized.disconnect();
       window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', later, true);
       chipOf(target)?.setAttribute('aria-expanded', 'false');
     };
   }, [target]);

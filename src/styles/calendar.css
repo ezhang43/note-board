@@ -304,6 +304,10 @@ body.cal-dragging { user-select: none; -webkit-user-select: none; }
 .cal-detail-title { margin: 4px 2px 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .cal-detail-when { margin: 0 2px; color: var(--ink-soft); }
 a.cal-open { align-self: flex-start; }
+/* An invite's answer (owner request, 2027-01-02): Yes, Maybe, No on the card, the one given tinted like Week / Month. */
+.cal-reply { display: flex; align-items: center; gap: 4px; margin: 2px 2px 4px; font-size: 14px; }
+.cal-reply span { margin-right: auto; }
+.app.phone .cal-reply .tb-button { height: 44px; min-width: 64px; justify-content: center; }
 .cal-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-soft); }
 .cal-field input, .cal-select {
   height: 34px;

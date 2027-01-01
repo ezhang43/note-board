@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { addDays, BAD_TIMES, canChangeSeries, dayKey, dragDraft, draftBody, draftFor, emailGuests, eventInRange, exceptionChange, guestChanges, isEmail, matchesSearch, mergeSearchResults, moveView, PANEL_DEFAULT, REPEAT_SERIES_ONLY, savedEvent, seriesDraft, validateDraft, viewRange, type CalEvent, type CalView, type DayKey, type Draft, type EventBody, type Guest, type PanelWidths } from '../model/calendar';
+import { myReply, replyBody, replyLabel, withReply, type Reply } from '../model/calendarReply';
 import { parseRecurrence, sameRepeat, toRecurrence, validateRepeat } from '../model/calendarRepeat';
 import { weeksBetween } from '../model/weekList';
 import { accessNote, calendarApi, CalendarApiError, canRetry, DISCONNECTED, GONE, NO_WINDOW, NOT_CONNECTED, NOT_GIVEN, ONE_MORE_STEP, SEARCH_CAP, SERIES_FAILED, UNDO_PART, WIDE_PAGES, WRONG_ACCOUNT, type CalendarApi, type CalendarSource, type SearchItem } from '../calendar/api';
@@ -24,6 +25,8 @@ export const SAVE_FAILED = 'That change didn’t reach Google Calendar. Try agai
 export const BAD_EMAIL = 'That doesn’t look like an email address.';
 export const SERIES_ZONE = 'This series is in another time zone: change all of it in Google Calendar.';
 export const SERIES_ALL_DAY = 'This event was changed to or from all day on its own: change all of the series in Google Calendar.';
+/** "All events in the series" for an invite to only some of them: Google has no answer of theirs to the whole series. */
+export const SERIES_NOT_INVITED = 'You’re not invited to the whole series: answer only this event.';
 /** A Ctrl+Z or Ctrl+Y that didn't get through: its step is kept, and the message has Try again (owner decision 2026-11-17). */
 export const UNDO_FAILED = 'Undo didn’t reach Google Calendar.';
 export const REDO_FAILED = 'Redo didn’t reach Google Calendar.';
@@ -588,19 +591,73 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     }
     // The person went, or the calendar was disconnected, while Google answered: nothing to show, keep or fetch.
     if (who !== era) return null;
-    // Done once Google has it (calendar-save-speed): the form closes now, and the calendar is fetched again behind it, quietly.
-    // Until then the series' events show as on their way and can't be changed again (Google may have given them new ids).
+    seriesSent('Event saved', event.id, seriesId, step, started);
+    return null;
+  }
+
+  /**
+   * Google has a change to a whole series (calendar-save-speed): the message shows now (the form closes), and the calendar
+   * is fetched again behind it, quietly. Until then the series' events show as on their way and can't be changed again
+   * (Google may have given them new ids).
+   */
+  function seriesSent(text: string, id: string, seriesId: string, step: Step | null, started: number) {
     const e = remember(started);
     e.settle(step);
-    tell('Event saved', step ? e : null);
+    tell(text, step ? e : null);
     const key = `reload ${++standIns}`;
-    const ids = (state.events ?? []).filter((x) => x.id === event.id || x.series === seriesId).map((x) => x.id);
+    const ids = (state.events ?? []).filter((x) => x.id === id || x.series === seriesId).map((x) => x.id);
     const release = trackFlight(key, ids, seriesId);
     const reload = load().finally(() => {
       flights.delete(key);
       release();
     });
     flights.set(key, reload);
+  }
+
+  /**
+   * Answers every event of a repeating invite, waiting for Google as "All events" always does. One answered (or moved) on
+   * its own keeps its own entry at Google, so the event clicked gets the answer itself too, first, as in saveSeries.
+   */
+  async function answerSeries(event: CalEvent, seriesId: string, reply: Reply): Promise<string | null> {
+    const started = tick();
+    const who = era;
+    const g = bound();
+    const was = myReply(event);
+    let series: CalEvent | null = null;
+    let own: boolean;
+    try {
+      series = await g.get(seriesId);
+      if (!series?.invite) return SERIES_NOT_INVITED;
+      own = was !== reply && (event.moved || was !== myReply(series));
+      if (own) await g.update(event.id, replyBody(event, reply), true);
+    } catch (err) {
+      return !series && err instanceof CalendarApiError && err.status === 404 ? SERIES_NOT_INVITED : SAVE_FAILED;
+    }
+    const all = series;
+    const sayAll = (r: Reply | null) => g.update(seriesId, replyBody(all, r), true);
+    const sayOwn = async (r: Reply | null) => void (own && (await g.update(event.id, replyBody(event, r), true)));
+    try {
+      await sayAll(reply);
+    } catch {
+      if (!own) return SAVE_FAILED;
+      // Only this event was answered: show the calendar as it now is, and say so.
+      if (who === era) await load();
+      return SERIES_FAILED;
+    }
+    if (who !== era) return null;
+    const step: Step = {
+      undo: async () => {
+        await sayAll(myReply(all));
+        await sayOwn(was).catch(() => Promise.reject(new Error(UNDO_PART)));
+      },
+      redo: async () => {
+        await sayOwn(reply);
+        await sayAll(reply).catch((e) => Promise.reject(own ? new Error(SERIES_FAILED) : e));
+      },
+      ids: [event.id],
+      series: seriesId,
+    };
+    seriesSent(`You replied ${replyLabel(reply)}`, event.id, seriesId, step, started);
     return null;
   }
 
@@ -1033,6 +1090,24 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       if (!event || busy(id)) return;
       const note = await this.save(null, { ...draftFor(event), guests: [] });
       if (note) tell(note, null);
+    },
+    /**
+     * Answers an invite (owner request, 2027-01-02): shown at once like any change, with its Undo when Google has it. The
+     * organizer is always told, as by Google Calendar, and by Undo and Ctrl+Y too, so they are never left with an answer
+     * that was taken back. Resolves to a note to show on the card, or null. The answer already given sends nothing.
+     */
+    async answer(id: string, reply: Reply, choice: Choice = {}): Promise<string | null> {
+      const event = state.events?.find((e) => e.id === id && e.invite);
+      if (!api || !event || busy(id)) return SAVE_FAILED;
+      if (choice.all === true && event.series !== null) return seriesBusy(event.series) ? SAVE_FAILED : track(answerSeries(event, event.series, reply));
+      const was = myReply(event);
+      if (was === reply) return null;
+      const g = bound();
+      const say = (r: Reply | null) => g.update(id, replyBody(event, r), true);
+      const shown = withReply(event, reply);
+      const answer = say(reply).then((): Taken => ({ text: `You replied ${replyLabel(reply)}`, step: { undo: () => say(was), redo: () => say(reply), ids: [id] }, after: (l) => l, reload: false }));
+      instant(id, event.series, (l) => l.map((e) => (e.id === id ? shown : e)), (l) => l.map((e) => (e === shown ? event : e)), answer);
+      return null;
     },
     /** Deletes an event, or its whole series (after the panel asked); its Undo brings it back (job 217). */
     async remove(id: string, choice: Choice = {}): Promise<string | null> {

@@ -27,16 +27,25 @@ export function launchFrom(search: string): Launch | null {
   return share.title || share.text || share.url ? { share } : null;
 }
 
+/** Whether `text` already says `title`: it starts with it (not as the beginning of a longer word), or has it as a line of its own. */
+const says = (text: string, title: string) => text.split('\n').some((line) => line.trim() === title) || (text.startsWith(title) && !/^[\p{L}\p{N}]/u.test(text.slice(title.length)));
+
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /** A web address, alone or with a page's title, makes a link card; anything else one note of its parts, leaving out a part another one already says. */
-export function sharedCard({ title, text, url }: Shared): SharedCard {
-  const all = [title, text, url].map((p) => p.replace(/\r\n?/g, '\n').trim()).filter(Boolean);
-  const parts = all.filter((p, i) => !all.some((q, j) => (q === p ? j < i : q.includes(p))));
-  const address = parts.find((p) => webAddress(p));
-  const rest = parts.filter((p) => p !== address);
-  if (address && (!rest.length || (rest.length === 1 && rest[0] === title.trim()))) return { url: address, title: oneLine(rest[0] ?? '') };
-  return { text: parts.join('\n') };
+export function sharedCard(shared: Shared): SharedCard {
+  const [title, text, url] = [shared.title, shared.text, shared.url].map((p) => p.replace(/\r\n?/g, '\n').trim());
+  // All there is besides the title: the text and the address, once when the text already holds the address.
+  const body = [text, text.includes(url) ? '' : url].filter(Boolean).join('\n');
+  const address = webAddress(body) ?? (body ? null : webAddress(title));
+  if (address) return { url: address, title: title === address ? '' : oneLine(title) };
+  return { text: title && !says(body, title) ? [title, body].filter(Boolean).join('\n') : body };
+}
+
+/** Who else will see a card put on board `id`, as the question says it: '' for a board only this person sees. */
+export function seenBy(id: string, shares: { boards: string[] }[], published: Record<string, string>): string {
+  if (Object.hasOwn(published, id)) return 'This board has a public page, so anyone with its link will see it.';
+  return shares.some((s) => s.boards.includes(id)) ? 'Everyone this board is shared with will see it.' : '';
 }
 
 const PREVIEW_MAX = 200;

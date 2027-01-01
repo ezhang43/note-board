@@ -64,6 +64,23 @@ test.describe('on a phone', () => {
   });
 });
 
+test.describe('on a device that hasn’t had the welcome tour', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the tour waits for the next ordinary open, so it never covers what was asked for', async ({ page }) => {
+    const tour = page.getByRole('dialog', { name: /Add a note or a checklist/ });
+    await page.goto('/?open=brain-dump');
+    const box = page.getByLabel('Brain dump text');
+    await box.click();
+    await page.keyboard.type('Buy milk');
+    await page.getByRole('button', { name: 'Add 1 card' }).click();
+    await expect(page.getByLabel('Note text')).toHaveValue('Buy milk');
+    await expect(tour).toHaveCount(0);
+    await page.goto('/');
+    await expect(tour).toBeVisible();
+  });
+});
+
 test('an address that only looks like one of these does nothing', async ({ page }) => {
   await page.goto('/?open=everything&share-text=');
   await fontsLoaded(page);
@@ -120,6 +137,17 @@ test.describe('with shared boards', () => {
     await question(alice).getByRole('button', { name: 'Add', exact: true }).click();
     await expect(alice.getByLabel('Note text')).toHaveValue('Tent');
     expect(new URL(alice.url()).searchParams.get('demo-user')).toBe(`Alice${t}`);
+
+    // Published as a page too: the question says that instead.
+    await alice.locator('header.toolbar').getByRole('button', { name: 'Share' }).click();
+    await panel(alice).getByRole('button', { name: 'Publish as a page' }).click();
+    await expect(panel(alice).getByText(/\/p\/\?id=/).or(panel(alice).locator('input[value*="/p/?id="]')).first()).toBeVisible();
+    await aliceGoes(share({ text: 'Stove' }));
+    await expect.poll(() => alice.evaluate(async () => Object.keys((await import('/src/store/appStore.ts' as string)).appStore.getState().ui.published).length)).toBe(1);
+    await questionKnowingShares(alice);
+    if (!/public page/.test((await question(alice).textContent()) ?? '')) await question(alice).getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(question(alice)).toContainText('This board has a public page, so anyone with its link will see it.');
+    await question(alice).getByRole('button', { name: 'Cancel' }).click();
 
     const { page: bob, go: bobGoes } = await person(browser, `Bob${t}`, link);
     await expect(bob.getByLabel('Board name')).toHaveValue('Trip');

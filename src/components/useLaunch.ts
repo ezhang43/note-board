@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { shownName } from '../model/board';
-import { launchFrom, sharedCard, sharedPreview, type Shared } from '../model/launch';
+import { launchFrom, seenBy, sharedCard, sharedPreview, type Shared } from '../model/launch';
 import { announce } from '../store/announce';
 import { appStore } from '../store/appStore';
 import { collab } from '../sync/collabSession';
@@ -21,25 +21,23 @@ function leaveViewOnly() {
 
 /**
  * Something shared from another app: asks first, naming the open board, since any link on the web can carry text
- * here and the open board may be one other people see. The address keeps it until that is answered (signing in
- * comes first when signed out).
+ * here and other people may see the open board. The address keeps it until that is answered: signed out meanwhile
+ * (`gone`), it is asked about after signing in again.
  */
-async function offerShared(shared: Shared) {
+async function offerShared(shared: Shared, gone: () => boolean) {
   leaveViewOnly();
   const card = sharedCard(shared);
   const open = appStore.getState().boards.open;
-  const seenByOthers = () => appStore.getState().ui.shares.some((s) => s.boards.includes(open));
-  const asked = seenByOthers();
+  const seen = () => seenBy(open, appStore.getState().ui.shares, appStore.getState().ui.published);
+  const said = seen();
   const name = shownName(appStore.boardName(open));
-  const others = asked ? '\n\nEveryone this board is shared with will see it.' : '';
-  const yes = await ask({ title: `Add to “${name}”?`, body: sharedPreview(card) + others, action: 'Add' });
-  // While the question was open the board went away, became view-only or was shared (from another device): ask again about how it is now.
-  if (yes && (appStore.getState().boards.open !== open || appStore.viewOnly() || seenByOthers() !== asked)) return offerShared(shared);
+  const yes = await ask({ title: `Add to “${name}”?`, body: [sharedPreview(card), said].filter(Boolean).join('\n\n'), action: 'Add' });
+  if (gone()) return;
+  // While the question was open the board went away, became view-only, was shared or was published (from another device): ask again about how it is now.
+  if (yes && (appStore.getState().boards.open !== open || appStore.viewOnly() || seen() !== said)) return offerShared(shared, gone);
+  if (yes && !appStore.addShared(card)) return collab.setNotice('That couldn’t be added to your board. Reload the page to try again.');
   clearAddress();
-  if (!yes) return;
-  const added = 'url' in card ? appStore.addLinkCard(card.url, undefined, undefined, card.title) : appStore.addPastedNote(card.text);
-  if (added) announce(`Added to ${name}`);
-  else collab.setNotice('That couldn’t be added to your board.');
+  if (yes) announce(`Added to ${name}`);
 }
 
 /** Opened from a shortcut on the app's icon, or by sharing to BusyAnts from another app (model/launch.ts): done once, as the board opens. */
@@ -47,13 +45,15 @@ export function useLaunch() {
   useEffect(() => {
     const launch = launchFrom(location.search);
     if (!launch) return;
+    let gone = false;
     let off = () => {};
     const start = () => {
-      // Which boards are shared is needed first, to open the right Journal and to say who will see a shared card.
+      // Which boards are shared or published is needed first, to open the right Journal and to say who will see a shared card.
       // simple: waits as long as that takes; only a first sign-in on a slow connection is more than a moment.
-      if (!appStore.getState().ui.sharesKnown) return;
+      const { sharesKnown, publishedKnown } = appStore.getState().ui;
+      if (!sharesKnown || ('share' in launch && !publishedKnown)) return;
       off();
-      if ('share' in launch) return void offerShared(launch.share);
+      if ('share' in launch) return void offerShared(launch.share, () => gone);
       clearAddress();
       if (launch.open === 'journal') appStore.openJournal();
       else if (launch.open === 'checklist') appStore.openChecklist(isPhone());
@@ -67,6 +67,7 @@ export function useLaunch() {
       start();
     });
     return () => {
+      gone = true;
       clearTimeout(timer);
       off();
     };

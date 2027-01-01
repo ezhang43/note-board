@@ -292,7 +292,7 @@
 .title-count {
   flex: none;
   position: relative;
-  top: 0.195em; /* see .item-count below (more than a line in one typeface needs: the title's letters sit lower) */
+  top: var(--count-nudge); /* more than a line in one typeface needs: the title's letters sit lower */
   font-size: calc(13px * var(--fs, 1) * var(--ts, 1));
   line-height: calc(15px * var(--fs, 1) * var(--ts, 1)); /* on a line of its own it takes the room it always did, so no saved list grows */
   font-weight: 600;

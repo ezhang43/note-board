@@ -48,6 +48,62 @@ const listCount = (page: Page) => card(page).locator('.title-count');
 const row = (page: Page, id: string) => card(page).locator(`[data-item-id="${id}"]`);
 const rowCount = (page: Page, id: string) => row(page, id).locator('.item-count');
 
+/** How far, in px, a parent item's digits are from its text's baseline, and the list's digits from the middle of its title's lowercase letters. */
+function digitsOff(page: Page, root: string) {
+  return page.evaluate((root) => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    // Metrics of a glyph run in a field's font, in CSS px at the field's size.
+    const metrics = (el: HTMLElement, text: string) => {
+      const cs = getComputedStyle(el);
+      const k = parseFloat(cs.fontSize) / 1000;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} 1000px ${cs.fontFamily}`;
+      const m = ctx.measureText(text);
+      return { ascent: m.actualBoundingBoxAscent * k, fontAscent: m.fontBoundingBoxAscent * k, fontDescent: m.fontBoundingBoxDescent * k };
+    };
+    // Middle (y) of the lowercase letters (an "x") of the first line of a text field, from its font and box.
+    const xMiddle = (field: HTMLElement, base = false) => {
+      const cs = getComputedStyle(field);
+      const m = metrics(field, 'x');
+      const lh = cs.lineHeight === 'normal' ? m.fontAscent + m.fontDescent : parseFloat(cs.lineHeight);
+      const box = field.getBoundingClientRect();
+      const scale = box.height / (field as HTMLElement).offsetHeight; // the phone zooms the whole board
+      const top = box.top + (parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth)) * scale;
+      const contentH = field instanceof HTMLInputElement ? field.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : lh;
+      const baseline = top + ((contentH - (m.fontAscent + m.fontDescent)) / 2 + m.fontAscent) * scale;
+      return base ? baseline : baseline - (m.ascent * scale) / 2;
+    };
+    // Middle (y) of the digits of a count (or its baseline).
+    const digitMiddle = (count: HTMLElement, base = false) => {
+      const m = metrics(count, '0123456789');
+      const probe = document.createElement('span');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      count.append(probe);
+      const baseline = probe.getBoundingClientRect().bottom;
+      probe.remove();
+      const box = count.getBoundingClientRect();
+      const scale = box.height / count.offsetHeight;
+      return base ? baseline : baseline - (m.ascent * scale) / 2;
+    };
+    const c = document.querySelector(root)!;
+    const item = c.querySelector('[data-item-id="trip"]')!;
+    return {
+      // A parent item's count is drawn at the text's own size (owner request 2026-12-04), so it shares the text's baseline:
+      // compared with a probe set in the same line of the text's mirror, just before the count's slot.
+      item: (() => {
+        const count = item.querySelector<HTMLElement>('.item-count')!;
+        const slot = count.parentElement!;
+        const probe = document.createElement('span');
+        probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+        slot.before(probe);
+        const textBase = probe.getBoundingClientRect().bottom;
+        probe.remove();
+        return digitMiddle(count, true) - textBase;
+      })(),
+      title: digitMiddle(c.querySelector('.title-count')!) - xMiddle(c.querySelector('.card-title input')!),
+    };
+  }, root);
+}
+
 function check(layout: 'desktop' | 'phone') {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -124,62 +180,20 @@ function check(layout: 'desktop' | 'phone') {
   for (const size of ['small', 'normal', 'large', 'huge', 'maximum'] as FontSize[]) {
     test(`the counts' digits are centered on the lowercase letters of the text they follow, at ${size} text (${layout})`, async ({ page }) => {
       await seed(page, { size, w: 1200 }); // wide, so the list's count stays on the title's line
-      const r = await page.evaluate(() => {
-        const ctx = document.createElement('canvas').getContext('2d')!;
-        // Metrics of a glyph run in a field's font, in CSS px at the field's size.
-        const metrics = (el: HTMLElement, text: string) => {
-          const cs = getComputedStyle(el);
-          const k = parseFloat(cs.fontSize) / 1000;
-          ctx.font = `${cs.fontStyle} ${cs.fontWeight} 1000px ${cs.fontFamily}`;
-          const m = ctx.measureText(text);
-          return { ascent: m.actualBoundingBoxAscent * k, fontAscent: m.fontBoundingBoxAscent * k, fontDescent: m.fontBoundingBoxDescent * k };
-        };
-        // Middle (y) of the lowercase letters (an "x") of the first line of a text field, from its font and box.
-        const xMiddle = (field: HTMLElement, base = false) => {
-          const cs = getComputedStyle(field);
-          const m = metrics(field, 'x');
-          const lh = cs.lineHeight === 'normal' ? m.fontAscent + m.fontDescent : parseFloat(cs.lineHeight);
-          const box = field.getBoundingClientRect();
-          const scale = box.height / (field as HTMLElement).offsetHeight; // the phone zooms the whole board
-          const top = box.top + (parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth)) * scale;
-          const contentH = field instanceof HTMLInputElement ? field.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : lh;
-          const baseline = top + ((contentH - (m.fontAscent + m.fontDescent)) / 2 + m.fontAscent) * scale;
-          return base ? baseline : baseline - (m.ascent * scale) / 2;
-        };
-        // Middle (y) of the digits of a count (or its baseline).
-        const digitMiddle = (count: HTMLElement, base = false) => {
-          const m = metrics(count, '0123456789');
-          const probe = document.createElement('span');
-          probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-          count.append(probe);
-          const baseline = probe.getBoundingClientRect().bottom;
-          probe.remove();
-          const box = count.getBoundingClientRect();
-          const scale = box.height / count.offsetHeight;
-          return base ? baseline : baseline - (m.ascent * scale) / 2;
-        };
-        const c = document.querySelector('[data-card-id="t1"]')!;
-        const item = c.querySelector('[data-item-id="trip"]')!;
-        return {
-          // A parent item's count is drawn at the text's own size (owner request 2026-12-04), so it shares the text's baseline:
-          // compared with a probe set in the same line of the text's mirror, just before the count's slot.
-          item: (() => {
-            const count = item.querySelector<HTMLElement>('.item-count')!;
-            const slot = count.parentElement!;
-            const probe = document.createElement('span');
-            probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-            slot.before(probe);
-            const textBase = probe.getBoundingClientRect().bottom;
-            probe.remove();
-            return digitMiddle(count, true) - textBase;
-          })(),
-          title: digitMiddle(c.querySelector('.title-count')!) - xMiddle(c.querySelector('.card-title input')!),
-        };
-      });
+      const r = await digitsOff(page, '[data-card-id="t1"]');
       expect(Math.abs(r.item), `the parent item's digits are ${r.item.toFixed(2)}px off the text's baseline`).toBeLessThanOrEqual(0.5);
       expect(Math.abs(r.title), `the list's digits are ${r.title.toFixed(2)}px off the lowercase middle`).toBeLessThanOrEqual(0.5);
     });
   }
+
+  test(`the list's count is centered on its title's letters in the focus view too (${layout})`, async ({ page }) => {
+    await seed(page);
+    await card(page).getByLabel('List title').click();
+    await card(page).getByRole('button', { name: 'Focus card' }).click();
+    await expect(page.getByRole('dialog', { name: /Focus/ }).locator('.title-count')).toHaveText('3/6');
+    const r = await digitsOff(page, '.focus-modal');
+    expect(Math.abs(r.title), `the list's digits are ${r.title.toFixed(2)}px off the lowercase middle`).toBeLessThanOrEqual(0.5);
+  });
 
   test(`the counts follow ticking and unticking (${layout})`, async ({ page }) => {
     await seed(page);

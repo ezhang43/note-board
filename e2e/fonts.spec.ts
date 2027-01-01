@@ -52,6 +52,17 @@ test('text given another typeface keeps that typeface’s own spacing', async ({
   expect(await css(note, 'letter-spacing')).toBe('normal');
 });
 
+test('words in the Journal are spaced by their own size, and by their own typeface', async ({ page }) => {
+  await page.evaluate(() => {
+    // The Journal's own markup (RichEditor.tsx), at two sizes and in another typeface.
+    const p = document.body.appendChild(document.createElement('div'));
+    p.className = 'rich';
+    p.innerHTML = '<p data-type="p"><span id="big" style="font-size: 4em">Big</span><span id="serif" data-font="serif" style="font-size: 2em">Serif</span></p>';
+  });
+  expect(await spacing(page.locator('#big'))).toBeCloseTo(-0.01, 3);
+  expect(await css(page.locator('#serif'), 'letter-spacing')).toBe('normal');
+});
+
 test('a title can still be set to Rounded, which a note has no need for', async ({ page }) => {
   const bar = page.getByRole('toolbar', { name: 'Text format' });
   const fonts = page.getByRole('menu', { name: 'Fonts' }).getByRole('menuitemradio');
@@ -109,7 +120,7 @@ for (const size of ['small', 'normal', 'huge']) {
       const board = serializeWorkspace({ home: 'home', boards: { home: templateBoard(t) } });
       await page.evaluate(([k, s, b]) => { localStorage.setItem(k, s); localStorage.setItem('note-board:v1', b); }, [FONT_KEY, size, board]);
       await page.reload();
-      await page.addStyleTag({ content: "@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');" });
+      await page.addStyleTag({ url: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap' }); // (waits for the sheet)
       await expect(page.locator('.card').first()).toBeVisible();
       await fontsLoaded(page);
       const { loaded, texts } = await heights(page);

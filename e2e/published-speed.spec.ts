@@ -37,6 +37,8 @@ test('the sign-in screen loads without the board code and with only the app’s 
   expect(fontSheets[0]).toContain('family=Nunito:wght@500;700');
   // Plus Roboto Medium, the typeface Google's own sign-in button is set in (job #165b).
   expect(fontSheets[0]).toContain('family=Roboto:wght@500');
+  // In Google's own letters and spacing, not fitted like the app's.
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toHaveCSS('letter-spacing', 'normal');
   expect(fontSheets[0]).not.toMatch(/Plex|Mono|Lora|Caveat|ital/);
 });
 

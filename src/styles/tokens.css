@@ -66,6 +66,8 @@
   --tick-edge: color-mix(in srgb, var(--ink) 78%, transparent);
   /* How far a tick box sits below the middle of its row's first line, as a share of the line (owner request 2026-11-13: 2.5%, 0.5px at Normal, to match the look the owner liked; 7.5% from 2026-11-10, 5% before). Used by a checklist's boxes and the Completed panel's. */
   --tick-nudge: 0.025;
+  /* How far a list's "3/5" sits below its title's line, so the digits are centered on the title's lowercase letters (on a card and in the focus view). */
+  --count-nudge: 0.238em;
   /* Honey: the toolbar, ticked boxes and the pictures on the dark pills. */
   --honey: #ffcf3f;
   /* The Undo message's button: honey on the dark pill (light mode), a deep honey on the light pill (dark mode). */

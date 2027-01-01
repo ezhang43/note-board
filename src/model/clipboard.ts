@@ -38,6 +38,7 @@ export function copyBlocks(board: Board, ids: string[]): ClipEntry[] {
   return entries;
 }
 
+/** A copy of a card with brand-new ids (its items' too), ready to add to a board. */
 export function freshCard(card: Card, makeId: MakeId): Card {
   const copy = { ...structuredClone(card), id: makeId('k') };
   // A copy of a Journal general note is an ordinary note (2026-11-10): its place in the panel's list stays with the

@@ -346,6 +346,9 @@
   .todo-item > .estimate-chip.add::before { content: ''; position: absolute; top: -2px; bottom: -14px; left: 0; right: -18px; }
   /* Inside a container the card's right side is close to the container's width strip. */
   .card.in-column .todo-item > .estimate-chip.add::before { right: -12px; }
+  /* In the Main checklist, over the room beside the row (panels.css), or up to the moon beside it. */
+  .checklist-sheet .todo-item > .estimate-chip.add::before { right: calc(-1 * var(--reach)); }
+  .checklist-sheet .todo-item:has(> .item-evening) > .estimate-chip.add::before { right: 0; }
   .canvas[data-big-text] .item-grip::before { left: -2px; right: -28px; }
   .canvas[data-big-text] .card.in-column .item-grip::before { right: -18px; }
   /* Outwards, past the card's corner, so it never takes presses meant for the last item's grip. */

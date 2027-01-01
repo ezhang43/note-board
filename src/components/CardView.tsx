@@ -164,7 +164,7 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   );
 });
 
-/** Opens a note or checklist in focus mode. Its slot is as wide as the room the header's other buttons leave, and takes none of it (styles.css: .focus-slot). */
+/** Opens a note or checklist in focus mode. Its slot is as wide as the room left on its line, and takes none of it (styles.css: .focus-slot). */
 function FocusButton({ id }: { id: string }) {
   return (
     <span className="focus-slot">

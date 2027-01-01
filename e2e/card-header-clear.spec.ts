@@ -68,8 +68,8 @@ test.describe('the Focus button and the collapse arrow', () => {
       const at = await scale(page);
       for (const id of Object.keys(all)) {
         const names = await expectClear(page.locator(`[data-card-id="${id}"]`), `${id} at ${at}`);
-        // Hidden only above 200%, or on a card too narrow to hold it beside a time estimate.
-        if (at <= 2 && !['narrowNote', 'timedNote', 'inTimedNote'].includes(id)) expect(names, `${id} at ${at}`).toContain('Focus card');
+        // Hidden only above 200%, or on a card too narrow to hold it beside a time estimate or a list's count.
+        if (at <= 2 && !['narrowNote', 'timedNote', 'inTimedNote'].includes(id) && !(id === 'narrowList' && at > 1.5)) expect(names, `${id} at ${at}`).toContain('Focus card');
         if (at <= 1.15) expect(names, `${id} at ${at}`).toContain('Focus card');
       }
       if ((await larger(page).getAttribute('aria-disabled')) === 'true') break;
@@ -88,6 +88,96 @@ test.describe('the Focus button and the collapse arrow', () => {
         const words = await card.locator('.card-meta').evaluate((el) => el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingLeft));
         expect(focus.x + focus.width, `${id} at ${size}`).toBeLessThanOrEqual(words);
         expect(focus.x, `${id} at ${size}`).toBeGreaterThanOrEqual((await box(card)).x + 6);
+      }
+    }
+  });
+
+  // Owner, 2027-01-01: "in the after, the focus button is covering up the second number of the number of items in the checklist".
+  const titles = { short: 'Trip', fills: 'Shopping', long: 'Weekly shopping list for the whole family' };
+  const meets = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+    Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 0.5;
+
+  for (const [name, title] of Object.entries(titles))
+  test(`a list’s whole count can be read while the button shows, and the list never changes height (a title that is ${name})`, async ({ page }) => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, text: 'Milk', done: false, children: [] }));
+    const all: Record<string, object> = {};
+    [200, 240, 320].forEach((w, j) => (all[`w${w}`] = list(`w${w}`, { title, w, x: [60, 320, 620][j], items: items.map((it) => ({ ...it, id: `${w}${it.id}` })) })));
+    await seed(page, { cards: all, order: Object.keys(all) });
+    for (const size of [1, 1.3, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      for (const id of Object.keys(all)) {
+        const card = page.locator(`[data-card-id="${id}"]`);
+        const what = `${id} at ${size}`;
+        await page.mouse.move(5, 600);
+        const tall = (await box(card)).height;
+        const count = card.locator('.title-count');
+        const title = card.locator('.card-title');
+        const focus = card.getByRole('button', { name: 'Focus card' });
+        const arrow = card.getByRole('button', { name: 'Collapse card' });
+        const shows = async () => (await focus.count()) === 1 && (await focus.evaluate((el) => getComputedStyle(el).opacity)) === '1';
+        // Pointing at an item: if the button shows, it is clear of the title and the count, and both are where they were.
+        const rest = [await box(title), await box(count)];
+        // The title's own letters: its box has empty room above and below them.
+        const letters = { ...rest[0], y: rest[0].y + 6, height: rest[0].height - 12 };
+        await card.locator('[data-item-id]').nth(1).hover();
+        await page.waitForTimeout(150);
+        if (await shows()) for (const b of [letters, rest[1]]) expect(meets(await box(focus), b), `${what}, on an item`).toBe(false);
+        expect([await box(title), await box(count)], `${what}, on an item`).toEqual(rest);
+        // Pointing at the title row: the whole count is on top, clear of the button, and the button can be pressed.
+        await card.locator('.card-header').hover({ position: { x: 20, y: 14 } });
+        await page.waitForTimeout(150);
+        const top = await count.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.x + 1, r.x + r.width / 2, r.right - 1].map((x) => document.elementFromPoint(x, r.y + r.height / 2) === el);
+        });
+        expect(top, `${what}, the count`).toEqual([true, true, true]);
+        // It has moved only as far as the button needs, and not at all where there is room.
+        const moved = rest[1].x - (await box(count)).x;
+        const room = await arrow.evaluate((el, r) => el.getBoundingClientRect().x - r, rest[1].x + rest[1].width);
+        expect(moved, `${what}, moved`).toBeLessThanOrEqual(Math.max(0, 34 - room) + 0.5);
+        // Too narrow for both, the count wins and the button goes.
+        if (id === 'w320' || size <= 1.5) expect(await shows(), `${what}, the button shows`).toBe(true);
+        if (await shows()) {
+          expect(meets(await box(focus), await box(count)), `${what}, count and button`).toBe(false);
+          expect(await focus.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el; }), `${what}, the button can be pressed`).toBe(true);
+          // A long title has its count on the next line, and the button goes there with it: nothing lies over the title.
+          if (rest[1].y > rest[0].y + rest[0].height - 2) expect(meets(await box(focus), letters), `${what}, the title`).toBe(false);
+        }
+        expect(await arrow.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + 1, r.y + r.height / 2) === el; }), `${what}, the arrow can be pressed`).toBe(true);
+        expect((await box(card)).height, `${what}, height`).toBe(tall);
+      }
+    }
+  });
+
+  test('a collapsed card in a container cuts its preview short with “…” for the button, instead of lying under it', async ({ page }) => {
+    await seed(page, { cards: { a: list('a', { w: null, collapsed: true, title: titles.long }), n: note('n', { w: null, h: null, collapsed: true }) }, columns: { c: container('c', 'Weekend', ['a', 'n']) }, order: ['c'] });
+    for (const size of [1, 1.5, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      for (const id of ['a', 'n']) {
+        const card = page.locator(`[data-card-id="${id}"]`);
+        await card.hover();
+        expect(meets(await box(card.getByRole('button', { name: 'Focus card' })), await box(card.locator('.card-preview'))), `${id} at ${size}`).toBe(false);
+      }
+    }
+  });
+
+  test('from 225% text up there is no Focus button, so pointing at a card or selecting it moves nothing for one', async ({ page }) => {
+    const all = { a: list('a', { w: 200, title: 'Weekly shopping' }), b: list('b', { title: 'Trip', x: 400 }), n: note('n', { w: null, h: null, collapsed: true }) };
+    await seed(page, { cards: all, columns: { c: container('c', 'Weekend', ['n'], { x: 760 }) }, order: ['a', 'b', 'c'] });
+    for (const size of [2.25, 3]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      for (const id of Object.keys(all)) {
+        const card = page.locator(`.card[data-card-id="${id}"]`);
+        const places = async () => [await box(card), await box(card.locator('.card-title, .card-preview')), ...(id === 'n' ? [] : [await box(card.locator('.title-count')), await box(card.getByRole('button', { name: 'Collapse card' }))])];
+        await page.mouse.move(5, 700);
+        const before = await places();
+        await card.locator('.card-header').hover({ position: { x: 20, y: 6 } });
+        expect(await places(), `${id} at ${size}, pointed at`).toEqual(before);
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect(card).toHaveClass(/selected/);
+        expect(await places(), `${id} at ${size}, selected`).toEqual(before);
+        await page.keyboard.press('Escape');
       }
     }
   });
@@ -139,17 +229,22 @@ test.describe('the Focus button and the collapse arrow', () => {
     expect(arrow.x - (before[1].x + before[1].width)).toBeLessThanOrEqual(5);
   });
 
-  test('it steps aside while the title is typed in, so it never lies over the letters', async ({ page }) => {
-    await seed(page, { cards: { a: list('a', { w: 240 }) }, order: ['a'] });
-    const card = page.locator('[data-card-id="a"]');
-    const focus = card.getByRole('button', { name: 'Focus card' });
-    await card.hover();
-    await expect(focus).toBeVisible();
-    await card.getByLabel('List title').focus();
-    await expect(focus).toBeHidden();
-    await page.keyboard.press('Escape');
-    await card.hover();
-    await expect(focus).toBeVisible();
+  test('while the title is typed in it never lies over the letters: it goes where their line is full, and stays where there is room', async ({ page }) => {
+    await seed(page, { cards: { a: list('a', { w: 260, title: 'Weekend shopping' }), b: list('b', { w: 260, title: 'Trip', x: 400 }) }, order: ['a', 'b'] });
+    for (const [id, stays] of [['a', false], ['b', true]] as const) {
+      const card = page.locator(`[data-card-id="${id}"]`);
+      const focus = card.getByRole('button', { name: 'Focus card' });
+      const title = card.getByLabel('List title');
+      await card.locator('.card-header').hover({ position: { x: 4, y: 20 } });
+      await expect(focus).toHaveCSS('opacity', '1');
+      await title.focus();
+      if (stays) expect(meets(await box(focus), await box(title))).toBe(false);
+      await expect(focus).toBeVisible({ visible: stays });
+      expect(meets(await box(card.locator('.title-count')), await box(title))).toBe(false);
+      await page.keyboard.press('Escape');
+      await card.locator('.card-header').hover({ position: { x: 4, y: 20 } });
+      await expect(focus).toBeVisible();
+    }
   });
 });
 
@@ -297,6 +392,33 @@ test.describe('a collapsed container', () => {
       expect(t.x + t.width, `at ${at}`).toBeLessThanOrEqual(plus.x + 0.5);
       if ((await larger(page).getAttribute('aria-disabled')) === 'true') break;
       await larger(page).click();
+    }
+  });
+});
+
+test.describe('the clock on a checklist item', () => {
+  freshBoardEachTest();
+
+  // Owner, 2027-01-01: "the clock is a bit small and looks out of place compared to the trashcan and dots icon as well in the checklist".
+  test('is as big as the trash can beside it, on the same middle line, at every text size; the item’s text keeps its width', async ({ page }) => {
+    await seed(page, { cards: { a: list('a', { w: 320 }) }, order: ['a'] });
+    const row = page.locator('[data-item-id="a-1"]');
+    const icon = (l: Locator) => l.evaluate((el) => ({ w: parseFloat(getComputedStyle(el, '::after').width), h: parseFloat(getComputedStyle(el, '::after').height) }));
+    for (const size of [1, 1.15, 1.3, 1.5, 1.75, 2]) {
+      while ((await scale(page)) < size) await larger(page).click();
+      await row.hover();
+      const [clock, trash, grip] = [row.locator('.estimate-chip.add'), row.locator('.item-trash'), row.locator('.item-grip')];
+      expect(await icon(clock), `at ${size}`).toEqual(await icon(trash));
+      const [c, t, g] = [await box(clock), await box(trash), await box(grip)];
+      expect(Math.abs(c.y + c.height / 2 - (t.y + t.height / 2)), `at ${size}`).toBeLessThanOrEqual(0.5);
+      // Its icon stays on the button, clear of the dots, and inside the card.
+      expect(c.width, `at ${size}`).toBeGreaterThanOrEqual((await icon(clock)).w);
+      expect(c.x, `at ${size}`).toBeGreaterThanOrEqual(g.x + g.width - 0.5);
+      const card = await box(page.locator('[data-card-id="a"]'));
+      expect(c.x + c.width, `at ${size}`).toBeLessThanOrEqual(card.x + card.width);
+      // The strip is no wider than it was (46px times the step, and 26px), so no item wraps differently.
+      const text = await box(row.locator('textarea'));
+      expect(Math.abs(card.x + card.width - 12 - (text.x + text.width) - (46 * Math.min(size, 1.9) + 26)), `at ${size}`).toBeLessThanOrEqual(1.5);
     }
   });
 });

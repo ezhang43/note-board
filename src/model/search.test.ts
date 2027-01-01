@@ -128,7 +128,7 @@ describe('finding text on all boards', () => {
     expect(JSON.stringify(ws)).toBe(before);
   });
 
-  // Board names (owner request, 2027-01-02: "search board names makes sense to me").
+  // Board names (owner request, 2027-01-02: "searchboard names makes sense to me").
 
   it('finds a board by its name, ignoring upper / lower case, and by part of it', () => {
     expect(findMatchesAcross(workspace(), 'h', ' RECI ')).toEqual([{ boardId: 'recipes', key: BOARD_NAME_KEY, start: 0, end: 4, showInstead: null }]);

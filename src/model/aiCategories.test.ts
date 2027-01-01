@@ -21,7 +21,7 @@ import {
 import { categoryOf } from './categorize';
 
 // "Sort with AI" in the Visualizer (owner request, 2026-11-13): the pure part. What is sent, how Claude's
-// answer is checked, how labels are found again, and how the disc falls back to the built-in rules.
+// answer is checked, how labels are found again, and how the comb falls back to the built-in rules.
 
 /** Items on board `boardId` (own by default) with these texts. */
 const on = (texts: string[], boardId = 'home') => texts.map((text) => ({ text, boardId }));
@@ -201,7 +201,7 @@ describe('sub-items: the parent goes along as context (owner request 2026-11-13)
     expect(labelKey('Buy milk', 'm')).toBe('h15cx64i9n43');
   });
 
-  it('the disc looks a sub-item up with its parent, and a parent with a built-in category wins without its label counting', () => {
+  it('the comb looks a sub-item up with its parent, and a parent with a built-in category wins without its label counting', () => {
     const lookup = (text: string, parent?: string) => (parent === 'Elden Ring' ? 'Gaming' : text === 'Box up the tools' ? 'Storage' : null);
     const items = [sub('Beat the boss', ['Elden Ring']), sub('Box up the tools', ['Clean the garage'])];
     const cat = makeAiCategorizer(items, lookup, allOwn);
@@ -215,7 +215,7 @@ describe('sub-items: the parent goes along as context (owner request 2026-11-13)
   });
 });
 
-describe('the disc with AI labels', () => {
+describe('the comb with AI labels', () => {
   const item = (text: string, boardId = 'home') => ({ text, boardId });
 
   it('uses the label when there is one, and the built-in rules when not', () => {
@@ -297,7 +297,7 @@ describe('autoSortDue (Sort automatically, owner request 2026-11-13)', () => {
 
 describe('calendar events are never sent to Anthropic nor given an AI label (owner, 2026-11-13)', () => {
   // A calendar event counts in the Visualizer but its title is Google's, not board data: aiEntry returns null
-  // for it, so toSend skips it, the "N finished items" hint does not count it, and the disc never applies a
+  // for it, so toSend skips it, the "N finished items" hint does not count it, and the comb never applies a
   // saved label to it even when its text matches a labeled board item.
   const event = (text: string, boardId = 'calendar') => ({ text, boardId, event: true as const });
 
@@ -310,7 +310,7 @@ describe('calendar events are never sent to Anthropic nor given an AI label (own
     expect(toSend(items, () => false, allOwn)).toEqual({ entries: [{ text: 'Buy milk' }], total: 1 });
   });
 
-  it('the disc gives an event its built-in category, never a saved AI label, even when its text matches a labeled board item', () => {
+  it('the comb gives an event its built-in category, never a saved AI label, even when its text matches a labeled board item', () => {
     const labels: Record<string, string> = { 'Pottery workshop': 'Crafts' };
     const items = [...on(['Pottery workshop']), event('Pottery workshop')];
     const cat = makeAiCategorizer(items, (t) => labels[t] ?? null, allOwn);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAL_BOARD_ID, CAL_BOARD_NAME, CAL_RANK, calendarDoneItems, vizWindow } from './vizCalendar';
 import { aiEntry, makeAiCategorizer, ownBoards, toSend } from './aiCategories';
-import { discOf, type DoneItem } from './visualizer';
+import { groupsOf, type DoneItem } from './visualizer';
 
 // Past and deleted Google Calendar events in the Visualizer (owner request, 2026-11-13). Pure: this turns
 // the raw events Google sends into DoneItem-like entries, deciding which have passed or were deleted, which
@@ -160,7 +160,7 @@ describe('calendar events never reach Anthropic and group on their own', () => {
   });
 
   it('By board puts calendar events in their own Calendar wedge', () => {
-    const { wedges } = discOf([board, ev], 'board');
+    const { wedges } = groupsOf([board, ev], 'board');
     const cal = wedges.find((w) => w.name === CAL_BOARD_NAME);
     expect(cal).toBeTruthy();
     expect(cal!.count).toBe(1);

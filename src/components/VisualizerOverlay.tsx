@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { MONTHS, dayKey } from '../model/calendar';
-import { VIZ_DEFAULT_RANGE, VIZ_GROUPS, VIZ_RANGES, cardLines, chartPath, counts, discOf, doneItems, inRange, keepIfSame, loopOrder, perDay, summaryOf, type DoneItem, type VizGroupBy, type VizRange } from '../model/visualizer';
+import { PALETTE } from '../model/palette';
+import { VIZ_DEFAULT_RANGE, VIZ_GROUPS, VIZ_HUES, VIZ_RANGES, VIZ_SPEEDS, cardLines, chartPath, counts, groupsOf, doneItems, inRange, keepIfSame, loopOrder, perDay, recent, shortName, summaryOf, type DoneItem, type VizGroupBy, type VizRange } from '../model/visualizer';
 import { makeAiCategorizer, ownBoards, toSend } from '../model/aiCategories';
 import { categoryOf } from '../model/categorize';
 import { ai, useAiSettings } from '../store/ai';
@@ -11,19 +12,19 @@ import { collab, useSharing } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
 import { useCoverBoard } from './textField';
-import { closeVisualizer, readCalm, readGroupBy, saveCalm, saveGroupBy } from './visualizerState';
-import { readPalette, startDisc } from './visualizerDraw';
+import { closeVisualizer, readCalm, readGroupBy, readSpeed, saveCalm, saveGroupBy, saveSpeed } from './visualizerState';
+import { readPalette, startComb } from './visualizerDraw';
 import { VizAiSort } from './VizAiSort';
 
 /**
- * The Visualizer (owner request 2026-11-12): a full-screen, always dark view that loops over what Clean up
- * moved into the Completed panels, oldest to newest. It only reads the boards: nothing here changes, saves
+ * The Visualizer (owner request 2026-11-12; a honeycomb in the app's own colors since 2027-01-01): a full-screen view
+ * that loops over what Clean up moved into the Completed panels, oldest to newest. It only reads the boards: nothing here changes, saves
  * or syncs them, and whether it is open is not part of the board either (see visualizerState).
  */
 
 const RANGE_NOUN: Record<VizRange, string> = { '7': 'Last 7 days', '30': 'Last 30 days', all: 'All time' };
-/** How many "Just finished" rows show at once. */
-const FEED_ROWS = 7;
+/** How many "Just finished" rows show at once (owner request 2026-12-30: up to 8). */
+const FEED_ROWS = 8;
 const CHART_W = 320;
 const CHART_H = 64;
 
@@ -47,7 +48,12 @@ export function VisualizerOverlay() {
   );
 
   // Always full motion, whatever the system says (owner, 2026-11-13); only the Calm button turns the quiet drawing on.
-  const [calm, setCalm] = useState(readCalm);
+  const [calm, setCalmNow] = useState(readCalm);
+  const [speed, setSpeed] = useState(readSpeed);
+  const setCalm = (on: boolean) => {
+    setCalmNow(on);
+    saveCalm(on);
+  };
   const [range, setRange] = useState<VizRange>(VIZ_DEFAULT_RANGE);
   const [group, setGroup] = useState<VizGroupBy>(readGroupBy);
   // The real boards, even while Version history is showing an old one: this is a read, never a write.
@@ -95,36 +101,27 @@ export function VisualizerOverlay() {
   const sharesKnown = useAppState((s) => s.ui.sharesKnown);
   const isOwn = useMemo(() => ownBoards(shares, sharesKnown), [shares, sharesKnown]);
   const categorize = useMemo(() => (lookup ? makeAiCategorizer(items, lookup, isOwn) : categoryOf), [items, lookup, isOwn]);
-  const disc = useMemo(() => discOf(items, group, categorize), [items, group, categorize]);
+  const comb = useMemo(() => groupsOf(items, group, categorize), [items, group, categorize]);
   // Asked before counts too (a label or no label came back), so the same text is not sent and billed again.
   const pending = useMemo(() => (saved ? toSend(items, (e) => saved.asked(e.text, e.parent), isOwn) : null), [items, saved, isOwn]);
   // The two lines of the small card for each item as it lands (plain text, drawn on the canvas).
-  const cards = useMemo(() => items.map((item, i) => cardLines(item, disc.wedges[disc.slots[i]?.wedge]?.name, group)), [items, disc, group]);
+  const names = useMemo(() => comb.wedges.map((w) => ({ full: w.name, short: shortName(w, group) })), [comb, group]);
+  const cards = useMemo(() => items.map((item, i) => cardLines(item, names[comb.slots[i]]?.short, group)), [items, names, comb, group]);
   const days = useMemo(() => perDay(items, range, today), [items, range, today]);
   const chart = useMemo(() => chartPath(days, CHART_W, CHART_H), [days]);
   const peak = useMemo(() => days.reduce((best, d) => (d.count > best.count ? d : best), { date: '', count: 0 }), [days]);
 
-  // How far round the loop it is. Only this and the feed re-render; the ring is drawn outside React.
-  const [at, setAt] = useState({ landed: 0, loop: 0 });
+  // How many have landed since it started. Only this and the feed re-render; the comb is drawn outside React.
+  const [landed, setLanded] = useState(0);
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    setAt({ landed: 0, loop: 0 });
-    return startDisc({
-      canvas: el,
-      wedges: disc.wedges,
-      slots: disc.slots,
-      palette: readPalette(el),
-      still: calm,
-      cards,
-      onLanded: (landed, loop) => setAt({ landed, loop }),
-    });
-  }, [disc, cards, calm]);
+    setLanded(0);
+    return startComb({ canvas: el, wedges: comb.wedges, names, slots: comb.slots, palette: readPalette(el), speed, still: calm, cards, onLanded: setLanded });
+  }, [comb, names, cards, calm, speed]);
 
-  // `at` is from the loop before when the range has just changed (the effect below resets it a moment later), so it can be past the end.
-  const landed = Math.min(at.landed, items.length);
-  const feed = items.slice(Math.max(0, landed - FEED_ROWS), landed).reverse();
-  const nowDay = landed ? days.findIndex((d) => d.date === items[landed - 1].date) : -1;
+  const feed = recent(landed, items.length, FEED_ROWS);
+  const nowDay = feed.length ? days.findIndex((d) => d.date === items[feed[0]].date) : -1;
   const first = days[0];
   const last = days[days.length - 1];
 
@@ -132,7 +129,7 @@ export function VisualizerOverlay() {
     <div ref={backdrop} className="viz">
       <section ref={dialog} className="viz-panel" role="dialog" aria-modal="true" aria-label="Visualizer" tabIndex={-1}>
         <div className="viz-stage">
-          <canvas ref={canvas} className="viz-canvas" role="img" aria-label={summaryOf(disc.wedges, items.length)} />
+          <canvas ref={canvas} className="viz-canvas" role="img" aria-label={summaryOf(comb.wedges, items.length)} />
           {!items.length && <p className="viz-empty">Nothing cleaned up yet in this range. Tick items and press Clean up.</p>}
         </div>
         <div className="viz-info">
@@ -160,17 +157,23 @@ export function VisualizerOverlay() {
               ))}
             </div>
             <div className="viz-range" role="group" aria-label="Motion">
-              <button
-                type="button"
-                aria-pressed={calm}
-                title="Calm: no beams, sparks or cards"
-                onClick={() => {
-                  setCalm(!calm);
-                  saveCalm(!calm);
-                }}
-              >
+              <button type="button" aria-pressed={calm} title="Calm: nothing moves" onClick={() => setCalm(!calm)}>
                 Calm
               </button>
+              {VIZ_SPEEDS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={!calm && speed === s.id}
+                  onClick={() => {
+                    setCalm(false);
+                    setSpeed(s.id);
+                    saveSpeed(s.id);
+                  }}
+                >
+                  {s.label}
+                </button>
+              ))}
             </div>
           </div>
           {calNote !== 'none' && (
@@ -185,7 +188,7 @@ export function VisualizerOverlay() {
               loading={!sharesKnown}
               range={range}
               tried={autoTried}
-              known={disc.wedges.filter((w) => w.key.startsWith('ai:')).map((w) => w.name)}
+              known={comb.wedges.filter((w) => w.key.startsWith('ai:')).map((w) => w.name)}
               onSorted={() => setLabelsRev((n) => n + 1)}
             />
           )}
@@ -223,10 +226,13 @@ export function VisualizerOverlay() {
           <div className="viz-feed-wrap">
             <h3>Just finished</h3>
             <ul className="viz-feed">
-              {feed.map((item, i) => {
-                const index = landed - 1 - i;
+              {feed.map((index) => {
+                const item = items[index];
+                const wedge = comb.wedges[comb.slots[index]];
+                const swatch = PALETTE[VIZ_HUES[wedge.hue]];
                 return (
-                  <li key={`${at.loop}-${index}`}>
+                  <li key={index}>
+                    <i className="viz-feed-dot" style={{ background: swatch.bg, borderColor: swatch.edge }} />
                     <span className="viz-feed-text">
                       {item.event && (
                         <svg className="viz-feed-mark" viewBox="0 0 16 16" width="12" height="12" role="img" aria-label="Calendar event">
@@ -238,9 +244,7 @@ export function VisualizerOverlay() {
                       )}
                       {item.text || 'Untitled item'}
                     </span>
-                    <span className="viz-feed-where">
-                      {[group === 'category' ? disc.wedges[disc.slots[index]?.wedge]?.name : undefined, item.list, item.boardName].filter(Boolean).join(' · ')}
-                    </span>
+                    <span className="viz-feed-where">{[group === 'category' ? wedge.name : undefined, item.list, item.boardName].filter(Boolean).join(' · ')}</span>
                   </li>
                 );
               })}

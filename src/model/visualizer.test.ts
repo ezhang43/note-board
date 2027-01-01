@@ -3,29 +3,30 @@ import * as B from './board';
 import { createCard } from './cards';
 import { cleanUp, completedCardOf } from './completed';
 import {
-  MAX_CELLS,
-  MAX_FLYING,
-  cardLines,
-  startOf,
-  launchGapMs,
   MAX_CHART_DAYS,
   MAX_WEDGES,
   OTHER_BOARDS,
-  OTHER_LISTS,
   VIZ_DEFAULT_GROUP,
+  VIZ_DEFAULT_SPEED,
   VIZ_GROUPS,
   VIZ_GROUP_KEY,
+  VIZ_HUES,
+  VIZ_SPEEDS,
+  VIZ_SPEED_KEY,
+  cardLines,
   chartPath,
   counts,
-  discOf,
+  groupsOf,
   doneItems,
   inRange,
   keepIfSame,
   loopOrder,
   parseGroupBy,
+  parseSpeed,
   perDay,
-  playhead,
   rangeStart,
+  recent,
+  shortName,
   summaryOf,
 } from './visualizer';
 import { categoryOf } from './categorize';
@@ -33,7 +34,7 @@ import type { DoneItem } from './visualizer';
 import type { Board, TodoCard, TodoItem } from './types';
 import type { Workspace } from './workspace';
 
-// The Visualizer's data (owner request, 2026-11-12): wedges are boards, cells are the lists items came from.
+// The Visualizer's data (owner request, 2026-11-12): each group (a category or a board) is a wedge of the comb.
 
 const item = (id: string, text = id): TodoItem => ({ id, text, done: true, children: [] });
 const list = (id: string, title: string, ids: string[]): TodoCard => ({ ...(createCard('todo', id) as TodoCard), title, items: ids.map((i) => item(i)) });
@@ -139,7 +140,7 @@ describe('doneItems', () => {
     const before = JSON.stringify(home);
     const frozen = JSON.parse(before, (_k, v) => (v && typeof v === 'object' ? Object.freeze(v) : v)) as Board;
     const w = Object.freeze({ home: 'home', boards: Object.freeze({ home: frozen }) }) as Workspace;
-    expect(() => discOf(loopOrder(doneItems(w)))).not.toThrow();
+    expect(() => groupsOf(loopOrder(doneItems(w)))).not.toThrow();
     expect(JSON.stringify(frozen)).toBe(before);
   });
 });
@@ -299,7 +300,7 @@ describe('perDay', () => {
   });
 });
 
-describe('discOf', () => {
+describe('groupsOf', () => {
   const home = cleaned('Home', [
     { day: '2026-11-10', lists: [['Groceries', ['a-1', 'b-1']], ['Chores', ['c-1']]] },
     { day: '2026-11-11', lists: [['Groceries', ['d-1']]] },
@@ -307,47 +308,37 @@ describe('discOf', () => {
   const garage = cleaned('Garage', [{ day: '2026-11-10', lists: [['Tools', ['e-1']]] }]);
   const items = loopOrder(doneItems(ws({ home, garage })));
 
-  it('makes a wedge per board and a cell per list, the busiest list first', () => {
-    const { wedges } = discOf(items, 'board');
+  it('makes a wedge per board', () => {
+    const { wedges } = groupsOf(items, 'board');
     expect(wedges.map((w) => [w.name, w.count])).toEqual([['Home', 4], ['Garage', 1]]);
-    expect(wedges[0].cells).toEqual([{ list: 'Groceries', count: 3 }, { list: 'Chores', count: 1 }]);
-    expect(wedges[1].cells).toEqual([{ list: 'Tools', count: 1 }]);
   });
 
-  it('says for every item, in loop order, which wedge and cell it lands in', () => {
-    const { wedges, slots } = discOf(items, 'board');
+  it('says for every item, in loop order, which wedge it lands in', () => {
+    const { wedges, slots } = groupsOf(items, 'board');
     expect(slots).toHaveLength(items.length);
-    items.forEach((it, i) => {
-      expect(wedges[slots[i].wedge].name).toBe(it.boardName);
-      expect(wedges[slots[i].wedge].cells[slots[i].cell].list).toBe(it.list);
-    });
+    items.forEach((it, i) => expect(wedges[slots[i]].name).toBe(it.boardName));
   });
 
   it('is empty for no items', () => {
-    expect(discOf([], 'board')).toEqual({ wedges: [], slots: [] });
-    expect(discOf([], 'category')).toEqual({ wedges: [], slots: [] });
+    expect(groupsOf([], 'board')).toEqual({ wedges: [], slots: [] });
+    expect(groupsOf([], 'category')).toEqual({ wedges: [], slots: [] });
   });
 
   it('colors board wedges one after another, round the eight hues', () => {
-    expect(discOf(items, 'board').wedges.map((w) => w.hue)).toEqual([0, 1]);
+    expect(groupsOf(items, 'board').wedges.map((w) => w.hue)).toEqual([0, 1]);
     const boards: Record<string, Board> = {};
     for (let i = 0; i < 10; i++) boards[`b${i}`] = cleaned(`B${i}`, [{ day: '2026-11-10', lists: [['L', [`x${i}`]]] }]);
-    expect(discOf(loopOrder(doneItems(ws(boards))), 'board').wedges.map((w) => w.hue)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
+    expect(groupsOf(loopOrder(doneItems(ws(boards))), 'board').wedges.map((w) => w.hue)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 1]);
   });
 
-  it('folds boards past the wedge limit into one "Other boards" wedge, and lists past the cell limit into "Other lists"', () => {
+  it('folds boards past the wedge limit into one "Other boards" wedge', () => {
     const boards: Record<string, Board> = {};
     for (let i = 0; i < MAX_WEDGES + 4; i++) boards[`b${String(i).padStart(2, '0')}`] = cleaned(`Board ${i}`, [{ day: '2026-11-10', lists: [['L', Array.from({ length: i + 1 }, (_, k) => `b${i}i${k}`)]] }]);
-    const { wedges, slots } = discOf(loopOrder(doneItems(ws(boards))), 'board');
+    const { wedges, slots } = groupsOf(loopOrder(doneItems(ws(boards))), 'board');
     expect(wedges).toHaveLength(MAX_WEDGES);
     expect(wedges[MAX_WEDGES - 1].name).toBe(OTHER_BOARDS);
     expect(wedges.reduce((s, w) => s + w.count, 0)).toBe(slots.length);
     expect(wedges.slice(0, -1).some((w) => w.name === 'Board 0')).toBe(false); // the quietest boards are the ones folded
-
-    const lists: [string, string[]][] = Array.from({ length: MAX_CELLS + 5 }, (_, i) => [`List ${i}`, [`x${i}`]]);
-    const wide = discOf(loopOrder(doneItems(ws({ w: cleaned('Wide', [{ day: '2026-11-10', lists }]) }))), 'board');
-    expect(wide.wedges[0].cells).toHaveLength(MAX_CELLS);
-    expect(wide.wedges[0].cells[MAX_CELLS - 1]).toEqual({ list: OTHER_LISTS, count: 6 });
   });
 
   it('keeps the Calendar wedge inside the wedge limit when there are many boards', () => {
@@ -355,7 +346,7 @@ describe('discOf', () => {
     for (const n of [MAX_WEDGES, MAX_WEDGES + 4]) {
       const boards: Record<string, Board> = {};
       for (let i = 0; i < n; i++) boards[`b${String(i).padStart(2, '0')}`] = cleaned(`Board ${i}`, [{ day: '2026-11-10', lists: [['L', Array.from({ length: i + 1 }, (_, k) => `b${i}i${k}`)]] }]);
-      const { wedges } = discOf(loopOrder([...doneItems(ws(boards)), calEvent]), 'board');
+      const { wedges } = groupsOf(loopOrder([...doneItems(ws(boards)), calEvent]), 'board');
       expect(wedges.length).toBeLessThanOrEqual(MAX_WEDGES);
       expect(wedges[wedges.length - 1].name).toBe('Calendar'); // events are always the last wedge
       expect(wedges.filter((w) => w.name === OTHER_BOARDS)).toHaveLength(1); // the overflow boards still fold into one wedge
@@ -363,13 +354,13 @@ describe('discOf', () => {
   });
 
   it('describes it in words for a screen reader', () => {
-    expect(summaryOf(discOf(items, 'board').wedges, items.length)).toBe('5 items cleaned up: Home 4, Garage 1.');
+    expect(summaryOf(groupsOf(items, 'board').wedges, items.length)).toBe('5 items cleaned up: Home 4, Garage 1.');
     expect(summaryOf([], 0)).toBe('Nothing cleaned up in this range.');
-    expect(summaryOf([{ key: 'h-1', name: 'Home', count: 1, cells: [], hue: 0 }], 1)).toBe('1 item cleaned up: Home 1.');
+    expect(summaryOf([{ key: 'h-1', name: 'Home', count: 1, hue: 0 }], 1)).toBe('1 item cleaned up: Home 1.');
   });
 });
 
-describe('discOf by category', () => {
+describe('groupsOf by category', () => {
   const home = cleaned('Home', [
     { day: '2026-11-10', lists: [['Groceries', ['a-1', 'b-1']], ['Chores', ['c-1']]] },
     { day: '2026-11-11', lists: [['Groceries', ['d-1']]] },
@@ -378,11 +369,11 @@ describe('discOf by category', () => {
   const items = loopOrder(doneItems(ws({ home, garage })));
 
   it('groups by category when not told otherwise, like the switch does', () => {
-    expect(discOf(items)).toEqual(discOf(items, 'category'));
+    expect(groupsOf(items)).toEqual(groupsOf(items, 'category'));
   });
 
   it('makes a wedge per category that has items, in the categories\' own order, Other last', () => {
-    const { wedges } = discOf(items, 'category');
+    const { wedges } = groupsOf(items, 'category');
     expect(wedges.map((w) => [w.key, w.name, w.count])).toEqual([
       ['errands', 'Errands & shopping', 4],
       ['home', 'Home & chores', 1],
@@ -390,30 +381,22 @@ describe('discOf by category', () => {
     ]);
   });
 
-  it('makes the cells the lists the items came from, from every board (same title, one cell), busiest first', () => {
-    const { wedges } = discOf(items, 'category');
-    expect(wedges[0].cells).toEqual([{ list: 'Groceries', count: 4 }]);
-    expect(wedges[1].cells).toEqual([{ list: 'Chores', count: 1 }]);
-    expect(wedges[2].cells).toEqual([{ list: 'Tools', count: 1 }]);
-  });
-
-  it('says for every item, in loop order, which wedge and cell it lands in', () => {
-    const { wedges, slots } = discOf(items, 'category');
+  it('says for every item, in loop order, which wedge it lands in', () => {
+    const { wedges, slots } = groupsOf(items, 'category');
     items.forEach((it, i) => {
-      expect(wedges[slots[i].wedge].name).toBe({ 'a-1': 'Errands & shopping', 'b-1': 'Errands & shopping', 'c-1': 'Home & chores', 'd-1': 'Errands & shopping', 'e-1': 'Other', 'f-1': 'Errands & shopping' }[it.text]);
-      expect(wedges[slots[i].wedge].cells[slots[i].cell].list).toBe(it.list);
+      expect(wedges[slots[i]].name).toBe({ 'a-1': 'Errands & shopping', 'b-1': 'Errands & shopping', 'c-1': 'Home & chores', 'd-1': 'Errands & shopping', 'e-1': 'Other', 'f-1': 'Errands & shopping' }[it.text]);
     });
   });
 
   it('gives a category the same color whichever others have items, and Other the neutral ninth hue', () => {
-    expect(discOf(items, 'category').wedges.map((w) => w.hue)).toEqual([0, 3, 8]);
+    expect(groupsOf(items, 'category').wedges.map((w) => w.hue)).toEqual([0, 3, 8]);
     const onlyHome = items.filter((i) => i.text === 'c-1');
-    expect(discOf(onlyHome, 'category').wedges.map((w) => w.hue)).toEqual([3]);
+    expect(groupsOf(onlyHome, 'category').wedges.map((w) => w.hue)).toEqual([3]);
   });
 
   it('asks the categorizer once per item, with its text and list title, and sends an id it does not know to Other', () => {
     const asked: string[] = [];
-    const { wedges } = discOf(
+    const { wedges } = groupsOf(
       items,
       'category',
       (item, title) => {
@@ -427,7 +410,7 @@ describe('discOf by category', () => {
 
   it('makes a wedge per named label (Sort with AI), busiest first, then the built-in categories, Other last and neutral', () => {
     const named: Record<string, string> = { 'a-1': 'Snacks', 'b-1': 'Snacks', 'c-1': 'Tidying' };
-    const { wedges } = discOf(items, 'category', (item, title) => (named[item.text] ? { name: named[item.text] } : categoryOf(item, title)));
+    const { wedges } = groupsOf(items, 'category', (item, title) => (named[item.text] ? { name: named[item.text] } : categoryOf(item, title)));
     expect(wedges.map((w) => [w.key, w.name, w.count, w.hue])).toEqual([
       ['ai:Snacks', 'Snacks', 2, 0],
       ['ai:Tidying', 'Tidying', 1, 1],
@@ -436,16 +419,8 @@ describe('discOf by category', () => {
     ]);
   });
 
-  it('folds lists past the cell limit into "Other lists"', () => {
-    const lists: [string, string[]][] = Array.from({ length: MAX_CELLS + 3 }, (_, i) => [`List ${i}`, [`x${i}`]]);
-    const wide = discOf(loopOrder(doneItems(ws({ w: cleaned('Wide', [{ day: '2026-11-10', lists }]) }))), 'category');
-    expect(wide.wedges).toHaveLength(1);
-    expect(wide.wedges[0].cells).toHaveLength(MAX_CELLS);
-    expect(wide.wedges[0].cells[MAX_CELLS - 1]).toEqual({ list: OTHER_LISTS, count: 4 });
-  });
-
   it('describes the categories in words for a screen reader', () => {
-    expect(summaryOf(discOf(items, 'category').wedges, items.length)).toBe('6 items cleaned up: Errands & shopping 4, Home & chores 1, Other 1.');
+    expect(summaryOf(groupsOf(items, 'category').wedges, items.length)).toBe('6 items cleaned up: Errands & shopping 4, Home & chores 1, Other 1.');
   });
 });
 
@@ -465,64 +440,17 @@ describe('the group-by switch', () => {
   });
 });
 
-describe('pace: a steady stream, never a pause (owner request 2026-11-13, "things should always be flowing in")', () => {
-  const FLIGHT = 3990; // the real trip
-  const STRIKE_MS = 1050; // the beam lands this far in
-
-  it('launches an item at least every second, about every 0.2s, and about 20 trips overlap', () => {
-    expect(launchGapMs(FLIGHT)).toBeGreaterThan(190);
-    expect(launchGapMs(FLIGHT)).toBeLessThan(210);
-    expect(MAX_FLYING).toBeGreaterThanOrEqual(24);
-    expect(launchGapMs(FLIGHT)).toBeLessThanOrEqual(1000);
-    expect(launchGapMs(FLIGHT)).toBeGreaterThan(0);
-    expect(FLIGHT / launchGapMs(FLIGHT)).toBeGreaterThanOrEqual(19); // about 20 in flight
-    expect(Math.ceil(FLIGHT / launchGapMs(FLIGHT))).toBeLessThan(MAX_FLYING);
-    expect(startOf(0, FLIGHT)).toBe(0);
-    expect(startOf(3, FLIGHT) - startOf(2, FLIGHT)).toBe(launchGapMs(FLIGHT));
+describe('recent: the "Just finished" rows', () => {
+  it('gives the last items to land, newest first, going back past the start of the list', () => {
+    expect(recent(0, 5, 8)).toEqual([]);
+    expect(recent(3, 5, 8)).toEqual([2, 1, 0]);
+    expect(recent(12, 10, 8)).toEqual([1, 0, 9, 8, 7, 6, 5, 4]);
   });
 
-  for (const n of [1, 5, 36, 200]) {
-    it(`with ${n} item${n === 1 ? '' : 's-1'}: never a gap over 1s between launches, never none in flight, never over MAX_FLYING`, () => {
-      let landedMost = 0;
-      let steady = 0;
-      for (let t = 0; t <= 120_000; t += 20) {
-        const p = playhead(t, n, FLIGHT, STRIKE_MS);
-        expect(p.flying.length).toBeGreaterThan(0); // also during warm-up: the first beam leaves at 0
-        expect(p.flying.length).toBeLessThanOrEqual(MAX_FLYING);
-        expect(p.flying.every((f) => f.progress >= 0 && f.progress < 1 && f.index >= 0 && f.index < n)).toBe(true);
-        // the newest launch is never older than a second
-        expect(Math.min(...p.flying.map((f) => f.progress)) * FLIGHT).toBeLessThanOrEqual(1000);
-        landedMost = p.landed;
-        if (t > FLIGHT) steady = Math.max(steady, p.flying.length);
-        if (t > FLIGHT) expect(p.flying.length).toBeGreaterThanOrEqual(19); // and about 20 once going
-      }
-      for (let k = 1; k < 400; k++) expect(startOf(k, FLIGHT) - startOf(k - 1, FLIGHT)).toBeLessThanOrEqual(1000);
-      expect(landedMost).toBeGreaterThan(n); // it went round the list at least once
-      expect(steady).toBeLessThanOrEqual(MAX_FLYING);
-    });
-  }
-
-  it('goes round the list again when it runs out: item 0 follows the last item', () => {
-    const n = 5;
-    const seen: number[] = [];
-    for (let t = 0; t < 20_000; t += 10) {
-      for (const f of playhead(t, n, FLIGHT, STRIKE_MS).flying) if (f.progress < 0.01 && seen[seen.length - 1] !== f.index) seen.push(f.index);
-    }
-    expect(seen.slice(0, 12)).toEqual([0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1]);
-  });
-
-  it('counts landings in a row, one per launch, and the count keeps growing', () => {
-    expect(playhead(STRIKE_MS - 1, 3, FLIGHT, STRIKE_MS).landed).toBe(0);
-    expect(playhead(STRIKE_MS, 3, FLIGHT, STRIKE_MS).landed).toBe(1);
-    const g = launchGapMs(FLIGHT);
-    expect(playhead(STRIKE_MS + g, 3, FLIGHT, STRIKE_MS).landed).toBe(2);
-    expect(playhead(STRIKE_MS + 10 * g, 3, FLIGHT, STRIKE_MS).landed).toBe(11);
-  });
-
-  it('keeps the newest trips when more than MAX_FLYING have started, and does nothing with no items', () => {
-    const p = playhead(60_000, 100, 40_000, 0); // a very long trip: 40 launches in the air, far more than MAX_FLYING
-    expect(p.flying.length).toBe(MAX_FLYING);
-    expect(playhead(5000, 0, FLIGHT, STRIKE_MS)).toEqual({ landed: 0, flying: [] });
+  it('never shows an item twice, however short the list, and nothing for no items', () => {
+    expect(recent(50, 3, 8)).toEqual([1, 0, 2]);
+    expect(recent(7, 1, 8)).toEqual([0]);
+    expect(recent(7, 0, 8)).toEqual([]);
   });
 });
 
@@ -537,6 +465,34 @@ describe('cardLines', () => {
   it('names an item with no text, and leaves out an empty part', () => {
     expect(cardLines({ ...it1, text: '  ' }, 'Other', 'category')[0]).toBe('Untitled item');
     expect(cardLines({ ...it1, boardName: '' }, 'Other', 'category')[1]).toBe('Other');
+  });
+});
+
+describe('the speed switch (owner request 2027-01-01: "select upbeat vs chaotic vs wild")', () => {
+  it('offers Upbeat, Chaotic and Wild, opening on Chaotic', () => {
+    expect(VIZ_SPEEDS.map((s) => s.label)).toEqual(['Upbeat', 'Chaotic', 'Wild']);
+    expect(VIZ_DEFAULT_SPEED).toBe('chaotic');
+    expect(VIZ_SPEED_KEY).toBe('note-board:viz-speed');
+  });
+
+  it('reads what this device saved, and falls back to Chaotic for anything else', () => {
+    for (const s of VIZ_SPEEDS) expect(parseSpeed(s.id)).toBe(s.id);
+    for (const v of [null, '', 'banana', 'Wild']) expect(parseSpeed(v)).toBe('chaotic');
+  });
+});
+
+describe('the colors and short names of the comb', () => {
+  it('gives each of the nine hues its own color from the app\'s palette, stone for Other', () => {
+    expect(VIZ_HUES).toHaveLength(9);
+    expect(new Set(VIZ_HUES).size).toBe(9);
+    expect(VIZ_HUES[8]).toBe('stone');
+  });
+
+  it('shortens a built-in category on a small stage, and nothing else', () => {
+    const wedge = { key: 'errands', name: 'Errands & shopping', count: 1, hue: 0 };
+    expect(shortName(wedge, 'category')).toBe('Errands');
+    expect(shortName({ ...wedge, key: 'ai:Food & drink', name: 'Food & drink' }, 'category')).toBe('Food & drink');
+    expect(shortName({ ...wedge, key: 'home', name: 'Home & garden' }, 'board')).toBe('Home & garden');
   });
 });
 

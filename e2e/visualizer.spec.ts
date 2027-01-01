@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { fontsLoaded, freshBoardEachTest, openVisualizer as pressVisualizer } from './helpers';
 
 // Visualizer (owner request 2026-11-12): a full-screen, looping, read-only view of what Clean up moved
-// into the Completed panels. Boards are wedges, the lists items came from are cells, each item is a spark.
+// into the Completed panels. Since 2027-01-01 it is a honeycomb: each category (or board) has its own part of
+// the comb, each item a drop of honey, and up to 8 items show on cards at a time.
 
 freshBoardEachTest();
 
@@ -196,54 +197,104 @@ test('it only reads: the saved boards are the same after opening, looping and cl
   await expect(page.locator('header.toolbar').getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
-test('it is dark and glowing even in light mode, and the board keys stay off behind it', async ({ page }) => {
-  await openVisualizer(page);
-  const rgb = await dialog(page).evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number));
-  expect(Math.max(...rgb)).toBeLessThan(50);
+test('it takes the app\'s own colors: the color theme, light and dark; and the board keys stay off behind it', async ({ page }) => {
+  /** The Visualizer's own background and its side column's, beside the app's board and panel colors, as [r, g, b]. */
+  const colors = () =>
+    dialog(page).evaluate((el) => {
+      const probe = document.createElement('i');
+      document.body.append(probe);
+      const rgb = (c: string) => c.match(/\d+/g)!.slice(0, 3).map(Number);
+      const token = (name: string) => ((probe.style.color = `var(${name})`), rgb(getComputedStyle(probe).color));
+      const out = { board: token('--canvas'), surface: token('--surface'), page: rgb(getComputedStyle(el.closest('.viz')!).backgroundColor), side: rgb(getComputedStyle(el.querySelector('.viz-info')!).backgroundColor) };
+      probe.remove();
+      return out;
+    });
+  const seen: string[] = [];
+  for (const [mode, theme] of [['light', 'honey'], ['dark', 'honey'], ['light', 'ocean']]) {
+    await page.evaluate(([m, t]) => (localStorage.setItem('note-board:theme', m), localStorage.setItem('note-board:color-theme', t)), [mode, theme]);
+    await page.reload();
+    await openVisualizer(page);
+    const c = await colors();
+    expect(c.page).toEqual(c.board);
+    expect(c.side).toEqual(c.surface);
+    if (mode === 'dark') expect(Math.max(...c.page)).toBeLessThan(50);
+    else expect(Math.min(...c.page)).toBeGreaterThan(200);
+    seen.push(String(c.page));
+  }
+  expect(new Set(seen).size).toBe(3);
   await page.keyboard.press('Control+a');
   await expect(page.locator('.card.selected')).toHaveCount(0);
 });
 
-/** Whether the canvas has paint in its top rows: `away` true looks only away from the middle (where the pillar runs), false only at the middle. */
-const topRows = (page: Page, away: boolean) =>
-  dialog(page)
-    .locator('canvas')
-    .evaluate((c: HTMLCanvasElement, away) => {
-      const k = c.width / c.clientWidth;
-      const rows = Math.max(2, Math.round(6 * k));
-      const margin = Math.round(130 * k); // the pillar's glow is at most about 200px wide, at its fullest swell
-      const d = c.getContext('2d')!.getImageData(0, 0, c.width, rows).data;
-      for (let y = 0; y < rows; y++) for (let x = 0; x < c.width; x++) if ((Math.abs(x - c.width / 2) > margin) === away && d[(y * c.width + x) * 4 + 3] > 8) return true;
-      return false;
-    }, away);
+/** Whether the picture is moving: two looks at the canvas, `ms` apart, that are not the same. */
+const moving = async (page: Page, ms = 250) => {
+  const look = () => dialog(page).locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const first = await look();
+  await page.waitForTimeout(ms);
+  return (await look()) !== first;
+};
 
 const calm = (page: Page) => dialog(page).getByRole('button', { name: 'Calm', exact: true });
+
+const speed = (page: Page, name: string) => dialog(page).getByRole('group', { name: 'Motion' }).getByRole('button', { name, exact: true });
+/** Which of the four Motion buttons is pressed (there is always exactly one). */
+const pressed = (page: Page) => dialog(page).getByRole('group', { name: 'Motion' }).locator('button[aria-pressed="true"]').allTextContents();
+/** How many item cards show on the picture now (canvas drawing, so it publishes the number). */
+const cardCount = async (page: Page) => Number(await dialog(page).locator('canvas').getAttribute('data-cards'));
 
 test('with the system set to reduce motion the Visualizer still plays the full animation (owner, 2026-11-13)', async ({ page }) => {
   await seed(page);
   await openVisualizer(page);
   await expect(calm(page)).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(() => topRows(page, true), { timeout: 6000, intervals: [30] }).toBe(true); // the beam comes in from above
+  expect(await moving(page)).toBe(true);
 });
 
-test('Calm stops the beams and sparks (cells just light, a faint still pillar) and is remembered after a reload', async ({ page }) => {
+test('Calm stops everything (the cells are just full, no cards) and is remembered after a reload', async ({ page }) => {
   await seed(page);
   await openVisualizer(page);
   await calm(page).click();
-  await expect(calm(page)).toHaveAttribute('aria-pressed', 'true');
+  expect(await pressed(page)).toEqual(['Calm']);
   expect(await page.evaluate(() => localStorage.getItem('note-board:viz-calm'))).toBe('1');
-  await expect(dialog(page).locator('.viz-feed li').first()).toBeVisible({ timeout: 10000 });
+  await expect(dialog(page).locator('.viz-feed li')).toHaveCount(5);
   await page.waitForTimeout(300);
-  expect(await topRows(page, true)).toBe(false);
-  expect(await topRows(page, false)).toBe(true);
+  expect(await moving(page, 600)).toBe(false);
+  expect(await cardCount(page)).toBe(0);
   await page.reload();
   await fontsLoaded(page);
   await openVisualizer(page);
-  await expect(calm(page)).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(1500);
-  expect(await topRows(page, true)).toBe(false);
+  expect(await pressed(page)).toEqual(['Calm']);
+  await page.waitForTimeout(600);
+  expect(await moving(page, 600)).toBe(false);
+  // Pressing it again goes back to the speed from before.
   await calm(page).click();
+  expect(await pressed(page)).toEqual(['Chaotic']);
   expect(await page.evaluate(() => localStorage.getItem('note-board:viz-calm'))).toBe('0');
+  expect(await moving(page)).toBe(true);
+});
+
+test('Upbeat, Chaotic or Wild: it opens on Chaotic, and the choice is remembered on this device (owner, 2027-01-01)', async ({ page }) => {
+  await seed(page);
+  await openVisualizer(page);
+  expect(await pressed(page)).toEqual(['Chaotic']);
+  await speed(page, 'Wild').click();
+  expect(await pressed(page)).toEqual(['Wild']);
+  expect(await page.evaluate(() => localStorage.getItem('note-board:viz-speed'))).toBe('wild');
+  await page.reload();
+  await fontsLoaded(page);
+  await openVisualizer(page);
+  expect(await pressed(page)).toEqual(['Wild']);
+  // From Calm, picking a speed starts it moving again.
+  await calm(page).click();
+  expect(await pressed(page)).toEqual(['Calm']);
+  await speed(page, 'Upbeat').click();
+  expect(await pressed(page)).toEqual(['Upbeat']);
+  expect(await moving(page)).toBe(true);
+});
+
+test('a saved speed that is not one of the three falls back to Chaotic', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('note-board:viz-speed', 'warp'));
+  await openVisualizer(page);
+  expect(await pressed(page)).toEqual(['Chaotic']);
 });
 
 test('an unreadable saved Calm value means off', async ({ page }) => {
@@ -255,52 +306,39 @@ test('an unreadable saved Calm value means off', async ({ page }) => {
 test.describe('with motion on', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-  const topPainted = (page: Page) => topRows(page, true);
+  const many: [string, string, string, number][] = Array.from({ length: 36 }, (_, i) => ['home', ['Groceries', 'Chores', 'Calls'][i % 3], `item ${i}`, i % 20]);
 
-  test('a light beam shoots in from above the canvas onto each item\'s cell, then a comet runs into the core', async ({ page }) => {
+  test('up to 8 items show on cards at a time, and the list beside it holds the last 8, with no page error', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await seed(page);
-    await openVisualizer(page);
-    await expect.poll(() => topPainted(page), { timeout: 6000, intervals: [30] }).toBe(true);
-    expect(errors).toEqual([]);
-  });
-
-  test('the light pillar is there from the top of the canvas through the core before anything has landed', async ({ page }) => {
-    await seed(page);
-    await openVisualizer(page);
-    await expect.poll(() => topRows(page, false), { timeout: 3000, intervals: [30] }).toBe(true);
-  });
-
-  test('a long list lands in waves: several items arrive within the first two seconds, with no page error', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    const many: [string, string, string, number][] = Array.from({ length: 36 }, (_, i) => ['home', ['Groceries', 'Chores', 'Calls'][i % 3], `item ${i}`, i % 20]);
     await seed(page, many);
     await openVisualizer(page);
-    // One at a time it would be one or two rows by now; in waves of about six it is several.
-    await expect.poll(async () => dialog(page).locator('.viz-feed li').count(), { timeout: 3000 }).toBeGreaterThanOrEqual(4);
-    await page.waitForTimeout(1500);
+    await expect.poll(() => cardCount(page), { timeout: 10000, intervals: [50] }).toBe(8);
+    await expect(dialog(page).locator('.viz-feed li')).toHaveCount(8);
+    const seen: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      seen.push(await cardCount(page));
+      await page.waitForTimeout(100);
+    }
+    expect(Math.max(...seen)).toBeLessThanOrEqual(8);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(5);
     expect(errors).toEqual([]);
   });
 
-  test('sparks fly and the ring is drawn, with no page error', async ({ page }) => {
+  test('a few items get one card each, and all stay in the list as it goes round', async ({ page }) => {
     await seed(page);
     await openVisualizer(page);
-    const canvas = dialog(page).locator('canvas');
-    await expect(canvas).toBeVisible();
-    // Something is painted on the ring within a couple of seconds (the first spark takes about a second to land).
-    await expect
-      .poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0)), { timeout: 4000 })
-      .toBe(true);
-    await expect(dialog(page).locator('.viz-feed li').first()).toBeVisible({ timeout: 5000 });
+    await expect(dialog(page).locator('.viz-feed li')).toHaveCount(5);
+    await page.waitForTimeout(1500);
+    await expect(dialog(page).locator('.viz-feed li')).toHaveCount(5);
+    expect(await cardCount(page)).toBeLessThanOrEqual(5);
   });
 });
 
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
 
-  test('a tile in the ⋯ sheet opens it: the ring on top, the numbers under it, nothing sticking out sideways', async ({ page }) => {
+  test('a tile in the ⋯ sheet opens it: the comb on top, the numbers under it, nothing sticking out sideways', async ({ page }) => {
     await seed(page);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     const tile = page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true });
@@ -309,9 +347,9 @@ test.describe('on a phone', () => {
     await tile.tap();
     await expect(dialog(page)).toBeVisible();
     await expect(page.getByRole('dialog', { name: 'More' })).toHaveCount(0);
-    const ring = (await dialog(page).locator('canvas').boundingBox())!;
+    const comb = (await dialog(page).locator('canvas').boundingBox())!;
     const numbers = (await count(page, 'Done today').boundingBox())!;
-    expect(ring.y + ring.height).toBeLessThanOrEqual(numbers.y + 1);
+    expect(comb.y + comb.height).toBeLessThanOrEqual(numbers.y + 1);
     expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const close = (await dialog(page).getByRole('button', { name: 'Close' }).boundingBox())!;
     expect(close.width).toBeGreaterThanOrEqual(44);
@@ -320,17 +358,17 @@ test.describe('on a phone', () => {
     await expect(dialog(page)).toHaveCount(0);
   });
 
-  test('the ring takes about 70% of the screen, the switches are one or two slim rows of 44px buttons above it, and the × stays in reach', async ({ page }) => {
+  test('the comb takes about 70% of the screen, the switches are slim rows of 44px buttons above it, and the × stays in reach', async ({ page }) => {
     await seed(page);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
-    const ring = (await dialog(page).locator('.viz-stage').boundingBox())!;
-    expect(ring.height).toBeGreaterThanOrEqual(780 * 0.6);
+    const comb = (await dialog(page).locator('.viz-stage').boundingBox())!;
+    expect(comb.height).toBeGreaterThanOrEqual(780 * 0.6);
     const controls = (await dialog(page).locator('.viz-controls').boundingBox())!;
-    expect(controls.y + controls.height).toBeLessThanOrEqual(ring.y + 1); // above the ring
-    expect(controls.height).toBeLessThanOrEqual(44 * 2 + 40); // two rows at most
-    for (const name of ['7 days', 'By category', 'Calm']) expect((await dialog(page).getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(controls.y + controls.height).toBeLessThanOrEqual(comb.y + 1); // above the comb
+    expect(controls.height).toBeLessThanOrEqual(44 * 3 + 40); // three rows at most: the range, the grouping, the speed
+    for (const name of ['7 days', 'By category', 'Calm', 'Upbeat', 'Chaotic', 'Wild']) expect((await dialog(page).getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const counts = await dialog(page).locator('.viz-count').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(counts).size).toBe(1); // the three counts share one row
     await dialog(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -343,21 +381,20 @@ test.describe('on a phone', () => {
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-    await expect.poll(() => topRows(page, true), { timeout: 6000, intervals: [30] }).toBe(true);
+    expect(await moving(page)).toBe(true);
     const b = (await calm(page).boundingBox())!;
     expect(b.width).toBeGreaterThanOrEqual(44);
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(b.x + b.width).toBeLessThanOrEqual(390);
     expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: '/tmp/claude-0/-home-user-note-board/e8bfa421-c4d5-5e65-a6ea-bf1ac9b1cf8c/scratchpad/viz-sparks/calm-phone.png' });
     await calm(page).tap();
     await expect(calm(page)).toHaveAttribute('aria-pressed', 'true');
-    await page.waitForTimeout(1200);
-    expect(await topRows(page, true)).toBe(false);
+    await page.waitForTimeout(300);
+    expect(await moving(page, 600)).toBe(false);
   });
 });
 
-// The names round the rim (canvas text, so the drawing publishes how they read beside the disc as `data-rim-labels`).
+// The names round the comb (canvas text, so the drawing publishes how they read as `data-names`).
 const NAMES: [string, string][] = [['buy milk', 'Shopping'], ['project meeting', 'Work'], ['call the bank', 'Calls'], ['clean the kitchen', 'Home'], ['gym workout', 'Health'], ['pay rent', 'Money'], ['read a book', 'Learning'], ['family dinner', 'Social'], ['something else', 'Misc']];
 
 async function seedCategories(page: Page) {
@@ -372,58 +409,58 @@ async function seedCategories(page: Page) {
   await fontsLoaded(page);
 }
 
-const rimLabels = async (page: Page) => (await dialog(page).locator('canvas').getAttribute('data-rim-labels'))!.split('|');
+const combNames = async (page: Page) => (await dialog(page).locator('canvas').getAttribute('data-names'))!.split('|');
 
-test('rim names: on a desktop window every name shows in full, none empty or just "…"', async ({ page }) => {
+test('names: on a desktop window every name shows in full, none empty or just "…"', async ({ page }) => {
   await seedCategories(page);
   await openVisualizer(page);
-  const labels = await rimLabels(page);
+  const labels = await combNames(page);
   expect(labels).toHaveLength(9);
-  expect(labels).toContain('ERRANDS & SHOPPING');
-  expect(labels).toContain('CALLS & MESSAGES');
-  expect(labels).toContain('LEARNING');
-  expect(labels).toContain('MONEY & ADMIN');
+  expect(labels).toContain('Errands & shopping');
+  expect(labels).toContain('Calls & messages');
+  expect(labels).toContain('Learning');
+  expect(labels).toContain('Money & admin');
   for (const l of labels) expect(l).not.toMatch(/^…?$/);
 });
 
-const discBox = async (page: Page) => (await dialog(page).locator('canvas').getAttribute('data-disc'))!.split(',').map(Number);
+/** Where the comb is: its middle and half width, and the size of the stage. */
+const combBox = async (page: Page) => (await dialog(page).locator('canvas').getAttribute('data-comb'))!.split(',').map(Number);
 
-test('the disc is big: it fills most of the stage width and stays whole on the stage', async ({ page }) => {
+test('the comb is big: it fills most of the stage width and stays whole on the stage', async ({ page }) => {
   await seedCategories(page);
   await openVisualizer(page);
-  const [cx, cy, rx, w, h] = await discBox(page);
-  expect(rx * 2).toBeGreaterThan(w * 0.8);
+  const [cx, cy, rx, w, h] = await combBox(page);
+  expect(rx * 2).toBeGreaterThan(w * 0.7);
   expect(cx - rx).toBeGreaterThanOrEqual(0);
   expect(cx + rx).toBeLessThanOrEqual(w);
-  expect(cy).toBeGreaterThan(h / 2); // sits low, the names below it
   expect(cy + rx * 0.62).toBeLessThanOrEqual(h);
 });
 
-test.describe('rim names on a phone', () => {
+test.describe('names on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 } });
 
-  test('are cut from the end but always keep the first word, never empty or just "…"', async ({ page }) => {
+  test('are the short ones (Errands, not Errands & shopping), none empty or just "…"', async ({ page }) => {
     await seedCategories(page);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
-    const labels = await rimLabels(page);
+    const labels = await combNames(page);
     expect(labels).toHaveLength(9);
     for (const l of labels) {
       expect(l).not.toMatch(/^…?$/);
-      expect(l.length).toBeGreaterThanOrEqual(4); // WORK is a whole name
+      expect(l.length).toBeGreaterThanOrEqual(4); // Work is a whole name
     }
-    expect(labels.some((l) => l.startsWith('ERRANDS'))).toBe(true);
-    expect(labels.some((l) => l.startsWith('LEARNING'))).toBe(true);
+    expect(labels).toContain('Errands');
+    expect(labels).toContain('Learning');
     expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
-  test('the disc is much bigger than before on a phone (it was under half the width), as big as the names allow', async ({ page }) => {
+  test('the comb takes most of the width on a phone', async ({ page }) => {
     await seedCategories(page);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
-    const [, , rx, w] = await discBox(page);
-    expect(rx * 2).toBeGreaterThan(w * 0.55);
+    const [, , rx, w] = await combBox(page);
+    expect(rx * 2).toBeGreaterThan(w * 0.7);
   });
 });

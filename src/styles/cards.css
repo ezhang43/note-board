@@ -342,6 +342,8 @@
 .todo-item {
   /* The item's first line of text, and the item buttons' size step: they grow with A+ (never under today's, so Small keeps it). */
   --line: calc(20px * var(--fs, 1) * var(--ts, 1));
+  /* How far the tick box and the fold arrow sit from the middle of that line (up is minus), to be in the middle of its letters: 2.5% of the line down, less what the app's own letters rose. */
+  --tick-nudge: calc(var(--line) * 0.025 - var(--letter-rise));
   /* The item text's font size (see .item-text), for what has to be as wide as some of its letters. */
   --tfs: calc(14px * var(--fs, 1) * var(--ts, 1));
   --bs: max(1, var(--fs, 1));
@@ -361,6 +363,8 @@
   --inset: min(calc(var(--indent, 0px) * var(--bs)), calc(100% - 52px * var(--bb) - var(--clock) - 20px * var(--bs) - 32px));
   padding-left: var(--inset);
 }
+/* An item in another typeface: its letters did not rise. */
+:is(.todo-item, .completed-row)[data-font]:not([data-font='rounded']) { --letter-rise: 0px; }
 /* Sub-items sit closer together (owner request 2026-12-04: "the spacing between sub-bullets is a little bit too much", and vertical spacing scales with --bs so board checklists match the Main checklist proportionally at every text size): 6px * --bs between checkboxes (26px * --bs pitch for single-line items, vs 31.5px * --bs for top-level items). Negative adjustment tucks over the text box's empty padding; positive adjustment goes in padding-bottom so there is no dead gap between rows. */
 .todo-item.sub, .todo-item:has(+ .sub) { --row-gap: 0px; min-height: var(--bh); }
 .todo-item:has(+ .sub) { padding-bottom: max(0px, calc(6px * var(--bs) - 8px)); }
@@ -371,7 +375,7 @@
 .todo-item.sub:has(+ .todo-item:not(.sub)) { padding-bottom: max(0px, calc(7px * var(--bs) - 8px)); margin-bottom: min(0px, calc(7px * var(--bs) - 8px)); }
 /*
  * A parent item's fold arrow (owner request, 2026-11-09): just left of its tick box, in the indent (a top-level
- * item's sits in the list's own left room, below), on the middle of the first line. Above the tick box's widened press area.
+ * item's sits in the list's own left room, below), on the middle of its tick box. Above the tick box's widened press area.
  * Owner request 2026-11-11: it touched the box's border (now 4px clear of it, times --bb), then "a bit bigger and darker":
  * the icon is 13 units (30% over the old 10), its stroke 2.1 icon units (was 1.8), in the full ink color; it grows with the
  * item buttons' step (--bb) again.
@@ -388,6 +392,7 @@
   left: calc(var(--inset) - 14.89px * var(--bb) - var(--fold-extra-gap));
   width: calc(13px * var(--bb));
   height: calc(16px * var(--bb));
+  translate: 0 var(--tick-nudge);
   padding: 0;
   border: none;
   border-radius: 3px;
@@ -435,10 +440,9 @@
   box-sizing: border-box;
   width: var(--box);
   height: var(--box);
-  /* Centered on the first line: the text box's 4px of padding, then half a line, less half the box. */
+  /* Centered on the first line: the text box's 4px of padding, then half a line, less half the box. Then up to the middle of its letters. */
   margin: calc(var(--line) / 2 + 4px - var(--box) / 2) 0 0;
-  /* Then nudged down by --tick-nudge of the line (2.5%: 0.5px at Normal, 1px at 200%): the middle of lowercase text, which most items are, sits a little lower than the middle of capitals. */
-  translate: 0 calc(var(--line) * var(--tick-nudge));
+  translate: 0 var(--tick-nudge);
   flex-shrink: 0;
   border: calc(2px * var(--bs)) solid var(--tick-edge);
   border-radius: calc(6px * var(--bs));
@@ -564,13 +568,12 @@
   font-weight: 600;
   color: var(--ink-soft);
 }
-.completed-row { min-height: 28px; display: flex; align-items: flex-start; gap: 6px; padding-right: 2px; }
+.completed-row { --tick-nudge: calc(20px * 0.025 - var(--letter-rise)); min-height: 28px; display: flex; align-items: flex-start; gap: 6px; padding-right: 2px; }
 .completed-row input[type='checkbox'] {
   width: 16px;
   height: 16px;
   margin: 6px 0 0;
-  /* The same nudge as a checklist's boxes (--tick-nudge of the 20px line; this panel's text does not grow with A− / A+). */
-  translate: 0 calc(20px * var(--tick-nudge));
+  translate: 0 var(--tick-nudge);
   flex-shrink: 0;
   accent-color: var(--honey);
   cursor: pointer;

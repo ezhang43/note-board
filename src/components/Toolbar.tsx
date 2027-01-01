@@ -544,32 +544,36 @@ export function AppearanceMenu() {
   );
 }
 
-/** Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. */
+/**
+ * Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. On the computer
+ * toolbar at every width (owner request, 2027-01-02; it was in the Arrange menu), and in ⋯ on a phone.
+ */
 export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
       type="button"
-      className="tb-button faded-colour quiet"
-      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'No finished items to move yet'}
+      className="tb-button faded-colour quiet clean-up"
+      aria-label="Clean up"
+      title={any ? "Clean up: move every ticked item into the Completed panel, under today's date (Ctrl+Shift+C)" : 'Clean up: nothing ticked to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
     >
       <BroomIcon />
-      Clean up
+      <span className="tb-label">Clean up</span>
     </button>
   );
 }
 
 /**
- * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width and Clean up in
- * one small popover. Clicks inside keep it open (Snap shows its new state); a click elsewhere closes it.
+ * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all and Same width in one small popover. Clicks
+ * inside keep it open (Snap shows its new state); a click elsewhere closes it.
  */
 function ArrangeMenu() {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
-      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, clean up" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width" onClick={() => setOpen((o) => !o)}>
         <ArrangeIcon />
         Arrange
         <CaretIcon />
@@ -579,7 +583,6 @@ function ArrangeMenu() {
           <SnapButton />
           <CollapseAllButton labelled />
           <SameWidthButton labelled />
-          <CleanUpButton />
         </div>
       )}
     </div>
@@ -782,6 +785,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
           <ColourControl />
           {!folded && <TidyButton />}
           {!folded && <ArrangeMenu />}
+          <CleanUpButton />
         </>
       )}
       <ShareButton />

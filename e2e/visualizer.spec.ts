@@ -234,10 +234,8 @@ const moving = async (page: Page, ms = 250) => {
   return (await look()) !== first;
 };
 
-const calm = (page: Page) => dialog(page).getByRole('button', { name: 'Calm', exact: true });
-
 const speed = (page: Page, name: string) => dialog(page).getByRole('group', { name: 'Motion' }).getByRole('button', { name, exact: true });
-/** Which of the four Motion buttons is pressed (there is always exactly one). */
+/** Which of the three Motion buttons is pressed (there is always exactly one). */
 const pressed = (page: Page) => dialog(page).getByRole('group', { name: 'Motion' }).locator('button[aria-pressed="true"]').allTextContents();
 /** How many item cards show on the picture now (canvas drawing, so it publishes the number). */
 const cardCount = async (page: Page) => Number(await dialog(page).locator('canvas').getAttribute('data-cards'));
@@ -245,30 +243,21 @@ const cardCount = async (page: Page) => Number(await dialog(page).locator('canva
 test('with the system set to reduce motion the Visualizer still plays the full animation (owner, 2026-11-13)', async ({ page }) => {
   await seed(page);
   await openVisualizer(page);
-  await expect(calm(page)).toHaveAttribute('aria-pressed', 'false');
   expect(await moving(page)).toBe(true);
 });
 
-test('Calm stops everything (the cells are just full, no cards) and is remembered after a reload', async ({ page }) => {
+test('there is no Calm (owner, 2027-01-01): a device that had it on opens on the speed it had before, moving', async ({ page }) => {
   await seed(page);
+  await page.evaluate(() => localStorage.setItem('note-board:viz-calm', '1'));
   await openVisualizer(page);
-  await calm(page).click();
-  expect(await pressed(page)).toEqual(['Calm']);
-  expect(await page.evaluate(() => localStorage.getItem('note-board:viz-calm'))).toBe('1');
-  await expect(dialog(page).locator('.viz-feed li')).toHaveCount(5);
-  await page.waitForTimeout(300);
-  expect(await moving(page, 600)).toBe(false);
-  expect(await cardCount(page)).toBe(0);
+  await expect(dialog(page).getByRole('group', { name: 'Motion' }).getByRole('button')).toHaveText(['Upbeat', 'Chaotic', 'Wild']);
+  expect(await pressed(page)).toEqual(['Chaotic']);
+  expect(await moving(page)).toBe(true);
+  await page.evaluate(() => localStorage.setItem('note-board:viz-speed', 'upbeat'));
   await page.reload();
   await fontsLoaded(page);
   await openVisualizer(page);
-  expect(await pressed(page)).toEqual(['Calm']);
-  await page.waitForTimeout(600);
-  expect(await moving(page, 600)).toBe(false);
-  // Pressing it again goes back to the speed from before.
-  await calm(page).click();
-  expect(await pressed(page)).toEqual(['Chaotic']);
-  expect(await page.evaluate(() => localStorage.getItem('note-board:viz-calm'))).toBe('0');
+  expect(await pressed(page)).toEqual(['Upbeat']);
   expect(await moving(page)).toBe(true);
 });
 
@@ -283,9 +272,6 @@ test('Upbeat, Chaotic or Wild: it opens on Chaotic, and the choice is remembered
   await fontsLoaded(page);
   await openVisualizer(page);
   expect(await pressed(page)).toEqual(['Wild']);
-  // From Calm, picking a speed starts it moving again.
-  await calm(page).click();
-  expect(await pressed(page)).toEqual(['Calm']);
   await speed(page, 'Upbeat').click();
   expect(await pressed(page)).toEqual(['Upbeat']);
   expect(await moving(page)).toBe(true);
@@ -295,12 +281,6 @@ test('a saved speed that is not one of the three falls back to Chaotic', async (
   await page.evaluate(() => localStorage.setItem('note-board:viz-speed', 'warp'));
   await openVisualizer(page);
   expect(await pressed(page)).toEqual(['Chaotic']);
-});
-
-test('an unreadable saved Calm value means off', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('note-board:viz-calm', 'banana'));
-  await openVisualizer(page);
-  await expect(calm(page)).toHaveAttribute('aria-pressed', 'false');
 });
 
 test.describe('with motion on', () => {
@@ -368,29 +348,30 @@ test.describe('on a phone', () => {
     const controls = (await dialog(page).locator('.viz-controls').boundingBox())!;
     expect(controls.y + controls.height).toBeLessThanOrEqual(comb.y + 1); // above the comb
     expect(controls.height).toBeLessThanOrEqual(44 * 3 + 40); // three rows at most: the range, the grouping, the speed
-    for (const name of ['7 days', 'By category', 'Calm', 'Upbeat', 'Chaotic', 'Wild']) expect((await dialog(page).getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    for (const name of ['7 days', 'By category', 'Upbeat', 'Chaotic', 'Wild']) expect((await dialog(page).getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const counts = await dialog(page).locator('.viz-count').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(new Set(counts).size).toBe(1); // the three counts share one row
     await dialog(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeInViewport();
   });
 
-  test('with Reduce Motion on, the phone still plays full motion, and has a 44px Calm button that fits', async ({ page }) => {
+  test('with Reduce Motion on, the phone still plays full motion, and the three speeds fit as 44px buttons', async ({ page }) => {
     await seed(page);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Visualizer', exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
     expect(await moving(page)).toBe(true);
-    const b = (await calm(page).boundingBox())!;
-    expect(b.width).toBeGreaterThanOrEqual(44);
-    expect(b.height).toBeGreaterThanOrEqual(44);
-    expect(b.x + b.width).toBeLessThanOrEqual(390);
+    for (const name of ['Upbeat', 'Chaotic', 'Wild']) {
+      const b = (await speed(page, name).boundingBox())!;
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+    }
     expect(await dialog(page).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await calm(page).tap();
-    await expect(calm(page)).toHaveAttribute('aria-pressed', 'true');
-    await page.waitForTimeout(300);
-    expect(await moving(page, 600)).toBe(false);
+    await speed(page, 'Upbeat').tap();
+    expect(await pressed(page)).toEqual(['Upbeat']);
+    expect(await moving(page)).toBe(true);
   });
 });
 

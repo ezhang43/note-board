@@ -15,8 +15,6 @@ import { BAR_MS, CARD_LEAVE_MS, FALL_MS, NAME_H, PACES, TILT, combCells, combLay
 const MAX_DT_MS = 100;
 /** The list beside the comb is told of landings at most this often, so it can be read at any speed. */
 const TELL_MS = 320;
-/** Where the clock stands still in Calm: the ant is peeking out of the pot, and no beat is landing. */
-const CALM_T = 1450;
 /** A landing is drawn (splash, ripple, honey running to the pot) for this long. */
 const LANDING_MS = 1300;
 const TAU = Math.PI * 2;
@@ -73,8 +71,6 @@ export interface CombOptions {
   slots: number[];
   palette: Palette;
   speed: VizSpeed;
-  /** Calm: the comb is full, and nothing moves. */
-  still: boolean;
   /** The two lines of each item's card (its text, then "category · board"), in loop order. Plain text. */
   cards: [string, string][];
   /** How many items have landed so far, counted round and round the list. Called when that changes, a few times a second at most. */
@@ -83,7 +79,7 @@ export interface CombOptions {
 
 /** Starts the comb on the canvas. Returns the function that stops it. */
 export function startComb(o: CombOptions): () => void {
-  const { canvas, wedges, slots, palette, still } = o;
+  const { canvas, wedges, slots, palette } = o;
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const n = slots.length;
@@ -110,7 +106,7 @@ export function startComb(o: CombOptions): () => void {
   const lap = n ? lapOf(n) : 1;
 
   // ---- What has happened so far ----
-  let t = still ? CALM_T : 0;
+  let t = 0;
   let last = 0;
   let landed = 0;
   let told = 0;
@@ -288,11 +284,11 @@ export function startComb(o: CombOptions): () => void {
       if (front > 0 !== near) continue;
       const lane = 0.985 + seeded(i + 5) * 0.07;
       const beat = t * 0.0075 + i * 1.7;
-      const hop = still ? 0 : Math.abs(Math.sin(beat)) * g.cell * (0.22 + hit * 0.7);
+      const hop = Math.abs(Math.sin(beat)) * g.cell * (0.22 + hit * 0.7);
       ctx.save();
       ctx.translate(g.cx + Math.cos(a) * g.rx * lane, g.cy + g.cell * 0.5 + front * g.rx * TILT * lane - hop);
       if (front * way > 0) ctx.scale(-1, 1);
-      if (!still) ctx.rotate(Math.sin(beat) * 0.1);
+      ctx.rotate(Math.sin(beat) * 0.1);
       drawAnt((g.small ? 0.46 : 0.86) * (0.86 + 0.2 * front), t * 0.034 + i, swatches[i % swatches.length]);
       ctx.restore();
     }
@@ -318,12 +314,10 @@ export function startComb(o: CombOptions): () => void {
     const thump = Math.exp(-(t % (BAR_MS / 4)) / 150);
     const round = Math.floor((landed - 1) / lap);
     const landings: Landing[] = [];
-    if (!still) {
-      for (let k = landed - 1; k >= 0; k--) {
-        const age = t - FALL_MS - launchAt(k, pace);
-        if (age > LANDING_MS) break;
-        landings.push({ k, age, cell: cellOfItem[k % n], group: slots[k % n], swatch: swatches[slots[k % n]] });
-      }
+    for (let k = landed - 1; k >= 0; k--) {
+      const age = t - FALL_MS - launchAt(k, pace);
+      if (age > LANDING_MS) break;
+      landings.push({ k, age, cell: cellOfItem[k % n], group: slots[k % n], swatch: swatches[slots[k % n]] });
     }
     const ripples = landings.filter((e) => e.age < 900);
     /** How hard the comb was just hit, 0 to 1. */
@@ -345,7 +339,7 @@ export function startComb(o: CombOptions): () => void {
     for (const e of landings) drawSplash(e, spin);
     drawNames(spin, dt, landings);
     drawAnts(true, hit);
-    if (n && !still) for (let k = landed; launchAt(k, pace) <= t; k++) drawDrop(k, spin);
+    if (n) for (let k = landed; launchAt(k, pace) <= t; k++) drawDrop(k, spin);
     const pot: [number, number] = [g.cx, g.cy - size * 0.4 + bump];
     const mouth: [number, number] = [pot[0], pot[1] - size * 1.25];
     const gulp = Math.max(0, ...landings.map((e) => drawStream(e, spin, mouth)));
@@ -575,7 +569,7 @@ export function startComb(o: CombOptions): () => void {
     const grow = 1 + 0.09 * gulp + 0.05 * thump;
     ctx.save();
     ctx.translate(pot[0], pot[1] + size * 0.55);
-    if (!still) ctx.rotate(Math.sin(t * 0.011) * 0.05);
+    ctx.rotate(Math.sin(t * 0.011) * 0.05);
     ctx.scale(grow, 2 - grow);
     lamp(ctx, 0, -size, size * 2.6, dark ? 0.4 : 0.6);
     drawPeekingAnt(size, Math.sin(unit((since - every * 0.35) / (every * 0.5)) * Math.PI));
@@ -600,7 +594,7 @@ export function startComb(o: CombOptions): () => void {
     ctx.textBaseline = 'middle';
     ctx.fillText(count, 0, -size * 0.475);
     ctx.restore();
-    if (still || t <= every || since >= lasts || !swatches.length) return;
+    if (t <= every || since >= lasts || !swatches.length) return;
     const u = since / lasts;
     ctx.globalAlpha = unit((1 - u) * 3);
     for (let j = 0; j < 26; j++) {
@@ -680,15 +674,15 @@ export function startComb(o: CombOptions): () => void {
   const land = (k: number) => {
     if (k % lap === 0) filled.fill(0);
     if (k % lap < n) filled[slots[k % n]]++;
-    if (!still && showsCard(k, n, pace.every)) cards = dealCard(cards, k % n, launchAt(k, pace) + FALL_MS);
+    if (showsCard(k, n, pace.every)) cards = dealCard(cards, k % n, launchAt(k, pace) + FALL_MS);
   };
 
   let raf = 0;
   const frame = (now: number) => {
     const dt = last ? Math.min(MAX_DT_MS, now - last) : 0;
     last = now;
-    if (!still) t += dt;
-    const total = still || !n ? n : landedBy(t - FALL_MS, pace);
+    t += dt;
+    const total = n ? landedBy(t - FALL_MS, pace) : 0;
     while (landed < total) land(landed++);
     cards = cards.filter((c) => c.until > t);
     const count = cards.filter((c) => c.until - t > CARD_LEAVE_MS).length;
@@ -699,23 +693,19 @@ export function startComb(o: CombOptions): () => void {
       o.onLanded(landed);
     }
     draw(dt);
-    // Calm: nothing moves, so the picture is drawn once and the loop ends (a resize draws it once more).
-    raf = still ? 0 : requestAnimationFrame(frame);
-  };
-  const redraw = () => {
-    resize();
-    if (!raf) raf = requestAnimationFrame(frame);
+    raf = requestAnimationFrame(frame);
   };
 
-  redraw();
-  const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(redraw);
+  resize();
+  raf = requestAnimationFrame(frame);
+  const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
   watch?.observe(canvas);
   // Words drawn before the app's fonts were in are drawn again in them.
-  document.fonts?.addEventListener('loadingdone', redraw);
+  document.fonts?.addEventListener('loadingdone', resize);
 
   return () => {
     cancelAnimationFrame(raf);
     watch?.disconnect();
-    document.fonts?.removeEventListener('loadingdone', redraw);
+    document.fonts?.removeEventListener('loadingdone', resize);
   };
 }

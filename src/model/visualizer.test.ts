@@ -496,15 +496,6 @@ describe('the colors and short names of the comb', () => {
   });
 });
 
-describe("the Calm button", () => {
-  it("is saved as note-board:viz-calm, on only for 1; anything unreadable means off", async () => {
-    const { VIZ_CALM_KEY, parseCalm } = await import("./visualizer");
-    expect(VIZ_CALM_KEY).toBe("note-board:viz-calm");
-    expect(parseCalm("1")).toBe(true);
-    for (const v of [null, "0", "", "banana", "true"]) expect(parseCalm(v)).toBe(false);
-  });
-});
-
 describe("the Sort automatically box", () => {
   it("is saved as note-board:viz-ai-auto, off only for 0; anything unreadable means on", async () => {
     const { VIZ_AI_AUTO_KEY, parseAutoSort } = await import("./visualizer");

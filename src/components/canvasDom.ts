@@ -79,7 +79,8 @@ function looseUnder(selector: string, clientX: number, clientY: number): string 
     // hide it. Fine while cards rarely overlap (they are pushed apart); use elementsFromPoint if they do.
     if (clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy) found = id;
   }
-  return found;
+  // Behind a side panel or a bar, which lie over the board, it is out of sight (the dragged block is on the board itself).
+  return found && canvasEl.contains(document.elementFromPoint(clientX, clientY)) ? found : null;
 }
 
 /** The loose checklist whose title row or items are under the pointer (its header counts as part of it since the title moved onto the button row, job 186), for pouring a dragged list into. */

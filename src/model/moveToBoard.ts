@@ -12,8 +12,8 @@ import { boardLinks, type Workspace } from './workspace';
 // Moving cards and containers to another board (owner request, 2027-01-02, roadmap #21). The blocks keep their ids
 // (so a shared card's comments stay with it) and everything on them; only where they are changes.
 
-/** Blocks on their way to a board: loose cards and containers (`order`), and the cards in those containers. */
-export type Moved = Pick<Board, 'cards' | 'columns' | 'order'>;
+/** Blocks on their way to a board: loose cards and containers (`order`), the cards in those containers, and the id each of `order` had before (`was`). */
+export type Moved = Pick<Board, 'cards' | 'columns' | 'order'> & { was: string[] };
 
 /** Where blocks start on a board with nothing on it. */
 const START: Point = { x: 40, y: 40 };
@@ -48,7 +48,7 @@ export function movedBlocks(from: Board, ids: string[], to: Board, measured: Mea
   const dy = top - Math.min(...rects.map((r) => r.y));
 
   const taken = new Set([...Object.keys(to.columns), ...Object.values(to.cards).flatMap(idsOn)]);
-  const moved: Moved = { cards: {}, columns: {}, order: [] };
+  const moved: Moved = { cards: {}, columns: {}, order: [], was: entries.map((e) => (e.kind === 'column' ? e.column.id : e.card.id)) };
   entries.forEach((e, i) => {
     const at = { x: snapIf(to.snap, rects[i].x + dx), y: snapIf(to.snap, rects[i].y + dy) };
     const all = e.kind === 'column' ? e.cards : [e.card];
@@ -78,13 +78,11 @@ export function putBlocks(b: Board, moved: Moved): Board {
   return { ...b, cards: { ...b.cards, ...moved.cards }, columns, order: [...others(b.order), ...moved.order] };
 }
 
-/** The moved blocks still on board `b` as they came, wherever on it they are now: what undoing the move may take off it again. */
-export function unchangedBlocks(b: Board, moved: Moved): string[] {
+/** Whether block `id` is on board `b` with everything on it as it is on `as`, wherever on the board it is now. */
+export function sameBlock(b: Board, as: Pick<Board, 'cards' | 'columns'>, id: string): boolean {
   const same = (x: Card | Column | undefined, y: Card | Column) => deepEqual(x && { ...x, x: 0, y: 0 }, { ...y, x: 0, y: 0 });
-  return moved.order.filter((id) => {
-    const col = moved.columns[id];
-    return col ? same(b.columns[id], col) && col.cardIds.every((c) => same(b.cards[c], moved.cards[c])) : same(b.cards[id], moved.cards[id]);
-  });
+  const col = as.columns[id];
+  return col ? same(b.columns[id], col) && col.cardIds.every((c) => same(b.cards[c], as.cards[c])) : same(b.cards[id], as.cards[id]);
 }
 
 /** Boards `ids` and every board inside them: a card that opens one of them can't go on any of these (it would be inside itself). */

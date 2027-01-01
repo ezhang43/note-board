@@ -9,7 +9,7 @@ import { savedByNewer, viewOnly } from '../model/sharing';
 import type { PublicSubBoard } from '../model/publicPage';
 import { recordPushes, type Pushes } from '../model/placement';
 import { blockOf, createBoard, deleteBlocks, layoutSnapshot, type LayoutSnapshot } from '../model/board';
-import { movedBlocks, putBlocks, unchangedBlocks, type Moved } from '../model/moveToBoard';
+import { movedBlocks, putBlocks, sameBlock, type Moved } from '../model/moveToBoard';
 import { caretAfterStep, cursorAfterStep, type TypingAt } from '../model/undoCursor';
 import { tick, type BoardMarks } from './undoClock';
 import { dropEmptyFolds } from '../model/checklist';
@@ -273,10 +273,10 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   const undoneAt = new WeakMap<Board, number>();
   let changedAt = 0;
   /**
-   * The undo and redo steps that moved blocks (`ids` here) to board `to`, where they are `moved`: keyed, like the marks
-   * above, by the board in the history that the step goes to.
+   * The undo and redo steps that moved blocks (`ids` here, when this board was `from`) to board `to`, where they are
+   * `moved`: keyed, like the marks above, by the board in the history that the step goes to.
    */
-  type Move = { to: string; ids: string[]; moved: Moved };
+  type Move = { from: Board; to: string; ids: string[]; moved: Moved };
   const moves = { undo: new WeakMap<Board, Move>(), redo: new WeakMap<Board, Move>() };
   /** Makes `change` to every undo and redo step of board `id` too, each keeping its marks. */
   function changeSteps(id: string, change: (b: Board) => Board) {
@@ -616,7 +616,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     const there = boardOf(to);
     const moved = movedBlocks(from, ids, there, measured);
     changeSteps(to, (b) => putBlocks(b, moved));
-    return { boards: withBoard(to, putBlocks(there, moved)), move: { to, ids, moved } };
+    return { boards: withBoard(to, putBlocks(there, moved)), move: { from, to, ids, moved } };
   }
 
   function moveBlocks(ids: string[], to: string): boolean {
@@ -656,10 +656,10 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     moves.undo.delete(after); // the next change made here starts from this same board, and isn't a move
     moves.redo.set(before, move);
     // A block is taken off the other board only if it is there as it came and the very same block is back here: never lost.
-    const same = open ? unchangedBlocks(after, move.moved) : [];
-    const back = open ? unchangedBlocks(there, move.moved).filter((id) => same.includes(id)) : [];
+    const { moved, from } = move;
+    const back = open ? moved.order.filter((id, i) => sameBlock(there, moved, id) && sameBlock(after, from, moved.was[i])) : [];
     if (!back.length) return state;
-    changeSteps(move.to, (b) => deleteBlocks(b, unchangedBlocks(b, move.moved).filter((id) => back.includes(id))));
+    changeSteps(move.to, (b) => deleteBlocks(b, back.filter((id) => sameBlock(b, moved, id))));
     return withBoard(move.to, deleteBlocks(there, back));
   }
 
@@ -708,11 +708,12 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   }
 
   function deleting(text: string, run: () => unknown, board = state.boards.open) {
-    const before = edits;
+    const [before, outside] = [edits, outsideChanges];
     run();
     if (edits === before) return false;
     announce(text);
-    set({ ...state, ui: uiWith({ undoToast: { text, board, edits, outside: outsideChanges } }) });
+    // Boards that came from elsewhere during `run` (they had waited for a drag to end) cleared the undo steps: no Undo to offer.
+    set({ ...state, ui: uiWith({ undoToast: { text, board, edits, outside } }) });
     return true;
   }
 

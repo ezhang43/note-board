@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { blockOf, shownName } from '../model/board';
 import { appStore, useAppState } from '../store/appStore';
 import { blocksText } from '../store/actions/blocks';
+import { MOVE_FULL_NOTE } from '../store/actions/moveToBoard';
+import { collab } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon, ShareIcon } from './icons';
 import { arrowThroughMenu } from './menuArrows';
@@ -34,6 +36,11 @@ function Dialog() {
   const rows = appStore.moveTargets(ids);
   const title = `Move ${blocksText(board, ids)} to…`;
   const close = appStore.closeMove;
+  const move = (to: string) => {
+    if (appStore.moveToBoard(ids, to) !== 'full') return;
+    close();
+    collab.setNotice(MOVE_FULL_NOTE);
+  };
   // Focus on the first board that can take them, else on ×.
   useEffect(() => {
     const panel = backdrop.current;
@@ -63,7 +70,7 @@ function Dialog() {
         ) : (
           <div className="move-boards" role="menu" aria-label="Boards to move to" onKeyDown={arrowThroughMenu}>
             {rows.map(({ id, depth, takes }) => (
-              <button key={id} type="button" role="menuitem" className="move-board" style={{ paddingLeft: 10 + depth * 16 }} aria-disabled={takes ? undefined : true} onClick={() => takes && appStore.moveToBoard(ids, id)}>
+              <button key={id} type="button" role="menuitem" className="move-board" style={{ paddingLeft: 10 + depth * 16 }} aria-disabled={takes ? undefined : true} onClick={() => takes && move(id)}>
                 <span className="move-board-name">{shownName(id === boards.open ? board.name : boards.others[id].name)}</span>
                 {shares.some((s) => s.boards.includes(id)) && (
                   <span className="boards-shared" title="Shared">

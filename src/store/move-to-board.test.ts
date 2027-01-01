@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spoken } from './announce';
 import { NO_LINKS, type Role } from './collab';
-import type { Board, NoteCard } from '../model/types';
+import type { Board, Card, Column, NoteCard } from '../model/types';
 import { BOARD_KEY } from '../model/persist';
 import { serializeWorkspace } from '../model/workspace';
 import { createStore, type ShareInfo } from './store';
@@ -136,6 +136,39 @@ describe('moving a card to another board', () => {
     sound();
   });
 
+  it('Undo takes the card off the other board also when it got new ids there (that board had its ids already)', () => {
+    const { s, home, trip, note, words, sound } = setup();
+    s.moveToBoard([note], trip);
+    s.openBoard(trip);
+    s.setNoteText(note, 'changed there');
+    s.openBoard(home);
+    s.undo(); // on both boards now
+    for (let i = 0; i < 3; i++) {
+      s.redo();
+      expect([words(home), words(trip)]).toEqual([[], ['changed there', 'hello']]);
+      s.undo();
+      expect([words(home), words(trip)]).toEqual([['hello'], ['changed there']]);
+    }
+    sound();
+  });
+
+  it('Undo brings back a container that held the Completed record of an older board, and leaves no copy of it', () => {
+    const { s, home, trip, board, sound } = setup();
+    const b = board(home);
+    const done = { id: 'done', kind: 'completed', x: 0, y: 0, groups: [] } as unknown as Card;
+    const col: Column = { id: 'c1', x: 600, y: 40, w: 300, title: 'Old', color: null, collapsed: false, cardIds: ['done'] } as unknown as Column;
+    s.replaceWorkspace({ ...s.workspace(), boards: { ...s.workspace().boards, [home]: { ...b, cards: { ...b.cards, done }, columns: { c1: col }, order: [...b.order, 'c1'] } } });
+    s.addCardToColumn('c1', 'note');
+    expect(board(home).columns.c1.cardIds).toHaveLength(2);
+    s.moveToBoard(['c1'], trip);
+    expect(board(home).cards.done).toBeDefined(); // the record stays on its own board
+    expect(board(trip).columns.c1.cardIds).toHaveLength(1);
+    s.undo();
+    expect(board(home).columns.c1.cardIds).toHaveLength(2);
+    expect(board(trip).columns).toEqual({});
+    sound();
+  });
+
   it('there and back again: Undo on the board it came back from takes that move back too', () => {
     const { s, home, trip, note, words, sound } = setup();
     s.moveToBoard([note], trip);
@@ -257,6 +290,27 @@ describe('which boards a card can go to', () => {
     expect(words(trip)).toEqual([]);
   });
 
+  it('not into a board whose online copy would get too big, while the board it leaves is saved without it: nothing moves', () => {
+    const { s, home, trip, work, note, addNote, words } = setup();
+    const big = addNote('x'.repeat(500_000));
+    s.openBoard(work);
+    addNote('y'.repeat(500_000));
+    s.openBoard(home);
+    // Saved together, they are as big wherever the card is: moved as usual.
+    expect(s.moveToBoard([big], trip)).toBe(true);
+    s.undo();
+    // A shared board is saved apart from the person's own, each way.
+    s.setShares([share(work, 'edit')], true);
+    const was = s.workspace();
+    expect(s.moveToBoard([big], work)).toBe('full');
+    expect(s.workspace()).toBe(was);
+    expect(s.moveToBoard([note], work)).toBe(true);
+    expect(words(work)).toContain('hello');
+    s.openBoard(work);
+    const theirs = Object.values(s.getState().board.cards).find((c) => c.kind === 'note' && c.text.startsWith('y'))!.id;
+    expect(s.moveToBoard([theirs], home)).toBe('full');
+  });
+
   it('not the hidden Journal board', () => {
     const { s, note, trip, work } = setup();
     s.openJournal();
@@ -293,6 +347,56 @@ describe('dropping a card on a board card', () => {
     s.undo();
     expect(words(home)).toEqual(['hello']);
     expect(words(trip)).toEqual([]);
+  });
+
+  it('a board too full to take it: says so, and the card stays where it was', () => {
+    const { s, home, tripCard, trip, addNote, words } = setup();
+    const big = addNote('x'.repeat(500_000));
+    s.openBoard(trip);
+    addNote('y'.repeat(500_000));
+    s.openBoard(home);
+    s.setShares([share(trip, 'edit')], true);
+    const was = at(s, big);
+    s.startDrag('card', big, was.x, was.y);
+    s.moveDrag(0, 0, null, null, tripCard);
+    expect(s.dropDrag(null)).toBe('full');
+    expect(s.getState().ui.drag).toBeNull();
+    expect(at(s, big)).toEqual(was);
+    expect(words(trip)).toHaveLength(1);
+  });
+
+  it('a tidy-up that waited for the drag is done after it', () => {
+    const { s, tripCard, note, addNote } = setup();
+    const above = addNote('grows');
+    const below = addNote('below');
+    s.select(below);
+    s.startDrag('card', below, at(s, above).x, at(s, above).y + 200);
+    s.moveDrag(at(s, above).x, at(s, above).y + 200);
+    s.dropDrag(null);
+    const was = at(s, below).y;
+    expect([at(s, below).x, was]).toEqual([at(s, above).x, at(s, above).y + 200]);
+    s.startDrag('card', note, 0, 0);
+    s.setMeasuredHeight(above, 400); // its picture came in, say
+    s.moveDrag(0, 0, null, null, tripCard);
+    expect(at(s, below).y).toBe(was);
+    s.dropDrag(null);
+    expect(at(s, below).y).toBeGreaterThanOrEqual(at(s, above).y + 400);
+  });
+
+  it('offers no Undo that would do nothing: a version from another device that waited for the drag clears the undo steps', () => {
+    const { s, tripCard, trip, note, words } = setup();
+    let waiting = true;
+    s.subscribe(() => {
+      if (!waiting || s.getState().ui.drag) return;
+      waiting = false;
+      s.replaceWorkspace({ ...s.workspace() });
+    });
+    s.startDrag('card', note, 0, 0);
+    s.moveDrag(0, 0, null, null, tripCard);
+    s.dropDrag(null);
+    expect(waiting).toBe(false);
+    expect(words(trip)).toEqual(['hello']);
+    expect(s.undoToast()).toBeNull();
   });
 
   it('takes every selected block that is dragged along', () => {

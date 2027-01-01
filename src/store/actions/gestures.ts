@@ -139,15 +139,18 @@ export function gestureActions(ctx: StoreContext, moves?: MoveActions) {
     /**
      * Finish a drag. `index` is where a card dropped on a column goes in it; otherwise the block
      * lands on the grid spot where it was let go, and anything in the way moves aside.
+     * Returns what moveToBoard does for a block dropped on a board card.
      */
-    dropDrag(index: number | null) {
+    dropDrag(index: number | null): ReturnType<MoveActions['moveToBoard']> | void {
       const d = ctx.state.ui.drag;
       if (!d) return;
       const opens = d.intoBoard ? ctx.state.board.cards[d.intoBoard] : undefined;
       if (opens?.kind === 'board') {
-        // Refused now (that board was deleted or became read-only meanwhile): everything stays where it was.
-        if (!moves?.moveToBoard([d.id, ...d.group], opens.boardId)) updateUi({ drag: null });
-        return;
+        const done = moves?.moveToBoard([d.id, ...d.group], opens.boardId);
+        // Refused (that board is too full, or was deleted or became read-only meanwhile): everything stays where it was.
+        if (done !== true) updateUi({ drag: null });
+        requestSettle();
+        return done;
       }
       if (d.intoList) {
         commit((b) => pourList(b, d.id, d.intoList!), { ui: { drag: null, selection: [d.intoList] } });

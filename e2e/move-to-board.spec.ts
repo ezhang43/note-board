@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { add, arrange, boardPos, box, cards, clickEmpty, columns, dragPointer, dragTo, fontsLoaded, freshBoardEachTest, grabPoint, holdAndDrag } from './helpers';
+import { add, arrange, boardPos, box, cards, clickEmpty, columns, dragBy, dragPointer, dragTo, fontsLoaded, freshBoardEachTest, grabPoint, holdAndDrag, togglePanel } from './helpers';
 
 // Move to another board (roadmap #21, owner request 2027-01-02): Move to board in the Arrange menu (on a phone in ⋯) for the
 // selected cards and containers, or drop them on a board card. Undo brings them back.
@@ -175,6 +175,24 @@ test.describe('on a computer', () => {
     await expect(page.locator('[data-kind="note"]')).toHaveCount(0);
     await trip.getByRole('button', { name: 'Open board' }).click();
     await expect(noteTexts(page)).toHaveText('Tickets');
+  });
+
+  test('a board card hidden behind an open panel takes no drop: the note stays on this board', async ({ page }) => {
+    const trip = await homeWithTripCard(page);
+    await note(page, 'Tickets');
+    const ticket = page.locator('[data-kind="note"]');
+    await dragBy(page, ticket, 450, 0);
+    await togglePanel(page, 'Checklist');
+    const panel = await box(page.locator('.checklist-panel'));
+    // The board is moved so that the board card is behind the panel.
+    const empty = { x: 1000, y: 300 };
+    await dragPointer(page, empty, { x: empty.x + panel.x + panel.width / 2 - (await centre(trip)).x, y: empty.y });
+    const to = await centre(trip);
+    expect(to.x).toBeLessThan(panel.x + panel.width);
+    await dragTo(page, ticket, to);
+    expect((await box(ticket)).x).toBeLessThan(panel.x + panel.width); // it was dropped there
+    await expect(noteTexts(page)).toHaveText('Tickets');
+    await expect(page.locator('.undo-toast')).toHaveCount(0);
   });
 
   test('a container and several selected blocks can be dropped on a board card, a collapsed one too', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addCard, addColumn, createBoard } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
-import { insideBoards, movedBlocks, putBlocks, unchangedBlocks } from './moveToBoard';
+import { insideBoards, movedBlocks, putBlocks, sameBlock } from './moveToBoard';
 import type { Board, Card, NoteCard, TodoCard } from './types';
 
 // Moving cards and containers to another board (owner request, 2027-01-02): what goes, where it lands, and
@@ -96,22 +96,23 @@ describe('putBlocks', () => {
   });
 });
 
-describe('unchangedBlocks', () => {
+describe('sameBlock', () => {
   const to = blank();
   const from = loose(box(blank('A'), 'c1', 0, 0, [note('k1')]), note('n1'), 400, 0);
   const m = movedBlocks(from, ['c1', 'n1'], to, none);
   const there = putBlocks(to, m);
+  const same = (b: Board) => m.order.filter((id) => sameBlock(b, m, id));
 
   it('is every block still there as it came, wherever it was moved to on that board', () => {
-    expect(unchangedBlocks(there, m).sort()).toEqual(['c1', 'n1']);
-    expect(unchangedBlocks({ ...there, cards: { ...there.cards, n1: { ...there.cards.n1, x: 5, y: 9 } } }, m).sort()).toEqual(['c1', 'n1']);
+    expect(same(there).sort()).toEqual(['c1', 'n1']);
+    expect(same({ ...there, cards: { ...there.cards, n1: { ...there.cards.n1, x: 5, y: 9 } } }).sort()).toEqual(['c1', 'n1']);
   });
 
   it('leaves out what was changed or deleted there since (a container: any card in it too)', () => {
-    expect(unchangedBlocks({ ...there, cards: { ...there.cards, n1: note('n1', 'edited') } }, m)).toEqual(['c1']);
-    expect(unchangedBlocks({ ...there, cards: { ...there.cards, k1: note('k1', 'edited') } }, m)).toEqual(['n1']);
-    expect(unchangedBlocks({ ...there, columns: { c1: { ...there.columns.c1, cardIds: [] } } }, m)).toEqual(['n1']);
-    expect(unchangedBlocks(to, m)).toEqual([]);
+    expect(same({ ...there, cards: { ...there.cards, n1: note('n1', 'edited') } })).toEqual(['c1']);
+    expect(same({ ...there, cards: { ...there.cards, k1: note('k1', 'edited') } })).toEqual(['n1']);
+    expect(same({ ...there, columns: { c1: { ...there.columns.c1, cardIds: [] } } })).toEqual(['n1']);
+    expect(same(to)).toEqual([]);
   });
 });
 

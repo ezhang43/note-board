@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, box, clickEmpty, freshBoardEachTest, toggleCompleted, togglePanel } from './helpers';
+import { add, box, clickEmpty, freshBoardEachTest, toggleCompleted, toggleHistory, togglePanel } from './helpers';
 
 // A cozier app (owner pick, 2027-01-01: "changes 1 through 5"). Its colors are in honey-block, color-themes and
 // src/model/theme.test.ts; here are the ants in the empty places, and the rest one when today's checklist is done.
@@ -86,6 +86,60 @@ test('the Checklist says "All done for today" once its list and This Evening are
   await expect(allDone(page)).toBeVisible();
   await checklist(page).getByRole('button', { name: 'Clean up', exact: true }).click();
   await expect(allDone(page)).toHaveCount(0);
+});
+
+test('"All done for today" shows with This Evening folded and counts no Won’t do items, and not over an old version', async ({ page }) => {
+  await checklistWith(page, ['Water plants', 'Old plan']);
+  // Only a Won't do item and an open one, then only Won't do items: nothing has been done today.
+  await ticks(list(page)).nth(1).click({ modifiers: ['Alt'] });
+  await expect(allDone(page)).toHaveCount(0);
+  await ticks(list(page)).nth(0).click({ modifiers: ['Alt'] });
+  await expect(ticks(list(page)).nth(0)).toHaveAccessibleName(/^Won’t do/);
+  await expect(allDone(page)).toHaveCount(0);
+  await ticks(list(page)).nth(0).click(); // open again
+  await ticks(list(page)).nth(0).click(); // ticked, beside the Won't do item
+  await expect(allDone(page)).toBeVisible();
+
+  const fold = section(page, 'This Evening').getByRole('button', { name: /This Evening/ });
+  await fold.click();
+  await expect(fold).toHaveAttribute('aria-expanded', 'false');
+  await expect(allDone(page)).toBeVisible();
+
+  // An old version of the checklist's own board: the panel only shows the list, read-only.
+  await page.mouse.click(1000, 820);
+  await page.keyboard.press('Control+f');
+  const search = page.getByRole('searchbox', { name: 'Search the board' });
+  await search.fill('Water plants');
+  await page.getByRole('search').getByRole('button', { name: 'All boards', exact: true }).click();
+  await search.press('Enter');
+  await expect(page.getByLabel('Board name')).toHaveValue('Main checklist');
+  await page.keyboard.press('Escape');
+  await expect(allDone(page)).toBeVisible();
+  await toggleHistory(page);
+  await page.getByRole('complementary', { name: 'Version history' }).getByRole('region').getByRole('button').last().click();
+  await expect(page.getByRole('region', { name: 'Looking at an earlier version' })).toBeVisible();
+  await expect(allDone(page)).toHaveCount(0);
+});
+
+test('"All done for today" fades in after a click but not after a key, and a list’s own full count never fades', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await checklistWith(page, ['Water plants']);
+  const fades = (l: Locator) => l.evaluate((el) => getComputedStyle(el).transitionProperty.includes('opacity') && parseFloat(getComputedStyle(el).transitionDuration) > 0);
+  await ticks(list(page)).first().click();
+  expect(await fades(checklist(page).locator('.ant-rest'))).toBe(true);
+  await ticks(list(page)).first().press('Space'); // open again
+  await expect(allDone(page)).toHaveCount(0);
+  await ticks(list(page)).first().press('Space');
+  await expect(allDone(page)).toBeVisible();
+  expect(await fades(checklist(page).locator('.ant-rest'))).toBe(false);
+
+  await add(page, 'Checklist');
+  await page.keyboard.type('Milk');
+  const card = page.locator('.card').first();
+  await card.getByRole('checkbox').first().click();
+  const count = card.locator('.title-count.all-done');
+  await expect(count).toHaveText('1/1');
+  expect(await fades(count)).toBe(false);
 });
 
 test('an item from Later dropped on "All done for today" goes to This Evening, which it ends', async ({ page }) => {

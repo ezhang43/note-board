@@ -124,8 +124,8 @@
 .ant-rest h3 { margin: 8px 0 2px; font: 700 17px/1.3 var(--display); letter-spacing: -0.01em; }
 .ant-rest p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
 @media (prefers-reduced-motion: no-preference) {
-  .all-done { transition: opacity 240ms var(--ease-out); }
-  @starting-style { .all-done { opacity: 0; } }
+  html:not([data-input='keys']) .ant-rest.all-done { transition: opacity 240ms var(--ease-out); }
+  @starting-style { html:not([data-input='keys']) .ant-rest.all-done { opacity: 0; } }
 }
 
 /*

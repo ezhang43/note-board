@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, clickEmpty, columns, freshBoardEachTest, more } from './helpers';
+import { add, clickEmpty, columns, freshBoardEachTest, more, themeColor } from './helpers';
 
 // How the app is laid out since the "Honey Workshop" look (owner decision, 2026-10-16): Snap / Collapse all /
 // Same width / Clean up in an Arrange menu, labelled panel buttons at the bottom right, plain white cards whose
@@ -8,8 +8,6 @@ import { add, clickEmpty, columns, freshBoardEachTest, more } from './helpers';
 freshBoardEachTest();
 
 const toolbar = (page: Page) => page.locator('header.toolbar');
-/** A title on a strong color: the ink, darkened by a third (tokens.css: --title-ink). */
-const TITLE_INK = 'color(srgb 0.150118 0.0983529 0.0517647)';
 
 test('the toolbar adds Note, Checklist and Container; the arrange buttons live in the Arrange menu', async ({ page }) => {
   const bar = toolbar(page);
@@ -121,7 +119,7 @@ test('cards have no title band: white with a bold title, and Color colors the he
   await page.getByRole('group', { name: 'Colors' }).getByRole('button', { name: 'Tomato' }).click();
   // The full color (Honey Block, 2026-12-26; it was a 60% tint), with a title a little darker than the usual ink, to read there; the card itself stays paper.
   await expect(header).toHaveCSS('background-color', 'rgb(255, 140, 120)');
-  await expect(title).toHaveCSS('color', TITLE_INK);
+  await expect(title).toHaveCSS('color', await themeColor(page, '--title-ink'));
   await expect(list).toHaveCSS('background-color', 'rgb(255, 251, 241)');
 });
 

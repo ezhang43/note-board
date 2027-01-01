@@ -3,7 +3,7 @@
 Owner request, 2026-10-29: follow Anthropic's Claude Code best-practices pages, and when a page
 changes, apply the change that day.
 
-- **Last checked: 2027-01-01** (all 21 URLs below were fetched and every fingerprint matched; changelog skimmed through 2.1.358, still the newest; `llms.txt` checked for new pages).
+- **Last checked: 2027-01-01** (pages 1 to 21 below were fetched and every fingerprint matched; page 22 was added after that; changelog skimmed through 2.1.358, still the newest; `llms.txt` checked for new pages).
   2026-12-16, partial check (changelog skimmed to 2.1.348; page fingerprints not refreshed): applied
   `worktree.symlinkDirectories`, a root `REVIEW.md`, and a shorter `CLAUDE.md` rules 9 and 10 (rows below).
   The 2026-11-15 check was the last one with the installed Claude Code at 2.1.325.
@@ -53,9 +53,11 @@ changes, apply the change that day.
 | 19 | Customize Code Review (`REVIEW.md`), added 2026-12-30 | https://code.claude.com/docs/en/code-review-customize.md | 7df8d4c0ad50 |
 | 20 | Catch security issues as Claude writes code (`security-guidance`), added 2026-12-30 | https://code.claude.com/docs/en/security-guidance.md | 7d01e32fb36e |
 | 21 | Choose a permission mode, added 2026-12-30 | https://code.claude.com/docs/en/permission-modes.md | f37fae6be6b7 |
+| 22 | Security, added 2027-01-01 | https://code.claude.com/docs/en/security.md | 80cef4140064 |
 
 Pages 11 to 15 were added on 2026-11-29 (owner approved); pages 16 and 17 were added later that day (owner
-approved); pages 18 to 21 were added on 2026-12-30 (owner approved Q16). All loaded, none 404.
+approved); pages 18 to 21 were added on 2026-12-30 (owner approved Q16); page 22 was added on 2027-01-01,
+after that day's check (owner approved Q20). All loaded, none 404.
 
 **Check, 2027-01-01.** Nothing changed on Anthropic's side: all 21 fingerprints match and no version is newer
 than 2.1.358. Gemini (second opinion) could not open the live pages, so it compared this file with our own
@@ -333,7 +335,7 @@ and `onFailure: "block"` on `command`/`http`/`mcp_tool`. Default command timeout
 practices: validate input, quote shell variables (or use exec form), block path traversal, use absolute paths,
 skip sensitive files. `/hooks` lists hooks; `--debug-file` logs them.
 
-**What we do:** Followed: our three hooks use exec form (`"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`, applied 2026-12-30 per owner approval of Q15), exit 2 with a stderr reason (`bash` and `typecheck`; `risky` only adds a reminder and exits 0), set explicit timeouts (10 s, 10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`, including end-to-end exec-form spawn checks on Windows). One deliberate difference: a hook that cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`). Known gap: in some worktree sessions `typecheck` and `risky` look at the main folder (Q19).
+**What we do:** Followed: our three hooks use exec form (`"command": "node"`, `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", "<mode>"]`, applied 2026-12-30 per owner approval of Q15), exit 2 with a stderr reason (`bash` and `typecheck`; `risky` only adds a reminder and exits 0), set explicit timeouts (10 s, 10 s, 60 s), parse stdin defensively, cover `Bash|PowerShell` (and therefore `Monitor`), and keep decision logic in pure, unit-tested functions (`scripts/claude-hooks.test.ts`, including end-to-end exec-form spawn checks on Windows). One deliberate difference: a hook that cannot read its input exits 0 (fails open) so a hook bug never blocks all work (Q11 covers `onFailure: "block"`). `risky` and `typecheck` work on the copy of the project that holds the edited file, main folder or worktree (Q19, applied 2027-01-01). They find it from the file's own path and `git worktree list`, not from the `cwd` field the page suggests, because `cwd` also follows `cd` into a subfolder.
 
 ## 7. Settings files and precedence
 
@@ -500,7 +502,8 @@ subagent worktrees branch from local `HEAD` (`build/v1`) instead of `origin/HEAD
 Our hooks use exec form with `${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs`, which per the page runs the
 project root's copy even from inside a worktree (only when the session moved there with `EnterWorktree`), so
 an edit to the hook script in a worktree does not run there until it lands in the main checkout. That part is
-fine, but the page also says to read the worktree's path from the hook's `cwd` field, and our script does not: **Q19**.
+fine. The page also says to read the worktree's path from the hook's `cwd` field; since **Q19** (2027-01-01) our
+`risky` and `typecheck` hooks find the worktree from the edited file's path instead (page 6 says why).
 
 ## 18. Review locally with `/code-review`
 
@@ -567,6 +570,30 @@ cannot set `defaultMode` to `auto` or `bypassPermissions`. Deny rules hold in ev
 
 **What we do:** Followed: `.claude/settings.json` sets no `defaultMode` (leaving mode choice to each person/session)
 and relies on `permissions.deny` + `PreToolUse` hooks for hard boundaries that hold in every mode.
+
+## 22. Security
+
+**Headings:** How we approach security (Security foundation; Permission-based architecture; Built-in protections;
+User responsibility); Protect against prompt injection (Core protections; Privacy safeguards; Additional
+safeguards); MCP security; IDE security; Cloud execution security; Security best practices (Working with
+sensitive code; Team security; Reporting security issues); Related resources.
+
+**Summary:** the person stays responsible for reviewing code and commands. For untrusted content: review
+suggested commands, avoid piping it straight to Claude, verify changes to critical files, run scripts in a
+virtual machine, and report odd behavior with `/feedback`. On Windows, don't enable WebDAV or let Claude reach
+`\\*` paths. Use MCP servers you wrote or trust: Anthropic checks connectors against listing criteria but does
+not security-audit them. Cloud sessions run in an isolated machine with limited network access, and the GitHub
+proxy refuses branch deletions and pushes of anything but a branch. For sensitive code: project permission
+settings, a sandbox or dev container for more isolation, and a regular look at `/permissions`. For teams: managed
+settings, approved permissions shared in version control, usage monitoring, and `ConfigChange` hooks.
+
+**What we do:** Followed for what fits one owner and a public repo: permissions and hooks are shared in
+`.claude/settings.json`, code changes are reviewed (`CLAUDE.md` rule 10), `/finish-step` step 4 runs a security
+check for outside data, sign-in and sharing, the `risky` hook flags critical files, and messages from workers or
+other sessions count as information, not orders (crew skill). Not used: a sandbox or dev container on the
+owner's computer (cloud sessions are already isolated), and managed settings, monitoring and `ConfigChange`
+hooks (for organizations). Can't be seen from the repo: whether WebDAV is on in Windows, which MCP servers the
+owner has connected, and when `/permissions` was last looked through.
 
 ---
 
@@ -662,7 +689,9 @@ and relies on `permissions.deny` + `PreToolUse` hooks for hard boundaries that h
   From the code, `typecheck` would also check the main folder instead of the edited copy. The push guard is not affected, and
   GitHub's "All tests" still type-checks every pull request. Recommend: **yes**, tests first, using the
   worktree's path for those two hooks only, and correct the reminder's old "waits for the owner" wording.
-  Not applied: the same script holds the push guard.
+  **Owner answer 2027-01-01: yes. Applied:** both hooks use the copy that holds the edited file, and the reminder
+  says the crew coordinator merges after `/check-pr`. The push guard is unchanged. Checked with real worktrees,
+  inside and beside the main folder, in `scripts/claude-hooks.test.ts`.
 - **Q20. Track the Security page too?** (`https://code.claude.com/docs/en/security.md`, which has a "Security best
   practices" section and advice on untrusted content). Recommend: **yes**; it is short, and it costs one more
-  fetch per check.
+  fetch per check. **Owner answer 2027-01-01: yes. Applied:** added as page 22.

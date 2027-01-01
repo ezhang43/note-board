@@ -1,9 +1,9 @@
 import * as B from '../../model/board';
 import { createCard, newId } from '../../model/cards';
-import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
-import { HABITS_NAME, findHabitsBoard, isHabit, tickedDays, withDay } from '../../model/habits';
-import { spotForNewBlock } from '../../model/layout';
-import type { TodoCard } from '../../model/types';
+import { archiveHabit, deleteHabit, habitSpot, moveHabit, restoreHabit } from '../../model/habitArrange';
+import { HABITS_NAME, findHabitsBoard, habitList, isHabit, tickedDays, withDay } from '../../model/habits';
+import type { Board, TodoCard } from '../../model/types';
+import { announce } from '../announce';
 import type { StoreContext } from '../core';
 
 // The Habits side panel (owner request, 2026-10-19): habits kept on the person's own hidden
@@ -17,6 +17,13 @@ export function habitActions(ctx: StoreContext) {
   const changeHabit = (cardId: string, change: (c: TodoCard) => TodoCard, merge?: string) => {
     const id = habitsId();
     if (id) ctx.commitTo(id, (b) => B.updateCard(b, cardId, (c) => (isHabit(c) ? change(c) : c)), merge);
+  };
+  /** Archives or deletes a habit: one change on the Habits board, with "Archived the habit “Walk”" and Undo. */
+  const takeAway = (did: string, cardId: string, change: (b: Board, id: string) => Board) => {
+    const id = habitsId();
+    const habit = id ? ctx.workspace().boards[id]?.cards[cardId] : undefined;
+    if (!id || !habit || !isHabit(habit)) return;
+    ctx.deleting(`${did} the habit “${habit.title}”`, () => ctx.commitTo(id, (b) => change(b, cardId)), id);
   };
 
   return {
@@ -48,20 +55,33 @@ export function habitActions(ctx: StoreContext) {
         id = made;
       }
       const card: TodoCard = { ...(createCard('todo') as TodoCard), title };
-      // Placed with guessed heights (the board isn't drawn), and tidied if that board is ever opened.
-      ctx.commitTo(id, (b) => B.addCard(b, card, { type: 'loose', ...spotForNewBlock(b, CARD_W, NEW_BLOCK_H.todo, { x: 0, y: 0 }, () => undefined) }));
+      ctx.commitTo(id, (b) => B.addCard(b, card, { type: 'loose', ...habitSpot(b) }));
       return card.id;
     },
     renameHabit: (cardId: string, name: string) => changeHabit(cardId, (c) => (c.title === name ? c : { ...c, title: name }), `title:${cardId}`),
     /** Tick or untick one day (a "YYYY-MM-DD" key) of a habit. */
     toggleHabitDay: (cardId: string, day: string) => changeHabit(cardId, (c) => withDay(c, day, !tickedDays(c).has(day))),
-    /** Deletes a habit at once, with the Undo message (owner, 2026-10-22): Undo or Ctrl+Z in the panel brings it back. */
-    deleteHabit(cardId: string) {
+    /** Moves a habit to place `to` in the list (0 is the top), by its grip or Alt+arrows, as one undo step. */
+    moveHabit(cardId: string, to: number) {
       const id = habitsId();
-      const habit = id ? ctx.workspace().boards[id]?.cards[cardId] : undefined;
-      if (!id || !habit || !isHabit(habit)) return;
-      ctx.deleting(`Deleted the habit “${habit.title}”`, () => ctx.commitTo(id, (b) => (b.cards[cardId] ? B.deleteBlocks(b, [cardId]) : b)), id);
+      const before = id ? ctx.workspace().boards[id] : undefined;
+      if (!id || !before) return;
+      ctx.commitTo(id, (b) => moveHabit(b, cardId, to));
+      const after = ctx.workspace().boards[id];
+      if (after === before) return;
+      const list = habitList(after);
+      const place = list.findIndex((h) => h.id === cardId);
+      announce(`Moved “${list[place].title}” to place ${place + 1} of ${list.length}`);
     },
+    /** Takes a habit out of the list, its ticks kept, with the Undo message a delete has. */
+    archiveHabit: (cardId: string) => takeAway('Archived', cardId, archiveHabit),
+    /** Puts an archived habit back at the end of the list, as one undo step. */
+    restoreHabit(cardId: string) {
+      const id = habitsId();
+      if (id) ctx.commitTo(id, (b) => restoreHabit(b, cardId));
+    },
+    /** Deletes a habit, archived or not, at once, with the Undo message (owner, 2026-10-22): Undo or Ctrl+Z in the panel brings it back. */
+    deleteHabit: (cardId: string) => takeAway('Deleted', cardId, deleteHabit),
     /** The board the Habits panel shows and changes, or null before the first habit. */
     habitsBoard: habitsId,
     /** Ctrl+Z / Ctrl+Y in the Habits panel: on the Habits board's own history, whichever board is open. */

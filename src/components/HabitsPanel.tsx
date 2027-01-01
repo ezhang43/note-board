@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { dayLabel, monthGrid, MONTH_NAMES, MONTHS, weekDays, weekStart, type DayKey } from '../model/calendar';
-import { doneToday, habitColor, habitList, habitViewLabel, habitYear, isHabitViewNow, moveHabitView, periodCount, tickedDays, weekCount, type HabitView } from '../model/habits';
+import { archivedHabits, doneToday, habitColor, habitList, habitViewLabel, habitYear, isHabitViewNow, moveHabitView, periodCount, tickedDays, weekCount, type HabitView } from '../model/habits';
 import { journalLongDate } from '../model/journal';
 import { BOLD_KEYS, PALETTE, type BoldKey } from '../model/palette';
 import type { TodoCard } from '../model/types';
@@ -8,7 +9,8 @@ import { appStore, useAppState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
 import { AntLine } from './ants';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
-import { CheckIcon, HabitsIcon, MoreIcon, PlusIcon } from './icons';
+import { CheckIcon, HabitsIcon, MoreIcon, PlusIcon, TrashIcon } from './icons';
+import { useListDrag } from './useListDrag';
 import { usePhone } from './usePhone';
 import { useToday } from './useToday';
 import { WeightCard } from './WeightCard';
@@ -65,7 +67,7 @@ function Count({ habit, view, shown, today }: { habit: TodoCard; view: HabitView
   return <span className="habit-count">{view === 'month' && of > 0 ? `${ticked} of ${Math.max(of, ticked)} days` : `${ticked} ${ticked === 1 ? 'day' : 'days'}`}</span>;
 }
 
-/** The ⋯ on a habit: rename it, give it one of the 8 bold colors (or the default green), or delete it. */
+/** The ⋯ on a habit: rename it, give it one of the 8 bold colors (or the default green), archive it, or delete it. */
 function HabitMenu({ habit, onRename }: { habit: TodoCard; onRename: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -109,6 +111,17 @@ function HabitMenu({ habit, onRename }: { habit: TodoCard; onRename: () => void 
           </div>
           <button
             type="button"
+            className="habit-menu-item"
+            onClick={() => {
+              setOpen(false);
+              button.current?.focus(); // as for Delete below
+              appStore.archiveHabit(habit.id);
+            }}
+          >
+            Archive habit
+          </button>
+          <button
+            type="button"
             className="habit-menu-item habit-menu-delete"
             onClick={() => {
               setOpen(false);
@@ -124,6 +137,41 @@ function HabitMenu({ habit, onRename }: { habit: TodoCard; onRename: () => void 
   );
 }
 
+/** The archived habits (owner request, 2027-01-02), folded under the sheet: each with how many days it keeps, Restore and Delete. */
+function Archived({ habits }: { habits: TodoCard[] }) {
+  if (!habits.length) return null;
+  return (
+    <details className="habits-archived">
+      <summary>
+        Archived · {habits.length}
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
+          <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <ul>
+        {habits.map((h) => {
+          const kept = tickedDays(h).size;
+          const name = h.title || 'Habit';
+          return (
+            <li key={h.id} data-hc={habitColor(h) ?? undefined}>
+              <span className="habit-old-name">{name}</span>
+              <span className="habit-count">
+                {kept} {kept === 1 ? 'day' : 'days'}
+              </span>
+              <button type="button" className="habit-restore" aria-label={`Restore “${name}”`} title="Put it back in the list" onClick={() => appStore.restoreHabit(h.id)}>
+                Restore
+              </button>
+              <button type="button" className="icon-button habit-old-delete" aria-label={`Delete “${name}”`} title="Delete" onClick={() => appStore.deleteHabit(h.id)}>
+                <TrashIcon />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 export function HabitsPanel() {
   const board = useAppState((s) => {
     const id = appStore.habitsBoard();
@@ -131,6 +179,7 @@ export function HabitsPanel() {
     return id === s.boards.open ? s.board : s.boards.others[id];
   });
   const habits = useMemo(() => (board ? habitList(board) : []), [board]);
+  const archived = useMemo(() => (board ? archivedHabits(board) : []), [board]);
   const today = useToday();
   const [view, setView] = useState<HabitView>('week');
   const [shown, setShown] = useState<DayKey>(today); // any day in the week, month or year on show
@@ -215,8 +264,25 @@ export function HabitsPanel() {
 
   /** One habit's name (editable in place), its count and its ⋯; `inputs` has the name boxes so Rename can focus one. */
   const inputs = useRef(new Map<string, HTMLInputElement>());
-  const head = (h: TodoCard) => (
-    <div className="habit-head">
+  // Rearranging (owner request, 2027-01-02): the grip drags a habit's row in the Week view, and Alt+Up / Alt+Down on
+  // its name or ⋯ move it one place in any view.
+  const sort = useListDrag(
+    habits.map((h) => h.id),
+    (id) => inputs.current.get(id)?.closest<HTMLElement>('.habit'),
+    appStore.moveHabit,
+  );
+  const moveKeys = (place: number) => (e: React.KeyboardEvent) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const from = e.target;
+    if (!(from instanceof HTMLElement) || !from.matches('input, .habit-more')) return;
+    e.preventDefault();
+    const to = place + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= n) return;
+    flushSync(() => appStore.moveHabit(habits[place].id, to));
+    from.focus(); // the browser drops the keyboard as the row moves
+  };
+  const head = (h: TodoCard, place: number) => (
+    <div className="habit-head" onKeyDown={moveKeys(place)}>
       <input
         type="text"
         aria-label="Habit name"
@@ -230,6 +296,10 @@ export function HabitsPanel() {
         onKeyDown={leave}
       />
       <Count habit={h} view={view} shown={shown} today={today} />
+      {view === 'week' && n > 1 && (
+        // Not in the Tab order: the keyboard uses Alt+Up / Alt+Down. Only in the Week view, where the habits are one plain list.
+        <button type="button" className="habit-grip ci ci-grip" aria-label={`Drag to move “${h.title || 'Habit'}”`} title="Drag to move (Alt+↑ / Alt+↓)" tabIndex={-1} onPointerDown={sort.start(h.id)} />
+      )}
       <HabitMenu
         habit={h}
         onRename={() => {
@@ -301,7 +371,7 @@ export function HabitsPanel() {
         {n === 0 && (
           <div className="habits-empty">
             <AntLine />
-            <h3>No habits yet</h3>
+            <h3>{archived.length ? 'No habits in your list' : 'No habits yet'}</h3>
             <p>Add one, then tick each day you do it.</p>
             {adding ? (
               newRow
@@ -323,7 +393,8 @@ export function HabitsPanel() {
           </div>
         )}
         <div className="habit-rows">
-          {habits.map((h) => {
+          {habits.map((h, place) => {
+            const { cls, style } = sort.look(h.id, place);
             const ticked = tickedDays(h);
             const color = habitColor(h);
             const dayButton = (d: DayKey, children: React.ReactNode) => (
@@ -340,8 +411,8 @@ export function HabitsPanel() {
               </button>
             );
             return (
-              <section key={h.id} className="habit" data-hc={color ?? undefined}>
-                {head(h)}
+              <section key={h.id} className={`habit${cls}`} style={style} data-hc={color ?? undefined}>
+                {head(h, place)}
                 {view === 'week' && (
                   <div className="habit-week">
                     {weekDays(weekStart(shown)).map((d) =>
@@ -412,6 +483,7 @@ export function HabitsPanel() {
         </div>
         {n > 0 && newRow}
       </div>
+      <Archived habits={archived} />
     </div>
   );
 }

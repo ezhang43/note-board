@@ -122,19 +122,13 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       )}
       {/* A (not collapsed) list's title row counts as part of the list when items or a whole list are dropped on it (data-todo-of), as its title did when it sat in the body. */}
       <div className="card-header" data-todo-of={card.kind === 'todo' && !card.collapsed ? id : undefined}>
-        <span className="card-meta">{card.collapsed ? (card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)) : ''}</span>
+        <span className="card-meta">
+          {card.collapsed ? card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card) : card.kind === 'note' && <FocusButton id={id} />}
+        </span>
+        {/* First of the buttons, over the end of the title or preview, so it takes no room from them (styles.css: .focus-chip). An open note's sits in its empty row, above. */}
+        {(card.kind === 'todo' || (card.kind === 'note' && card.collapsed)) && <FocusButton id={id} />}
         {!publicView && <CommentChip id={id} />}
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
-        {(card.kind === 'note' || card.kind === 'todo') && (
-          <button
-            type="button"
-            className="focus-chip ci ci-focus"
-            aria-label="Focus card"
-            title="Open in focus mode"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => focusCard.open(id)}
-          />
-        )}
         <button
           type="button"
           className="icon-button ci ci-chevron" // icons drawn by CSS (styles.css: .ci)
@@ -170,6 +164,20 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
     </article>
   );
 });
+
+/** Opens a note or checklist in focus mode. */
+function FocusButton({ id }: { id: string }) {
+  return (
+    <button
+      type="button"
+      className="focus-chip ci ci-focus"
+      aria-label="Focus card"
+      title="Open in focus mode"
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => focusCard.open(id)}
+    />
+  );
+}
 
 /** A list's, link's or board's title, on the card's button row (a note has none; a collapsed card shows its preview there instead). */
 const CardTitle = memo(function CardTitle({ card, boardName }: { card: Card; boardName: string }) {

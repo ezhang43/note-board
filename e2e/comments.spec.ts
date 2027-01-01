@@ -215,3 +215,19 @@ test('on a phone the thread is a sheet from the bottom, with 44px buttons and a 
   expect(await bob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect([...alice.errors, ...bob.errors]).toEqual([]);
 });
+
+test('on a shared board the Focus button, Comments, the collapse arrow and the trash can are all clear of each other', async ({ browser }) => {
+  const alice = await person(browser, `Alice${tag()}`);
+  await aliceSharesTrip(alice);
+  await alice.keyboard.press('Escape');
+  await toolbar(alice).getByRole('button', { name: 'Checklist', exact: true }).click();
+  await alice.keyboard.type('Weekly shopping list');
+  await alice.keyboard.press('Escape');
+  for (const kind of ['note', 'todo']) {
+    const card = alice.locator(`article[data-kind="${kind}"]`);
+    await card.hover();
+    const boxes = [];
+    for (const name of ['Focus card', 'Add comment', 'Collapse card', 'Delete card']) boxes.push(await box(card.getByRole('button', { name })));
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i - 1].x + boxes[i - 1].width, `${kind}: button ${i} and the next`).toBeLessThanOrEqual(boxes[i].x);
+  }
+});

@@ -165,7 +165,7 @@ test('sub-boards stay private unless published themselves, and leak no name or c
   await expect(search.getByRole('status')).toHaveText('No matches');
   await search.getByRole('searchbox').fill('main');
   await expect(search.getByRole('status')).toHaveText('1 of 1 · in the board name');
-  await expect(viewer.getByRole('heading', { name: 'Main Board' }).locator('mark.find-mark.current')).toHaveText('Main');
+  await expect(viewer.getByRole('heading', { name: 'Main Board' })).toHaveClass(/find-target/);
   await search.getByRole('button', { name: 'Close search' }).click();
 
   // Double-clicking the private sub-board card does not open it.

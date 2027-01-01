@@ -108,7 +108,8 @@ test('Escape and × close the bar, and the next search starts on This board agai
 
 // Board names (owner request, 2027-01-02).
 
-const nameMark = (page: Page) => page.locator('header.toolbar .board-name mark.find-mark');
+/** The name box in the toolbar, while search marks it as the current match. */
+const markedName = (page: Page) => page.locator('header.toolbar .board-name.find-target');
 
 test('All boards finds a board by its name; Enter opens it with the name marked in the toolbar', async ({ page }) => {
   await twoBoards(page);
@@ -118,15 +119,15 @@ test('All boards finds a board by its name; Enter opens it with the name marked 
   await scopeRadio(page, 'All boards').click();
   await expect(status(page)).toHaveText('1 of 1 · Garage');
   await expect(boardName(page)).toHaveValue('Home'); // finding it does not move you
-  await expect(nameMark(page)).toHaveCount(0);
+  await expect(markedName(page)).toHaveCount(0);
   await searchBox(page).press('Enter');
   await expect(boardName(page)).toHaveValue('Garage');
   await expect(status(page)).toHaveText('1 of 1 · in the board name');
-  await expect(nameMark(page)).toHaveText('Gara');
-  await expect(nameMark(page)).toHaveClass(/current/);
+  await expect(markedName(page)).toHaveCount(1);
+  await expect(markedName(page)).toHaveCSS('background-color', 'rgb(255, 179, 71)');
   await expect(searchBox(page)).toBeFocused();
   await searchBox(page).press('Escape');
-  await expect(nameMark(page)).toHaveCount(0);
+  await expect(markedName(page)).toHaveCount(0);
 });
 
 test('boards found by name come before the matches on the boards, and the name is not marked on This board', async ({ page }) => {
@@ -146,10 +147,10 @@ test('boards found by name come before the matches on the boards, and the name i
 
   await searchBox(page).fill('home');
   await expect(status(page)).toHaveText('1 of 1 · in the board name');
-  await expect(nameMark(page)).toHaveText('Home');
+  await expect(markedName(page)).toHaveCount(1);
   await scopeRadio(page, 'This board').click();
   await expect(status(page)).toHaveText('No matches');
-  await expect(nameMark(page)).toHaveCount(0);
+  await expect(markedName(page)).toHaveCount(0);
 });
 
 test("a match in the open board's own name doesn't move the board", async ({ page }) => {
@@ -159,7 +160,7 @@ test("a match in the open board's own name doesn't move the board", async ({ pag
   await page.keyboard.press('Control+f');
   await scopeRadio(page, 'All boards').click();
   await searchBox(page).fill('home');
-  await expect(nameMark(page)).toHaveClass(/current/);
+  await expect(markedName(page)).toHaveCount(1);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
   expect(await milk.boundingBox()).toEqual(before);
 });
@@ -211,22 +212,22 @@ test.describe('on a phone', () => {
       .toBe(true);
   });
 
-  test('a board is found by its name, which is marked in the top bar', async ({ page }) => {
+  test('a board is found by its name, which is marked in the top bar even where the name is cut short', async ({ page }) => {
     await page.locator('.boards-menu-wrap > button').tap();
     await page.getByRole('menuitem', { name: 'New board' }).tap();
-    await boardName(page).fill('Garage');
+    await boardName(page).fill('Everything we might do one day about the garage');
     await page.locator('.boards-menu-wrap > button').tap();
     await page.locator('.boards-menu button[role=menuitem]').first().tap(); // Home, the first in the list
-    await expect(boardName(page)).not.toHaveValue('Garage');
+    await expect(boardName(page)).not.toHaveValue(/garage/);
     await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More', exact: true }).tap();
     await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Search' }).tap();
     await scopeRadio(page, 'All boards').tap();
     await searchBox(page).fill('garage');
-    await expect(status(page)).toHaveText('1 of 1 · Garage');
+    await expect(status(page)).toHaveText('1 of 1 · Everything we might do one day about the garage');
     await page.getByRole('button', { name: 'Next match' }).tap();
-    await expect(boardName(page)).toHaveValue('Garage');
+    await expect(boardName(page)).toHaveValue(/garage/);
     await expect(status(page)).toHaveText('1 of 1 · in the board name');
-    const m = (await nameMark(page).boundingBox())!;
+    const m = (await markedName(page).boundingBox())!;
     expect(m.x).toBeGreaterThanOrEqual(0);
     expect(m.x + m.width).toBeLessThanOrEqual(390);
   });

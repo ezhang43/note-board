@@ -610,12 +610,11 @@ function BoardName() {
   const name = useAppState((s) => s.board.name);
   // A board someone shared is renamed only by them (owner request: editing together).
   const canRename = useAppState((s) => boardRights(s.ui.shares, s.boards.open, s.boards.home).rename);
-  // Search looks at board names only on All boards, so they are marked only then.
-  const findAll = useAppState((s) => s.ui.find?.all ?? false);
+  // The current search match: the whole name is marked, as the words found may be cut off at its end.
+  const findTarget = useAppState((s) => s.ui.find?.current?.key === BOARD_NAME_KEY);
   return (
     <AutoSizeInput
-      className="board-name"
-      find={findAll ? BOARD_NAME_KEY : undefined}
+      className={findTarget ? 'board-name find-target' : 'board-name'}
       aria-label="Board name"
       placeholder="Untitled board"
       value={name}

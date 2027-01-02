@@ -3,7 +3,7 @@ import { shownName } from '../model/board';
 import { isId, type StorageLike } from '../model/persist';
 import { boardCardKeys, boardsToShare, clashingBoards, groupBoardIds, joinLink, randomKey, readShare, savedByNewer, serializeShare } from '../model/sharing';
 import type { Board } from '../model/types';
-import { boardLinks, readWorkspace, type Workspace } from '../model/workspace';
+import { ARCHIVE_ID, offArchive, boardLinks, readWorkspace, type Workspace } from '../model/workspace';
 import { NO_LINKS, type CollabBackend, type Links, type Member, type NewKeys, type Role, type ShareDoc } from './collab';
 import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
@@ -595,7 +595,12 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
           applying = false;
         }
       }
-    } else applyBoards(Object.fromEntries(ids.map((id) => [id, ws.boards[id]])), {});
+    } else {
+      // Its boards come off the list of archived ones too (that list is this person's own).
+      const off = offArchive(ws.boards, ids);
+      const gone = off === ws.boards ? ids : [...ids, ARCHIVE_ID];
+      applyBoards(Object.fromEntries(gone.map((id) => [id, ws.boards[id]])), off !== ws.boards && off[ARCHIVE_ID] ? { [ARCHIVE_ID]: off[ARCHIVE_ID] } : {});
+    }
     // Off this person's list of shares too (it may already be).
     const selfLeave = leaving.has(s.id);
     if (why !== 'left') sendLeave(s.id, 'clean-up').catch(() => {});

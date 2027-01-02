@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from './store';
 
+// These are about moving and pushing blocks, worked out for the sizes blocks used to start at (new ones start bigger, 2027-01-02).
+vi.mock('../model/constants', async (load) => ({ ...(await load<typeof import('../model/constants')>()), NEW_CARD_W: 240, NEW_COLUMN_W: 280, NEW_COLUMN_H: 220 }));
+
 // Review 181 part B, B-L2 (job 183): a pasted block takes its spot and what it covers moves to the
 // nearest free spot (SPEC: "anything it would cover moves to the nearest free spot"), not straight down.
 // Blocks that grow (expanding, typing) still push what is below them straight down.

@@ -175,10 +175,10 @@ export function Canvas() {
   // Dragging empty space pans the board; holding Ctrl or Shift, or a finger that rested first, draws the selection box
   // (the middle button, or left and right together, always do: useBoxButtons).
   const drag = useRef<{ id: number; mode: 'pan' | 'marquee'; x: number; y: number; start: Point } | null>(null);
-  // A finger on the empty board, for the zoom taps: double tap zooms in, a long tap zooms out.
+  // A finger on the empty board, for its taps: double tap makes a checklist, a long tap zooms out.
   const press = useRef<{ id: number; down: Touch; moved: boolean } | null>(null);
   const lastTap = useRef<Touch | null>(null);
-  // Desktop double-click on empty canvas spawns a note (touch keeps double-tap to zoom).
+  // Desktop double-click on empty canvas spawns a note (a finger's double tap makes a checklist instead: emptyTap).
   // Track the last two pointerdown presses across the entire canvas so a double-click starting on a
   // card/button (which click 1 removes) cannot turn click 2 into a stray empty-canvas note.
   const recentDowns = useRef<[{ empty: boolean; type: string; x: number; y: number; moved: boolean }, { empty: boolean; type: string; x: number; y: number; moved: boolean }]>([
@@ -319,10 +319,10 @@ export function Canvas() {
     d.y = e.clientY;
   }
 
-  // Touch screens, empty board only (owner request): two quick taps close together zoom in one step,
-  // a finger resting without moving zooms out one step when it lifts (so a rest then a swipe still
-  // pans or draws the box), each around the finger and by the zoom buttons' step.
-  function zoomTap(e: React.PointerEvent<HTMLDivElement>) {
+  // Touch screens, empty board only (owner requests): two quick taps close together make a new checklist there
+  // (on a board that can't be changed they still zoom in one step), and a finger resting without moving zooms
+  // out one step when it lifts (so a rest then a swipe still pans or draws the box).
+  function emptyTap(e: React.PointerEvent<HTMLDivElement>) {
     const p = press.current;
     if (p?.id !== e.pointerId) return;
     press.current = null;
@@ -331,7 +331,8 @@ export function Canvas() {
     const at = clientToCanvas(e.clientX, e.clientY);
     const double = kind === 'tap' && isDoubleTap(lastTap.current, p.down);
     if (kind === 'long') appStore.zoomAt(at, 1 / ZOOM_STEP);
-    else if (double) appStore.zoomAt(at, ZOOM_STEP);
+    else if (double && (readOnly || appStore.viewOnly())) appStore.zoomAt(at, ZOOM_STEP);
+    else if (double) appStore.addListAt(clientToBoard(e.clientX, e.clientY), phone);
     lastTap.current = kind === 'tap' && !double ? up : null;
   }
 
@@ -396,7 +397,7 @@ export function Canvas() {
       onDoubleClick={onDoubleClick}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => {
-        zoomTap(e);
+        emptyTap(e);
         endDrag(e);
       }}
       onPointerCancel={(e) => {

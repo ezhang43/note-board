@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fontsLoaded, holdAndDrag, holdAndMoveSteps, lerp, touch, type Pt, type TouchStep as Step } from './helpers';
 
-// Phone zoom taps and moving several selected blocks by finger (owner requests, 2026-10-18).
+// Phone taps on the empty board and moving several selected blocks by finger (owner requests, 2026-10-18).
 // Everything runs on a 390x844 touch screen, with real touch events.
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
@@ -38,19 +38,20 @@ test.describe('zoom taps on the empty board', () => {
     await expect(page.locator('[data-card-id]').first()).not.toBeInViewport();
   };
 
-  test('a double tap zooms in one step around the finger', async ({ page }) => {
+  test('a double tap makes a new checklist where the finger is, ready to type, and does not zoom', async ({ page }) => {
     await emptyArea(page);
     const z0 = await zoom(page);
-    const p0 = await pan(page);
-    const r = (await canvas(page).boundingBox())!;
-    const local = { x: EMPTY.x - r.x, y: EMPTY.y - r.y };
-    const boardPoint = { x: (local.x - p0.x) / z0, y: (local.y - p0.y) / z0 };
     await touch(page, [...tapSteps(EMPTY), ...tapSteps(EMPTY)]);
-    await expect.poll(() => zoom(page)).toBeCloseTo(z0 * STEP, 3);
-    // The board point under the finger has not moved.
-    const p1 = await pan(page);
-    expect(local.x - p1.x).toBeCloseTo(boardPoint.x * (await zoom(page)), 1);
-    expect(local.y - p1.y).toBeCloseTo(boardPoint.y * (await zoom(page)), 1);
+    await expect(page.locator('[data-kind="todo"]')).toHaveCount(1);
+    await expect(page.getByLabel('List title')).toBeFocused();
+    await expect(page.locator('[data-kind="todo"]')).toBeInViewport();
+    await page.keyboard.type('Shopping');
+    await expect(page.getByLabel('List title')).toHaveValue('Shopping');
+    // The board fills the screen's width with the card being typed in (the phone's rule), never more than a step from where it was.
+    expect(await zoom(page)).toBeCloseTo(z0, 1);
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await expect(page.locator('[data-kind="todo"]')).toHaveCount(0);
   });
 
   test('a single tap, or two taps far apart or too slow, do not zoom', async ({ page }) => {
@@ -61,12 +62,7 @@ test.describe('zoom taps on the empty board', () => {
     await touch(page, [...tapSteps(EMPTY, 600), ...tapSteps(EMPTY, 500)]);
     await page.waitForTimeout(300);
     expect(await zoom(page)).toBe(z0);
-  });
-
-  test('double taps stop at 250%', async ({ page }) => {
-    await emptyArea(page);
-    for (let i = 0; i < 8; i++) await touch(page, [...tapSteps(EMPTY, 450), ...tapSteps(EMPTY)]);
-    await expect.poll(() => zoom(page)).toBe(2.5);
+    await expect(page.locator('[data-card-id]')).toHaveCount(1);
   });
 
   test('a long tap zooms out one step around the finger, on release', async ({ page }) => {
@@ -128,6 +124,14 @@ test.describe('zoom taps on the empty board', () => {
   });
 });
 
+test('a double tap between the template picks on an empty board makes a checklist too; one on a tile picks the template', async ({ page }) => {
+  const blurb = (await page.getByText('Pick one, then change anything you like.').boundingBox())!;
+  const spot = { x: blurb.x + blurb.width / 2, y: blurb.y + blurb.height / 2 };
+  await touch(page, [...tapSteps(spot), ...tapSteps(spot)]);
+  await expect(page.locator('[data-kind="todo"]')).toHaveCount(1);
+  await expect(page.getByLabel('List title')).toBeFocused();
+});
+
 test.describe('on a note, nothing changes', () => {
   test('a double tap types, a long press without moving does not zoom, and a long press then move drags it', async ({ page }) => {
     await addMenu(page, 'Note');
@@ -160,6 +164,7 @@ test('a tap on a note between two taps on the board does not make them a double 
   await touch(page, [...tapSteps(board), ...tapSteps({ x: b.x + 10, y: b.y + 30 }), ...tapSteps(board)]);
   await page.waitForTimeout(300);
   expect(await zoom(page)).toBe(z0);
+  await expect(page.locator('[data-card-id]')).toHaveCount(1);
 });
 
 test.describe('on a container, nothing changes', () => {

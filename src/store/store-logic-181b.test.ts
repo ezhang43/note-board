@@ -3,6 +3,9 @@ import type { TodoCard } from '../model/types';
 import { NEW_BLOCK_H } from '../model/constants';
 import { createStore } from './store';
 
+// These are about moving and pushing blocks, worked out for the sizes blocks used to start at (new ones start bigger, 2027-01-02).
+vi.mock('../model/constants', async (load) => ({ ...(await load<typeof import('../model/constants')>()), NEW_CARD_W: 240, NEW_COLUMN_W: 280, NEW_COLUMN_H: 220 }));
+
 // Board-logic review 181 (part B): findings reproduced as tests first, then fixed (job 183).
 
 beforeEach(() => vi.useFakeTimers());

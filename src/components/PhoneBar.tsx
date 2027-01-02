@@ -53,7 +53,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const toggle = (menu: 'add' | 'more') => setOpen((o) => (o === menu ? null : menu));
   const add = (kind: 'note' | 'todo' | 'column' | 'board') => {
     setOpen(null);
-    if (kind === 'column') appStore.addColumn();
+    if (kind === 'column') appStore.addColumn(true);
     else if (kind === 'board') appStore.addBoardCard();
     else appStore.addCard(kind, true);
   };

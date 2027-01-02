@@ -245,6 +245,9 @@ test('Ctrl+Z in the Completed panel takes back its unticks newest first, also af
   await noteOnBoard(page, 'below');
   const list = boardCards(page).first();
   const note = boardCards(page).filter({ hasText: 'below' });
+  // As short as its items (a new list starts at least 160 tall), so taking one back makes it grow.
+  await list.getByRole('button', { name: 'Resize card', exact: true }).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
   const l = await box(list);
   const n = await box(note);
   await dragBy(page, note, l.x - n.x, l.y + l.height + 4 - n.y);

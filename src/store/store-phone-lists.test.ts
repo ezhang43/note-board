@@ -30,13 +30,13 @@ describe('a new card made on a phone', () => {
   it('is the usual width on a computer', () => {
     const s = phone();
     s.addCard('note');
-    expect(only(s).w).toBeNull();
+    expect(only(s).w).toBe(320);
   });
   it('inside a selected container keeps following the container', () => {
     const s = phone();
     s.addColumn();
     s.addCard('todo', true);
-    expect(only(s).w).toBeNull();
+    expect(only(s).w).toBe(320); // not drawn inside the container
   });
 });
 

@@ -1,6 +1,6 @@
 import * as B from '../../model/board';
 import { pourList } from '../../model/checklist';
-import { CARD_W, COLUMN_W, NEW_BLOCK_H } from '../../model/constants';
+import { CARD_W, COLUMN_W, NEW_BLOCK_H, NEW_CARD_W, NEW_COLUMN_W } from '../../model/constants';
 import { overlaps, snapIf } from '../../model/geometry';
 import { alignTo } from '../../model/align';
 import { blockRect, landingSpot, pushUp, shiftRow, topLevelRects } from '../../model/layout';
@@ -54,7 +54,7 @@ export function gestureActions(ctx: StoreContext, moves?: MoveActions) {
       const intoColumn = d.kind !== 'column' && at ? overColumn : null;
       let land: Rect | null = null;
       if (at && boardAt && !intoColumn) {
-        const size = d.kind === 'column' ? { w: COLUMN_W, h: NEW_BLOCK_H.column } : { w: CARD_W, h: NEW_BLOCK_H[d.kind] };
+        const size = d.kind === 'column' ? { w: NEW_COLUMN_W, h: NEW_BLOCK_H.column } : { w: NEW_CARD_W, h: NEW_BLOCK_H[d.kind] };
         const snap = (v: number) => snapIf(board.snap, v);
         const spot = landingSpot(board, '', snap(boardAt.x - size.w / 2), snap(boardAt.y - 18), size, measured);
         land = { ...spot, ...size };

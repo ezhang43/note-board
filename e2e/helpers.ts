@@ -42,7 +42,7 @@ export async function add(page: Page, name: 'Note' | 'Checklist' | 'New containe
 }
 
 /**
- * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width) unless it is
+ * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width, Move to board) unless it is
  * already open, and returns it. A click on the board or a card closes it again.
  */
 export async function arrange(page: Page) {

@@ -11,6 +11,7 @@ import { DeleteAccountPanel } from './components/DeleteAccountPanel';
 import { AiSettingsDialog } from './components/AiSettings';
 import { AiTidyDialog } from './components/AiTidyDialog';
 import { BrainDumpDialog } from './components/BrainDumpDialog';
+import { MoveDialog } from './components/MoveDialog';
 import { FeedbackPanel } from './components/FeedbackPanel';
 import { FindBar } from './components/FindBar';
 import { FormatBar } from './components/FormatBar';
@@ -18,6 +19,7 @@ import { HistoryPanel, PreviewBar } from './components/HistoryPanel';
 import { ItemBar } from './components/ItemBar';
 import { LiveRegion } from './components/LiveRegion';
 import { PhoneBar } from './components/PhoneBar';
+import { OnlineSpaceNote } from './components/OnlineSpace';
 import { NoticeBanner } from './components/SharePanel';
 import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Visualizer } from './components/lazyPanels';
@@ -44,6 +46,7 @@ import { calendar } from './store/calendar';
 import { announce } from './store/announce';
 import { useShortcuts } from './components/useShortcuts';
 import { useDropPaste } from './components/useDropPaste';
+import { useLaunch } from './components/useLaunch';
 
 /** What a panel's resize strip is called: "Resize journal". */
 const RESIZE_NAME = { history: 'version history', pomodoro: 'focus timer', completed: 'completed', journal: 'journal', habits: 'habits' } as const;
@@ -62,6 +65,7 @@ const closeHabits = () => appStore.toggleSidePanel('habits');
 export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void; onSignIn?: () => void; saveNote?: string | null }) {
   useShortcuts();
   useDropPaste();
+  useLaunch();
   // null = saving online failed (the banner shows): said aloud too, as it appears.
   useEffect(() => {
     if (saveNote === null) announce('Couldn’t save online. Changes are on this device only.');
@@ -209,12 +213,14 @@ export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void;
       <Visualizer />
       <DeleteCompleted />
       <NoticeBanner />
+      <OnlineSpaceNote />
       <ViewOnlyNote />
       {onSignIn && <TrialNote onSignIn={onSignIn} />}
       <UndoToast />
       <DeleteAccountPanel />
       <FeedbackPanel />
       <BrainDumpDialog />
+      <MoveDialog />
       <AiSettingsDialog />
       <AiTidyDialog />
       <Tour />

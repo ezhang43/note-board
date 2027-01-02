@@ -301,6 +301,8 @@
   color: var(--ink-soft);
   user-select: none;
 }
+/* A list's time estimates added up, drawn like its count (owner request 2027-01-02). Where it goes on a card: overlays.css, .has-total. */
+.title-total { flex: none; font-size: calc(13px * var(--fs, 1)); line-height: calc(15px * var(--fs, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-soft); user-select: none; }
 .item-count { position: relative; top: 0; /* drawn at the text's own size on its baseline (owner request 2026-12-04) */ margin-left: 0.5em; font-size: 1em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
 /* A parent item's count takes no room in the text's wrapping (owner decision 2026-11-11): its slot is a zero-width box that the count spills out of, so the count can never drop to a line of its own or make the item taller. When the last line is full it reaches into the room the row keeps free at its right end for the hover buttons; the card and its width are untouched. */
 .tail-slot { display: inline-block; width: 0; white-space: nowrap; line-height: 0; }
@@ -760,7 +762,7 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   box-shadow: var(--shadow-pop);
 }
 .ask-card h2 { margin: 0; font-size: 20px; }
-.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); white-space: pre-line; overflow-wrap: anywhere; }
 .ask-check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; cursor: pointer; }
 .ask-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 @media (pointer: coarse) { .ask-check { min-height: 44px; } }

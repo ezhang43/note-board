@@ -219,3 +219,25 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });
+
+test.describe('on a wide phone, where the names sit beside the ticks', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 430, height: 900 } });
+
+  test('the grip fills its own row, no more: its dots are level with the ticks and it covers nothing of the row above', async ({ page }) => {
+    await page.getByRole('button', { name: 'More', exact: true }).tap();
+    await page.getByRole('button', { name: 'Habits', exact: true }).tap();
+    await addHabits(page, 'Walk', 'Read', 'Stretch');
+    for (const i of [0, 1, 2]) {
+      const r = (await row(page, i).boundingBox())!;
+      const g = (await grip(page, i).boundingBox())!;
+      expect(g.width).toBeGreaterThanOrEqual(44);
+      expect(g.height).toBeGreaterThanOrEqual(44);
+      expect(g.y).toBeGreaterThanOrEqual(r.y);
+      expect(g.y + g.height).toBeLessThanOrEqual(r.y + r.height + 0.5);
+      const tick = (await row(page, i).locator('.habit-tk').first().boundingBox())!;
+      expect(Math.abs(g.y + g.height / 2 - (tick.y + tick.height / 2))).toBeLessThanOrEqual(1);
+      // The name starts clear of it.
+      expect((await nameBox(page, i).boundingBox())!.x).toBeGreaterThanOrEqual(g.x + g.width - 4);
+    }
+  });
+});

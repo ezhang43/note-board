@@ -316,7 +316,7 @@
   .habit-sheet-week .habit-head { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 9px 4px 9px 0; }
   .habit-sheet-week .habit-menu-wrap { position: absolute; left: calc(100% - 7 * 32px - 10px - 32px); bottom: 6px; }
   /* The grip sits in the row's left margin, so the name and the count keep their width. */
-  .habit-sheet-week .habit-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; height: auto; margin: 0; }
+  .app .habit-sheet-week .habit-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; height: auto; margin: 0; } /* (.app: over the phone's own size) */
 }
 
 /* A month: one calendar for each habit, two side by side from 440px. */
@@ -390,7 +390,7 @@
 }
 @media (pointer: coarse) { @container (min-width: 400px) {
   .habit-sheet-week .habit { padding-left: 46px; }
-  .app:not(.phone) .habit-sheet-week .habit-grip { margin: 0; }
+  .app .habit-sheet-week .habit-grip { min-width: 44px; margin: 0; }
 } }
 /* With no habits the box for the first one stands in for the button, inside the card. */
 .habits-empty .habit-new { align-self: stretch; border: 1px solid var(--control-edge); border-radius: 10px; }

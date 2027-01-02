@@ -5,7 +5,7 @@ import { FONT_KEY, type FontSize } from '../src/model/font';
 // A list's time estimates added up, "2h 15m", by its "0/3" count (owner request 2027-01-02: "the time estimate should only
 // show a total if the time estimates are entered in"). On a card it takes no room, so no saved list changes height.
 
-type Item = { id: string; text: string; done: boolean; children: Item[]; estimate?: number };
+type Item = { id: string; text: string; done: boolean; children: Item[]; estimate?: number; folded?: boolean };
 const item = (id: string, text: string, estimate?: number, more: Partial<Item> = {}): Item => ({ id, text, done: false, children: [], ...(estimate ? { estimate } : {}), ...more });
 const list = (id: string, more = {}) => ({ id, kind: 'todo', title: 'Trip', items: [item(`${id}1`, 'Fly', 45), item(`${id}2`, 'Pack', 90), item(`${id}3`, 'Visa')], collapsed: false, color: null, x: 100, y: 100, w: 280, h: null, ...more });
 
@@ -71,9 +71,12 @@ test.describe('on a computer', () => {
     expect(await page.evaluate(() => localStorage.getItem('note-board:v1'))).not.toContain('total');
   });
 
-  for (const size of ['normal', 'larger', 'huge', 'largest', 'enormous'] as const)
-    test(`it covers nothing, the count stays whole, and the list is as tall as without it, at ${size} text`, async ({ page }) => {
-      const all = Object.entries(titles).flatMap(([name, title], i) => [200, 240, 320].map((w, j) => list(`${name}${w}`, { title, w, x: 60 + i * 360, y: 60 + j * 420 })));
+  // A title made bigger with the format bar (px at Normal) takes its count with it, but not the total (code review).
+  for (const [size, px] of [['normal', 16], ['larger', 16], ['huge', 16], ['largest', 16], ['enormous', 16], ['normal', 24], ['huge', 24], ['normal', 32], ['huge', 32]] as const)
+    test(`it covers nothing, the count stays whole, and the list is as tall as without it, at ${size} text with a ${px}px title`, async ({ page }) => {
+      // "0/12", in three rows: the last item's sub-items are folded.
+      const items = (id: string) => [item(`${id}1`, 'Fly', 45), item(`${id}2`, 'Pack', 90), item(`${id}3`, 'Visa', undefined, { folded: true, children: Array.from({ length: 9 }, (_, i) => item(`${id}s${i}`, 'Form')) })];
+      const all = Object.entries(titles).flatMap(([name, title], i) => [200, 240, 320].map((w, j) => list(`${name}${w}`, { title, w, x: 60 + i * 360, y: 60 + j * 420, items: items(`${name}${w}`), style: { size: px } })));
       await seed(page, all, size);
       let shown = 0;
       for (const { id, w } of all) {
@@ -83,7 +86,7 @@ test.describe('on a computer', () => {
         const count = await digits(c.locator('.title-count'));
         const visible = (await total(c).isVisible()) && (await box(total(c))).width > 1;
         // A card at its default width or wider has room for it, up to 150%; the narrowest up to 130%.
-        if (w >= 240 ? ['normal', 'larger', 'huge'].includes(size) : ['normal', 'larger'].includes(size)) expect(visible, `${what}, shown`).toBe(true);
+        if (px === 16 && (w >= 240 ? ['normal', 'larger', 'huge'].includes(size) : ['normal', 'larger'].includes(size))) expect(visible, `${what}, shown`).toBe(true);
         if (visible) {
           shown++;
           const t = await digits(total(c));

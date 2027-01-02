@@ -1,5 +1,5 @@
 import { BoardReadOnly, boxProps } from './textBox';
-import { TITLE_PX } from '../model/textStyle';
+import { styleCss, TITLE_PX } from '../model/textStyle';
 import { EstimateChip, EstimateTotal } from './Estimate';
 import { totalLabel } from '../model/estimate';
 import { memo, use, useRef, useState, type CSSProperties } from 'react';
@@ -10,7 +10,7 @@ import { hasTicked } from '../model/checklist';
 import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
 import { mediaOf, type Media } from '../model/media';
 import { swatchFor } from '../model/theme';
-import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
+import type { BoardCard, Card, LinkCard, NoteCard, TodoCard } from '../model/types';
 import { appStore, useAppState } from '../store/appStore';
 import { focusCard } from '../store/focusCard';
 import { AutoSizeInput } from './AutoSizeInput';
@@ -167,11 +167,12 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
 
 /**
  * Opens a note or checklist in focus mode. Its slot is as wide as the room left on its line, and takes none of it (styles.css: .focus-slot).
- * So an open list's time estimates added up (`total`) sit in it too; --n, its number of letters, is how the styles know its width.
+ * So an open list's (`list`) time estimates added up sit in it too: --n, their number of letters, is how the styles know their width.
  */
-function FocusButton({ id, total }: { id: string; total?: string | null }) {
+function FocusButton({ id, list }: { id: string; list?: TodoCard }) {
+  const total = list ? totalLabel(list.items) : null;
   return (
-    <span className={total ? 'focus-slot has-total' : 'focus-slot'} style={total ? ({ '--n': total.length } as CSSProperties) : undefined}>
+    <span className={total ? 'focus-slot has-total' : 'focus-slot'} style={total ? ({ '--n': total.length, '--ts': styleCss(list?.style, TITLE_PX)['--ts'] } as CSSProperties) : undefined}>
       {total && <EstimateTotal label={total} quiet />}
       <button
         type="button"
@@ -192,7 +193,7 @@ const CardTitle = memo(function CardTitle({ card, boardName }: { card: Card; boa
       // The cell lets the count share the title's line when there is room and drop under it when there is not; the arrow and trash can stay on the title's line either way.
       return (
         <div className="title-cell">
-          <FocusButton id={card.id} total={totalLabel(card.items)} />
+          <FocusButton id={card.id} list={card} />
           <TodoTitle card={card} />
         </div>
       );

@@ -8,8 +8,9 @@ import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
 import type { PublicSubBoard } from '../model/publicPage';
 import { recordPushes, type Pushes } from '../model/placement';
-import { blockOf, createBoard, deleteBlocks, layoutSnapshot, type LayoutSnapshot } from '../model/board';
+import { blockOf, createBoard, deleteBlocks, layoutSnapshot, shownName, type LayoutSnapshot } from '../model/board';
 import { movedBlocks, putBlocks, sameBlock, type Moved } from '../model/moveToBoard';
+import { mayMove, noRoomBack, overfills, type MoveState } from './moveRules';
 import { caretAfterStep, cursorAfterStep, type TypingAt } from '../model/undoCursor';
 import { tick, type BoardMarks } from './undoClock';
 import { dropEmptyFolds } from '../model/checklist';
@@ -636,31 +637,43 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
 
   /**
    * The other board's part of undoing or redoing a move of blocks (see StoreContext.moveBlocks), worked out before the step
-   * is shown: the boards as they then are, or null when a redo can't be done (that board is gone, or can't be changed now).
+   * is shown: the boards as they then are, or null when a redo can't be done (the rules of a move don't allow it now).
    */
-  function stepMove(which: 'undo' | 'redo', before: Board, after: Board): Pick<AppState, 'board' | 'boards'> | null {
+  function stepMove(which: 'undo' | 'redo', id: string, before: Board, after: Board): Pick<AppState, 'board' | 'boards'> | null {
     const move = moves[which].get(after);
     if (!move) return state;
     const there = boardOf(move.to);
-    const open = !!there && !locked(move.to);
+    const rules: MoveState = { ui: state.ui, ws: workspace(), measured };
+    const { moved, from } = move;
     if (which === 'redo') {
-      if (!open) return null;
-      moves.redo.delete(after);
       // Only what goes from here now: a block that has come back from elsewhere since is on every step, this one too.
-      const ids = move.ids.filter((id) => blockOf(before, id) && !blockOf(after, id));
+      const ids = move.ids.filter((b) => blockOf(before, b) && !blockOf(after, b));
+      // One still over there as it went (an undo had no room to take it back) only leaves this board: nothing arrives again.
+      const coming = ids.filter((b) => !moved.order.some((to, i) => moved.was[i] === b && !!there && sameBlock(there, moved, to)));
+      if (ids.length && (!mayMove(rules, id, ids, move.to) || (coming.length && overfills(rules, id, coming, move.to)))) return null;
+      moves.redo.delete(after);
       if (!ids.length) return state;
-      const again = arrive(before, ids, move.to);
+      if (!coming.length) {
+        moves.undo.set(before, move);
+        return state;
+      }
+      const again = arrive(before, coming, move.to);
       moves.undo.set(before, again.move);
       return again.boards;
     }
     moves.undo.delete(after); // the next change made here starts from this same board, and isn't a move
     moves.redo.set(before, move);
     // A block is taken off the other board only if it is there as it came and the very same block is back here: never lost.
-    const { moved, from } = move;
-    const back = open ? moved.order.filter((id, i) => sameBlock(there, moved, id) && sameBlock(after, from, moved.was[i])) : [];
+    const open = !!there && !locked(move.to);
+    const back = open ? moved.order.filter((b, i) => sameBlock(there, moved, b) && sameBlock(after, from, moved.was[i])) : [];
     if (!back.length) return state;
-    changeSteps(move.to, (b) => deleteBlocks(b, back.filter((id) => sameBlock(b, moved, id))));
-    return withBoard(move.to, deleteBlocks(there, back));
+    // No room online for them back here: they stay there too, where a copy of them is saved.
+    if (noRoomBack(rules, id, after, move.to)) {
+      announce(`It is still on “${shownName(there!.name)}” too: this board has no room for it online.`);
+      return state;
+    }
+    changeSteps(move.to, (b) => deleteBlocks(b, back.filter((x) => sameBlock(b, moved, x))));
+    return withBoard(move.to, deleteBlocks(there!, back));
   }
 
   /**
@@ -676,7 +689,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     if (!before || !h || state.ui.preview || locked(id)) return;
     const step = (which === 'undo' ? undoStep : redoStep)(h, before);
     if (!step) return;
-    const now = stepMove(which, before, step.board);
+    const now = stepMove(which, id, before, step.board);
     if (!now) return announce('That board can’t take these cards any more.');
     marked(which, step.history);
     histories.set(id, step.history);

@@ -224,6 +224,81 @@ describe('moving a card to another board', () => {
     }
   });
 
+  /** A note of half a million characters on Home, and Trip shared with this person: saved online apart from their own boards. */
+  function bigMove() {
+    const made = setup();
+    const { s, trip } = made;
+    const big = made.addNote('x'.repeat(500_000));
+    s.setShares([share(trip, 'edit')], true);
+    expect(s.moveToBoard([big], trip)).toBe(true);
+    const add = (id: string) => {
+      const back = s.getState().boards.open;
+      s.openBoard(id);
+      made.addNote('y'.repeat(500_000));
+      s.openBoard(back);
+    };
+    const bigs = (id: string) => made.words(id).filter((w) => w.length > 1000).length;
+    return { ...made, big, add, bigs };
+  }
+
+  it('Redo changes nothing once the other board has no room online, so no card is left on this device only', () => {
+    const { s, home, trip, add, bigs } = bigMove();
+    s.undo();
+    add(trip);
+    const was = s.workspace();
+    s.redo();
+    expect(s.workspace()).toBe(was);
+    expect(spoken()).toBe('That board can’t take these cards any more.');
+    expect([bigs(home), bigs(trip)]).toEqual([1, 1]);
+    expect(s.getState().ui.canRedo).toBe(true);
+  });
+
+  it('Undo leaves the card on the other board too when this board has no room for it online, and Redo makes no second copy', () => {
+    const { s, home, trip, work, add, bigs, sound } = bigMove();
+    add(work);
+    s.undo();
+    expect([bigs(home), bigs(trip)]).toEqual([1, 1]);
+    expect(spoken()).toBe('It is still on “Trip” too: this board has no room for it online.');
+    for (let i = 0; i < 2; i++) {
+      s.redo();
+      expect([bigs(home), bigs(trip)]).toEqual([0, 1]);
+      s.undo();
+      expect([bigs(home), bigs(trip)]).toEqual([1, 1]);
+    }
+    sound();
+  });
+
+  it('Redo changes nothing while it isn’t known whether the other board may be changed', () => {
+    const { s, home, work, note, words } = setup();
+    s.moveToBoard([note], work);
+    s.undo();
+    s.setShares([share(work)], true);
+    s.redo();
+    expect([words(home), words(work)]).toEqual([['hello'], []]);
+    s.setShares([], false);
+    s.redo();
+    expect([words(home), words(work)]).toEqual([['hello'], []]);
+    s.setShares([share(work, 'edit')], true);
+    s.redo();
+    expect([words(home), words(work)]).toEqual([[], ['hello']]);
+  });
+
+  it('Redo never puts a board card inside the board it opens', () => {
+    const { s, home, trip, tripCard, work, board } = setup();
+    s.openBoard(work);
+    const box = s.addBoardCard();
+    const boxCard = s.getState().ui.selection[0];
+    s.openBoard(home);
+    expect(s.moveToBoard([tripCard], box)).toBe(true);
+    s.undo();
+    s.openBoard(work);
+    expect(s.moveToBoard([boxCard], trip)).toBe(true); // Box is inside Trip now
+    s.openBoard(home);
+    s.redo();
+    expect(board(home).cards[tripCard]).toBeDefined();
+    expect(board(box).cards[tripCard]).toBeUndefined();
+  });
+
   it('Redo changes nothing once the other board is gone', () => {
     const { s, home, trip, work, note, words } = setup();
     s.moveToBoard([note], work);

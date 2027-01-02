@@ -1,6 +1,6 @@
 import { boxProps } from './textBox';
 import { shownCardIds } from '../model/board';
-import { memo, useRef, type CSSProperties } from 'react';
+import { memo, use, useRef, type CSSProperties } from 'react';
 import { swatchFor } from '../model/theme';
 import { useDimmed } from './DimFilters';
 import { appStore, useAppState, useDragState } from '../store/appStore';
@@ -14,6 +14,7 @@ import { blockHoldPointerDown, blockPointerDown, useDragPosition } from './useBl
 import { Padlock } from './Lock';
 import { ResizeGrips } from './ResizeGrips';
 import { resizeKeyDown, resizePointerDown } from './useResize';
+import { InListView } from './useListView';
 import { useFarAway, useMeasuredHeight } from './useMeasure';
 import { useEscapeLayer } from './escapeLayer';
 import { isTextField } from './textField';
@@ -57,10 +58,11 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
   const inGroupDrag = useDragState((s) => !!s.ui.drag?.group.includes(id));
   const resize = useAppState((s) => (s.ui.resize?.id === id ? s.ui.resize : null));
   const sizeMatch = useAppState((s) => !!s.ui.resize?.matchIds.includes(id));
+  const listed = use(InListView);
   const ref = useRef<HTMLElement>(null);
   const title = useRef<HTMLInputElement>(null);
   useTakeFocus(id, title, true);
-  useMeasuredHeight(id, ref);
+  useMeasuredHeight(id, ref, col);
   useFarAway(ref, col);
   // Search: the current match is out of sight inside this collapsed column, so the column is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);
@@ -164,7 +166,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
         (cardIds.length ? (
           cardIds.map((cid) => <CardView key={cid} id={cid} inColumn />)
         ) : (
-          <div className="column-empty">Drop cards here</div>
+          <div className="column-empty">{listed ? 'No cards in here yet' : 'Drop cards here'}</div>
         ))}
 
       {/* The width can be changed even when the column is collapsed. */}

@@ -18,6 +18,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
       ['Ctrl+= / Ctrl+− / Ctrl+0', 'Zoom in / out / back to 100% (in the Checklist panel: its text bigger / smaller / back to Normal)'],
       ['Shift+1', 'Fit to screen: every card and container in view'],
       ['Ctrl+arrows', 'Switch boards: Left / Right the previous / next board in the Boards menu, Up the board above, Down the first board inside (not while typing)'],
+      ['Ctrl+1 … Ctrl+9', 'Open the first to ninth board in the Boards menu (also while typing)'],
       ['Ctrl+scroll or pinch', 'Zoom at the pointer'],
       ['?', 'Show or hide this list'],
     ],

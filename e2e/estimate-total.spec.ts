@@ -122,14 +122,54 @@ test.describe('on a computer', () => {
       expect(shown).toBeGreaterThan(0);
     });
 
-  test('it lines up with the count where there is room, and with the time tags', async ({ page }) => {
-    await seed(page, [list('wide', { w: 360 }), list('long', { title: titles.long, w: 280, y: 400 })]);
+  // Owner report, 2027-01-02: "the numbers on the boards are not properly adjacent to the container or checklist text".
+  test('the total sits right after the count, level with it, and each time tag right after its item\'s words', async ({ page }) => {
+    const parent = item('wide4', 'Bags', 30, { children: [item('wide5', 'Socks')] });
+    await seed(page, [list('wide', { w: 420, items: [item('wide1', 'Fly', 45), item('wide2', 'Pack the car and the tent', 90), item('wide3', 'Visa'), parent] }), list('long', { title: titles.long, w: 280, y: 420 })]);
     for (const id of ['wide', 'long']) {
-      const [t, n, tag] = [await box(total(card(page, id))), await box(card(page, id).locator('.title-count')), await box(card(page, id).locator('.estimate-chip').first())];
+      const [t, n] = [await box(total(card(page, id))), await box(card(page, id).locator('.title-count'))];
       expect(Math.abs(t.y + t.height / 2 - (n.y + n.height / 2)), `${id}, level with the count`).toBeLessThanOrEqual(1);
-      expect(Math.abs(t.x + t.width - (tag.x + tag.width)), `${id}, over the tags`).toBeLessThanOrEqual(2);
-      expect(await total(card(page, id)).evaluate((el) => getComputedStyle(el).fontSize)).toBe(await card(page, id).locator('.title-count').evaluate((el) => getComputedStyle(el).fontSize));
+      const gap = t.x - (n.x + n.width);
+      expect(gap, `${id}, after the count`).toBeGreaterThanOrEqual(3);
+      expect(gap, `${id}, next to the count`).toBeLessThanOrEqual(10);
     }
+    for (const id of ['wide1', 'wide2', 'wide4']) {
+      const row = card(page, 'wide').locator(`[data-item-id="${id}"]`).first();
+      // Where the words end (and the "0/1" after them, when there is one).
+      const end = await row.evaluate((li) => {
+        const count = li.querySelector('.item-count');
+        if (count) return count.getBoundingClientRect().right;
+        const field = li.querySelector('textarea')!;
+        const cs = getComputedStyle(field);
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        return field.getBoundingClientRect().x + parseFloat(cs.paddingLeft) + ctx.measureText(field.value).width;
+      });
+      const tag = await box(row.locator('.estimate-chip').first());
+      expect(tag.x - end, `${id}, after the words`).toBeGreaterThanOrEqual(3);
+      expect(tag.x - end, `${id}, next to the words`).toBeLessThanOrEqual(16);
+    }
+    // A press on the words still types there.
+    const words = card(page, 'wide').locator('[data-item-id="wide1"] textarea');
+    await words.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' to Rome');
+    await expect(words).toHaveValue('Fly to Rome');
+    // So does a press on the free room after the tag, as it did when the text box filled the row.
+    await page.mouse.click(5, 600);
+    const row = card(page, 'wide').locator('[data-item-id="wide1"]');
+    const [r, tag] = [await box(row), await box(row.locator('.estimate-chip').first())];
+    await page.mouse.click(tag.x + tag.width + 30, r.y + r.height / 2);
+    await expect(words).toBeFocused();
+    await page.keyboard.type('!');
+    await expect(words).toHaveValue('Fly to Rome!');
+  });
+
+  test('a long item with a time tag wraps the same with or without a count', async ({ page }) => {
+    const words = 'Something with a much longer piece of text that wraps onto a second line here';
+    await seed(page, [list('a', { items: [item('a1', words, 90, { children: [item('a2', 'Socks')] }), item('a3', words, 90)] })]);
+    const height = async (id: string) => (await box(card(page, 'a').locator(`[data-item-id="${id}"] textarea`).first())).height;
+    expect(await height('a1')).toBe(await height('a3'));
   });
 
   test('a collapsed list shows none (as it shows no count), and the focus view has it beside the count', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { COLUMN_DROP_REACH } from '../model/constants';
 import { columnAt, insertIndex } from '../model/geometry';
-import { screenToBoard, zoomForFind } from '../model/view';
+import { panToShow, screenToBoard, zoomForFind } from '../model/view';
 import { appStore } from '../store/appStore';
 import { wake } from './farAway';
 
@@ -18,10 +18,27 @@ export function clientToBoard(clientX: number, clientY: number) {
   return screenToBoard(appStore.getState().view, { x: clientX - r.left, y: clientY - r.top });
 }
 
-/** Screen (client) coordinates → pixels from the canvas's top-left corner. */
+/** Screen (client) coordinates → pixels from the canvas's top-left corner (of what the phone's list has scrolled past, too). */
 export function clientToCanvas(clientX: number, clientY: number) {
   const r = canvasEl?.getBoundingClientRect() ?? { left: 0, top: 0 };
-  return { x: clientX - r.left, y: clientY - r.top };
+  return { x: clientX - r.left, y: clientY - r.top + (canvasEl?.scrollTop ?? 0) };
+}
+
+/** How far the phone's list is scrolled (0 on the board). */
+export const listScroll = () => canvasEl?.scrollTop ?? 0;
+
+/** Whether the board is drawn as the phone's list now (useListView), for event handlers. */
+export const isListed = () => !!canvasEl?.classList.contains('as-list');
+
+/** How big the cards are drawn: the board's zoom, and always full size in the phone's list. */
+export const drawnZoom = () => (isListed() ? 1 : appStore.getState().view.zoom);
+
+/** Moves what is shown by this many screen pixels: the board, or the phone's list (up and down only), which scrolls. */
+export function panBoard(dx: number, dy: number) {
+  if (!isListed()) return appStore.panBy(dx, dy);
+  // No further than the cards go: a lifted item's label at the bottom edge would make the page longer, and so on without end.
+  const end = canvasEl!.querySelector<HTMLElement>('.world')!.offsetHeight - canvasEl!.clientHeight;
+  canvasEl!.scrollTop = Math.min(canvasEl!.scrollTop - dy, Math.max(0, end));
 }
 
 /** Where the board area is on screen (null before it is drawn). */
@@ -118,6 +135,53 @@ export function dropIndex(columnId: string, clientY: number): number {
   return before ?? rest.length;
 }
 
+const REVEAL_MARGIN = 40;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The part of the board nothing lies over: clear of the side panels and the Checklist panel. */
+function openArea(canvas: Element): Box {
+  const c = canvas.getBoundingClientRect();
+  const area = { left: c.left, right: c.right, top: c.top, bottom: c.bottom };
+  for (const panel of document.querySelectorAll('.side-panel, .history-panel, .checklist-panel')) {
+    const p = panel.getBoundingClientRect();
+    if (p.left + p.width / 2 < c.left + c.width / 2) area.left = Math.max(area.left, p.right);
+    else area.right = Math.min(area.right, p.left);
+  }
+  return area;
+}
+
+/** How far to pan for `box` to be in `area`. The bottom controls only take room from what ends up beside them. */
+function moveIntoView(box: Box, area: Box) {
+  const x = panToShow(box, area, REVEAL_MARGIN).x;
+  let bottom = area.bottom;
+  for (const control of document.querySelectorAll('.corner-controls > *')) {
+    const r = control.getBoundingClientRect();
+    if (r.width && r.left < box.right + x && r.right > box.left + x) bottom = Math.min(bottom, r.top + REVEAL_MARGIN - 8);
+  }
+  return { x, y: panToShow(box, { ...area, bottom }, REVEAL_MARGIN).y };
+}
+
+/**
+ * Pans the board so `el` is on screen where nothing lies over it (owner request, 2027-01-03), and then `cursor`'s box
+ * too, for a block taller than the window, whose top alone would show. Both in one pan: the board on screen has not
+ * moved yet when a second one would measure it.
+ */
+export function keepInView(el: Element, cursor?: () => Box) {
+  const canvas = canvasEl ?? document.querySelector<HTMLElement>('[data-testid="canvas"]');
+  if (!canvas?.contains(el)) return;
+  wake(el); // a far card isn't laid out until drawn (farAway.ts)
+  const area = openArea(canvas);
+  const move = moveIntoView(el.getBoundingClientRect(), area);
+  if (cursor) {
+    const b = cursor();
+    const more = moveIntoView({ left: b.left + move.x, right: b.right + move.x, top: b.top + move.y, bottom: b.bottom + move.y }, area);
+    move.x += more.x;
+    move.y += more.y;
+  }
+  panBoard(move.x, move.y);
+}
+
 const GLIDE_MS = 200;
 let glideTimer = 0;
 const root = () => document.documentElement;
@@ -154,11 +218,11 @@ export function revealOnBoard(el: Element) {
   const v = window.visualViewport;
   const bottom = Math.min(c.bottom, v ? v.offsetTop + v.height : c.bottom);
   const centre = { x: c.left + c.width / 2, y: (c.top + bottom) / 2 };
-  const zoom = appStore.getState().view.zoom;
-  if (zoomForFind(zoom) !== zoom) {
+  const zoom = drawnZoom();
+  if (!isListed() && zoomForFind(zoom) !== zoom) {
     const r = el.getBoundingClientRect();
     appStore.zoomAt({ x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top }, zoomForFind(zoom) / zoom);
   }
   const r = el.getBoundingClientRect();
-  appStore.panBy(Math.round(centre.x - (r.left + r.width / 2)), Math.round(centre.y - (r.top + r.height / 2)));
+  panBoard(Math.round(centre.x - (r.left + r.width / 2)), Math.round(centre.y - (r.top + r.height / 2)));
 }

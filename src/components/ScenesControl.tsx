@@ -6,6 +6,7 @@ import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { glideBoard } from './canvasDom';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { PencilIcon, TrashIcon } from './icons';
+import { useListView } from './useListView';
 import { usePhone } from './usePhone';
 
 const EMPTY: Scene[] = [];
@@ -29,6 +30,7 @@ export function ScenesControl() {
   const panelBlocking = useAppState((s) => s.ui.sidePanel !== null || s.ui.historyOpen || s.ui.checklistOpen);
   const readOnly = useViewOnly() || previewing;
   const phone = usePhone();
+  const listed = useListView(); // the list has no camera to move
 
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function ScenesControl() {
     return true;
   });
 
-  if (phone && panelBlocking) return null;
+  if (phone && (panelBlocking || listed)) return null;
   if (readOnly && scenes.length === 0) return null;
 
   const jumpTo = (scene: Scene) => {

@@ -6,7 +6,7 @@ export function isTextField(target: EventTarget | null): target is HTMLElement {
   if (target.isContentEditable || target.tagName === 'TEXTAREA') return true;
   if (target.tagName !== 'INPUT') return false;
   const type = (target as HTMLInputElement).type;
-  return type !== 'checkbox' && type !== 'radio';
+  return type !== 'checkbox' && type !== 'radio' && type !== 'range';
 }
 
 /**

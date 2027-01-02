@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POMODORO_KEY, timeLeft } from '../model/pomodoro';
+import { clockText, POMODORO_KEY, timeLeft } from '../model/pomodoro';
 import { createPomodoro } from './pomodoro';
 import { createStore } from './store';
 
@@ -40,6 +40,9 @@ describe('the side panel', () => {
   });
 });
 
+/** What a device has saved with "Keep counting past 0:00" unticked: a focus round moves on to its break by itself. */
+const MOVES_ON = { [POMODORO_KEY]: JSON.stringify({ settings: { keepCounting: false } }) };
+
 describe('the focus timer on this device', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -56,7 +59,7 @@ describe('the focus timer on this device', () => {
 
   it('when a round ends it moves on to the break and says so once', () => {
     const onRoundEnd = vi.fn();
-    const t = createPomodoro(memory(), { onRoundEnd });
+    const t = createPomodoro(memory(MOVES_ON), { onRoundEnd });
     const seen = vi.fn();
     t.subscribe(seen);
     t.start();
@@ -104,7 +107,7 @@ describe('the focus timer on this device', () => {
   });
 
   it('a round that ended while the page was closed has moved on when it opens, without a chime', () => {
-    const storage = memory();
+    const storage = memory(MOVES_ON);
     createPomodoro(storage).start();
     vi.setSystemTime(Date.now() + 40 * MIN);
     const onRoundEnd = vi.fn();
@@ -129,7 +132,7 @@ describe('the focus timer on this device', () => {
     const t = createPomodoro(storage);
     t.setLength('focus', 40);
     t.setMuted(true);
-    expect(createPomodoro(storage).get().settings).toEqual({ focus: 40, short: 5, long: 15, muted: true });
+    expect(createPomodoro(storage).get().settings).toEqual({ focus: 40, short: 5, long: 15, muted: true, volume: 50, keepCounting: true });
   });
 
   it('a saved round longer than any allowed length (the clock was wrong) starts again stopped', () => {
@@ -141,7 +144,7 @@ describe('the focus timer on this device', () => {
   });
 
   it('follows changes made in another tab, and only one tab chimes for a round', () => {
-    const storage = memory();
+    const storage = memory(MOVES_ON);
     const ends = vi.fn();
     const a = createPomodoro(storage, { onRoundEnd: ends });
     const b = createPomodoro(storage, { onRoundEnd: ends });
@@ -158,7 +161,7 @@ describe('the focus timer on this device', () => {
   });
 
   it('keeps going, with its chime, when the device storage is full (nothing could be saved)', () => {
-    const data: Record<string, string> = {};
+    const data: Record<string, string> = { ...MOVES_ON };
     let full = false;
     const storage = {
       getItem: (k: string) => data[k] ?? null,
@@ -174,6 +177,81 @@ describe('the focus timer on this device', () => {
     vi.advanceTimersByTime(25 * MIN);
     expect(onRoundEnd).toHaveBeenCalledTimes(1);
     expect(t.get().timer.phase).toBe('short');
+  });
+
+  // Owner request, 2027-01-02: "focus timer that keeps counting".
+  it('a focus round counts on past 0:00, chiming once, until Take a break starts the break', () => {
+    const onRoundEnd = vi.fn();
+    const storage = memory();
+    const t = createPomodoro(storage, { onRoundEnd });
+    t.start();
+    vi.advanceTimersByTime(25 * MIN);
+    expect(onRoundEnd).toHaveBeenCalledTimes(1);
+    expect(onRoundEnd).toHaveBeenCalledWith('focus', expect.objectContaining({ timer: expect.objectContaining({ phase: 'focus', past: 'counting' }) }));
+    vi.advanceTimersByTime(7 * MIN);
+    expect(onRoundEnd).toHaveBeenCalledTimes(1);
+    expect(clockText(t.get(), Date.now())).toBe('+07:00');
+    // A reload carries on counting.
+    expect(clockText(createPomodoro(memory(storage.data)).get(), Date.now())).toBe('+07:00');
+    t.takeBreak();
+    expect(t.get().timer).toMatchObject({ phase: 'short', endsAt: Date.now() + 5 * MIN });
+    expect(t.get().todayFocus).toMatchObject({ rounds: 1, minutes: 32 });
+  });
+
+  it('a focus round that reached 0:00 while the page was closed is counting when it opens, without a chime', () => {
+    const storage = memory();
+    createPomodoro(storage).start();
+    vi.setSystemTime(Date.now() + 40 * MIN);
+    const onRoundEnd = vi.fn();
+    const again = createPomodoro(storage, { onRoundEnd });
+    expect(clockText(again.get(), Date.now())).toBe('+15:00');
+    expect(onRoundEnd).not.toHaveBeenCalled();
+  });
+
+  it('left alone for 2 hours past 0:00 it moves on to the waiting break, without a second chime', () => {
+    const onRoundEnd = vi.fn();
+    const t = createPomodoro(memory(), { onRoundEnd });
+    t.start();
+    vi.advanceTimersByTime((25 + 120) * MIN);
+    expect(t.get().timer).toEqual({ phase: 'short', round: 1, endsAt: null, left: null });
+    expect(t.get().todayFocus).toMatchObject({ rounds: 1, minutes: 25 });
+    expect(onRoundEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('+5 minutes past 0:00 chimes again at the new end, and the round still counts once', () => {
+    const onRoundEnd = vi.fn();
+    const t = createPomodoro(memory(), { onRoundEnd });
+    t.start();
+    vi.advanceTimersByTime(27 * MIN);
+    t.addTime();
+    expect(timeLeft(t.get(), Date.now())).toBe(5 * MIN);
+    vi.advanceTimersByTime(5 * MIN);
+    expect(onRoundEnd).toHaveBeenCalledTimes(2);
+    expect(t.get().todayFocus).toMatchObject({ rounds: 1, minutes: 32 });
+  });
+
+  it('with two tabs open, one chimes at 0:00 and both count on', () => {
+    const storage = memory();
+    const ends = vi.fn();
+    const a = createPomodoro(storage, { onRoundEnd: ends });
+    const b = createPomodoro(storage, { onRoundEnd: ends });
+    a.start();
+    b.reload();
+    vi.advanceTimersByTime(26 * MIN);
+    expect(ends).toHaveBeenCalledTimes(1);
+    for (const t of [a, b]) expect(clockText(t.get(), Date.now())).toBe('+01:00');
+    expect(b.get().todayFocus).toMatchObject({ rounds: 1, minutes: 25 });
+    b.takeBreak();
+    a.reload();
+    expect(a.get().timer.phase).toBe('short');
+  });
+
+  it('remembers the chime volume and the keep-counting switch', () => {
+    const storage = memory();
+    const t = createPomodoro(storage);
+    t.setVolume(20);
+    t.setKeepCounting(false);
+    expect(createPomodoro(storage).get().settings).toMatchObject({ volume: 20, keepCounting: false });
   });
 
   it('works without storage', () => {

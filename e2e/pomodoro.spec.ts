@@ -4,18 +4,25 @@ import { add, box, clickEmpty, fontsLoaded, more, openFile, toggleHistory } from
 // Focus timer (Pomodoro), owner request 2026-10-06: a toolbar button opens a side panel with a
 // 25 / 5 / 15 minute timer that keeps running when the panel is closed and across a reload.
 
-type Spy = { chimes: number; notes: string[]; asked: number; hidden: boolean };
+type Spy = { chimes: number; loudest: number; notes: string[]; asked: number; hidden: boolean };
 
 test.beforeEach(async ({ page }) => {
   // Count chimes and notifications instead of playing or showing them; `hidden` stands for the tab being behind another.
   await page.addInitScript(() => {
-    const spy: Spy = { chimes: 0, notes: [], asked: 0, hidden: false };
+    const spy: Spy = { chimes: 0, loudest: 0, notes: [], asked: 0, hidden: false };
     (window as unknown as { spy: Spy }).spy = spy;
     const Real = window.AudioContext;
     window.AudioContext = class extends Real {
       constructor() {
         super();
         spy.chimes++;
+        spy.loudest = 0;
+      }
+      createGain() {
+        const gain = super.createGain();
+        const ramp = gain.gain.linearRampToValueAtTime.bind(gain.gain);
+        gain.gain.linearRampToValueAtTime = (value, at) => ((spy.loudest = Math.max(spy.loudest, value)), ramp(value, at));
+        return gain;
       }
     } as typeof AudioContext;
     Object.defineProperty(Document.prototype, 'hidden', { get: () => spy.hidden });
@@ -46,7 +53,7 @@ const button = (page: Page) => page.locator('.corner-controls').getByRole('butto
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Focus timer' });
 const spy = (page: Page) => page.evaluate(() => (window as unknown as { spy: Spy }).spy);
 
-test('start a focus round, see the time on its button with the panel closed, then the break', async ({ page }) => {
+test('start a focus round, see the time on its button with the panel closed; it counts on past 0:00 until the break', async ({ page }) => {
   await button(page).click();
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole('timer')).toHaveText('25:00');
@@ -69,11 +76,25 @@ test('start a focus round, see the time on its button with the panel closed, the
   expect(after.notes).toEqual(['Focus round done']);
   await page.evaluate(() => ((window as unknown as { spy: Spy }).spy.hidden = false));
 
-  // The break waits for Start.
+  // It keeps counting, up now, on its button and in the panel (owner request, 2027-01-02).
+  await expect(button(page)).toHaveText('+00:00');
+  await page.clock.fastForward('02:10');
+  await expect(button(page)).toHaveText('+02:10');
+  await expect(button(page)).toHaveAccessibleName('Focus timer, 02:10 past 0:00');
   await button(page).click();
+  await expect(panel(page).getByText('Focus done · Round 1 of 4')).toBeVisible();
+  await expect(panel(page).getByRole('timer', { name: 'Time past 0:00' })).toHaveText('+02:10');
+  await expect(panel(page).getByRole('button', { name: 'Skip' })).toHaveCount(0); // Take a break does that
+  expect((await spy(page)).chimes).toBe(1); // no second chime
+
+  // A reload keeps it counting; the break starts as soon as it is taken.
+  await page.reload();
+  await expect(button(page)).toHaveText('+02:10');
+  await button(page).click();
+  await panel(page).getByRole('button', { name: 'Take a break' }).click();
   await expect(panel(page).getByText('Short break · Round 1 of 4')).toBeVisible();
   await expect(panel(page).getByRole('timer')).toHaveText('05:00');
-  await expect(panel(page).getByRole('button', { name: 'Start' })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Pause' })).toBeVisible();
 });
 
 test('pause, reset and skip', async ({ page }) => {
@@ -90,11 +111,85 @@ test('pause, reset and skip', async ({ page }) => {
   expect((await spy(page)).chimes).toBe(0); // skipping doesn't chime
 });
 
-test('a chime only, no notification, while the tab is in front; muted means no chime', async ({ page }) => {
+test('+5 min makes this round longer, before and after 0:00', async ({ page }) => {
   await button(page).click();
+  const timer = panel(page).getByRole('timer');
+  const more = panel(page).getByRole('button', { name: '+5 min' });
+  await more.click();
+  await expect(timer).toHaveText('30:00');
+  await panel(page).getByRole('button', { name: 'Start' }).click();
+  await page.clock.fastForward('10:00');
+  await more.click();
+  await expect(timer).toHaveText('25:00');
+  await page.clock.fastForward('26:00');
+  await expect(timer).toHaveText('+01:00');
+  await more.click();
+  await expect(timer).toHaveText('05:00');
+  await expect(panel(page).getByText('Focus · Round 1 of 4')).toBeVisible();
+  await page.clock.fastForward('05:00');
+  await expect(timer).toHaveText('+00:00');
+  expect((await spy(page)).chimes).toBe(2);
+  await panel(page).getByRole('button', { name: 'Reset' }).click();
+  await expect(timer).toHaveText('25:00'); // the length itself never changed
+  // Faded when the round would get longer than 120 minutes.
+  await panel(page).getByLabel('Focus (minutes)').fill('118');
+  await expect(more).toBeDisabled();
+});
+
+test('the chime volume: moving it plays the chime, and it is remembered', async ({ page }) => {
+  await button(page).click();
+  const volume = panel(page).getByRole('slider', { name: 'Chime volume' });
+  await expect(volume).toHaveValue('50');
+  await volume.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(volume).toHaveValue('70');
+  await page.clock.runFor(1000);
+  const loud = await spy(page);
+  expect(loud.chimes).toBe(1); // once it rests, not at every step
+  await volume.fill('10');
+  await page.clock.runFor(1000);
+  const quiet = await spy(page);
+  expect(quiet.chimes).toBe(2);
+  expect(quiet.loudest).toBeGreaterThan(0);
+  expect(quiet.loudest).toBeLessThan(loud.loudest / 4);
+
+  // The round's own chime is as loud as the slider says.
+  await panel(page).getByRole('button', { name: 'Start' }).click();
+  await page.clock.fastForward('25:00');
+  expect(await spy(page)).toMatchObject({ chimes: 3, loudest: quiet.loudest });
+  await page.reload();
+  await button(page).click();
+  await expect(volume).toHaveValue('10');
+  // Without a chime there is no volume to set.
+  await panel(page).getByRole('checkbox', { name: 'Chime when a round ends' }).uncheck();
+  await expect(volume).toBeDisabled();
+});
+
+test('Escape and the arrow keys on the volume: closes the panel, and never moves the selected note', async ({ page }) => {
+  await add(page, 'Note');
+  await page.keyboard.type('Plan');
+  await page.keyboard.press('Escape');
+  const before = await box(page.locator('.card.selected'));
+  await button(page).click();
+  const volume = panel(page).getByRole('slider', { name: 'Chime volume' });
+  await volume.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(volume).toHaveValue('40');
+  await page.keyboard.press('Delete');
+  expect(await box(page.locator('.card.selected'))).toEqual(before);
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test('with keep counting off the break is set up at 0:00; a chime only, no notification, while the tab is in front; muted means no chime', async ({ page }) => {
+  await button(page).click();
+  await panel(page).getByRole('checkbox', { name: 'Keep counting past 0:00' }).uncheck();
   await panel(page).getByRole('button', { name: 'Start' }).click();
   await page.clock.fastForward('25:00');
   expect(await spy(page)).toMatchObject({ chimes: 1, notes: [] });
+  await expect(panel(page).getByText('Short break · Round 1 of 4')).toBeVisible();
+  await expect(panel(page).getByRole('timer')).toHaveText('05:00'); // waiting for Start
 
   await panel(page).getByRole('checkbox', { name: 'Chime when a round ends' }).uncheck();
   await panel(page).getByRole('button', { name: 'Start' }).click();
@@ -216,6 +311,18 @@ test.describe('on a phone-sized screen', () => {
     await page.clock.fastForward('01:00');
     await panel(page).getByRole('button', { name: 'Close focus timer' }).tap();
     await more().tap();
-    await expect(page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /^Focus timer/ })).toContainText('24:00');
+    const row = page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: /^Focus timer/ });
+    await expect(row).toContainText('24:00');
+    await page.clock.fastForward('27:00');
+    await expect(row).toContainText('+03:00');
+    await row.tap();
+    // Every button fits the screen, and the volume is as tall as a finger needs.
+    for (const name of ['Take a break', '+5 min', 'Reset']) {
+      const b = await box(panel(page).getByRole('button', { name }));
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+    expect((await box(panel(page).getByRole('slider', { name: 'Chime volume' }))).height).toBeGreaterThanOrEqual(44);
   });
 });

@@ -21,6 +21,7 @@ function fakeFolder(name = 'Backups', files: Record<string, string> = {}) {
     writes: 0,
     queryPermission: async () => f.permission,
     requestPermission: async () => (f.permission = f.answer),
+    isSameEntry: async (other: unknown) => other === f,
     async getFileHandle(file: string, opts?: { create?: boolean }) {
       if (f.fail === 'NotFoundError') throw error(f.fail);
       if (!(file in files)) {
@@ -514,19 +515,30 @@ describe('automatic backup to a folder', () => {
       expect(boardIn(folder).name).toBe('Second');
     });
 
-    it.each(['here', 'in another tab'])('a file name kept for a retry isn’t used in another folder picked %s', async (where) => {
-      await on(fakeFolder('First'));
-      const second = fakeFolder('Second', { [TODAY]: 'someone else’s' });
-      picked = second;
-      if (where === 'here') await backup.choose();
-      else {
-        kept.set('me', { folder: asFolder(second), file: null, hash: null, at: null });
-        await backup.told();
-        store.renameBoard('Changed');
-        await aMinute();
-      }
-      expect(second.files[TODAY]).toBe('someone else’s');
+    it('a file name kept for a retry is only for its own folder', async () => {
+      const first = await on(fakeFolder('First'));
+      vi.setSystemTime(new Date(2027, 0, 3, 9));
+      const next = 'BusyAnts - Automatic backup - 2027-01-03.json';
+      store.renameBoard('Changed');
+      badPuts = 1;
+      await aMinute(); // the file is made, its name couldn't be kept
+      expect(first.files[next]).toBe('');
+      const second = fakeFolder('Second', { [next]: 'someone else’s' });
+      kept.set('me', { folder: asFolder(second), file: null, hash: null, at: null }); // picked in another tab
+      await aMinute();
+      expect(second.files[next]).toBe('someone else’s');
       expect(names(second)).toHaveLength(2);
+    });
+
+    it('an empty board in a damaged tab never gets the day’s file back from a tab that made it', async () => {
+      const folder = await on();
+      store.renameBoard('The good copy');
+      await aMinute();
+      kept.set('me', { ...kept.get('me')!, file: null, hash: null }); // what the damaged tab notes as it opens
+      store.renameBoard('The next edit');
+      await aMinute();
+      expect(boardIn(folder).name).toBe('The good copy');
+      expect(names(folder)).toHaveLength(2);
     });
   });
 

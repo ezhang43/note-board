@@ -1,11 +1,24 @@
-import { expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type Page } from '@playwright/test';
 import { add, cards, fontsLoaded, freshBoardEachTest, openFile } from './helpers';
 
 // Automatic backup to a folder (owner request, 2027-01-02): ⋯ → File → Automatic backup… keeps every
 // board in a folder on the computer. The browser's own folder window can't be pressed by a test, so it
 // answers with a folder from the browser's private disk: a real one otherwise (files, saving, remembering it).
 
-freshBoardEachTest();
+// Each test has a browser profile of its own on the disk, not the usual private window: the Chromium 153 that Playwright
+// brings stops altogether when a folder is kept in a private window's database (Chromium 159 doesn't; checked 2027-01-02).
+const test = base.extend({
+  context: async ({ contextOptions, viewport, storageState, baseURL, launchOptions }, use, info) => {
+    const context = await chromium.launchPersistentContext(info.outputPath('profile'), { ...launchOptions, ...contextOptions, viewport, baseURL });
+    const { origins } = storageState as Exclude<typeof storageState, string | undefined>;
+    await context.addInitScript((kept) => kept.forEach(({ name, value }) => localStorage.setItem(name, value)), origins[0].localStorage);
+    await use(context);
+    await context.close();
+  },
+  page: async ({ context }, use) => use(context.pages()[0]),
+});
+
+freshBoardEachTest(test);
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install();

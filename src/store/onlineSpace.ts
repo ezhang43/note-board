@@ -1,7 +1,6 @@
 import { serializeWorkspace } from '../model/workspace';
 import type { StorageLike } from '../model/persist';
 import { collab } from '../sync/collabSession';
-import { onPersonChange } from '../sync/personChange';
 import { deviceStorage } from './env';
 import type { Store } from './store';
 import { ONLINE_LIMIT } from './syncLimits';
@@ -10,8 +9,8 @@ import { ONLINE_LIMIT } from './syncLimits';
 // (owner OK, 2027-01-02; idea #14 of the competitor report). Until then the app only said so once a save
 // had been refused. Reads the boards; changes and sends nothing.
 
-/** The longest text Firestore holds in one document (1 MiB less 89 bytes), in bytes: most letters outside English take 2 or 3. */
-const FIRESTORE_BYTES = 1_048_487;
+/** The most text that fits in one Firestore document (1 MiB, less 4 KB for what is saved beside the boards), in bytes: most letters outside English take 2 or 3. */
+const FIRESTORE_BYTES = 1_044_000;
 
 /** The part of the online space saved boards (`data`) take; over 1, saving them online is refused. */
 export function spaceUsed(data: string): number {
@@ -40,7 +39,7 @@ export const ALMOST_FULL = 0.95;
 const FREED = 0.05;
 /** The boards are measured once nothing has changed for this long. */
 export const NOTE_WAIT_MS = 3000;
-/** The level (0.8 or 0.95) the note was last closed at on this device. No board data; forgotten when another person signs in. */
+/** The level (0.8 or 0.95) the note was last closed at on this device, and by whom ("0.8 uid"): another person here still gets theirs. No board data. */
 const CLOSED_KEY = 'note-board:space-note-closed';
 
 export interface SpaceNote {
@@ -54,26 +53,30 @@ export interface SpaceNote {
  * none: the red "Couldn’t save online" banner says it. Returns a function that stops watching.
  */
 export function watchSpace(store: Store, show: (note: SpaceNote | null) => void, storage: StorageLike | null = deviceStorage()) {
-  let closed = 0;
-  try {
-    closed = Number(storage?.getItem(CLOSED_KEY)) || 0;
-  } catch {
-    // Blocked storage: the note comes again the next time the app opens.
-  }
-  const closeAt = (level: number) => {
-    closed = level;
+  let closed = '';
+  const me = () => ` ${collab.me()?.uid ?? ''}`;
+  const closedAt = () => {
     try {
-      storage?.setItem(CLOSED_KEY, String(level));
+      if (!closed.endsWith(me())) closed = storage?.getItem(CLOSED_KEY) ?? '';
+    } catch {
+      // Blocked storage: the note comes again the next time the app opens.
+    }
+    return closed.endsWith(me()) ? parseFloat(closed) || 0 : 0;
+  };
+  const closeAt = (level: number) => {
+    closed = `${level}${me()}`;
+    try {
+      storage?.setItem(CLOSED_KEY, closed);
     } catch {
       // As above.
     }
   };
   const check = () => {
     const used = ownSpaceUsed(store);
-    if (used === null) return;
+    if (used === null) return show(null);
     const level = used >= ALMOST_FULL ? ALMOST_FULL : used >= NEARLY_FULL ? NEARLY_FULL : 0;
-    if (used < closed - FREED) closeAt(level); // making room is no news, filling up again later is
-    if (level <= closed || used > 1) return show(null);
+    if (used < closedAt() - FREED) closeAt(level); // making room is no news, filling up again later is
+    if (level <= closedAt() || used > 1) return show(null);
     show({
       text: `Your online space is ${Math.floor(used * 100)}% full. Once it’s full, new changes stay on this device only. File in the ⋯ menu shows how to make room.`,
       close: () => {
@@ -92,10 +95,10 @@ export function watchSpace(store: Store, show: (note: SpaceNote | null) => void,
     clearTimeout(timer);
     timer = setTimeout(check, NOTE_WAIT_MS);
   };
-  const stops = [store.subscribe(changed), onPersonChange(() => closeAt(0))];
+  const unsubscribe = store.subscribe(changed);
   changed();
   return () => {
     clearTimeout(timer);
-    stops.forEach((stop) => stop());
+    unsubscribe();
   };
 }

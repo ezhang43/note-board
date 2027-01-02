@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBoard } from '../model/board';
 import { collab } from '../sync/collabSession';
-import { personChanged } from '../sync/personChange';
 import { NOTE_WAIT_MS, ownSpaceUsed, spaceUsed, watchSpace, type SpaceNote } from './onlineSpace';
 import type { Sharing } from './sharing';
 import { createStore } from './store';
@@ -18,9 +17,9 @@ function memory() {
 }
 
 /** A signed-in person's store, their shares known. */
-function signedIn() {
+function signedIn(uid = 'ann') {
   const store = createStore(null, (fn) => fn());
-  collab.set({ isShared: (id: string) => SHARED.has(id) } as unknown as Sharing, null);
+  collab.set({ isShared: (id: string) => SHARED.has(id) } as unknown as Sharing, { uid, name: uid, photo: null });
   store.setShares([], true);
   return store;
 }
@@ -52,11 +51,12 @@ describe('how much of the online space is used', () => {
   });
 
   it('text in letters that take more room online fills it sooner (Firestore holds 1 MiB a document, in bytes)', () => {
-    const chinese = '板'.repeat(349_000); // 3 bytes each
+    const chinese = '板'.repeat(347_000); // 3 bytes each
     expect(chinese.length / ONLINE_LIMIT).toBeLessThan(0.4);
     expect(spaceUsed(chinese)).toBeGreaterThan(0.99);
     expect(spaceUsed(chinese)).toBeLessThan(1);
-    expect(spaceUsed('板'.repeat(350_000))).toBeGreaterThan(1);
+    // Full a little before that, as the same document holds which page saved and when.
+    expect(spaceUsed('板'.repeat(349_000))).toBeGreaterThan(1);
   });
 
   it('counts every board of the person’s own and Trash, not the boards shared with others', () => {
@@ -128,14 +128,33 @@ describe('the note before it is full', () => {
 
   it('closed by one person, still comes for the next one to sign in on the device', () => {
     const storage = memory();
-    const store = signedIn();
-    fill(store, 0.96);
-    const first = open(store, storage);
+    const ann = signedIn('ann');
+    fill(ann, 0.96);
+    const first = open(ann, storage);
     first.close();
-    personChanged(); // signed out
     first.stop();
-    fill(store, 0.92);
-    expect(open(store, storage).text()).toContain('92% full');
+    const bob = signedIn('bob');
+    fill(bob, 0.92);
+    const second = open(bob, storage);
+    expect(second.text()).toContain('92% full');
+    second.stop();
+    // Not for Ann, back without Bob having closed his.
+    signedIn('ann');
+    expect(open(ann, storage).text()).toBeNull();
+  });
+
+  it('goes while it isn’t known how full the space is (shared boards loading again, or signed out)', () => {
+    const store = signedIn();
+    const page = open(store);
+    fill(store, 0.85);
+    expect(page.text()).toContain('85% full');
+    store.setShares([], false);
+    vi.advanceTimersByTime(NOTE_WAIT_MS);
+    expect(page.text()).toBeNull();
+    store.setShares([], true);
+    vi.advanceTimersByTime(NOTE_WAIT_MS);
+    expect(page.text()).toContain('85% full');
+    page.stop();
   });
 
   it('goes once there is room again, and comes back if the space fills up again later', () => {

@@ -4,6 +4,7 @@ import { TeaAnt } from './ants';
 import { GrowTextarea } from './GrowTextarea';
 import { BoardReadOnly, ChecklistPanelSection } from './textBox';
 import { doneCount, hasTicked } from '../model/checklist';
+import { clockFits } from '../model/estimate';
 import { FONT_SCALE } from '../model/font';
 import { checklistCardOf, eveningCardOf, laterCardOf } from '../model/mainChecklist';
 import type { ItemDrag } from '../store/store';
@@ -21,9 +22,9 @@ import { usePhone } from './usePhone';
  * any other panel on the right. On a phone it fills the screen, one panel at a time. Its list (and its
  * collapsible "Later" divider section at the bottom) are kept on a board of their own, "Main checklist"
  * (hidden from the Boards menu), so they are saved, synced and backed up like any board; every checklist
- * feature works on them as on the board, with their own undo.
+ * feature works on them as on the board, with their own undo. `width` is the panel's, in px, as shown (not on a phone).
  */
-export function ChecklistPanel() {
+export function ChecklistPanel({ width }: { width: number }) {
   // The saved list, never an old version being looked at (shown in place of the board while its board is open).
   const id = useAppState(() => appStore.checklistBoard());
   const card = useAppState(() => {
@@ -116,6 +117,7 @@ export function ChecklistPanel() {
       ref={root}
       className="checklist-panel"
       style={phone ? undefined : ({ '--fs': FONT_SCALE[fontSize] } as CSSProperties)}
+      data-no-clock={!phone && !clockFits(width, FONT_SCALE[fontSize]) ? '' : undefined}
       aria-label="Checklist"
       tabIndex={-1}
       onFocusCapture={(e) => (typing.current = isTextField(e.target) ? e.target : null)}

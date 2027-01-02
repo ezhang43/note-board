@@ -190,7 +190,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
         </SidePanel>
       )}
       {resize && <PanelResizeHandle name={resize.name} width={resize.width} beside={leftBeside} onSet={resize.set} onReset={resize.reset} />}
-      {checklistOpen && <ChecklistPanel />}
+      {checklistOpen && <ChecklistPanel width={split ? split.left : leftShown} />}
       {checklistOpen && !phone && !expandedSplit && (
         <PanelResizeHandle
           side="left"

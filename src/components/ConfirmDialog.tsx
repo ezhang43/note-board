@@ -13,6 +13,8 @@ export interface Question {
   cancel?: string;
   /** Red for deleting or removing; otherwise the accent color (something Version history can give back). */
   danger?: boolean;
+  /** A tick box under the words, off to start with; `set` hears each change. */
+  check?: { label: string; set: (on: boolean) => void };
 }
 
 let open: (Question & { answer: (yes: boolean) => void; back: Element | null }) | null = null;
@@ -95,6 +97,12 @@ export function ConfirmDialog() {
       <div className="ask-card">
         <h2 id={`${id}-t`}>{q.title}</h2>
         <p id={`${id}-d`}>{q.body}</p>
+        {q.check && (
+          <label className="ask-check">
+            <input type="checkbox" onChange={(e) => q.check?.set(e.currentTarget.checked)} />
+            <span>{q.check.label}</span>
+          </label>
+        )}
         <div className="confirm-actions">
           <button ref={safe} type="button" className="confirm-cancel" onClick={() => q.answer(false)}>
             {q.cancel ?? 'Cancel'}

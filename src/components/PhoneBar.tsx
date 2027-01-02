@@ -20,6 +20,8 @@ import {
 } from './Toolbar';
 import { TextSizeButtons } from './ZoomControl';
 import { DONATE_URL } from '../model/constants';
+import { panToListEnd } from '../model/listOrder';
+import { canvasRect } from './canvasDom';
 import { keepsBlockCursor } from './textField';
 import { CompletedButton } from './CompletedPanel';
 import { VisualizerButton } from './VisualizerButton';
@@ -58,7 +60,12 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const toggle = (menu: 'add' | 'more') => setOpen((o) => (o === menu ? null : menu));
   const add = (kind: 'note' | 'todo' | 'column' | 'board') => {
     setOpen(null);
-    if (listed) appStore.aimBelow(kind);
+    const end = listed && canvasRect();
+    if (end) {
+      const { board, ui, view } = appStore.getState();
+      const pan = panToListEnd(board, kind, ui.selection.length === 1 ? ui.selection[0] : null, appStore.measuredHeight, view, end);
+      if (pan) appStore.panBy(pan.dx, pan.dy);
+    }
     if (kind === 'column') appStore.addColumn();
     else if (kind === 'board') appStore.addBoardCard();
     else appStore.addCard(kind, !listed); // as wide as the screen at the board's zoom, which the list doesn't show

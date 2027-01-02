@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blockOf } from '../model/board';
-import { listOrder } from '../model/listOrder';
+import { listOrder, panToListEnd } from '../model/listOrder';
 import { createStore } from './store';
 
 // The phone's list (owner request 2027-01-02) adds a card at its end: under everything on the board.
@@ -14,8 +14,13 @@ const phone = () => {
   return s;
 };
 type S = ReturnType<typeof phone>;
+const aim = (s: S, kind: 'note' | 'todo' | 'column' | 'board') => {
+  const { board, ui, view } = s.getState();
+  const pan = panToListEnd(board, kind, ui.selection.length === 1 ? ui.selection[0] : null, s.measuredHeight, view, { width: 390, height: 732 });
+  if (pan) s.panBy(pan.dx, pan.dy);
+};
 const addLast = (s: S, kind: 'note' | 'todo' | 'column' | 'board') => {
-  s.aimBelow(kind);
+  aim(s, kind);
   if (kind === 'column') s.addColumn();
   else if (kind === 'board') s.addBoardCard();
   else s.addCard(kind);
@@ -46,7 +51,7 @@ describe('a card added in the phone’s list', () => {
     const col = s.getState().ui.selection[0];
     s.select(col);
     const before = s.getState().view;
-    s.aimBelow('note');
+    aim(s, 'note');
     expect(s.getState().view).toEqual(before);
     s.addCard('note');
     expect(s.getState().board.columns[col].cardIds).toHaveLength(1);
@@ -55,7 +60,7 @@ describe('a card added in the phone’s list', () => {
   it('on an empty board goes to the middle of the screen, as usual', () => {
     const s = phone();
     const before = s.getState().view;
-    s.aimBelow('note');
+    aim(s, 'note');
     expect(s.getState().view).toEqual(before);
   });
 });

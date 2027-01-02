@@ -374,20 +374,8 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
       addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
     },
-    /**
-     * Before a new card is added in the phone's list: the (unseen) board moves so its middle is just under everything
-     * on it, where a new card then lands, so it is the last one in the list too. Not when the card goes into the
-     * selected container, or under the selected card in one.
-     */
-    aimBelow(kind: keyof typeof NEW_BLOCK_H) {
-      const { board, ui } = ctx.state;
-      const rects = topLevelRects(board, measured);
-      if (!rects.length || (kind !== 'column' && B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null))) return;
-      const w = kind === 'column' ? COLUMN_W : CARD_W;
-      const to = { x: Math.min(...rects.map((r) => r.x)) + w / 2, y: Math.max(...rects.map((r) => r.y + r.h)) + GRID + NEW_BLOCK_H[kind] / 2 };
-      const now = ctx.screenCentre();
-      updateView((v) => panBy(v, Math.round((now.x - to.x) * v.zoom), Math.round((now.y - to.y) * v.zoom)));
-    },
+    /** How tall a block is drawn, if it has been measured. */
+    measuredHeight: measured,
     addNoteAt(at: Point) {
       if (!ctx.viewOnly()) addNewCard(ctx, 'note', selPlace('note', at));
     },

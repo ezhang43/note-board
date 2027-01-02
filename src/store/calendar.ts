@@ -821,8 +821,13 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       }
     }
     try {
+      let events: CalEvent[];
       listing++;
-      const events = await api.list(from, to).finally(() => listing--);
+      try {
+        events = await api.list(from, to);
+      } finally {
+        listing--;
+      }
       // Another person since: this is not theirs, so it is neither kept nor shown; ask again for them.
       if (changedPerson()) return n === asked ? load() : undefined;
       if (at === generation) keep(key, events, true);

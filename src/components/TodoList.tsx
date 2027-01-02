@@ -1,7 +1,7 @@
 import { BoardReadOnly, ChecklistPanelSection, boxProps } from './textBox';
 import { styleCss, TITLE_PX } from '../model/textStyle';
 import { openLinkOnCtrlClick } from './TextLinks';
-import { memo, use, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, use, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { canFold, canMoveItem, doneCount, hasFoldable, isFolded, isWontDo, ITEM_INDENT } from '../model/checklist';
 import type { TodoCard, TodoItem } from '../model/types';
 import { appStore, storeOfCard, useAppState } from '../store/appStore';
@@ -237,6 +237,7 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
     item.done && 'done',
     wontDo && 'wont-do',
     showNote && 'has-note',
+    item.estimate && 'timed',
     tickPop && 'tick-pop',
     picked && 'picked',
     words !== null && 'words',
@@ -262,6 +263,8 @@ const ItemRow = memo(function ItemRow({ cardId, item, depth }: { cardId: string;
       data-font={item.style?.font}
       style={{ '--indent': `${depth * ITEM_INDENT}px`, transform: lifting ? `translateY(${slide}px)` : undefined, '--ts': styleCss(item.style)['--ts'] } as CSSProperties}
       onPointerDown={rowPointerDown(cardId, item.id)}
+      // A timed item's text box is only as wide as its words (comments.css): a press on the room left over still types in it.
+      onClick={item.estimate ? (e) => typeAtEnd(e, cardId) : undefined}
       onFocus={() => setRowFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRowFocused(false);
@@ -482,14 +485,24 @@ function atEnd(el: HTMLTextAreaElement) {
  * Pressing a row: Shift+click extends the item selection; holding the mouse down and moving
  * over other rows selects the range between them.
  */
+function typeAtEnd(e: ReactMouseEvent<HTMLElement>, cardId: string) {
+  // Only the row itself, and not at the end of a drag that highlighted items.
+  if (e.target !== e.currentTarget || e.shiftKey || storeOfCard(cardId).getState().ui.itemSel) return;
+  const text = e.currentTarget.querySelector<HTMLTextAreaElement>('.item-text > textarea');
+  if (!text || document.activeElement === text) return;
+  text.focus();
+  text.setSelectionRange(text.value.length, text.value.length);
+}
+
 function rowPointerDown(cardId: string, itemId: string) {
   return (e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0 || (e.target as Element).closest('button, .tick, input[type="checkbox"], .item-note-wrap')) return;
     e.stopPropagation(); // pressing a row never drags the card
     // By finger a bigger selection is kept for now, so holding the item moves the whole selection;
-    // a quick tap narrows it to this card (blockHoldPointerDown).
+    // a quick tap narrows it to this card (blockHoldPointerDown). In the phone's list only a tap selects: this may be the start of a scroll.
     const sel = storeOfCard(cardId).getState().ui.selection;
-    if (!(e.pointerType === 'touch' && sel.length > 1 && sel.includes(cardId))) storeOfCard(cardId).select(cardId);
+    const waits = e.pointerType === 'touch' && ((sel.length > 1 && sel.includes(cardId)) || !!e.currentTarget.closest('.as-list'));
+    if (!waits) storeOfCard(cardId).select(cardId);
     // Shift+click extends the selection, or starts one from the item being typed in.
     const typingEl = document.activeElement instanceof HTMLTextAreaElement ? document.activeElement : null;
     const typingIn = typingEl?.closest<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id]`)?.dataset.itemId;

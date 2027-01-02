@@ -4,7 +4,7 @@ import { DRAG_THRESHOLD } from '../model/constants';
 import { MOVE_FULL_NOTE } from '../store/actions/moveToBoard';
 import { appStore, useDragState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
-import { boardCardUnder, clientToBoard, columnUnder, dropIndex, listUnder } from './canvasDom';
+import { boardCardUnder, clientToBoard, columnUnder, dropIndex, isListed, listUnder } from './canvasDom';
 import { followEdges } from './edgeFollow';
 import { trackItemDrag } from './itemDom';
 import { isTextField } from './textField';
@@ -12,6 +12,8 @@ import { holdOrPan, onLostFinger } from './touchHold';
 import { isPhone } from './usePhone';
 
 const INTERACTIVE = 'input, textarea, button, a, select, label, video';
+/** What a finger presses, never what it lifts a card by. */
+const PRESSED = 'button, .tick, input[type="checkbox"], a';
 
 /**
  * Pointer handling for a card or column. Pressing selects it (Ctrl / Shift + click adds or removes
@@ -22,6 +24,8 @@ export function blockPointerDown(kind: 'card' | 'column', id: string) {
   return (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
     e.stopPropagation(); // the board underneath must not pan or clear the selection
+    // In the phone's list a finger landing on a card may be the start of a scroll: a tap selects it, as the finger lifts (blockHoldPointerDown).
+    if (e.pointerType === 'touch' && isListed()) return;
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
     const interactive = !!(e.target as Element).closest(INTERACTIVE);
     // Clicking into a text field selects just that block; a modifier-click toggles it. By finger the
@@ -39,7 +43,8 @@ export function blockPointerDown(kind: 'card' | 'column', id: string) {
     e.preventDefault();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     // By finger the board moves instead, unless the finger rests first (blockHoldPointerDown).
-    if (additive || e.pointerType === 'touch') return;
+    // Nor in the phone's list: a card's place is on the board, and the list only reads it.
+    if (additive || e.pointerType === 'touch' || isListed()) return;
     // On a read-only board (job 161) dragging a block moves the board.
     if (appStore.viewOnly()) return trackPan({ x: e.clientX, y: e.clientY });
 
@@ -59,8 +64,11 @@ export function blockHoldPointerDown(kind: 'card' | 'column', id: string) {
   return (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType !== 'touch' || e.button !== 0) return;
     const target = e.target as Element;
-    if (target.closest('button, .tick, input[type="checkbox"], a')) return;
     if (kind === 'column' && target.closest('[data-card-id]')) return;
+    if (target.closest(PRESSED)) {
+      if (isListed()) holdOrPan(e.nativeEvent, null, () => appStore.select(id)); // as pressing it does on the board
+      return;
+    }
     // Resting on the text being typed in is the phone's own: moving the cursor, selecting. It never lifts or picks
     // anything up (job 197: on an iPhone that took the touch over, and the lifted item was left floating); a swipe still moves the board.
     const active = document.activeElement;
@@ -76,11 +84,16 @@ export function blockHoldPointerDown(kind: 'card' | 'column', id: string) {
         : (start, at, done) => {
             if (appStore.viewOnly()) return done(); // nothing to lift on a read-only board (job 161)
             if (itemId) return trackItemDrag(id, itemId, start, e.pointerId, { at, done });
+            if (isListed()) return done(); // a card or container keeps its place in the phone's list
             // A block that is part of a bigger selection keeps it, so the whole selection moves.
             appStore.pressBlock(id, false);
             trackDrag(kind, id, el, start, e.pointerId, { at, done });
           },
-      () => onText && appStore.select(id),
+      () => {
+        if (!onText && !isListed()) return; // pressing it did (blockPointerDown)
+        if (!onText && isTextField(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        appStore.select(id);
+      },
     );
   };
 }

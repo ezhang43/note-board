@@ -32,7 +32,7 @@
 
 /*
  * ⋯ (see MoreMenu in Toolbar.tsx) is a popover made of the phone's ⋯ rows. Medium windows (owner pick, 2026-10-22):
- * under 1180px wide Brain dump, Tidy with AI and Arrange fold into it, and Share keeps its picture only; at 880px and
+ * under 1180px wide Brain dump, Tidy with AI and Arrange fold into it, and Clean up and Share keep their picture only; at 880px and
  * below Note, Checklist, Container and Color show only their icons (their names stay as tooltips and accessible names).
  */
 .toolbar-more {
@@ -72,7 +72,8 @@
 .toolbar .toolbar-more .file-menu { margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .toolbar .toolbar-more .phone-rows > :last-child > .file-menu { margin-bottom: 0; border-bottom: 0; }
 @media (max-width: 1179px) {
-  .toolbar .share-wrap .tb-label { display: none; }
+  .toolbar :is(.share-wrap, .clean-up) .tb-label { display: none; }
+  .toolbar .clean-up.tb-button { padding: 0 9px; }
 }
 @media (max-width: 880px) {
   .toolbar .tb-label { display: none; }

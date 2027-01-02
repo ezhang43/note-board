@@ -84,7 +84,7 @@ test('a viewer sees the badge and a one-time note, no editing buttons, and canâ€
   await expect(badge(bob)).toHaveAttribute('title', `You can look at this board but not change it. Ask Alice${t} if something needs changing.`);
   const note = bob.getByRole('status').filter({ hasText: `You can view this board. Ask Alice${t} if you need to change something.` });
   await expect(note).toBeVisible();
-  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Note', 'Checklist', 'New container', 'Color of selected cards and containers', 'Arrange']) {
+  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Note', 'Checklist', 'New container', 'Color of selected cards and containers', 'Arrange', 'Clean up']) {
     await expect(toolbar(bob).getByRole('button', { name, exact: true })).toHaveCount(0);
   }
   await expect(toolbar(bob).getByRole('button', { name: 'Share' })).toBeVisible();

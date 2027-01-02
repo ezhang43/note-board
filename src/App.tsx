@@ -18,6 +18,7 @@ import { HistoryPanel, PreviewBar } from './components/HistoryPanel';
 import { ItemBar } from './components/ItemBar';
 import { LiveRegion } from './components/LiveRegion';
 import { PhoneBar } from './components/PhoneBar';
+import { OnlineSpaceNote } from './components/OnlineSpace';
 import { NoticeBanner } from './components/SharePanel';
 import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Visualizer } from './components/lazyPanels';
@@ -209,6 +210,7 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <Visualizer />
       <DeleteCompleted />
       <NoticeBanner />
+      <OnlineSpaceNote />
       <ViewOnlyNote />
       <UndoToast />
       <DeleteAccountPanel />

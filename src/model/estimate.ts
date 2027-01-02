@@ -1,5 +1,5 @@
 import { updateCard } from './board';
-import { editItems, findItem } from './checklist';
+import { editItems, findItem, isWontDo } from './checklist';
 import type { Board, TodoItem } from './types';
 
 // Time estimates on notes and checklist items, and the day an item was ticked (job saved-estimate-doneon).
@@ -34,6 +34,24 @@ export function estimateLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return h ? (m ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
+}
+
+/**
+ * A list's time estimates added up, in minutes (owner request, 2027-01-02): every one entered, sub-items at every level
+ * included, ticked or not. It covers the items the list's "3/5" counts (`doneCount`), so never a Won't-do item, what is under
+ * one, or a blank item. 0 when none has an estimate: then no total is shown. Worked out when shown, never saved.
+ */
+export function totalEstimate(items: TodoItem[]): number {
+  return items.reduce((sum, it) => {
+    if (isWontDo(it)) return sum;
+    return sum + (it.done || it.text.trim() ? (it.estimate ?? 0) : 0) + totalEstimate(it.children);
+  }, 0);
+}
+
+/** That total as shown, "2h 15m", or null while no item has an estimate. */
+export function totalLabel(items: TodoItem[]): string | null {
+  const minutes = totalEstimate(items);
+  return minutes ? estimateLabel(minutes) : null;
 }
 
 /**

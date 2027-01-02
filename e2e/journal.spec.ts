@@ -130,13 +130,12 @@ test('what is written is kept after a reload, and earlier days are listed below 
   while (await shut.count()) await shut.first().click();
   // Today's year first (today, then the earlier day in it), then the year written ahead (owner choice, job 120).
   expect(await dateLines(page)).toEqual([today, 'Thu 1 Jan 2026', 'Fri 1 Jan 2100']);
-  await expect(entries(page)).toHaveCount(3);
-  await expect(entries(page).nth(0)).toHaveText('kept');
-  await expect(entries(page).nth(1)).toHaveText('new year');
-  await expect(entries(page).nth(2)).toHaveText('plans');
-  // Earlier days can be edited too.
-  await entries(page).nth(1).click();
-  await page.keyboard.press('End');
+  await expect(entries(page)).toHaveCount(1);
+  await expect(entries(page)).toHaveText('kept');
+  // Every other day opens for reading (owner request, 2027-01-02; journal-reading.spec.ts), one written ahead too.
+  await expect(panel(page).getByRole('article', { name: /^Journal, / })).toHaveText(['new year', 'plans']);
+  // Earlier days can be edited too, with their Edit button.
+  await panel(page).getByRole('button', { name: 'Edit Thu 1 Jan 2026' }).click();
   await page.keyboard.type('!');
   await expect(entries(page).nth(1)).toHaveText('new year!');
 });

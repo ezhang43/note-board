@@ -2,7 +2,7 @@
 /*
  * The Journal panel, the page-and-timeline design (owner pick, 2026-10-22, jobs 166 + 167): today is a white
  * page with its date as the heading; below it the earlier days are a timeline, each day a row with a big date
- * number and its first lines, opening in place to edit. Month and week headers fold, as before.
+ * number and its first lines, opening in place to read, with an Edit button. Month and week headers fold, as before.
  */
 .journal-panel { display: flex; flex-direction: column; gap: 0; }
 .journal-panel:focus, .side-panel:focus, .completed-panel:focus { outline: none; }
@@ -134,7 +134,8 @@
 .journal-page.shut h3 { margin-bottom: 0; }
 .journal-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 0; color: var(--ink-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 .journal-foot-meta { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.journal-summary-btn {
+/* The panel's small buttons: today's summary, and a day's Edit / Done. */
+.journal-summary-btn, .journal-edit {
   display: inline-flex;
   align-items: center;
   height: 28px;
@@ -148,22 +149,22 @@
   font-weight: 500;
   cursor: pointer;
 }
-.journal-summary-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.journal-summary-btn:focus-visible, .journal-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (hover: hover) {
-  .journal-summary-btn:hover { background: var(--hover); color: var(--ink); }
+  .journal-summary-btn:hover, .journal-edit:hover { background: var(--hover); color: var(--ink); }
 }
 @media (pointer: coarse) {
-  .journal-summary-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+  .journal-summary-btn, .journal-edit { min-height: 44px; padding: 0 12px; font-size: 14px; }
 }
-.app.phone .journal-summary-btn { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.app.phone .journal-summary-btn, .app.phone .journal-edit { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .journal-summary-note { flex-basis: 100%; color: var(--ink-soft); font-size: 12px; }
 .journal-summary-note:empty { display: none; }
 .journal-saved { color: var(--ink-soft); opacity: 0; }
 .journal-saved.on { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-input='keys']) .journal-saved { transition: opacity 150ms var(--ease-out); }
-  html:not([data-input='keys']) .journal-summary-btn { transition: transform 100ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
-  html:not([data-input='keys']) .journal-summary-btn:active { transform: scale(0.97); }
+  html:not([data-input='keys']) :is(.journal-summary-btn, .journal-edit) { transition: transform 100ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out); }
+  html:not([data-input='keys']) :is(.journal-summary-btn, .journal-edit):active { transform: scale(0.97); }
 }
 /* An earlier day: its date on the left, its words on the right. */
 .journal-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; margin: 0; padding: 0 8px; border-radius: 10px; }
@@ -176,7 +177,11 @@
 .jd b { display: block; color: var(--ink); font-size: 20px; font-weight: 600; line-height: 24px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .jd span { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 11px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
 .jg-peek { padding-top: 1px; }
-.journal-row .rich { grid-column: 2; grid-row: 1; padding: 12px 0; }
+.journal-row .rich { grid-column: 2; grid-row: 1 / span 2; padding: 12px 0; }
+/* Edit / Done, under the day's date (owner request, 2027-01-02), so it takes no width from the words. */
+.journal-edit { grid-column: 1; grid-row: 2; align-self: start; justify-self: start; margin-bottom: 12px; }
+.journal-row:not(.shut) { grid-template-rows: auto 1fr; }
+.journal-row:not(.shut) .jg-head { padding-bottom: 8px; }
 .journal-row:not(.shut) { margin: 6px 0; padding: 0 12px; background: var(--canvas); border-radius: var(--radius-card); box-shadow: var(--shadow-card), 0 0 0 1px var(--card-edge); }
 .journal-row:not(.shut) + .journal-row, .journal-row + .journal-row:not(.shut) { box-shadow: var(--shadow-card), 0 0 0 1px var(--card-edge); }
 .journal-row + .journal-row.shut:has(+ .journal-row:not(.shut)) { box-shadow: none; }

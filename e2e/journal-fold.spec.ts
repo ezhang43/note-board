@@ -12,6 +12,8 @@ const EMPTY = 'Mon 12 Oct 2026';
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Journal' });
 const day = (page: Page, date: string) => panel(page).getByRole('button', { name: new RegExp(`^${date}`) });
 const boxes = (page: Page) => panel(page).getByRole('textbox', { name: /^Journal, / });
+/** The earlier days open for reading (journal-reading.spec.ts). */
+const readings = (page: Page) => panel(page).getByRole('article', { name: /^Journal, / });
 const openJournal = async (page: Page) => {
   const button = page.locator('.corner-controls').getByRole('button', { name: 'Journal', exact: true });
   if (await button.isVisible()) return button.click();
@@ -62,11 +64,12 @@ test('today starts open and every earlier day starts folded; its date is a heade
   await expect(day(page, TUESDAY).locator('.jd')).toContainText('13');
   await day(page, TUESDAY).click();
   await expect(day(page, TUESDAY)).toHaveAttribute('aria-expanded', 'true');
-  await expect(boxes(page)).toHaveCount(2);
-  await expect(boxes(page).nth(1)).toContainText('second line');
+  await expect(readings(page)).toHaveCount(1);
+  await expect(readings(page)).toContainText('second line');
   await expect(day(page, TUESDAY).locator('.jg-peek')).toHaveCount(0);
   await day(page, TUESDAY).click();
   await expect(day(page, TUESDAY)).toHaveAttribute('aria-expanded', 'false');
+  await expect(readings(page)).toHaveCount(0);
   await expect(boxes(page)).toHaveCount(1);
 });
 
@@ -80,7 +83,7 @@ test('a long first line is cut after two lines, and an empty note shows only its
   await expect(day(page, EMPTY).locator('.jd')).toContainText('12');
   await day(page, EMPTY).click();
   await expect(day(page, EMPTY)).toHaveAttribute('aria-expanded', 'true');
-  await expect(boxes(page).nth(1)).toHaveText('');
+  await expect(readings(page)).toHaveText('');
 });
 
 test('Enter and Space open and fold a day, and the header shows a keyboard focus ring', async ({ page }) => {

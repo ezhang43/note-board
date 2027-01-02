@@ -83,7 +83,7 @@ test('a group opens and shuts when its button is clicked or pressed with the key
   await group(page, '28–30 Sep').click();
   await expect.poll(() => dates(page)).toEqual([TODAY, 'Tue 13 Oct 2026', 'Fri 9 Oct 2026', 'Sun 4 Oct 2026', 'Tue 29 Sep 2026']);
   await openDay(page, 'Tue 29 Sep 2026'); // earlier days start folded
-  await expect(panel(page).getByRole('textbox', { name: /^Journal, / }).nth(1)).toHaveText('wrote Tue 29 Sep 2026');
+  await expect(panel(page).getByRole('article', { name: /^Journal, / })).toHaveText('wrote Tue 29 Sep 2026');
   // The keyboard works, and the button shows a focus ring.
   await page.keyboard.press('Shift'); // the keyboard was used last, so the ring shows
   await group(page, 'January').focus();

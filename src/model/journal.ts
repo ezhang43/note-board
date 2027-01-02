@@ -49,8 +49,8 @@ export function todaysNote(board: Board, dateLine: string, known: readonly strin
  * newest sits on top and nothing moves. On an empty board, the middle of the screen (`centre`).
  */
 export function journalSpot(board: Board, measured: MeasuredHeight, centre: Point, known: readonly string[] = []): Point {
-  // The general notes are left out, wherever they were moved, so they never shift the days' column.
-  const rects = topLevelRects(board, measured, generalNotes(board, known));
+  // The general notes and templates are left out, wherever they were moved, so they never shift the days' column.
+  const rects = topLevelRects(board, measured, [...generalNotes(board, known), ...journalTemplates(board, known).map((t) => t.id)]);
   if (!rects.length) return spotForNewBlock(board, CARD_W, NEW_BLOCK_H.note, centre, measured);
   const left = Math.min(...rects.map((r) => r.x));
   const top = Math.min(...rects.map((r) => r.y));
@@ -116,10 +116,10 @@ export const noteName = (text: string): string => firstLine(text).trim();
 
 /** A name as typed, on one line and trimmed; an empty one is "Untitled note". */
 export const NOTE_NAME_MAX = 200;
-export function cleanNoteName(raw: string): string {
+export function cleanNoteName(raw: string, empty = UNTITLED_NOTE): string {
   const one = raw.replace(/\s+/g, ' ').trim();
   // Counted in characters, so an emoji is never cut in half.
-  return Array.from(one).slice(0, NOTE_NAME_MAX).join('').trim() || UNTITLED_NOTE;
+  return Array.from(one).slice(0, NOTE_NAME_MAX).join('').trim() || empty;
 }
 
 /** `board` with the general notes `ids` numbered 1, 2, 3… in that order (only those whose number changes are touched). */
@@ -179,6 +179,37 @@ export function moveGeneralNote(board: Board, id: string, to: number, known: rea
   const next = ids.filter((k) => k !== id);
   next.splice(at, 0, id);
   return numbered(board, next);
+}
+
+// Templates of the person's own (owner request, 2027-01-02): notes on the Journal board too, each known by its first
+// line, "Journal template: <name>", as a day is by its date line. So nothing new is saved: sync, backups, Version
+// history and older copies of the app carry them like any note.
+
+const TEMPLATE_LINE = /^Journal template:(?: (.*))?$/;
+
+/** The name a template gets when added, or when its name is cleared. */
+export const UNTITLED_TEMPLATE = 'Untitled template';
+
+/** The text of a new, empty template called `name`. */
+export const templateText = (name: string): string => `Journal template: ${name}\n\n`;
+
+/** The person's own templates on `board`, by name. Never a general note (`known`: see generalNotes), whatever its name. */
+export function journalTemplates(board: Board, known: readonly string[] = []): { id: string; name: string }[] {
+  const general = new Set(generalNotes(board, known));
+  return Object.values(board.cards)
+    .flatMap((c) => {
+      const m = c.kind === 'note' && !general.has(c.id) ? TEMPLATE_LINE.exec(firstLine(c.text)) : null;
+      return m ? [{ id: c.id, name: m[1]?.trim() || UNTITLED_TEMPLATE }] : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+}
+
+/** Renames the template `id` (see cleanNoteName); what is written in it, with its formatting, stays. */
+export function renameTemplate(board: Board, id: string, name: string, known: readonly string[] = []): Board {
+  const was = journalTemplates(board, known).find((t) => t.id === id);
+  const next = cleanNoteName(name, UNTITLED_TEMPLATE);
+  if (!was || next === was.name || next === cleanNoteName(was.name)) return board;
+  return updateCard(board, id, (c) => (c.kind === 'note' ? { ...c, text: templateText(next) + journalBody(c.text) } : c));
 }
 
 /** Deletes the general note `id`, unless it is the last one (or isn't a general note). */
@@ -257,7 +288,7 @@ export function journalEntries(board: Board, today = '', known: readonly string[
 
 /**
  * The Journal board kept out of the Boards menu: the one the panel uses (see findJournalBoard),
- * when no card opens it and it holds only dated notes and its general notes, so nothing on it is out
+ * when no card opens it and it holds only dated notes, its general notes and templates, so nothing on it is out
  * of sight (a second "General notes" note without a place in the list isn't in the panel, so it lists the board). A Journal
  * board with a card on Home (as the Journal button used to make) stays listed. Never the home board.
  */
@@ -265,7 +296,7 @@ export function hiddenJournal(ws: Workspace, shared: string[]): string | null {
   const id = findJournalBoard(ws, shared);
   if (!id || id === ws.home) return null;
   const board = ws.boards[id];
-  const shown = journalEntries(board).length + generalNotes(board).length;
+  const shown = journalEntries(board).length + generalNotes(board).length + journalTemplates(board).length;
   if (Object.keys(board.columns).length || shown !== Object.keys(board.cards).length) return null;
   const opened = Object.values(ws.boards).some((b) => Object.values(b.cards).some((c) => c.kind === 'board' && c.boardId === id));
   return opened ? null : id;

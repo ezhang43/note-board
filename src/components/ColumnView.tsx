@@ -3,7 +3,7 @@ import { shownCardIds } from '../model/board';
 import { memo, useRef, type CSSProperties } from 'react';
 import { swatchFor } from '../model/theme';
 import { useDimmed } from './DimFilters';
-import { appStore, useAppState } from '../store/appStore';
+import { appStore, useAppState, useDragState } from '../store/appStore';
 import { AutoSizeInput } from './AutoSizeInput';
 import { useTakeFocus } from './useTakeFocus';
 import { CardView } from './CardView';
@@ -27,11 +27,11 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
   const col = useAppState((s) => s.board.columns[id]);
   const selected = useAppState((s) => s.ui.selection.includes(id));
   const theme = useAppState((s) => s.view.theme);
-  const drag = useAppState((s) => (s.ui.drag?.id === id ? s.ui.drag : null));
-  const dropTarget = useAppState(
+  const drag = useDragState((s) => (s.ui.drag?.id === id ? s.ui.drag : null));
+  const dropTarget = useDragState(
     (s) => (s.ui.drag?.kind === 'card' && s.ui.drag.overColumn === id) || s.ui.newDrag?.overColumn === id,
   );
-  const draggedCard = useAppState((s) => (s.ui.drag?.kind === 'card' ? s.ui.drag.id : null));
+  const draggedCard = useDragState((s) => (s.ui.drag?.kind === 'card' ? s.ui.drag.id : null));
   // How many columns the "Delete …?" shown on this column would delete (0 = not shown here).
   const confirmColumns = useAppState((s) =>
     s.ui.confirm?.columnId === id ? s.ui.confirm.ids.filter((x) => s.board.columns[x]).length : 0,
@@ -53,7 +53,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
   const hidden = useAppState((s) => s.board.columns[id]?.cardIds.find((c) => s.board.cards[c]?.kind === 'completed') ?? null);
   // Where to draw it while something is being dragged (pushed aside, or moving with a group).
   const dragPos = useDragPosition(id, col ?? { x: 0, y: 0 });
-  const inGroupDrag = useAppState((s) => !!s.ui.drag?.group.includes(id));
+  const inGroupDrag = useDragState((s) => !!s.ui.drag?.group.includes(id));
   const resize = useAppState((s) => (s.ui.resize?.id === id ? s.ui.resize : null));
   const sizeMatch = useAppState((s) => !!s.ui.resize?.matchIds.includes(id));
   const ref = useRef<HTMLElement>(null);

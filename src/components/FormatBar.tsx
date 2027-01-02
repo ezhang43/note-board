@@ -2,7 +2,7 @@ import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyEvent } from 'react';
 import { fontChoices, FONTS, plainPx, sizesOf, styleOf, TEXT_PX, type Box, type TextFont } from '../model/textStyle';
 import type { FormatAsk } from '../store/actions/format';
-import { appStore, storeOfCard, useAppState, useViewOnly } from '../store/appStore';
+import { appStore, storeOfCard, useAppState, useViewOnly, useViewState } from '../store/appStore';
 import { useEscapeLayer } from './escapeLayer';
 import { SizeBox } from './SizeBox';
 import { boxKey, focusedBox } from './textBox';
@@ -75,7 +75,7 @@ export function FormatBar() {
   // Redraw on any board, view or selection change, so the bar follows its text box.
   const board = useAppState((s) => s.board);
   const others = useAppState((s) => s.boards.others); // the Checklist panel's board is one of these
-  const view = useAppState((s) => s.view);
+  const view = useViewState((s) => s.view);
   const itemSel = useAppState((s) => s.ui.itemSel);
   const [target, setTarget] = useState<Target | null>(null);
   const [shown, setShown] = useState(false);

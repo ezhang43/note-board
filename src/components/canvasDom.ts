@@ -1,6 +1,6 @@
 import { COLUMN_DROP_REACH } from '../model/constants';
 import { columnAt, insertIndex } from '../model/geometry';
-import { screenToBoard, zoomForFind } from '../model/view';
+import { panToShow, screenToBoard, zoomForFind } from '../model/view';
 import { appStore } from '../store/appStore';
 import { wake } from './farAway';
 
@@ -44,8 +44,16 @@ export function otherBlockSizes(block: HTMLElement) {
     .map((el) => ({ id: (el.dataset.cardId ?? el.dataset.colId)!, w: el.offsetWidth, h: el.offsetHeight }));
 }
 
+/**
+ * The loose cards and containers, which sit straight on the board. Read off the board itself: searching
+ * everything inside it is slow on a board of hundreds of cards, and a drag asks on every mouse move.
+ */
+function looseElements(): HTMLElement[] {
+  return Array.from(canvasEl?.querySelector('.world')?.children ?? []) as HTMLElement[];
+}
+
 function columnElements(): HTMLElement[] {
-  return canvasEl ? Array.from(canvasEl.querySelectorAll<HTMLElement>('[data-col-id]')) : [];
+  return looseElements().filter((el) => el.dataset.colId);
 }
 
 /** The column under the pointer, for dropping a card into. */
@@ -58,36 +66,38 @@ export function columnUnder(clientX: number, clientY: number): string | null {
 }
 
 /**
- * The loose card under the pointer that is, or holds, an element matching `selector`, other than the blocks being dragged.
- * Tested where each card sits when not pushed aside by the drag, so it doesn't move away from under the pointer.
+ * The loose card of `kind` under the pointer (a checklist: its title row or items; a board card: all of it), other than
+ * the blocks being dragged. Tested where each card sits when not pushed aside by the drag, so it doesn't move away from under the pointer.
  */
-function looseUnder(selector: string, clientX: number, clientY: number): string | null {
+function looseUnder(kind: 'todo' | 'board', clientX: number, clientY: number): string | null {
   if (!canvasEl) return null;
   const { board, view, ui } = appStore.getState();
   let found: string | null = null;
-  for (const el of canvasEl.querySelectorAll<HTMLElement>(selector)) {
-    const id = (el.dataset.todoOf ?? el.dataset.cardId)!;
-    const card = board.cards[id];
-    if (id === ui.drag?.id || ui.drag?.group.includes(id) || !card || !board.order.includes(id)) continue;
+  for (const block of looseElements()) {
+    const id = block.dataset.cardId;
+    const card = id ? board.cards[id] : undefined;
     // A card far off the screen (farAway.ts) can't be under the pointer, and measuring inside it would lay it out.
-    if (el.closest('[data-far]')) continue;
+    if (!id || card?.kind !== kind || id === ui.drag?.id || ui.drag?.group.includes(id) || block.hasAttribute('data-far')) continue;
     const pushed = ui.drag?.bumped[id];
     const dx = pushed ? (card.x - pushed.x) * view.zoom : 0;
     const dy = pushed ? (card.y - pushed.y) * view.zoom : 0;
-    const r = el.getBoundingClientRect();
+    const under = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy;
+    };
     // simple: the last card found is taken as the one on top, and a note lying over it doesn't
     // hide it. Fine while cards rarely overlap (they are pushed apart); use elementsFromPoint if they do.
-    if (clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy) found = id;
+    if (under(block) && (kind === 'board' || Array.from(block.querySelectorAll('[data-todo-of]')).some(under))) found = id;
   }
   // Behind a side panel or a bar, which lie over the board, it is out of sight (the dragged block is on the board itself).
   return found && canvasEl.contains(document.elementFromPoint(clientX, clientY)) ? found : null;
 }
 
 /** The loose checklist whose title row or items are under the pointer (its header counts as part of it since the title moved onto the button row, job 186), for pouring a dragged list into. */
-export const listUnder = (clientX: number, clientY: number) => looseUnder('[data-todo-of]', clientX, clientY);
+export const listUnder = (clientX: number, clientY: number) => looseUnder('todo', clientX, clientY);
 
 /** The loose board card under the pointer, for moving what is dragged to the board it opens. */
-export const boardCardUnder = (clientX: number, clientY: number) => looseUnder('[data-kind="board"]', clientX, clientY);
+export const boardCardUnder = (clientX: number, clientY: number) => looseUnder('board', clientX, clientY);
 
 /** Where in a column a card dropped at this height goes. */
 export function dropIndex(columnId: string, clientY: number): number {
@@ -106,6 +116,53 @@ export function dropIndex(columnId: string, clientY: number): number {
   // Before the first drawn card from here on that is in the column's list, else at its end.
   const before = els.slice(i).map((el) => rest.indexOf(el.dataset.cardId!)).find((n) => n >= 0);
   return before ?? rest.length;
+}
+
+const REVEAL_MARGIN = 40;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The part of the board nothing lies over: clear of the side panels and the Checklist panel. */
+function openArea(canvas: Element): Box {
+  const c = canvas.getBoundingClientRect();
+  const area = { left: c.left, right: c.right, top: c.top, bottom: c.bottom };
+  for (const panel of document.querySelectorAll('.side-panel, .history-panel, .checklist-panel')) {
+    const p = panel.getBoundingClientRect();
+    if (p.left + p.width / 2 < c.left + c.width / 2) area.left = Math.max(area.left, p.right);
+    else area.right = Math.min(area.right, p.left);
+  }
+  return area;
+}
+
+/** How far to pan for `box` to be in `area`. The bottom controls only take room from what ends up beside them. */
+function moveIntoView(box: Box, area: Box) {
+  const x = panToShow(box, area, REVEAL_MARGIN).x;
+  let bottom = area.bottom;
+  for (const control of document.querySelectorAll('.corner-controls > *')) {
+    const r = control.getBoundingClientRect();
+    if (r.width && r.left < box.right + x && r.right > box.left + x) bottom = Math.min(bottom, r.top + REVEAL_MARGIN - 8);
+  }
+  return { x, y: panToShow(box, { ...area, bottom }, REVEAL_MARGIN).y };
+}
+
+/**
+ * Pans the board so `el` is on screen where nothing lies over it (owner request, 2027-01-03), and then `cursor`'s box
+ * too, for a block taller than the window, whose top alone would show. Both in one pan: the board on screen has not
+ * moved yet when a second one would measure it.
+ */
+export function keepInView(el: Element, cursor?: () => Box) {
+  const canvas = canvasEl ?? document.querySelector<HTMLElement>('[data-testid="canvas"]');
+  if (!canvas?.contains(el)) return;
+  wake(el); // a far card isn't laid out until drawn (farAway.ts)
+  const area = openArea(canvas);
+  const move = moveIntoView(el.getBoundingClientRect(), area);
+  if (cursor) {
+    const b = cursor();
+    const more = moveIntoView({ left: b.left + move.x, right: b.right + move.x, top: b.top + move.y, bottom: b.bottom + move.y }, area);
+    move.x += more.x;
+    move.y += more.y;
+  }
+  appStore.panBy(move.x, move.y);
 }
 
 const GLIDE_MS = 200;

@@ -177,12 +177,14 @@ export function CalendarPanel() {
     />
   );
 
+  // While results show, the week, month and step buttons would change nothing that can be seen, so they go.
+  const searching = Boolean(s.search?.text.trim());
   const weekly = s.view === 'week' && s.events !== null && !s.search?.text.trim();
 
   return (
     <div className={`cal${weekly ? ' weekly' : ''}`}>
       {s.search && <SearchBox search={s.search} />}
-      <div className="cal-bar">
+      <div className="cal-bar" hidden={searching}>
         <div className="cal-views" role="group" aria-label="Show">
           <button type="button" className="tb-button" aria-pressed={s.view === 'week'} onClick={() => void calendar.setView('week')}>
             Week
@@ -200,7 +202,7 @@ export function CalendarPanel() {
           </button>
         </div>
       </div>
-      <div className="cal-bar">
+      <div className="cal-bar" hidden={searching}>
         <span className="habit-steps">
           <button type="button" className="habit-step" aria-label={`Previous ${unit}`} title={`Previous ${unit}`} onClick={() => void calendar.step(-1)}>
             ‹
@@ -292,8 +294,8 @@ function Disconnect() {
 function SearchBox({ search }: { search: NonNullable<CalendarState['search']> }) {
   const close = () => {
     calendar.closeSearch();
-    // The keyboard stays in the panel, so its keys still work.
-    document.querySelector<HTMLElement>('.cal-tools button')?.focus();
+    // The keyboard stays in the panel, so its keys still work (once the buttons are back).
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.cal-tools button')?.focus());
   };
   useEscapeLayer(true, (e) => {
     if (!(e.target instanceof Element && e.target.closest('.cal-search'))) return false;

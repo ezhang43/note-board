@@ -42,12 +42,12 @@ export function recordPushes(pushes: Pushes | undefined, before: Board, after: B
 
 /**
  * Collapsing a block: blocks it pushed aside go back to where they were, if they haven't been
- * moved since and their old spot is free. `top` is the collapsing block's column (or itself).
+ * moved since, aren't locked and their old spot is free. `top` is the collapsing block's column (or itself).
  */
 export function returnPushes(board: Board, pushes: Pushes, top: string, measured: MeasuredHeight): Board {
   const back = [...pushes].filter(([id, p]) => {
     const blk = B.blockOf(board, id);
-    return blk && board.order.includes(id) && blk.x === p.to.x && blk.y === p.to.y;
+    return blk && !blk.locked && board.order.includes(id) && blk.x === p.to.x && blk.y === p.to.y;
   });
   const going = new Set([top, ...back.map(([id]) => id)]);
   const others = board.order.filter((id) => !going.has(id)).flatMap((id) => blockRect(board, id, measured) ?? []);

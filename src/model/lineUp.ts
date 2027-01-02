@@ -1,6 +1,7 @@
 import { GRID } from './constants';
 import { snapIf } from './geometry';
 import { blockRect, type MeasuredHeight } from './layout';
+import { isLocked } from './lock';
 import type { Board, Rect } from './types';
 
 // Line up (owner request 2027-01-02: "line up selected cards in one click"): the selected blocks go
@@ -87,11 +88,11 @@ function pass(blocks: Block[]): Block[] {
  * Lines up the loose cards and containers among `ids`, from the top-left corner of the box around
  * them (on the grid when snapping is on). A block goes under the nearest column, keeping its row's
  * order. Tops are level along a row, left edges down a column. Returns the same board when there are
- * fewer than two, or nothing moves.
+ * fewer than two, or nothing moves. Locked ones are left out.
  */
 export function lineUp(board: Board, ids: string[], measured: MeasuredHeight): Board {
   const start = ids.flatMap((id): Block[] => {
-    const r = board.order.includes(id) ? blockRect(board, id, measured) : null;
+    const r = board.order.includes(id) && !isLocked(board, id) ? blockRect(board, id, measured) : null;
     return r ? [{ id, r }] : [];
   });
   if (start.length < 2) return board;

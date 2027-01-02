@@ -1414,7 +1414,7 @@ test('when Google Calendar can’t be reached, one plain note shows and nothing 
   const errors = await openAs(page);
   await page.route('**/__calendar/**', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":{"code":403,"message":"accessNotConfigured"}}' }));
   await button(page).click();
-  await expect(panel(page).getByText('Google Calendar isn’t connected yet. Try again later.')).toBeVisible();
+  await expect(panel(page).getByText('Couldn’t reach Google Calendar. Try again later.')).toBeVisible();
   await expect(panel(page).getByRole('button', { name: 'Connect Google Calendar' })).toHaveCount(0);
   await page.unroute('**/__calendar/**');
   await panel(page).getByRole('button', { name: 'Try again' }).click();
@@ -1557,7 +1557,7 @@ test.describe('calendar access kept on this device for the hour', () => {
     await connect(page, name);
     await page.route('**/__calendar/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":{"code":401}}' }));
     await panel(page).getByRole('button', { name: 'Next week' }).click();
-    await expect(panel(page).getByText('Google Calendar isn’t connected yet. Try again later.')).toBeVisible();
+    await expect(panel(page).getByText('Couldn’t reach Google Calendar. Try again later.')).toBeVisible();
     expect(await kept(page)).toBeNull();
   });
 });
@@ -2820,7 +2820,7 @@ test.describe('calendar search', () => {
     await page.route(refuse, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":{"code":403,"message":"accessNotConfigured"}}' }));
     await searchButton(page).click();
     await box(page).fill('Dentist');
-    await expect(panel(page).getByText('Google Calendar isn’t connected yet. Try again later.')).toBeVisible();
+    await expect(panel(page).getByText('Couldn’t reach Google Calendar. Try again later.')).toBeVisible();
     await page.unroute(refuse);
     await panel(page).getByRole('button', { name: 'Try again' }).click();
     await expect(panel(page).getByRole('button', { name: /Dentist/ })).toBeVisible();

@@ -180,7 +180,18 @@ test('with words of a day being read selected, the Formatting bar changes neithe
   await bar(page, 'Divider').click();
   await page.waitForTimeout(400);
   expect([await savedText(page, 'e1'), await box(page, TODAY).innerHTML()]).toEqual(before);
-  // Once it is being edited, the bar works on it.
+  // The size box takes the focus itself, and the words of the other day stay the ones selected last.
+  await bar(page, 'Text style').click();
+  await panel(page).getByRole('combobox', { name: /^Size/ }).click();
+  await panel(page).locator('.jt-sizes button', { hasText: '72' }).click();
+  await page.waitForTimeout(400);
+  expect([await savedText(page, 'e1'), await box(page, TODAY).innerHTML()]).toEqual(before);
+  // Escape shuts the menu and leaves the keyboard in the panel, not on the board behind it.
+  await panel(page).getByRole('button', { name: 'Heading 1', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page).getByRole('group', { name: 'Text style' })).toHaveCount(0);
+  expect(await panel(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // Once a note is being typed in again, the bar works on it.
   await edit(page, TUESDAY).click();
   await page.keyboard.press('Control+a');
   await bar(page, 'Italic').click();
@@ -200,6 +211,41 @@ test('words copied from a day being read keep their looks when pasted in the Jou
   await expect(box(page, TODAY).locator('[data-b]')).toHaveText('walk');
   await expect(box(page, TODAY).getByRole('separator')).toHaveCount(1);
   await expect(reading(page, TUESDAY)).toContainText('Went for a walk');
+});
+
+for (const date of [TUESDAY, MONDAY]) {
+  test(`a whole line of ${date} picked with a triple click keeps its looks when pasted in the Journal too`, async ({ page, context }) => {
+    // The browser ends a triple click on a day's last line past that day: on the next one, or outside the list.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    for (const d of [TUESDAY, MONDAY]) await day(page, d).click();
+    await edit(page, date).click();
+    await page.keyboard.press('Control+a');
+    await bar(page, 'Italic').click();
+    await done(page, date).click();
+    await reading(page, date).locator(':scope > div').last().click({ clickCount: 3 });
+    await page.keyboard.press('Control+c');
+    const words = date === TUESDAY ? 'milk' : 'rain';
+    expect((await page.evaluate(() => navigator.clipboard.readText())).trim()).toBe(words);
+    await box(page, TODAY).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Control+v');
+    await expect(box(page, TODAY).locator('[data-i]')).toHaveText(words);
+  });
+}
+
+test('words of two days selected together are all copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const d of [TUESDAY, MONDAY]) await day(page, d).click();
+  const from = (await reading(page, TUESDAY).boundingBox())!;
+  const to = (await reading(page, MONDAY).boundingBox())!;
+  await page.mouse.move(from.x + 1, from.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width - 5, to.y + 24, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.press('Control+c');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  for (const words of ['Went for a walk', 'milk', 'rain']) expect(copied).toContain(words);
 });
 
 test("today's page has no Edit button: it is always ready to type in", async ({ page }) => {

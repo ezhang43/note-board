@@ -310,16 +310,37 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   useEscapeLayer(styleOpen, () => {
     const inTools = !!tools.current?.contains(document.activeElement);
     setStyleOpen(false);
-    if (inTools) act((h) => h.el?.focus({ preventScroll: true }));
+    if (inTools) leaveTools();
     return true;
   });
 
+  /** The day being read whose words were selected last, until the cursor or another selection is made outside the bar (its size box takes the focus, and the selection with it). */
+  const readSelected = useRef<Element | null>(null);
+  useEffect(() => {
+    const onSelection = () => {
+      if (tools.current?.contains(document.activeElement)) return;
+      const sel = document.getSelection();
+      const read = sel && !sel.isCollapsed ? [...(root.current?.querySelectorAll('article.rich') ?? [])] : [];
+      readSelected.current = read.find((el) => sel!.containsNode(el, true)) ?? null;
+    };
+    document.addEventListener('selectionchange', onSelection);
+    return () => document.removeEventListener('selectionchange', onSelection);
+  }, []);
+
   const act = (fn: (h: RichEditorHandle) => void) => {
     // With words of a day being read selected, the bar does nothing: that day can't be changed, and the note typed in last isn't the one meant.
-    const sel = document.getSelection();
-    if (sel && !sel.isCollapsed && [...(root.current?.querySelectorAll('article.rich') ?? [])].some((el) => sel.containsNode(el, true))) return;
+    if (readSelected.current?.isConnected) return;
     const h = active.current?.el?.isConnected ? active.current : first.current;
     if (h) fn(h);
+  };
+  /** Takes the keyboard from the bar's menu back to the note, or to the panel when the bar has no note to work on. */
+  const leaveTools = () => {
+    let back = false;
+    act((h) => {
+      h.el?.focus({ preventScroll: true });
+      back = true;
+    });
+    if (!back) root.current?.focus({ preventScroll: true });
   };
   // Pressing a button must not take the cursor (or the highlighted words) away from the note; the size input can take focus to type a size.
   const keep = (e: React.SyntheticEvent) => {
@@ -855,7 +876,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
                     }}
                     onDone={() => {
                       setSizesOpen(false);
-                      act((h) => h.el?.focus({ preventScroll: true }));
+                    leaveTools();
                     }}
                   />
                 </div>

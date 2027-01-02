@@ -12,11 +12,12 @@ import { gestureActions } from './actions/gestures';
 import { habitColorActions } from './actions/habitColor';
 import { habitActions } from './actions/habits';
 import { journalActions } from './actions/journal';
+import { moveActions } from './actions/moveToBoard';
 import { planActions } from './actions/plan';
 import { templateActions } from './actions/templates';
 import { duplicateActions } from './actions/duplicate';
 import { weightActions } from './actions/weight';
-import { announce } from './announce';
+import { announce, announcer } from './announce';
 import { createCore } from './core';
 import { later, type Schedule } from './env';
 
@@ -47,14 +48,16 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     // Storage blocked: ignore.
   }
   const boards = boardActions(ctx);
+  const moves = moveActions(ctx, boards.hiddenBoards);
   const journal = journalActions(ctx);
   const habits = habitActions(ctx);
   const checklistPanel = checklistPanelActions(ctx);
   /** Undo or redo, told to screen readers when it changed the board. */
   const step = (which: 'undo' | 'redo') => () => {
-    const before = ctx.state.board;
+    const [before, said] = [ctx.state.board, announcer.get()];
     api[which]();
-    if (ctx.state.board !== before) announce(which === 'undo' ? 'Undid the last change' : 'Redid the last change');
+    // Not over something the step had to say itself (a move undone with no room to take its cards back).
+    if (ctx.state.board !== before && announcer.get() === said) announce(which === 'undo' ? 'Undid the last change' : 'Redid the last change');
   };
   const copied: Copied = { blocks: null, items: null };
   const base = {
@@ -65,10 +68,10 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     undoDelete() {
       const t = api.undoToast();
       if (!t) return;
-      const before = api.edits();
+      const [before, said] = [api.edits(), announcer.get()];
       ctx.undoOn(t.board, 'undo');
       ctx.updateUi({ undoToast: null });
-      if (api.edits() !== before) announce('Undid the last change');
+      if (api.edits() !== before && announcer.get() === said) announce('Undid the last change');
     },
     dismissUndoToast: () => ctx.updateUi({ undoToast: null }),
     /** The checklist item or new block that was asked to take the cursor has taken it. */
@@ -84,7 +87,8 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     ...checklistPanel,
     ...weightActions(ctx, habits.habitsBoard),
     ...habitColorActions(ctx, habits.habitsBoard),
-    ...gestureActions(ctx),
+    ...moves,
+    ...gestureActions(ctx, moves),
     ...templateActions(ctx),
     ...duplicateActions(ctx),
     ...planActions(ctx),

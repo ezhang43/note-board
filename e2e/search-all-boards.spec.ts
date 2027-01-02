@@ -154,7 +154,9 @@ test('boards found by name come before the matches on the boards, and the name i
 });
 
 test("a match in the open board's own name doesn't move the board", async ({ page }) => {
-  await twoBoards(page);
+  // One board, never left: a board just opened is centred two frames later, which moves its cards too.
+  await boardName(page).fill('Home');
+  await note(page, 'Milk');
   const milk = page.locator('[data-card-id]').first();
   const before = (await milk.boundingBox())!;
   await page.keyboard.press('Control+f');

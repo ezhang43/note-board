@@ -103,7 +103,7 @@ test('signed out and not published: no Share, Calendar, Feedback or Sign out, an
 test('the Board group: text size, Snap to grid, Color, then Collapse all · Same width · Clean up in one row', async ({ page }) => {
   await openSignedIn(page);
   const a = arrange(page);
-  for (const name of ['Smaller text', 'Larger text', 'Snap to grid', 'Color of selected cards and containers'])
+  for (const name of ['Smaller text', 'Larger text', 'Snap to grid', 'Color of selected cards and containers', 'Move to board…'])
     await expect(a.getByRole('button', { name, exact: true })).toBeVisible();
   const three = await Promise.all(['Collapse all', 'Same width', 'Clean up'].map((name) => box(a.getByRole('button', { name, exact: true }))));
   expect(three[1].y).toBe(three[0].y);

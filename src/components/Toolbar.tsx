@@ -503,7 +503,7 @@ export function CollapseAllButton({ labelled = false }: { labelled?: boolean }) 
 
 /** Same width: the selected loose cards and containers take the first one's width. Faded with fewer than two selected. */
 export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
-  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id) && !isLocked(s.board, id)).length >= 2);
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).slice(1).some((id) => !isLocked(s.board, id)));
   return (
     <button
       type="button"
@@ -521,7 +521,7 @@ export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
 
 /** Line up (owner request 2027-01-02): the selected loose cards and containers go into neat rows and columns. Faded with fewer than two selected. */
 export function LineUpButton() {
-  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).length >= 2);
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id) && !isLocked(s.board, id)).length >= 2);
   return (
     <button
       type="button"

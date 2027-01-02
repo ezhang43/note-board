@@ -72,14 +72,15 @@ export function blockHoldPointerDown(kind: 'card' | 'column', id: string) {
     const onText = !!target.closest('input, textarea, select, label');
     // On a phone, resting on a checklist item lifts that item, not the whole card (owner request, job 114).
     const itemId = kind === 'card' && isPhone() ? target.closest<HTMLElement>('[data-item-id]')?.dataset.itemId : undefined;
+    // A locked block has nothing to lift (its checklist items still do), so a finger on it moves the board, with no buzz.
+    const fixed = !itemId && isLocked(appStore.getState().board, id);
     holdOrPan(
       e.nativeEvent,
-      typing
+      typing || fixed
         ? null
         : (start, at, done) => {
             if (appStore.viewOnly()) return done(); // nothing to lift on a read-only board (job 161)
             if (itemId) return trackItemDrag(id, itemId, start, e.pointerId, { at, done });
-            if (isLocked(appStore.getState().board, id)) return done(); // nothing to lift
             // A block that is part of a bigger selection keeps it, so the whole selection moves.
             appStore.pressBlock(id, false);
             trackDrag(kind, id, el, start, e.pointerId, { at, done });

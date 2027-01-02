@@ -61,6 +61,16 @@ test.describe('on a computer', () => {
     await expect(padlock(page, 'a')).toBeVisible();
   });
 
+  test('Same width still resizes the other card when the first one is locked, and Line up is faded', async ({ page }) => {
+    await press(page, 'a');
+    await (await arrange(page)).getByRole('button', { name: 'Lock in place' }).click();
+    await page.keyboard.press('Escape');
+    await card(page, 'b').click({ position: { x: 30, y: 12 }, modifiers: ['Control'] });
+    const menu = await arrange(page);
+    await expect(menu.getByRole('button', { name: 'Same width' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(menu.getByRole('button', { name: 'Line up' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('a card dropped on a locked one goes beside it', async ({ page }) => {
     await press(page, 'a');
     await (await arrange(page)).getByRole('button', { name: 'Lock in place' }).click();
@@ -88,5 +98,17 @@ test.describe('on a phone', () => {
       return [(r.width - k * (parseFloat(s.left) + parseFloat(s.right))) / k, (r.height - k * (parseFloat(s.top) + parseFloat(s.bottom))) / k];
     });
     for (const side of area) expect(side).toBeGreaterThanOrEqual(43.9);
+  });
+
+  test('on a collapsed card the padlock stays clear of the trash button', async ({ page }) => {
+    await open(page);
+    await press(page, 'a');
+    await card(page, 'a').getByRole('button', { name: 'Collapse card' }).tap();
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More' }).tap();
+    await page.getByRole('button', { name: 'Lock in place' }).tap();
+    await expect(padlock(page, 'a')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await card(page, 'a').getByRole('button', { name: 'Delete card' }).tap();
+    await expect(card(page, 'a')).toHaveCount(0);
   });
 });

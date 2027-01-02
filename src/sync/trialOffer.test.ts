@@ -200,20 +200,87 @@ describe('a board tried before signing in', () => {
     expect(trialRaw()).toContain('Bread');
   });
 
-  it('changed before the add was saved online: the changes go into the same boards, not a second copy', async () => {
+  /** A trial with a second board ("Packing") inside it; returns its store, to change it later. */
+  function tryTwo() {
+    const trial = createStore(trialStorage(device), (fn) => fn());
+    write(trial, 'Milk');
+    const inner = trial.newBoard();
+    trial.renameBoard('Packing');
+    write(trial, 'Socks');
+    trial.openBoard('home');
+    trial.flush();
+    return { trial, inner };
+  }
+  const write = (s: Store, text: string) => {
+    s.addCard('note');
+    s.setNoteText(s.getState().ui.selection[0], text);
+  };
+  const others = () => Object.entries(store.workspace().boards).filter(([id]) => id !== 'home');
+  const named = (name: string) => others().filter(([, b]) => b.name === name);
+
+  it('changed before the add was saved online: the changed board comes as a new one beside the first; nothing in the account changes', async () => {
+    const { trial } = tryTwo();
+    online.saved = false;
+    await offer(yes());
+    const before = store.workspace().boards;
+    // The same note changed in the trial and in the account, and a card of the trial removed.
+    const [milk] = trial.getState().board.order;
+    trial.setNoteText(milk, 'Oat milk');
+    trial.flush();
+    const ask = vi.fn(async (_q: { title: string; body: string }) => true);
+    await offer(ask as never);
+    expect(ask.mock.calls[0][0].body).toContain('has changed since');
+    for (const [id, b] of Object.entries(before)) if (id !== 'home') expect(store.workspace().boards[id]).toBe(b);
+    expect(named('Trial board')).toHaveLength(2);
+    expect(named('Packing')).toHaveLength(1); // unchanged, so not added again
+    expect(texts(store)).toEqual(expect.arrayContaining(['Milk', 'Oat milk', 'Socks']));
+    saved(true);
+    expect(trialRaw()).toBeNull();
+  });
+
+  it('a board deleted in the account stays deleted when another of the trial’s changes', async () => {
+    const { trial } = tryTwo();
+    online.saved = false;
+    await offer(yes());
+    const [[gone]] = named('Packing');
+    store.deleteBoard(gone);
+    // The card that opened it went with it in the account; in the trial it is taken off too.
+    for (const c of Object.values(trial.getState().board.cards)) if (c.kind === 'board') trial.deleteCard(c.id);
+    write(trial, 'Eggs');
+    trial.flush();
+    await offer(yes());
+    expect(named('Packing')).toHaveLength(0);
+    expect(texts(store)).toContain('Eggs');
+  });
+
+  it('too big with the changed board as a second copy: nothing more is added, so the account keeps saving', async () => {
+    const { trial } = tryTwo();
+    online.saved = false;
+    await offer(yes());
+    write(trial, 'b'.repeat(500_000));
+    trial.flush();
+    write(store, 'a'.repeat(ONLINE_LIMIT - 450_000));
+    const before = store.workspace();
+    const ask = yes();
+    await offer(ask);
+    expect(ask).not.toHaveBeenCalled();
+    expect(store.workspace()).toBe(before);
+  });
+
+  it('another account adding it doesn’t make the first forget what it already has', async () => {
     tryBoard('Milk');
     online.saved = false;
     await offer(yes());
-    const count = Object.keys(store.workspace().boards).length;
-    // The account's copy gets words of its own, and the trial more.
-    store.addCard('note');
-    store.setNoteText(store.getState().ui.selection[0], 'Added here');
-    tryBoard('Bread');
-    await offer(yes());
-    expect(Object.keys(store.workspace().boards)).toHaveLength(count);
-    expect(texts(store).filter((t) => ['Milk', 'Bread', 'Added here'].includes(t)).sort()).toEqual(['Added here', 'Bread', 'Milk']);
-    saved(true);
-    expect(trialRaw()).toBeNull();
+    const alices = store;
+    signedIn = 'bob';
+    store = createStore(null, (fn) => fn());
+    await offer(yes(), account('bob'));
+    signedIn = 'alice';
+    store = alices;
+    const again = yes();
+    await offer(again);
+    expect(again).not.toHaveBeenCalled();
+    expect(texts(store).filter((t) => t === 'Milk')).toHaveLength(1);
   });
 
   it('a second signed-in tab that hasn’t had the added boards yet adds them under the same ids', async () => {
@@ -280,7 +347,7 @@ describe('a board tried before signing in', () => {
       return true;
     });
     expect(texts(first)).not.toContain('Milk');
-    expect(Object.keys(JSON.parse(device.getItem(ADDED_KEY)!).ids)).toHaveLength(1);
+    expect(Object.keys(JSON.parse(device.getItem(ADDED_KEY)!).alice.boards)).toHaveLength(1);
   });
 
   it('too big for the account: nothing is added, it stays in this browser, and a note says so', async () => {

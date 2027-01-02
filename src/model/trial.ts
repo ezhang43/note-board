@@ -54,17 +54,19 @@ export function promisesTrial(storage: Pick<StorageLike, 'getItem'>): boolean {
  * trial, `last`, else its home board; null when only a panel's hidden board came). `shown`: how many of them the Boards
  * menu lists. A Journal, Habits or Main checklist the account already has stays the one its panel uses: the trial's
  * comes as an ordinary board with "(tried)" in its name.
- * `known`: the account ids boards were given before (trial id to account id), used again. `archived`: the
+ * `known`: the account ids boards were given before (trial id to account id), used again; the boards in
+ * `skip` are already in the account as they are, so they are left out and cards open them there. `archived`: the
  * added boards to archive in the account too (the list of archived boards itself is never added).
  * simple: boards deleted in the trial (its Trash) and its version history aren't carried over.
  */
-export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId, known: Record<string, string> = {}) {
-  const wanted = new Set(Object.keys(trial.boards).filter((id) => id !== ARCHIVE_ID && !untouched(trial.boards[id])));
+export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId, known: Record<string, string> = {}, skip: Set<string> = new Set()) {
+  const wanted = new Set(Object.keys(trial.boards).filter((id) => id !== ARCHIVE_ID && !skip.has(id) && !untouched(trial.boards[id])));
   // And the empty ones their cards open, so no card opens nothing (a Set goes on to what is added to it meanwhile).
-  for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to]) wanted.add(to);
+  for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to] && !(skip.has(to) && account.boards[known[to]])) wanted.add(to);
   if (!wanted.size) return null;
 
   const ids = new Map([...wanted].map((id) => [id, known[id] ?? makeId('b')]));
+  const opens = (id: string) => ids.get(id) ?? (skip.has(id) ? known[id] : id);
   const nameOf = (id: string) => {
     const { name } = trial.boards[id];
     if (id === trial.home && ['', DEFAULT_BOARD_NAME].includes(name.trim())) return TRIAL_NAME;
@@ -73,7 +75,7 @@ export function trialBoards(trial: Workspace, account: Workspace, shared: string
   };
   const boards: Record<string, Board> = {};
   for (const [id, to] of ids) {
-    const cards = Object.entries(trial.boards[id].cards).map(([cid, c]): [string, Card] => [cid, c.kind === 'board' ? { ...c, boardId: ids.get(c.boardId) ?? c.boardId } : c]);
+    const cards = Object.entries(trial.boards[id].cards).map(([cid, c]): [string, Card] => [cid, c.kind === 'board' ? { ...c, boardId: opens(c.boardId) } : c]);
     boards[to] = { ...trial.boards[id], name: nameOf(id), cards: Object.fromEntries(cards) };
   }
 

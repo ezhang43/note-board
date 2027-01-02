@@ -13,4 +13,4 @@
 
 - 2027-01-03: Automatic backup stays available while trying, with a folder choice of its own, so a trial can't write over another board's backup file.
 - 2027-01-03: The sign-in screen's script budget went from 550 to 555 KB. With archived boards merged it was already at 549.7 KB, and trying a board adds about 3.3 KB.
-- 2027-01-03: A trial changed after it was added (but before it was saved online) has its changes combined into the same account boards, after asking, instead of coming as a second copy.
+- 2027-01-03: A trial changed after it was added (but before it was saved online) adds its changed boards as new boards beside the earlier ones, after asking. Nothing in the account is combined or changed.

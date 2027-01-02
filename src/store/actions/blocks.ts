@@ -20,7 +20,7 @@ import type { VersionMeta } from '../../model/versions';
 import type { Match } from '../../model/search';
 import { pinchView } from '../../model/pinch';
 import { centreOf, panBy, phoneCardWidth, resetZoom, screenToBoard, viewFillingWidth, viewFitting, viewShowing, zoomBy } from '../../model/view';
-import { readWorkspace, type Workspace } from '../../model/workspace';
+import { ARCHIVE_ID, readWorkspace, type Workspace } from '../../model/workspace';
 import type { StoreContext } from '../core';
 import type { SidePanelKind, Ui } from '../types';
 
@@ -105,8 +105,11 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
+  /** Boards besides the app's own list of archived ones, which can be left over with nothing on it. */
+  const real = (boards: Record<string, unknown>) => Object.keys(boards).filter((id) => id !== ARCHIVE_ID).length;
+  const hasSeveralBoards = () => real(ctx.state.boards.others) > (ctx.state.boards.open === ARCHIVE_ID ? 1 : 0);
   /** A backup of several boards, or any backup while there are several boards here. */
-  const replacesEveryBoard = (ws: Workspace) => Object.keys(ws.boards).length > 1 || Object.keys(ctx.state.boards.others).length > 0;
+  const replacesEveryBoard = (ws: Workspace) => real(ws.boards) > 1 || hasSeveralBoards();
 
   /** Put newly pasted / duplicated blocks on the board and select them. False where the board can't be changed (an old version, a read-only board). */
   function placeCopies(entries: ClipEntry[], times: number): boolean {
@@ -172,6 +175,8 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const { ui, boards } = ctx.state;
       if (boardRights(ui.shares, boards.open, boards.home).rename) commit((b) => B.renameBoard(b, name), { merge: 'board-name' });
     },
+    /** Whether there is another board besides the open one. */
+    hasSeveralBoards,
     /**
      * Turning snapping back on moves every block (position and resized sizes) onto the grid. Whatever
      * that makes overlap moves to the nearest free spot (not straight down), in the same undo step.

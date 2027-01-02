@@ -214,3 +214,16 @@ describe('a board opened from an archived board and another one', () => {
     expect(store.getState().boards.open).toBe(recipes);
   });
 });
+
+describe('a list of archived boards left over with no board on it', () => {
+  it('doesn’t count as a second board: a one-board backup replaces only the open board, and the download keeps its name', () => {
+    const page = { name: 'Only', snap: true, cards: {}, columns: {}, order: [] };
+    const note = { kind: 'note', id: 'archived_gone', x: 40, y: 40, text: 'Gone' };
+    const saved = { version: 9, home: 'h', boards: { h: page, 'archived-boards': { ...page, name: 'Archived boards', cards: { archived_gone: note }, order: ['archived_gone'] } } };
+    const store = createStore(memoryStorage({ [BOARD_KEY]: JSON.stringify(saved) }));
+    expect(store.hasSeveralBoards()).toBe(false);
+    expect(store.isFullBackup(JSON.stringify(saved))).toBe(false);
+    expect(store.isFullBackup(JSON.stringify({ version: 9, home: 'h', boards: { h: page } }))).toBe(false);
+  });
+});
+

@@ -117,6 +117,66 @@ test('a template is not found by the Journal’s search', async ({ page }) => {
   await expect(panel(page).locator('.jf-count')).toHaveText('Nothing found');
 });
 
+test('the sheet takes the keyboard only when it is asked for, never when it comes back after a search', async ({ page }) => {
+  await openJournal(page);
+  await makeMeeting(page);
+  await button(page).click();
+  await menu(page).getByRole('button', { name: 'Edit “Meeting”' }).click();
+  const text = sheet(page).getByRole('textbox', { name: 'Template, Meeting' });
+  await expect(text).toBeFocused();
+  await panel(page).getByRole('button', { name: 'Search the Journal or go to a day' }).click();
+  const search = panel(page).getByRole('searchbox', { name: 'Search the Journal' });
+  await search.fill('zzz');
+  await search.fill('');
+  await expect(search).toBeFocused();
+  // Asking for the sheet that is already open brings the keyboard back to it.
+  await button(page).click();
+  await menu(page).getByRole('button', { name: 'Edit “Meeting”' }).click();
+  await expect(text).toBeFocused();
+});
+
+test('Done with today’s page folded keeps the keyboard in the Journal', async ({ page }) => {
+  await openJournal(page);
+  await makeMeeting(page);
+  await button(page).click();
+  await menu(page).getByRole('button', { name: 'Edit “Meeting”' }).click();
+  await panel(page).locator('.journal-page .jg-day').click();
+  await sheet(page).getByRole('button', { name: 'Done' }).click();
+  expect(await page.evaluate(() => !!document.activeElement?.closest('.side-panel'))).toBe(true);
+});
+
+test('a cleared name shows what the template is called, and an empty template adds nothing', async ({ page }) => {
+  await openJournal(page);
+  await button(page).click();
+  await row(page, 'New template').click();
+  await nameField(page).fill('');
+  await page.keyboard.press('Enter');
+  await expect(nameField(page)).toHaveValue('Untitled template');
+  await sheet(page).getByRole('button', { name: 'Done' }).click();
+  await page.keyboard.type('words');
+  await button(page).click();
+  await row(page, 'Untitled template').click();
+  expect(await lines(page)).toEqual(['words']);
+});
+
+for (const width of [390, 430]) {
+  test.describe(`on a ${width}px phone`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+    test('the menu stays on the screen with its pencils', async ({ page }) => {
+      await openJournal(page);
+      await button(page).tap();
+      await row(page, 'New template').tap();
+      await sheet(page).getByRole('button', { name: 'Done' }).tap();
+      await button(page).tap();
+      for (const b of [row(page, 'Morning check-in'), menu(page).getByRole('button', { name: 'Edit “Untitled template”' })]) {
+        const r = (await b.boundingBox())!;
+        expect(r.x).toBeGreaterThanOrEqual(0);
+        expect(r.x + r.width).toBeLessThanOrEqual(width);
+      }
+    });
+  });
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
   test('the menu fits the screen with rows big enough to press', async ({ page }) => {

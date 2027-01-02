@@ -156,7 +156,9 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
    */
   const [editing, setEditing] = useState<string | null>(null);
   /** The template being written in its sheet above today's page (owner request, 2027-01-02; view state), and whether it was just made. */
-  const [template, setTemplate] = useState<{ id: string; isNew: boolean } | null>(null);
+  const [template, setTemplate] = useState<{ id: string; isNew: boolean; ask: number } | null>(null);
+  /** The sheet was just asked for (New, Save or a pencil), so it takes the keyboard; not when it only comes back (after a search, a redo). */
+  const wantSheet = useRef(false);
   const templates = useMemo(() => (board ? appStore.journalTemplates(board) : []), [board, written]);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<RichEditorHandle>(null);
@@ -459,14 +461,18 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       };
       const insert = (rich: Rich) => {
         const put = insertTemplate(value, rich);
-        appStore.setJournal(e.id, put.rich, false);
-        flashSaved();
+        if (put.rich !== value) {
+          appStore.setJournal(e.id, put.rich, false);
+          flashSaved();
+        }
         queueMicrotask(() => first.current?.focusAt(put.at));
       };
       const openTemplate = (id: string | null, isNew: boolean) => {
         if (!id) return;
         closeFind();
-        setTemplate({ id, isNew });
+        landing.current = null; // the sheet scrolls itself into view, not back to where the search was opened
+        wantSheet.current = true;
+        setTemplate((was) => ({ id, isNew, ask: (was?.ask ?? 0) + 1 }));
       };
       return (
         <section key={e.id} data-entry={e.id} className={`journal-entry journal-page${shut ? ' shut' : ''}`}>
@@ -793,13 +799,21 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   const doneTemplate = () => {
     typing.current = null;
     setTemplate(null);
-    first.current?.focusEnd();
+    // Today's page folded: the panel takes the keyboard, so Ctrl+Z stays the Journal's.
+    if (first.current) first.current.focusEnd();
+    else root.current?.focus();
   };
   const templateSheet = template && writing && (
     <TemplateSheet
       key={writing.id}
       name={writing.name}
       isNew={template.isNew}
+      ask={template.ask}
+      claim={() => {
+        const wanted = wantSheet.current;
+        wantSheet.current = false;
+        return wanted;
+      }}
       onRename={(name) => appStore.renameJournalTemplate(writing.id, name)}
       onDelete={() => {
         appStore.deleteJournalTemplate(writing.id);

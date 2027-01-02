@@ -72,6 +72,10 @@ describe('insertTemplate', () => {
     expect(got.at).toEqual({ b: 3, o: 0 });
     expect(plain(insertTemplate(fromPlain('Hello\n'), template).rich)).toBe('Hello\n\nHow am I?\n\n• x');
   });
+  it('one with nothing written in it changes nothing', () => {
+    const was = fromPlain('Hello');
+    expect(insertTemplate(was, fromPlain('')).rich).toBe(was);
+  });
   it('with no empty line in it, writing starts at its end', () => {
     expect(insertTemplate(fromPlain(''), fromPlain('a\nbc')).at).toEqual({ b: 1, o: 2 });
   });

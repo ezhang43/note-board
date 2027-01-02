@@ -158,9 +158,10 @@
 }
 .app.phone .journal-summary-btn, .app.phone .journal-edit { min-height: 44px; padding: 0 12px; font-size: 14px; }
 /* + Template (owner request, 2027-01-02): a small menu under the button, and the sheet where a template of one's own is written. */
-.jm { position: relative; display: inline-flex; }
+.jm { display: inline-flex; }
+.journal-foot { position: relative; } /* the template menu hangs from the foot's left edge, so it never runs off the right */
 .jm .journal-summary-btn { gap: 4px; }
-.jm-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; width: 232px; padding: 4px; border-radius: var(--radius-pop); background: var(--surface); box-shadow: var(--shadow-pop), 0 0 0 1px rgba(31, 29, 26, 0.06); scroll-margin: 12px; }
+.jm-menu { position: absolute; top: calc(100% + 4px); max-width: 100%; left: 0; z-index: 2; width: 232px; padding: 4px; border-radius: var(--radius-pop); background: var(--surface); box-shadow: var(--shadow-pop), 0 0 0 1px rgba(31, 29, 26, 0.06); scroll-margin: 12px; }
 :root[data-theme='dark'] .jm-menu { box-shadow: var(--shadow-pop), 0 0 0 1px rgba(255, 255, 255, 0.07); }
 .jm-row { flex: 1; width: 100%; min-width: 0; min-height: 32px; padding: 4px 10px; border: none; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .jm-own { display: flex; align-items: center; gap: 2px; }

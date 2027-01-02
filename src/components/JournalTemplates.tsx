@@ -59,23 +59,26 @@ export function TemplateMenu({ own, blank, onInsert, onInsertOwn, onEdit, onNew 
 }
 
 /** One of the person's templates, being written: its name, a trash, Done, and its text box (`children`). A new one has its name selected. */
-export function TemplateSheet({ name, isNew, onRename, onDelete, onDone, toText, children }: { name: string; isNew: boolean; onRename: (name: string) => void; onDelete: () => void; onDone: () => void; toText: () => void; children: ReactNode }) {
+export function TemplateSheet({ name, isNew, ask, claim, onRename, onDelete, onDone, toText, children }: { name: string; isNew: boolean; ask: number; claim: () => boolean; onRename: (name: string) => void; onDelete: () => void; onDone: () => void; toText: () => void; children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
+    if (!claim()) return;
     if (isNew) {
       field.current?.focus({ preventScroll: true });
       field.current?.select();
     } else toText();
     root.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  }, [ask]);
   // Renamed elsewhere, or undone: the field shows the name it has now.
   useLayoutEffect(() => {
     if (field.current) field.current.value = name;
   }, [name]);
   const save = () => {
     const typed = field.current?.value;
-    if (typed !== undefined && typed !== name) onRename(typed);
+    if (typed === undefined || typed === name) return;
+    field.current!.value = name; // if the name comes out the same (cleared "Untitled template"), the field shows it
+    onRename(typed);
   };
   return (
     <section className="journal-notes journal-template" aria-label="Template" ref={root}>

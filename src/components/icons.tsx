@@ -111,6 +111,18 @@ export function SameWidthIcon() {
   );
 }
 
+/** Line up: three bars of different lengths hanging level from one line. */
+export function LineUpIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" strokeWidth="1.8" {...common}>
+      <path d="M3 4h18" />
+      <rect x="4" y="8" width="4" height="12" rx="1" />
+      <rect x="10" y="8" width="4" height="7" rx="1" />
+      <rect x="16" y="8" width="4" height="10" rx="1" />
+    </svg>
+  );
+}
+
 /** Move to board: an arrow from one board over to another. */
 export function MoveToBoardIcon() {
   return (

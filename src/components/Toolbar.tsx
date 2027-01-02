@@ -27,6 +27,7 @@ import { ChecklistButton } from './ChecklistPanel';
 import { JournalButton } from './JournalButton';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
 import { ai, useAiSettings } from '../store/ai';
+import { canBackUpToFolder, folderBackup } from '../store/folderBackup';
 import { collab } from '../sync/collabSession';
 import { account, useAccountRemover } from '../sync/account';
 import { feedback, useFeedbackSender } from '../sync/feedback';
@@ -189,6 +190,11 @@ export function FileMenu({ onPick }: { onPick?: () => void }) {
           <button type="button" role="menuitem" onClick={pick(downloadBackup)}>
             Download backup
           </button>
+          {canBackUpToFolder() && (
+            <button type="button" role="menuitem" title="Keep a copy of every board in a folder on this computer, by itself" onClick={pick(folderBackup.open)}>
+              Automatic backup…
+            </button>
+          )}
           <button type="button" role="menuitem" title="This board as readable text" onClick={pick(() => saveFile(backupFileName(board().name, new Date(), 'md'), boardAsMarkdown(board(), appStore.boardName), 'text/markdown'))}>
             Download as text
           </button>

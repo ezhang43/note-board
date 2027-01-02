@@ -262,7 +262,7 @@ async function deleteAccount() {
     throw e;
   }
   await clearOfflineCopy();
-  finishDeletion(appStore, localStorage, user.uid, done.shareIds);
+  await finishDeletion(appStore, localStorage, user.uid, done.shareIds);
 }
 account.setRemover(deleteAccount);
 

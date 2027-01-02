@@ -165,6 +165,22 @@ test("a match in the open board's own name doesn't move the board", async ({ pag
   expect(await milk.boundingBox()).toEqual(before);
 });
 
+test('the current match stays marked while its words are typed a letter at a time, and after Ctrl+F in the open bar', async ({ page }) => {
+  await twoBoards(page);
+  await page.keyboard.press('Control+f');
+  await scopeRadio(page, 'All boards').click();
+  await searchBox(page).pressSequentially('home');
+  await expect(status(page)).toHaveText('1 of 1 · in the board name');
+  await expect(markedName(page)).toHaveCount(1);
+  await page.keyboard.press('Control+f');
+  await expect(markedName(page)).toHaveCount(1);
+
+  await searchBox(page).fill('');
+  await searchBox(page).pressSequentially('milk');
+  await expect(status(page)).toHaveText('1 of 1');
+  await expect(page.locator('mark.find-mark.current')).toHaveText('Milk');
+});
+
 test.describe('on a phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 

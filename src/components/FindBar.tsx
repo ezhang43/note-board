@@ -90,10 +90,12 @@ export function FindBar() {
   const here = current?.boardId === openId;
   const inPanel = here && !!current.showInstead && board.cards[current.showInstead]?.kind === 'completed';
 
+  // The store forgets the current match at each letter typed, Ctrl+F and change of board, so it is told again even when it is the same one.
+  const forgotten = !find?.current;
   useEffect(() => {
     if (!open) return;
     appStore.showMatch(here ? current : null);
-  }, [open, currentId, openId]); // the match is identified by currentId
+  }, [open, currentId, openId, forgotten]); // the match is identified by currentId
 
   // Once the current match is marked on screen, bring it into view. After a different board has
   // opened, wait until the board has been centred on arrival (Canvas does that two frames in).

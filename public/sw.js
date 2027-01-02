@@ -61,10 +61,14 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     // Only the app's own page (any ?join= link included) is kept for offline: a website page
     // (about/, faq/, terms/, privacy/) must never take its place. Those just load from the network.
-    if (new URL(req.url).pathname !== new URL(SCOPE).pathname) return;
+    const { pathname, searchParams } = new URL(req.url);
+    if (pathname !== new URL(SCOPE).pathname) return;
+    // Something shared from another app is in the address (the manifest's share_target): it stays on the device, and
+    // can be longer than an address the website accepts, so the plain page is asked for instead.
+    const shared = [...searchParams.keys()].some((name) => name.startsWith('share-'));
     // The newest page when online (and keep it); the saved page when offline.
     event.respondWith(
-      fetch(req)
+      fetch(shared ? SCOPE : req)
         .then(async (res) => {
           // Saved before the page asks for its files, so a new build's page clears the old build's files first.
           // Whatever goes wrong while saving, the page itself is still the one that came from the network.

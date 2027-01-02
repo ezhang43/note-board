@@ -157,6 +157,26 @@
   .journal-summary-btn, .journal-edit { min-height: 44px; padding: 0 12px; font-size: 14px; }
 }
 .app.phone .journal-summary-btn, .app.phone .journal-edit { min-height: 44px; padding: 0 12px; font-size: 14px; }
+/* + Template (owner request, 2027-01-02): a small menu under the button, and the sheet where a template of one's own is written. */
+.jm { position: relative; display: inline-flex; }
+.jm .journal-summary-btn { gap: 4px; }
+.jm-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; width: 232px; padding: 4px; border-radius: var(--radius-pop); background: var(--surface); box-shadow: var(--shadow-pop), 0 0 0 1px rgba(31, 29, 26, 0.06); scroll-margin: 12px; }
+:root[data-theme='dark'] .jm-menu { box-shadow: var(--shadow-pop), 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.jm-row { flex: 1; width: 100%; min-width: 0; min-height: 32px; padding: 4px 10px; border: none; border-radius: var(--radius-control); background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.jm-own { display: flex; align-items: center; gap: 2px; }
+.jm-new { margin-top: 9px; color: var(--ink-soft); }
+.jm-new::before { content: ''; position: absolute; left: 12px; right: 12px; margin-top: -9px; height: 1px; background: var(--line); }
+.journal-template { scroll-margin: 64px 0 12px; border-color: var(--accent); }
+.jm-tag { flex: none; color: var(--ink-soft); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.journal-template .jn-head { gap: 8px; margin-bottom: 8px; }
+@media (hover: hover) {
+  .jm-row:hover { background: var(--hover); }
+}
+@media (pointer: coarse) {
+  .jm-row { min-height: 44px; font-size: 16px; }
+}
+.app.phone .jm-row { min-height: 44px; font-size: 16px; }
+.app.phone .journal-template { scroll-margin-top: 112px; }
 .journal-summary-note { flex-basis: 100%; color: var(--ink-soft); font-size: 12px; }
 .journal-summary-note:empty { display: none; }
 .journal-saved { color: var(--ink-soft); opacity: 0; }

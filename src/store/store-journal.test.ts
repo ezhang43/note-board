@@ -779,3 +779,64 @@ describe('moving a Journal general note', () => {
   });
 });
 });
+
+describe('Journal templates (owner request, 2027-01-02)', () => {
+  const templates = (s: Store) => s.journalTemplates();
+  const list: Rich = [{ type: 'bullet', runs: [{ text: 'one', b: true }] }];
+  it('adds one with the words and looks given, as one undo step, leaving the days and general notes alone', () => {
+    const s = setup();
+    s.openJournal();
+    s.setJournalNotes(fromPlain('keep'));
+    const before = journalNotes(s);
+    const id = s.addJournalTemplate(list)!;
+    expect(templates(s)).toEqual([{ id, name: 'Untitled template' }]);
+    expect(journalNotes(s).find((n) => n.id === id)).toMatchObject({ text: 'Journal template: Untitled template\n\n• one', rich: list });
+    expect(journalNotes(s).filter((n) => n.id !== id)).toEqual(before);
+    expect(s.journalGeneralNotes()).toHaveLength(1);
+    s.undoJournal();
+    expect(templates(s)).toEqual([]);
+    expect(journalNotes(s)).toEqual(before);
+    s.redoJournal();
+    expect(templates(s)).toHaveLength(1);
+  });
+  it('with no general note written yet, one can be added and deleted, and typing in the general notes still works', () => {
+    const s = setup();
+    s.openJournal();
+    const id = s.addJournalTemplate(list)!;
+    s.setJournalNotes(fromPlain('first words'), true, 'k1');
+    expect(journalNotes(s).find((n) => n.id === 'k1')?.text).toBe('General notes\n\nfirst words');
+    s.deleteJournalTemplate(id);
+    expect(templates(s)).toEqual([]);
+    expect(s.journalGeneralNotes()).toEqual(['k1']);
+    expect(s.getState().ui.undoToast?.text).toBe('Deleted 1 template');
+    s.undoJournal();
+    expect(templates(s)).toEqual([{ id, name: 'Untitled template' }]);
+  });
+  it('renames and rewrites one, and deletes nothing that isn’t a template', () => {
+    const s = setup();
+    s.openJournal();
+    const id = s.addJournalTemplate(list)!;
+    s.renameJournalTemplate(id, 'Meeting');
+    s.setJournal(id, fromPlain('agenda'));
+    expect(journalNotes(s).find((n) => n.id === id)?.text).toBe('Journal template: Meeting\n\nagenda');
+    const day = journalNotes(s).find((n) => n.text.startsWith(today))!;
+    s.deleteJournalTemplate(day.id);
+    s.renameJournalTemplate(day.id, 'x');
+    expect(journalNotes(s)).toContainEqual(day);
+  });
+  it('a template is kept after a reload, and the Journal board stays out of the Boards menu', () => {
+    const storage = memoryStorage();
+    const s = createStore(storage, later);
+    s.openJournal();
+    const id = s.addJournalTemplate(list)!;
+    vi.runAllTimers();
+    const again = createStore(storage, later);
+    again.openJournal();
+    expect(again.journalTemplates()).toEqual([{ id, name: 'Untitled template' }]);
+    expect(again.hiddenBoards()).toContain(again.getState().ui.journalBoard);
+  });
+  it('nothing is added with no Journal board to write into', () => {
+    const s = setup();
+    expect(s.addJournalTemplate(list)).toBeNull(); // the panel was never opened
+  });
+});

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { JOURNAL_KNOWN_KEY, JOURNAL_NOTES, NOTE_NAME_MAX, UNTITLED_NOTE, groupJournal, isGroupOpen, isoWeek, journalBody, journalDateLine, journalDayKey, journalEntries, journalLongDate, journalPeek, journalWords, noteName, openDay, openToday, parseJournalOpen, toggleGroup, type JournalOpen } from '../model/journal';
 import { dayWords, findPeek, journalDays, wordsFound } from '../model/journalFind';
+import { insertTemplate } from '../model/journalTemplates';
 import { buildSummaryRich, collectTodaySummary } from '../model/journalSummary';
 import { newId } from '../model/cards';
 import { dayKey } from '../model/completed';
@@ -8,13 +9,14 @@ import type { DayKey } from '../model/calendar';
 import { rangesIn } from '../model/search';
 import { deepEqual } from '../model/merge';
 import { dropPlace, placeAmong, sortShift, type ListDrag } from '../model/listDrag';
-import { HIGHLIGHTS, journalRich, sizePx, type Look, type Toggle } from '../model/richText';
+import { HIGHLIGHTS, fromPlain, journalRich, sizePx, type Look, type Rich, type Toggle } from '../model/richText';
 import { fontChoices } from '../model/textStyle';
 import { appStore, useAppState } from '../store/appStore';
 import { pomodoro } from '../store/pomodoroStore';
 import { BOARD_SAVE_DELAY } from '../store/store';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { CaretIcon, CollapseAllIcon, PlusIcon, SearchIcon, TrashIcon } from './icons';
+import { TemplateMenu, TemplateSheet } from './JournalTemplates';
 import { JournalDays, JournalSearch, Marked, useJournalMarks } from './JournalFind';
 import { RichEditor, RichReader, yellow, type RichEditorHandle } from './RichEditor';
 import { SidePanel } from './SidePanel';
@@ -153,6 +155,9 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
    * it isn't changed by accident). View state, kept only while its text box is shown (see the layout effect below).
    */
   const [editing, setEditing] = useState<string | null>(null);
+  /** The template being written in its sheet above today's page (owner request, 2027-01-02; view state), and whether it was just made. */
+  const [template, setTemplate] = useState<{ id: string; isNew: boolean } | null>(null);
+  const templates = useMemo(() => (board ? appStore.journalTemplates(board) : []), [board, written]);
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<RichEditorHandle>(null);
   /** The entry being typed in, so the panel keeps the keyboard if undo takes that entry away. */
@@ -367,6 +372,35 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     </button>
   );
 
+  const keepHandle = (key: string, h: RichEditorHandle | null) => {
+    if (h) handles.current.set(key, h);
+    else handles.current.delete(key);
+  };
+  /** What every text box in the panel shares: the Formatting bar follows it, and Escape leaves it. */
+  const wire = (key: string) => ({
+    ref: (h: RichEditorHandle | null) => keepHandle(key, h),
+    onLook: (l: Look) => {
+      active.current = handles.current.get(key) ?? null;
+      setLook((was) => (deepEqual(was, l) ? was : l));
+    },
+    onFocus: (el: HTMLElement) => {
+      typing.current = el;
+      active.current = handles.current.get(key) ?? null;
+    },
+    onBlur: (el: HTMLElement) => {
+      // After a blur caused by the entry going away, `typing` still names it (see above).
+      queueMicrotask(() => {
+        if (el.isConnected && typing.current === el) typing.current = null;
+      });
+    },
+    // Escape leaves the text (a second Escape closes the panel), as on the board.
+    onEscape: () => root.current?.focus(),
+  });
+  const richOf = (id: string) => {
+    const card = board?.cards[id];
+    return card?.kind === 'note' ? journalRich(card.text, card.rich) : fromPlain('');
+  };
+
   const entry = (e: (typeof entries)[number], isToday: boolean) => {
     const card = board?.cards[e.id];
     const value = journalRich(card?.kind === 'note' ? card.text : '', card?.kind === 'note' ? card.rich : undefined);
@@ -390,10 +424,10 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       <RichReader value={value} label={label} />
     ) : (
       <RichEditor
+        {...wire(e.id)}
         ref={(h) => {
           if (e.id === (todayEntry ?? entries[0])?.id) first.current = h;
-          if (h) handles.current.set(e.id, h);
-          else handles.current.delete(e.id);
+          keepHandle(e.id, h);
         }}
         value={value}
         label={label}
@@ -402,22 +436,6 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
           appStore.setJournal(e.id, rich, typed);
           if (isToday) flashSaved();
         }}
-        onLook={(l) => {
-          active.current = handles.current.get(e.id) ?? null;
-          setLook((was) => (deepEqual(was, l) ? was : l));
-        }}
-        onFocus={(el) => {
-          typing.current = el;
-          active.current = handles.current.get(e.id) ?? null;
-        }}
-        onBlur={(el) => {
-          // After a blur caused by the entry going away, `typing` still names it (see above).
-          queueMicrotask(() => {
-            if (el.isConnected && typing.current === el) typing.current = null;
-          });
-        }}
-        // Escape leaves the text (a second Escape closes the panel), as on the board.
-        onEscape={() => root.current?.focus()}
       />
     );
     if (isToday) {
@@ -438,6 +456,17 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
         appStore.setJournal(e.id, nextRich, false);
         flashSaved();
         queueMicrotask(() => first.current?.focusEnd());
+      };
+      const insert = (rich: Rich) => {
+        const put = insertTemplate(value, rich);
+        appStore.setJournal(e.id, put.rich, false);
+        flashSaved();
+        queueMicrotask(() => first.current?.focusAt(put.at));
+      };
+      const openTemplate = (id: string | null, isNew: boolean) => {
+        if (!id) return;
+        closeFind();
+        setTemplate({ id, isNew });
       };
       return (
         <section key={e.id} data-entry={e.id} className={`journal-entry journal-page${shut ? ' shut' : ''}`}>
@@ -461,6 +490,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
               <button type="button" className="journal-summary-btn" onClick={insertSummary}>
                 + Insert today’s summary
               </button>
+              <TemplateMenu own={templates} blank={!e.body.trim()} onInsert={insert} onInsertOwn={(id) => insert(richOf(id))} onEdit={(id) => openTemplate(id, false)} onNew={() => openTemplate(appStore.addJournalTemplate(value), true)} />
               <span className="journal-foot-meta">
                 <span>{words === 1 ? '1 word' : `${words} words`}</span>
                 <span className={`journal-saved${saved ? ' on' : ''}`}>✓ Saved</span>
@@ -682,30 +712,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
           </span>
         </h3>
         {open && (
-          <RichEditor
-            ref={(h) => {
-              if (h) handles.current.set(key, h);
-              else handles.current.delete(key);
-            }}
-            value={value}
-            label={name}
-            placeholder={peek ? undefined : NOTES_PLACEHOLDER}
-            onChange={(rich, typed) => appStore.setJournalNotes(rich, typed, key)}
-            onLook={(l) => {
-              active.current = handles.current.get(key) ?? null;
-              setLook((was) => (deepEqual(was, l) ? was : l));
-            }}
-            onFocus={(el) => {
-              typing.current = el;
-              active.current = handles.current.get(key) ?? null;
-            }}
-            onBlur={(el) => {
-              queueMicrotask(() => {
-                if (el.isConnected && typing.current === el) typing.current = null;
-              });
-            }}
-            onEscape={() => root.current?.focus()}
-          />
+          <RichEditor {...wire(key)} value={value} label={name} placeholder={peek ? undefined : NOTES_PLACEHOLDER} onChange={(rich, typed) => appStore.setJournalNotes(rich, typed, key)} />
         )}
       </section>
     );
@@ -779,6 +786,30 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     >
       <CollapseAllIcon expand={allShut} />
     </button>
+  );
+
+  // The template being written. Gone (deleted, undone, or from another device), so is its sheet.
+  const writing = template && templates.find((t) => t.id === template.id);
+  const doneTemplate = () => {
+    typing.current = null;
+    setTemplate(null);
+    first.current?.focusEnd();
+  };
+  const templateSheet = template && writing && (
+    <TemplateSheet
+      key={writing.id}
+      name={writing.name}
+      isNew={template.isNew}
+      onRename={(name) => appStore.renameJournalTemplate(writing.id, name)}
+      onDelete={() => {
+        appStore.deleteJournalTemplate(writing.id);
+        doneTemplate();
+      }}
+      onDone={doneTemplate}
+      toText={() => handles.current.get(writing.id)?.focusEnd()}
+    >
+      <RichEditor {...wire(writing.id)} value={richOf(writing.id)} label={`Template, ${writing.name}`} placeholder="Headings or questions to start a page with…" onChange={(rich, typed) => appStore.setJournal(writing.id, rich, typed)} />
+    </TemplateSheet>
   );
 
   // The notes found, in place of the whole Journal: general notes, today's page, then the days under their month.
@@ -918,6 +949,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             {board && generals.map((id) => generalSheet(id, generals.length))}
+            {templateSheet}
             {todayEntry && entry(todayEntry, true)}
             {timeline}
           </>

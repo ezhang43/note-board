@@ -299,7 +299,7 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
   .find-dim-color[aria-pressed='false']:hover { background: var(--hover); }
 }
 /* Faded, unless it is being used: selected, typed in, or holding the current match. */
-:is(.card, .column).dimmed:not(.selected, .find-target, :focus-within, :has(.selected, .find-target, [data-current])) { opacity: 0.3; }
+:is(.card, .column).dimmed:not(.selected, .find-target, :focus-within, :has(.selected, .find-target, .find-current, [data-current])) { opacity: 0.3; }
 .app.phone .find-bar { top: 60px; left: 8px; right: 8px; }
 .app.phone .find-bar input { flex: 1; width: auto; min-width: 0; height: 40px; font-size: 16px; }
 .app.phone .find-bar .icon-button { width: 40px; height: 40px; }

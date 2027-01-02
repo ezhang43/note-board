@@ -50,6 +50,16 @@ describe('lining up the selected blocks', () => {
     expect(at).toEqual({ c1: [0, 0], a: [300, 0], b: [300, 120], d: [300, 240] });
   });
 
+  it('tall containers on both sides keep the cards between them in between', () => {
+    const at = lined([['c1', 0, 0, 280, 800], ['a', 310, 10, 240, 100], ['b', 300, 130, 240, 100], ['c2', 560, 120, 280, 600]]);
+    expect(at).toEqual({ c1: [0, 0], a: [300, 0], b: [300, 120], c2: [560, 120] });
+  });
+
+  it('a row that starts further right, under only some of the cards above, stays there', () => {
+    const at = lined([['a', 0, 0, 240, 100], ['b', 260, 0, 240, 100], ['e', 290, 130, 240, 100], ['f', 560, 140, 240, 100]]);
+    expect(at).toEqual({ a: [0, 0], b: [260, 0], e: [260, 120], f: [520, 120] });
+  });
+
   it('rows half a card out of step keep two rows', () => {
     const at = lined([['a', 0, 0, 240, 100], ['b', 260, 0, 240, 100], ['d', 520, 0, 240, 100], ['e', 130, 110, 240, 100], ['f', 390, 110, 240, 100]]);
     expect(at).toEqual({ a: [0, 0], b: [260, 0], d: [520, 0], e: [0, 120], f: [260, 120] });
@@ -70,6 +80,11 @@ describe('lining up the selected blocks', () => {
     const once = lineUp(b, ids, measured);
     expect(once).not.toBe(b);
     expect(lineUp(once, ids, measured)).toBe(once);
+  });
+
+  it('blocks that come level with each other as the gaps close are one row at once, not at the next press', () => {
+    const places: Place[] = [['a', 0, 0, 240, 100], ['b', 260, 0, 240, 130], ['d', 0, 300, 240, 100], ['e', 260, 500, 240, 100]];
+    expect(lined(places)).toEqual({ a: [0, 0], b: [260, 0], d: [0, 150], e: [260, 150] });
   });
 
   it('leaves the blocks that are not selected, and cards in containers, alone; fewer than two loose blocks change nothing', () => {

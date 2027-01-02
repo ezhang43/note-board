@@ -20,10 +20,10 @@ const BOARD = {
   order: ['trip', 'note', 'shop'],
 };
 
-async function open(page: Page) {
-  await page.addInitScript(([key, data]) => !localStorage.getItem(key) && localStorage.setItem(key, data), [KEY, JSON.stringify({ version: 8, home: 'home', boards: { home: BOARD } })] as const);
+async function open(page: Page, board: { cards: object; order: string[] } = BOARD) {
+  await page.addInitScript(([key, data]) => !localStorage.getItem(key) && localStorage.setItem(key, data), [KEY, JSON.stringify({ version: 8, home: 'home', boards: { home: board } })] as const);
   await page.goto('/');
-  await expect(page.locator('[data-card-id]')).toHaveCount(4);
+  await expect(page.locator('[data-card-id]')).toHaveCount(Object.keys(board.cards).length);
 }
 
 const bar = (page: Page) => page.getByRole('search', { name: 'Search the board' });
@@ -106,6 +106,23 @@ test.describe('on a computer', () => {
     await dimCards(page).click();
     await chip(page, 'Ocean').click();
     await expect.poll(() => faint(page)).toEqual(['note', 'shop']);
+  });
+});
+
+test.describe('with a link card', () => {
+  freshBoardEachTest();
+
+  test('a dimmed card is bright while it holds the current match, in a link address too', async ({ page }) => {
+    const link = block('link', { kind: 'link', title: 'Hotel', url: 'https://example.com/paris', y: 400 });
+    await open(page, { ...BOARD, cards: { ...BOARD.cards, link }, order: [...BOARD.order, 'link'] });
+    await page.keyboard.press('Control+f');
+    await dimCards(page).click();
+    await chip(page, 'Open items').click();
+    await page.getByRole('searchbox').fill('example.com/paris');
+    await expect(bar(page).getByRole('status')).toHaveText('1 of 1');
+    await expect.poll(() => faint(page)).toEqual(['booked', 'note', 'shop']);
+    await page.getByRole('searchbox').fill('groceries');
+    await expect.poll(() => faint(page)).toEqual(['booked', 'note', 'link']);
   });
 });
 

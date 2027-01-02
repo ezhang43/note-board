@@ -31,6 +31,7 @@ import { collab } from '../sync/collabSession';
 import { account, useAccountRemover } from '../sync/account';
 import { feedback, useFeedbackSender } from '../sync/feedback';
 import { AutoSizeInput } from './AutoSizeInput';
+import { OnlineSpace } from './OnlineSpace';
 import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
@@ -182,6 +183,7 @@ export function FileMenu({ onPick }: { onPick?: () => void }) {
         File
         <CaretIcon />
       </button>
+      {open && <OnlineSpace />}
       {open && (
         <div className="file-menu" role="menu" aria-label="File">
           <button type="button" role="menuitem" onClick={pick(downloadBackup)}>

@@ -22,7 +22,7 @@ type Props = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChan
 export function GrowTextarea({ value, onChange, className, ref, box, boxStyle, find, marks, tail, ...rest }: Props) {
   const readOnly = use(BoardReadOnly) || rest.readOnly;
   return (
-    <span className={`grow ${className ?? ''}`} data-value={value} data-box={box} data-find={find} style={boxStyle}>
+    <span className={`grow ${className ?? ''}`} data-value={value} data-tail={tail?.text} data-box={box} data-find={find} style={boxStyle}>
       {find && <FindMarks find={find} text={value} overlay />}
       {marks && (
         // Drawn behind the text box like the search marks: an invisible copy of the text with the highlighted part marked.

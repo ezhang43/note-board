@@ -1,0 +1,1 @@
+- 2027-01-02, number placement ("the numbers on the boards are not properly adjacent to the container or checklist text"): read as the "30m" time numbers, which floated at the far side of the header and the row on the owner's board. Total goes right after the count, each item's tag right after its words. The counts were already next to their text and are unchanged.

@@ -1,5 +1,8 @@
 import { findItem, isFolded } from './checklist';
 import { completedCardOf } from './completed';
+import { hiddenHabits } from './habits';
+import { hiddenJournal } from './journal';
+import { hiddenChecklist } from './mainChecklist';
 import type { Board, Card, TodoItem } from './types';
 import { boardTree, type Workspace } from './workspace';
 
@@ -8,7 +11,7 @@ import { boardTree, type Workspace } from './workspace';
 
 /** One place the search text was found. */
 export interface Match {
-  /** Which text box: column:<id>, title:<card>, note:<card>, url:<card>, item:<card>:<item>, done:<card>:<item>. */
+  /** Which text box: column:<id>, title:<card>, note:<card>, url:<card>, item:<card>:<item>, done:<card>:<item>, or BOARD_NAME_KEY. */
   key: string;
   start: number;
   end: number;
@@ -93,6 +96,9 @@ export function findMatches(board: Board, query: string): Match[] {
   return boxes(board).flatMap((b) => rangesIn(b.text, query).map(([start, end]) => ({ key: b.key, start, end, showInstead: b.showInstead })));
 }
 
+/** The `key` of a match in a board's name, which shows in the toolbar, not on the board. */
+export const BOARD_NAME_KEY = 'board-name';
+
 /** A match on one of several boards. */
 export interface BoardMatch extends Match {
   boardId: string;
@@ -104,9 +110,19 @@ export interface BoardMatch extends Match {
  * Journal board the menu leaves out is searched too, in its place in that order.
  * Each board is searched with `findMatches`, so the rules are the same; nothing is changed. Only
  * boards in `ws` are searched: a shared board this person can't open is not in it.
+ *
+ * Boards whose name has `query` come before all of that, once each, in the same order (owner request,
+ * 2027-01-02), but not the ones the Boards menu leaves out; `shared` are the boards in a share, which
+ * it always lists. That doesn't look at which board is open, so opening one never changes the list.
  */
-export function findMatchesAcross(ws: Workspace, from: string, query: string): BoardMatch[] {
+export function findMatchesAcross(ws: Workspace, from: string, query: string, shared: string[] = []): BoardMatch[] {
   const ids = boardTree(ws).map((r) => r.id);
   if (ws.boards[from]) ids.unshift(...ids.splice(ids.indexOf(from), 1));
-  return ids.flatMap((boardId) => findMatches(ws.boards[boardId], query).map((m) => ({ ...m, boardId })));
+  const unlisted = [hiddenJournal(ws, shared), hiddenHabits(ws, shared), hiddenChecklist(ws, shared)];
+  const named = ids.flatMap((boardId) => {
+    const at = unlisted.includes(boardId) ? undefined : rangesIn(ws.boards[boardId].name, query)[0];
+    return at ? [{ boardId, key: BOARD_NAME_KEY, start: at[0], end: at[1], showInstead: null }] : [];
+  });
+  const onBoards = ids.flatMap((boardId) => findMatches(ws.boards[boardId], query).map((m) => ({ ...m, boardId })));
+  return [...named, ...onBoards];
 }

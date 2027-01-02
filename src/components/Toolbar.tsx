@@ -105,7 +105,7 @@ async function saveFile(name: string, data: BlobPart, type: string) {
 
 /** Downloads every board as one backup file, named after the board when there is just one. */
 export function downloadBackup() {
-  const name = Object.keys(appStore.getState().boards.others).length ? 'All boards' : appStore.getState().board.name;
+  const name = appStore.hasSeveralBoards() ? 'All boards' : appStore.getState().board.name;
   void saveFile(backupFileName(name, new Date(), 'json'), serializeWorkspace(appStore.workspace()), 'application/json');
 }
 

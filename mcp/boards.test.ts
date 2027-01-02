@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { withArchived } from '../src/model/archive';
 import { recolour, resizeCard, setCollapsedFor, updateCard } from '../src/model/board';
 import { editItems, toggleFold } from '../src/model/checklist';
 import { serializeBoard } from '../src/model/persist';
 import { fromPlain, insertDivider, plainOf, setMark, toggleList, toggleMark } from '../src/model/richText';
 import { applyStyle, boxesOf } from '../src/model/textStyle';
 import type { Board, NoteCard, TodoCard } from '../src/model/types';
-import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../src/model/workspace';
+import { asVersion, readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../src/model/workspace';
 import { boardOutline, collectBoards, findBoard, listBoardsText, safeToEdit } from './boards';
 import { homeBoard, ownRaw, sampleSnapshot, workBoard } from './sample';
 
@@ -24,6 +25,27 @@ describe('collecting boards', () => {
     const snap = sampleSnapshot();
     snap.shares[0] = { ...snap.shares[0], mine: true };
     expect(collectBoards(snap).entries.find((e) => e.id === 'trip')!.sharedBy).toBe('you');
+  });
+
+  it('marks archived boards, and leaves the app’s own list of them out', () => {
+    const { ws } = readWorkspace(sampleSnapshot().own)!;
+    const got = collectBoards({ ...sampleSnapshot(), own: serializeWorkspace(withArchived(withArchived(ws, 'work'), 'gone')) });
+    expect(got.entries.map((e) => [e.id, e.archived])).toEqual([
+      ['home', false],
+      ['work', true],
+      ['trip', false],
+      ['packing', false],
+    ]);
+    expect(listBoardsText(got)).toMatch(/- Work \(id: work\) inside Home \[archived\] — /);
+    expect(listBoardsText(got).match(/archived/gi)).toHaveLength(1);
+  });
+
+  it('someone else’s share never says which boards are archived', () => {
+    const snap = sampleSnapshot();
+    const share = readWorkspace(snap.shares[0].raw)!.ws;
+    const raw = asVersion(serializeWorkspace(withArchived(share, 'packing')), WORKSPACE_VERSION);
+    const got = collectBoards({ ...snap, shares: [{ ...snap.shares[0], raw }] });
+    expect(got.entries.map((e) => [e.id, e.archived])).toEqual([['home', false], ['work', false], ['trip', false], ['packing', false]]);
   });
 
   it('nothing saved online yet gives no boards and says so', () => {

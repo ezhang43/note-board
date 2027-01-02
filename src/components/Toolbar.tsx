@@ -2,6 +2,7 @@ import { createRef, useEffect, useRef, useState, useSyncExternalStore, type Keyb
 import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
 import { DONATE_URL } from '../model/constants';
+import { isLocked } from '../model/lock';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
 import { BOARD_NAME_KEY } from '../model/search';
 import { boardRights, keptNotice } from '../model/sharing';
@@ -35,6 +36,7 @@ import { AutoSizeInput } from './AutoSizeInput';
 import { OnlineSpace } from './OnlineSpace';
 import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
+import { LockButton } from './Lock';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
 import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, LineUpIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, MoveToBoardIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
@@ -501,7 +503,7 @@ export function CollapseAllButton({ labelled = false }: { labelled?: boolean }) 
 
 /** Same width: the selected loose cards and containers take the first one's width. Faded with fewer than two selected. */
 export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
-  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).length >= 2);
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id) && !isLocked(s.board, id)).length >= 2);
   return (
     <button
       type="button"
@@ -632,6 +634,7 @@ function ArrangeMenu() {
           <CollapseAllButton labelled />
           <SameWidthButton labelled />
           <LineUpButton />
+          <LockButton />
           <MoveToBoardButton
             onOpen={() => {
               wrap.current?.querySelector('button')?.focus(); // the menu goes: the dialog hands focus back to the Arrange button

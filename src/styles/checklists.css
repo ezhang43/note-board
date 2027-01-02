@@ -34,6 +34,32 @@
   .resize-corner:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 }
 
+/* A locked block's padlock sits where its resize handle was, and is always shown (owner request 2027-01-02). */
+.lock-chip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lock-chip::after { width: 13px; height: 13px; }
+/* In a container, clear of the container's own padlock. */
+.column .card > .lock-chip { right: 20px; }
+@media (hover: hover) {
+  .lock-chip:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+}
+@media (pointer: coarse) {
+  .lock-chip::before { content: ''; position: absolute; inset: -11px; }
+}
+
 .resize-edge {
   position: absolute;
   right: -5px;

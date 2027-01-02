@@ -18,6 +18,7 @@ import { FolderBackupPanel } from './components/FolderBackupPanel';
 import { FormatBar } from './components/FormatBar';
 import { HistoryPanel, PreviewBar } from './components/HistoryPanel';
 import { ItemBar } from './components/ItemBar';
+import { ItemMenu } from './components/ItemMenu';
 import { LiveRegion } from './components/LiveRegion';
 import { PhoneBar } from './components/PhoneBar';
 import { OnlineSpaceNote } from './components/OnlineSpace';
@@ -236,6 +237,7 @@ export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void;
       <CommentThread />
       <EstimatePicker />
       <CardFocusModal />
+      <ItemMenu />
       <ConfirmDialog />
     </div>
   );

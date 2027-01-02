@@ -419,11 +419,16 @@ test('Collapse all closes the gaps: a card under a column moves up to sit right 
   const note = page.locator('.card.loose').first();
   // All of it on screen first: dragging to a spot below the window would move the board under the pointer.
   await page.getByRole('button', { name: 'Fit to screen' }).click();
+  await page.getByRole('button', { name: 'Zoom out' }).click();
   const c = (await col.boundingBox())!;
   const n = (await note.boundingBox())!;
   await page.mouse.move(n.x + 30, n.y + 10);
   await page.mouse.down();
-  await page.mouse.move(c.x + 30, c.y + c.height + 40 + 10, { steps: 10 });
+  // Beside the container and then under it: a drag through it opens a gap there. The pointer ends more
+  // than 60px below it, where a card would still drop in.
+  const under = c.y + c.height + 80;
+  await page.mouse.move(c.x - 400, under, { steps: 10 });
+  await page.mouse.move(c.x + 30, under, { steps: 10 });
   await page.mouse.up();
   await page.keyboard.press('Escape');
   const gap = async () => (await note.boundingBox())!.y - ((await col.boundingBox())!.y + (await col.boundingBox())!.height);

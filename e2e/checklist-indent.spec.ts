@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arrange, fontsLoaded, toggleCompleted } from './helpers';
+import { cleanUpButton, fontsLoaded, toggleCompleted } from './helpers';
 import { FONT_KEY, FONT_SCALE, type FontSize } from '../src/model/font';
 
 // Checklist indent (owner request 2026-10-29: "it is not always clear in which hierarchy a set of indented checkboxes are in";
@@ -123,7 +123,7 @@ test('the Completed panel indents sub-items the same 32px per level', async ({ p
   await seed(page, 'normal', 400);
   // Clean up only moves an item once everything under it is ticked too (owner request, 2026-12-26).
   for (const box of await page.locator('[data-card-id] input[type=checkbox]').all()) await box.check();
-  await arrange(page).then((menu) => menu.getByRole('button', { name: 'Clean up', exact: true }).click());
+  await cleanUpButton(page).click();
   await toggleCompleted(page);
   const boxes = await page.getByRole('complementary', { name: 'Completed' }).locator('input[type=checkbox]').evaluateAll((els) => {
     const lefts = els.map((e) => e.getBoundingClientRect().left);

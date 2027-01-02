@@ -53,6 +53,12 @@ describe('GoatCounter loader', () => {
     expect(sent[1]).toEqual({ p: 'Journal', q: '' });
   });
 
+  it('does nothing when an ad blocker answers with an empty script', () => {
+    const script: { dataset: object; onload?: () => void } = { dataset: {} };
+    new Function('location', 'document', 'window', goatcounterLoader)({ hostname: 'ezhang43.github.io', pathname: '/note-board/' }, { createElement: () => script, head: { appendChild: () => {} } }, {});
+    expect(() => script.onload!()).not.toThrow();
+  });
+
   it("adds nothing for another project's pages on the same github.io address", () => {
     expect(run('ezhang43.github.io', '/other-site/')).toBeUndefined();
   });

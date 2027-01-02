@@ -2,6 +2,7 @@ import { createRef, useEffect, useRef, useState, useSyncExternalStore, type Keyb
 import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
 import { DONATE_URL } from '../model/constants';
+import { isLocked } from '../model/lock';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
 import { BOARD_NAME_KEY } from '../model/search';
 import { boardRights, keptNotice } from '../model/sharing';
@@ -27,6 +28,7 @@ import { CalendarButton } from './CalendarPanel';
 import { ChecklistButton } from './ChecklistPanel';
 import { JournalButton } from './JournalButton';
 import { activeVersionStore, historyFull, restoreFromBackup } from '../store/versions';
+import { trying } from '../model/trialKey';
 import { ai, useAiSettings } from '../store/ai';
 import { canBackUpToFolder, folderBackup } from '../store/folderBackup';
 import { collab } from '../sync/collabSession';
@@ -36,6 +38,7 @@ import { AutoSizeInput } from './AutoSizeInput';
 import { OnlineSpace } from './OnlineSpace';
 import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
+import { LockButton } from './Lock';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
 import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, LineUpIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, MoveToBoardIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
@@ -313,8 +316,12 @@ export function FeedbackButton({ onOpen, tile }: { onOpen?: () => void; tile?: b
   );
 }
 
-/** AI settings (wow plan, job 12a): a row in ⋯ (on the toolbar and on a phone) that opens the dialog for the person's own AI key. */
+/**
+ * AI settings (wow plan, job 12a): a row in ⋯ (on the toolbar and on a phone) that opens the dialog for the person's own AI key.
+ * Not on a board tried before signing in: the key would be kept for nobody, and signing in drops it.
+ */
 export function AiSettingsButton({ onOpen }: { onOpen?: () => void }) {
+  if (trying()) return null;
   return (
     <button
       type="button"
@@ -502,7 +509,7 @@ export function CollapseAllButton({ labelled = false }: { labelled?: boolean }) 
 
 /** Same width: the selected loose cards and containers take the first one's width. Faded with fewer than two selected. */
 export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
-  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).length >= 2);
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).slice(1).some((id) => !isLocked(s.board, id)));
   return (
     <button
       type="button"
@@ -520,7 +527,7 @@ export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
 
 /** Line up (owner request 2027-01-02): the selected loose cards and containers go into neat rows and columns. Faded with fewer than two selected. */
 export function LineUpButton() {
-  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).length >= 2);
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id) && !isLocked(s.board, id)).length >= 2);
   return (
     <button
       type="button"
@@ -633,6 +640,7 @@ function ArrangeMenu() {
           <CollapseAllButton labelled />
           <SameWidthButton labelled />
           <LineUpButton />
+          <LockButton />
           <MoveToBoardButton
             onOpen={() => {
               wrap.current?.querySelector('button')?.focus(); // the menu goes: the dialog hands focus back to the Arrange button

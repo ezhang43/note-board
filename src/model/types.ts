@@ -37,6 +37,8 @@ interface CardBase {
   collapsedH?: number | null;
   /** Format of the card's title (to-do list, link) or text (note). */
   style?: TextStyle;
+  /** Locked in place (see lock.ts). Left out when it isn't. */
+  locked?: true;
 }
 
 export interface NoteCard extends CardBase {
@@ -149,6 +151,8 @@ export interface Column {
   cardIds: string[];
   /** Format of the column's title. */
   style?: TextStyle;
+  /** Locked in place (see lock.ts). Left out when it isn't. */
+  locked?: true;
 }
 
 /** A named camera bookmark on a board (v8): board-space viewport center and zoom. */

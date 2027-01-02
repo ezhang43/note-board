@@ -12,7 +12,7 @@ import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspac
 // that is silently dropped on load is saved over, and synced away, without any error.
 
 const style: Required<TextStyle> = { size: 'large', bold: true, italic: true, underline: true, font: 'serif' };
-const base = { color: 'rose', collapsed: true, w: 300, h: 200, titleColor: 'tomato', collapsedH: 60, style } as const;
+const base = { color: 'rose', collapsed: true, w: 300, h: 200, titleColor: 'tomato', collapsedH: 60, style, locked: true } as const;
 
 const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: false, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10', wontDo: true, note: 'Sub details' };
 const item: Required<TodoItem> = { id: 'i1', text: 'top', done: false, children: [subItem], style, folded: true, estimate: 90, doneOn: '2026-11-09', wontDo: true, note: 'Item details' };
@@ -26,7 +26,7 @@ const entry: Required<CompletedEntry> = { item: { ...subItem, id: 'i9' }, fromCa
 const completed: Required<CompletedCard> = { ...base, id: 'k1', kind: 'completed', x: 800, y: 0, groups: [{ date: '2026-10-20', entries: [entry] }] };
 const boardCard: Required<BoardCard> = { ...base, id: 'b1', kind: 'board', x: 800, y: 300, boardId: 'sub' };
 // A size in px (the size box, owner request 2026-11-19) beside the old words above.
-const column: Required<Column> = { id: 'c1', title: 'Col', x: 0, y: 500, w: 360, h: 500, color: 'ocean', collapsed: true, cardIds: ['n1'], style: { ...style, size: 24 } };
+const column: Required<Column> = { id: 'c1', title: 'Col', x: 0, y: 500, w: 360, h: 500, color: 'ocean', collapsed: true, cardIds: ['n1'], style: { ...style, size: 24 }, locked: true };
 
 const scene: Required<Scene> = { id: 's1', name: 'Overview', x: 120, y: 80, zoom: 1.25 };
 const weightGoal: Required<WeightGoal> = { startKg: 76.5, targetKg: 70 };
@@ -99,13 +99,14 @@ same<Highlight, (typeof HIGHLIGHTS)[number]>(true);
 same<ColorKey, (typeof COLOR_KEYS)[number]>(true);
 
 /** The saved shape: each field's path (ids as `*`, a card's as its kind, list entries as `[]`), then the allowed values. */
-function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safeItemFields: readonly string[] = [], safeNoteFields: readonly string[] = [], safeRichFields: readonly string[] = [], safeSizeRange?: string): string[] {
+function shapeOf(raw: string, safe: Record<string, readonly string[]> = {}, safeItemFields: readonly string[] = [], safeNoteFields: readonly string[] = [], safeRichFields: readonly string[] = [], safeSizeRange?: string, safeBlockFields: readonly string[] = []): string[] {
   const paths = new Set<string>();
   const walk = (v: unknown, path: string) => {
     if (Array.isArray(v)) return v.length ? v.forEach((x) => walk(x, `${path}[]`)) : void paths.add(`${path}[]`);
     if (typeof v !== 'object' || v === null) return void paths.add(path);
     const ids = /(^|\.)(boards|cards|columns|trash)$/.test(path);
     for (const [k, x] of Object.entries(v)) {
+      if (safeBlockFields.includes(k) && /(cards\.\w+|columns\.\*|cards\[\]\.card)$/.test(path)) continue; // a card's or container's
       if (safeItemFields.includes(k) && Array.isArray((v as { children?: unknown }).children)) continue; // a checklist item's
       if (safeNoteFields.includes(k) && (v as { kind?: unknown }).kind === 'note') continue; // a note's
       if (safeRichFields.includes(k) && path.endsWith('.rich[]')) continue; // a Journal line's
@@ -408,6 +409,14 @@ const READ_SAFELY_NOTE_FIELDS: Record<number, readonly string[]> = { 4: ['genera
  */
 const READ_SAFELY_RICH_FIELDS: Record<number, readonly string[]> = { 6: ['paren'] };
 
+/**
+ * Card and container fields added under a version number without raising it, on the same terms as READ_SAFELY.
+ * - `locked` on a card or container (owner request, 2027-01-02, "lock a card in place"; no bump: the
+ *   coordinator's pick under the owner's "decide yourself"): an older copy leaves the field out and keeps
+ *   the block whole. So it lets it move; if it saves, only the lock is lost (lock.test.ts, "an older app ...").
+ */
+const READ_SAFELY_BLOCK_FIELDS: Record<number, readonly string[]> = { 9: ['locked'] };
+
 describe('the saved version number goes up whenever the saved shape changes (review 137-A M1)', () => {
   it('the shape matches the one recorded for WORKSPACE_VERSION', () => {
     const now = Date.UTC(2026, 11, 4, 12);
@@ -420,6 +429,7 @@ describe('the saved version number goes up whenever the saved shape changes (rev
       READ_SAFELY_NOTE_FIELDS[WORKSPACE_VERSION],
       READ_SAFELY_RICH_FIELDS[WORKSPACE_VERSION],
       READ_SAFELY_SIZE_RANGE[WORKSPACE_VERSION],
+      READ_SAFELY_BLOCK_FIELDS[WORKSPACE_VERSION],
     );
     expect(shape, 'The saved shape changed: raise WORKSPACE_VERSION and record the new shape under it').toEqual(SAVED_SHAPES[WORKSPACE_VERSION]);
   });

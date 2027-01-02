@@ -19,6 +19,7 @@ import {
   TidyButton,
 } from './Toolbar';
 import { TextSizeButtons } from './ZoomControl';
+import { LockButton } from './Lock';
 import { DONATE_URL } from '../model/constants';
 import { panToListEnd } from '../model/listOrder';
 import { canvasRect } from './canvasDom';
@@ -136,6 +137,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
                   <ColourControl />
                   <TidyButton labelled onOpen={() => setOpen(null)} />
                   <MoveToBoardButton onOpen={() => setOpen(null)} />
+                  <LockButton />
                 </div>
                 <div className="phone-four">
                   <CollapseAllButton labelled />

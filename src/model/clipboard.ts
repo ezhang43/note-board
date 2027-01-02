@@ -1,3 +1,4 @@
+import { setLocked } from './lock';
 import { addCard as addCardAt, addColumn, columnOf, type Placement } from './board';
 import { isPermanent, newId, type MakeId } from './cards';
 import { freshCopies } from './checklist';
@@ -89,5 +90,6 @@ export function pasteBlocks(
     b = addCardAt(b, card, place);
     ids.push(card.id);
   }
-  return { board: b, ids };
+  // A copy isn't locked, so it can be put where it belongs.
+  return { board: setLocked(b, [...ids, ...ids.flatMap((id) => b.columns[id]?.cardIds ?? [])], false), ids };
 }

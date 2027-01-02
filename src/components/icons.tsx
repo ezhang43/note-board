@@ -123,6 +123,16 @@ export function LineUpIcon() {
   );
 }
 
+/** A padlock; `open`: its shackle is up. */
+export function LockIcon({ open = false }: { open?: boolean }) {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" strokeWidth="1.8" {...common}>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
+    </svg>
+  );
+}
+
 /** Move to board: an arrow from one board over to another. */
 export function MoveToBoardIcon() {
   return (

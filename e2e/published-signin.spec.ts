@@ -65,7 +65,7 @@ test('the button and the links show a focus ring from the keyboard', async ({ pa
   await page.keyboard.press('Tab');
   await expect(googleButton(page)).toBeFocused();
   expect(await googleButton(page).evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab'); // the board to try, About, Privacy, Terms
   const focused = page.locator(':focus');
   await expect(focused).toHaveText('Terms');
   expect(await focused.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('none');

@@ -1,4 +1,5 @@
 import { dropAccess, keepAccess, NoAccess, readAccess } from '../model/calendar';
+import { trying } from '../model/trialKey';
 import { demoUser } from '../sync/demo';
 import { deviceStorage } from '../store/env';
 import type { CalendarSource } from './api';
@@ -12,6 +13,8 @@ const GOOGLE_API = 'https://www.googleapis.com/calendar/v3';
  * (src/calendar/devServer.ts); otherwise there is no calendar.
  */
 export function defaultSource(): CalendarSource | null {
+  // A board tried before signing in (?try) has no account, so no calendar.
+  if (trying() && !demoUser()) return null;
   if (import.meta.env.VITE_SYNC === 'on') {
     // Kept once loaded, so a click on the button reaches Google without waiting (a window opened
     // after a wait may be blocked, Safari especially).

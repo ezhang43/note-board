@@ -1,3 +1,4 @@
+import { isLocked } from '../../model/lock';
 import * as B from '../../model/board';
 import { pourList } from '../../model/checklist';
 import { CARD_W, COLUMN_W, NEW_BLOCK_H, NEW_CARD_W, NEW_COLUMN_W } from '../../model/constants';
@@ -75,12 +76,12 @@ export function gestureActions(ctx: StoreContext, moves?: MoveActions) {
 
     // ---------- dragging blocks ----------
     startDrag(kind: Drag['kind'], id: string, x: number, y: number) {
-      if (ctx.viewOnly()) return;
+      if (ctx.viewOnly() || isLocked(ctx.state.board, id)) return;
       const { board, ui } = ctx.state;
       const sel = ui.selection;
       const topLevel = board.order.includes(id);
       // A selected block dragged together with other selected blocks moves them all.
-      const group = topLevel && sel.includes(id) ? sel.filter((s) => s !== id && board.order.includes(s)) : [];
+      const group = topLevel && sel.includes(id) ? sel.filter((s) => s !== id && board.order.includes(s) && !isLocked(board, s)) : [];
       dragPreview = null;
       updateUi({
         drag: { kind, id, x, y, startX: x, startY: y, group, overColumn: null, intoList: null, intoBoard: null, land: null, bumped: {}, guides: [], exactX: false, exactY: false },

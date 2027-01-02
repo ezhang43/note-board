@@ -11,6 +11,7 @@ import { COLUMN_MIN_H } from '../model/constants';
 import { COLUMN_TITLE_PX } from '../model/textStyle';
 import { PlusIcon } from './icons';
 import { blockHoldPointerDown, blockPointerDown, useDragPosition } from './useBlockDrag';
+import { Padlock } from './Lock';
 import { ResizeGrips } from './ResizeGrips';
 import { resizeKeyDown, resizePointerDown } from './useResize';
 import { InListView } from './useListView';
@@ -102,7 +103,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
       onPointerDownCapture={blockHoldPointerDown('column', id)}
     >
       {/* The left edge and the other corners set the width too (owner request 2026-10-21); the corners of an empty one also set its minimum height. First, so the buttons paint above them. */}
-      <ResizeGrips kind="column" id={id} dirs={col.collapsed ? GRIPS_COLLAPSED : GRIPS_OPEN} heightFree={!cardIds.length} />
+      {!col.locked && <ResizeGrips kind="column" id={id} dirs={col.collapsed ? GRIPS_COLLAPSED : GRIPS_OPEN} heightFree={!cardIds.length} />}
       {/* Title on the left; add, collapse arrow and trash can on the right. */}
       <div className="column-header">
         <div className="column-heading">
@@ -169,16 +170,22 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
         ))}
 
       {/* The width can be changed even when the column is collapsed. */}
-      <button type="button" className="resize-edge" aria-label="Resize container width" onPointerDown={resizePointerDown('column', id, 'e')} onKeyDown={resizeKeyDown('column', id, 'e')} />
-      {!col.collapsed && (
+      {col.locked ? (
+        <Padlock id={id} name="container" />
+      ) : (
         <>
-          <button
-            type="button"
-            className="resize-corner ci ci-resize"
-            aria-label="Resize container"
-            onPointerDown={resizePointerDown('column', id, cardIds.length ? 'e' : 'se')}
-            onKeyDown={resizeKeyDown('column', id, cardIds.length ? 'e' : 'se')}
-          />
+          <button type="button" className="resize-edge" aria-label="Resize container width" onPointerDown={resizePointerDown('column', id, 'e')} onKeyDown={resizeKeyDown('column', id, 'e')} />
+          {!col.collapsed && (
+            <>
+              <button
+                type="button"
+                className="resize-corner ci ci-resize"
+                aria-label="Resize container"
+                onPointerDown={resizePointerDown('column', id, cardIds.length ? 'e' : 'se')}
+                onKeyDown={resizeKeyDown('column', id, cardIds.length ? 'e' : 'se')}
+              />
+            </>
+          )}
         </>
       )}
     </section>

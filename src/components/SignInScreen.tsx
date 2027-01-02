@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { parseJoin } from '../model/sharing';
+import { address, trialKept } from '../model/trialKey';
 import type { SessionStatus } from '../sync/session';
 
 interface Props {
@@ -7,7 +9,8 @@ interface Props {
   /** The person just deleted their account (job #63). */
   deleted?: boolean;
   onSignIn: () => void;
-  onSignOut: () => void;
+  /** Left out where nobody is signed in (a board to try that couldn't be loaded). */
+  onSignOut?: () => void;
 }
 
 /** Google's own "G", unmodified (Google's Sign in with Google branding guidelines). */
@@ -22,9 +25,27 @@ function GoogleG() {
   );
 }
 
+/** Whether to say a tried board can be kept: only when signing in will ask about it. Read in a chunk of its own, as the screen carries no board code. */
+function usePromise(tried: boolean): boolean {
+  const [promise, setPromise] = useState(false);
+  useEffect(() => {
+    if (!tried) return;
+    import('../model/trial')
+      .then((m) => setPromise(m.promisesTrial(localStorage)))
+      .catch(() => {});
+  }, [tried]);
+  return promise;
+}
+
 /** Shown instead of the board until an account is signed in and its board has loaded. */
 export function SignInScreen({ status, error, deleted = false, onSignIn, onSignOut }: Props) {
   const base = import.meta.env.BASE_URL;
+  const search = address();
+  const joining = !!parseJoin(search);
+  const copying = /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(search);
+  // A board tried in this browser before signing in (?try); a share or copy link is for another board, so it isn't mentioned there.
+  const tried = trialKept(() => localStorage);
+  const promise = usePromise(tried);
   return (
     <main className="sign-in">
       <div className="sign-in-panel">
@@ -40,17 +61,21 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
               </p>
             )}
             {/* Opened from a share link (owner request: editing together); it is joined after signing in. */}
-            {typeof location !== 'undefined' && parseJoin(location.search) && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
-            {typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search) && (
-              <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>
-            )}
+            {joining && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
+            {copying && <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>}
+            {promise && !joining && !copying && <p className="sign-in-text">Sign in to keep the board you tried.</p>}
             {/* Shared from another app on a phone (model/launch.ts); added after signing in. */}
-            {typeof location !== 'undefined' && /[?&]share-(?:title|text|url)=[^&]/.test(location.search) && <p className="sign-in-text">Sign in to add what you shared.</p>}
+            {/[?&]share-(?:title|text|url)=[^&]/.test(search) && <p className="sign-in-text">Sign in to add what you shared.</p>}
             <button type="button" className="google-button" onClick={onSignIn}>
               <GoogleG />
               <span>Sign in with Google</span>
             </button>
             <p className="sign-in-note">Your board is saved online with your Google account so it opens on all your devices. Only you can see it.</p>
+            {!joining && !copying && (
+              <a className="sign-in-try" href={`${base}?try`}>
+                {tried ? 'Back to the board you tried' : 'Try it without signing in'}
+              </a>
+            )}
             {error && (
               <p className="sign-in-error" role="alert">
                 {error}
@@ -72,9 +97,11 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
             <button type="button" className="tb-button" onClick={() => location.reload()}>
               Try again
             </button>
-            <button type="button" className="tb-button" onClick={onSignOut}>
-              Sign out
-            </button>
+            {onSignOut && (
+              <button type="button" className="tb-button" onClick={onSignOut}>
+                Sign out
+              </button>
+            )}
           </>
         )}
         <nav className="sign-in-links" aria-label="About BusyAnts">

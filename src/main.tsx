@@ -6,6 +6,8 @@ import { flushWhenHidden } from './sync/pageHide';
 import { localVersionStore, startVersions } from './store/versions';
 import { demoStorage, demoUser, startDemo } from './sync/demo';
 import { takeDeletedNote } from './sync/account';
+import { trying } from './model/trialKey';
+import { startTrial, TrialApp } from './TrialApp';
 import { SignInScreen } from './components/SignInScreen';
 
 // `npm run dev` and the tests: the board on this device only, with no sign-in. The published site starts from
@@ -21,6 +23,13 @@ const demo = demoUser();
 // published site; Sign in starts them afresh.
 if (demo && takeDeletedNote()) {
   root.render(<SignInScreen status="signed-out" error="" deleted onSignIn={() => location.reload()} onSignOut={() => {}} />);
+} else if (!demo && trying()) {
+  startTrial();
+  root.render(
+    <StrictMode>
+      <TrialApp />
+    </StrictMode>,
+  );
 } else startLocal(demo);
 
 function startLocal(demo: ReturnType<typeof demoUser>) {

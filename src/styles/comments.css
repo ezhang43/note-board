@@ -282,6 +282,31 @@ button.estimate-chip:active { transform: scale(0.97); }
 /* The online space note waits behind any other note, as they stand in the same place. */
 .app:has(.notice-banner:not(.online-space-note)) .online-space-note { display: none; }
 
+/* On a board tried before signing in: where it is kept, and the way to keep it. Below every other note, panel and menu. */
+.trial-note { z-index: 2; gap: 12px; width: max-content; }
+.trial-sign-in {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
+}
+.trial-sign-in:active { transform: scale(0.97); }
+@media (hover: hover) {
+  .trial-sign-in:hover { filter: brightness(1.08); }
+}
+.app.phone .trial-note { gap: 8px; padding-left: 12px; font-size: 13px; }
+.app.phone .trial-sign-in { height: 44px; }
+/* It shows on an empty board too once another board has something on it: the templates start below it. */
+.app:has(.trial-note) .empty-start { padding-top: 72px; }
+.app.phone:has(.trial-note) .empty-start { padding-top: 92px; }
+
 /* Focus timer (owner request: Pomodoro), shown in the side panel (the right-hand spot, like Version history). */
 .pomodoro { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 0; font-size: 14px; }
 .pomodoro-phase { margin: 0; font-weight: 600; color: var(--accent-ink); }

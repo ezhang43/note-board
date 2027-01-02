@@ -128,3 +128,11 @@ test('a browser that can’t save to a folder (Firefox, Safari) doesn’t offer 
   await expect(menu.getByRole('menuitem', { name: 'Download backup' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Automatic backup…' })).toHaveCount(0);
 });
+
+test('a board being tried keeps its own backup folder', async ({ page }) => {
+  await turnOn(page);
+  await page.goto('/?try');
+  await openPanel(page);
+  await expect(panel(page).getByRole('button', { name: 'Choose folder…' })).toBeVisible();
+  await expect(panel(page)).not.toContainText('Saving to the folder');
+});

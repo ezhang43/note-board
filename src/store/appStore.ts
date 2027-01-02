@@ -4,6 +4,8 @@ import { demoStorage, demoUser } from '../sync/demo';
 import { watchScreen, type DragState, type Needs, type StillState } from './screenWatch';
 import { createStore, type AppState } from './store';
 import { viewOnly } from '../model/sharing';
+import { trying } from '../model/trialKey';
+import { trialStorage } from '../model/trialStorage';
 
 /** True when running on the dedicated signed-out public page (`p/index.html`): never touches localStorage. */
 const isPublicPage = () => typeof document !== 'undefined' && document.documentElement.dataset.publicPage === '1';
@@ -13,7 +15,9 @@ function browserStorage() {
   try {
     // Running locally with ?demo-user=: each demo person keeps their own boards on this device.
     const demo = demoUser();
-    return demo ? demoStorage(window.localStorage, demo) : window.localStorage;
+    if (demo) return demoStorage(window.localStorage, demo);
+    // ?try: a board tried before signing in is kept apart from any account's boards on this device.
+    return trying() ? trialStorage(window.localStorage) : window.localStorage;
   } catch {
     return null;
   }

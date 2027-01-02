@@ -17,27 +17,47 @@ export interface Question {
   check?: { label: string; set: (on: boolean) => void };
 }
 
-let open: (Question & { answer: (yes: boolean) => void; back: Element | null }) | null = null;
+let open: (Question & { answer: (yes: boolean | null) => void; back: Element | null }) | null = null;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((l) => l());
 
 /** Asks `q` in the app; true when the action was chosen, false for the safe button, Escape or a click beside it. */
 export function ask(q: Question): Promise<boolean> {
+  return new Promise((resolve) => show(q, (yes) => resolve(yes === true)));
+}
+
+/**
+ * Asks `q` once no other question is open: for one the person didn't start, so it never takes the place of theirs. Null
+ * when they didn't answer it (another question took its place, or the app went away), which is no "no"; also when it no
+ * longer holds (`still`) once its turn comes.
+ */
+export async function askInTurn(q: Question, still: () => boolean = () => true): Promise<boolean | null> {
+  while (open) {
+    await new Promise<void>((next) => {
+      const stop = subscribe(() => {
+        stop();
+        next();
+      });
+    });
+  }
+  return still() ? new Promise((resolve) => show(q, resolve)) : null;
+}
+
+/** Opens `q`; `answered` hears the answer, or null when the app closed it. */
+function show(q: Question, answered: (yes: boolean | null) => void) {
   // Focus goes back where it was (if that is still on the page) once it is answered; asked while
   // another question is open, where that one would have sent it.
   const active = document.activeElement;
   const back = open && active?.closest('dialog.ask') ? open.back : active;
-  open?.answer(false); // only one question at a time
-  return new Promise((resolve) => {
-    const answer = (yes: boolean) => {
-      if (open?.answer !== answer) return;
-      open = null;
-      changed();
-      resolve(yes);
-    };
-    open = { ...q, answer, back };
+  open?.answer(null); // only one question at a time
+  const answer = (yes: boolean | null) => {
+    if (open?.answer !== answer) return;
+    open = null;
     changed();
-  });
+    answered(yes);
+  };
+  open = { ...q, answer, back };
+  changed();
 }
 
 const subscribe = (l: () => void) => {
@@ -61,7 +81,7 @@ export function ConfirmDialog() {
     'modal',
   );
   // If the app goes away with a question open (signed out in another tab), it is answered no, not asked again on the way back in.
-  useEffect(() => () => open?.answer(false), []);
+  useEffect(() => () => open?.answer(null), []);
   // The browser's modal dialog: it keeps Tab inside, makes the rest of the page inert and shows the scrim.
   // Opened before it is drawn, with the safe button focused (so a stray Enter never deletes).
   useLayoutEffect(() => {

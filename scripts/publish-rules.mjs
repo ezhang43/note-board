@@ -30,6 +30,8 @@ const RISKY = [
   /^src\/store\/shareStorage\.ts$/,
   /^src\/store\/shareComments\.ts$/,
   /^src\/store\/account\.ts$/,
+  // A board tried before signing in: where it is kept, and what of it goes into an account.
+  /^src\/(TrialApp\.tsx|store\/trialTabs\.ts|model\/trial(Key|Storage)?\.ts)$/,
   /^src\/model\/merge\.ts$/,
   /^src\/model\/sharing\.ts$/,
   /^firestore\.rules$/,

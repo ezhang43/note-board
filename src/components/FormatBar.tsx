@@ -339,6 +339,9 @@ export function FormatBar() {
       <button type="button" className="fb-italic" aria-label="Italic" title="Italic (Ctrl+I)" aria-pressed={!!now.italic} onClick={() => apply('italic')}>
         I
       </button>
+      <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" aria-pressed={!!now.underline} onClick={() => apply('underline')}>
+        <u>U</u>
+      </button>
       <span className="fb-divider" />
       <SizeBox
         px={px}

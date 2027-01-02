@@ -100,9 +100,9 @@ describe('the shared boards as saved online', () => {
     expect(readShare(serializeShare('trip', boards))).toEqual({ root: 'trip', boards });
   });
 
-  it('a share is saved as version 8 with v8 board fields, and never holds Trash', () => {
+  it('a share is saved as version 9 with v8 board fields, and never holds Trash', () => {
     const text = serializeShare('trip', { trip: sample().boards.trip });
-    expect(JSON.parse(text).version).toBe(8);
+    expect(JSON.parse(text).version).toBe(9);
     // Raise SHARE_VERSION with WORKSPACE_VERSION whenever what a board holds changes.
     expect(SHARE_VERSION, 'WORKSPACE_VERSION went up: keep SHARE_VERSION in step').toBe(WORKSPACE_VERSION);
     expect(JSON.parse(text).trash).toBeUndefined();

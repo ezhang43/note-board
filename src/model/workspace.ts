@@ -25,13 +25,13 @@ export const HOME_ID = 'home';
  * still open then refuses the boards instead of dropping what it doesn't know and saving that loss.
  * A test (persist-roundtrip) fails until it is raised. Every version from OLDEST_WORKSPACE_VERSION up to it is read.
  */
-export const WORKSPACE_VERSION = 8;
+export const WORKSPACE_VERSION = 9;
 export const OLDEST_WORKSPACE_VERSION = 3;
 /**
- * The version a shared board's data is saved as (serializeShare). Raised to 8 with WORKSPACE_VERSION
- * because v8 adds board-level and item-level synced fields (scenes, weightGoal, wontDo, note).
+ * The version a shared board's data is saved as (serializeShare). Raised with WORKSPACE_VERSION to 9
+ * because v9 adds underline to a box's format.
  */
-export const SHARE_VERSION = 8;
+export const SHARE_VERSION = 9;
 
 export function serializeWorkspace(ws: Workspace, now = Date.now()): string {
   const trash = pruneTrash(ws.trash, now);

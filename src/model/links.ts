@@ -14,20 +14,31 @@ export interface FoundLink {
 
 const ADDRESS = /\b(?:https?:\/\/|www\.)[^\s<>"]+/gi;
 
-/** Trailing punctuation isn't part of the address, nor a closing bracket without an opening one. */
+const PUNCTUATION = '.,;:!?\'’”';
+
+/** Trailing punctuation isn't part of the address, nor a closing bracket without an opening one. Goes
+ *  over the text once, so one very long "address" can't hold up the page. */
 function trim(raw: string): string {
-  let s = raw.replace(/[.,;:!?'’”]+$/, '');
-  while (s.endsWith(')') && (s.match(/\(/g)?.length ?? 0) < (s.match(/\)/g)?.length ?? 0)) s = s.slice(0, -1).replace(/[.,;:!?'’”]+$/, '');
-  return s;
+  let extra = 0; // closing brackets without an opening one
+  for (const c of raw) extra += c === ')' ? 1 : c === '(' ? -1 : 0;
+  let end = raw.length;
+  for (; end > 0; end--) {
+    const c = raw[end - 1];
+    if (c === ')' && extra > 0) extra--;
+    else if (!PUNCTUATION.includes(c)) break;
+  }
+  return raw.slice(0, end);
 }
 
 /** Every web address in `text`, in order, each address once. */
 export function linksIn(text: string): FoundLink[] {
   const found: FoundLink[] = [];
+  const seen = new Set<string>();
   for (const m of text.matchAll(ADDRESS)) {
     const t = trim(m[0]);
     const href = hrefOf(t);
-    if (!href || found.some((f) => f.href === href)) continue;
+    if (!href || seen.has(href)) continue;
+    seen.add(href);
     found.push({ text: t, href, start: m.index!, end: m.index! + t.length });
   }
   return found;

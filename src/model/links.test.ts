@@ -29,3 +29,27 @@ describe('the address at a spot in the text (Ctrl+click)', () => {
     expect(linkAt(text, 27)).toBeNull();
   });
 });
+
+describe('very long text', () => {
+  // Each would take many seconds if the work grew with the square of the length.
+  const quick = (run: () => void) => {
+    const start = performance.now();
+    run();
+    expect(performance.now() - start).toBeLessThan(1000);
+  };
+
+  it('finds the links without slowing down', () => {
+    quick(() => expect(linksIn(`https://a.test/x${')'.repeat(100_000)}`)[0].text).toBe('https://a.test/x'));
+    quick(() => expect(linksIn(`https://a.test/x${'.,'.repeat(100_000)}y`)).toHaveLength(1));
+    quick(() => expect(linksIn(Array.from({ length: 40_000 }, (_, i) => `https://a.test/${i}`).join(' '))).toHaveLength(40_000));
+  });
+
+  it('finds the link under the cursor without slowing down', () => {
+    quick(() => expect(linkAt(`https://a.test/x${')'.repeat(100_000)}`, 5)).toBe('https://a.test/x'));
+  });
+
+  it('still trims mixed brackets and punctuation', () => {
+    expect(linksIn('https://a.test/b_(c)).), then')[0].text).toBe('https://a.test/b_(c)');
+    expect(linksIn('https://a.test/b(c.')[0].text).toBe('https://a.test/b(c');
+  });
+});

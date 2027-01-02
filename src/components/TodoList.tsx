@@ -499,9 +499,10 @@ function rowPointerDown(cardId: string, itemId: string) {
     if (e.button !== 0 || (e.target as Element).closest('button, .tick, input[type="checkbox"], .item-note-wrap')) return;
     e.stopPropagation(); // pressing a row never drags the card
     // By finger a bigger selection is kept for now, so holding the item moves the whole selection;
-    // a quick tap narrows it to this card (blockHoldPointerDown).
+    // a quick tap narrows it to this card (blockHoldPointerDown). In the phone's list only a tap selects: this may be the start of a scroll.
     const sel = storeOfCard(cardId).getState().ui.selection;
-    if (!(e.pointerType === 'touch' && sel.length > 1 && sel.includes(cardId))) storeOfCard(cardId).select(cardId);
+    const waits = e.pointerType === 'touch' && ((sel.length > 1 && sel.includes(cardId)) || !!e.currentTarget.closest('.as-list'));
+    if (!waits) storeOfCard(cardId).select(cardId);
     // Shift+click extends the selection, or starts one from the item being typed in.
     const typingEl = document.activeElement instanceof HTMLTextAreaElement ? document.activeElement : null;
     const typingIn = typingEl?.closest<HTMLElement>(`[data-card-id="${CSS.escape(cardId)}"] [data-item-id]`)?.dataset.itemId;

@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { DRAG_THRESHOLD, ZOOM_STEP } from '../model/constants';
 import { FONT_SCALE } from '../model/font';
 import { isDoubleTap, pressKind, type Touch } from '../model/tapZoom';
+import { blockOf } from '../model/board';
 import { isBlank } from '../model/templates';
+import { listOrder } from '../model/listOrder';
 import { gridStyle, wheelPan, wheelPixels, wheelZoomFactor } from '../model/view';
 import { appStore, useAppState, useDragState, useViewOnly, useViewState } from '../store/appStore';
 import { BoardReadOnly } from './textBox';
 import type { Point, View } from '../model/types';
 import type { ItemDrag } from '../store/store';
-import { canvasRect, clientToBoard, clientToCanvas, finishGlide, glideBoard, setCanvasElement } from './canvasDom';
+import { canvasRect, clientToBoard, clientToCanvas, finishGlide, glideBoard, isListed, listScroll, setCanvasElement } from './canvasDom';
 import { followEdges } from './edgeFollow';
 import { ghostBeside, ghostExtra } from './itemDom';
 import { CardView } from './CardView';
@@ -16,7 +18,9 @@ import { ColumnView } from './ColumnView';
 import { EmptyStart } from './TemplatePicker';
 import { wakeAll } from './farAway';
 import { HOLD_MS } from './touchHold';
+import { isTextField } from './textField';
 import { useBoxButtons } from './useBoxButtons';
+import { InListView, useListView } from './useListView';
 import { usePhone } from './usePhone';
 
 const NO_GUIDES: never[] = [];
@@ -36,6 +40,11 @@ export function Canvas() {
   const empty = useAppState((s) => isBlank(s.board) && !s.ui.preview);
   const draggedCard = useDragState((s) => (s.ui.drag?.kind === 'card' ? s.ui.drag.id : null));
   const columns = useAppState((s) => s.board.columns);
+  // The phone's list (owner request 2027-01-02): these same cards, one under another (styles/canvas.css: .as-list).
+  // The list never moves a card on the board; its scrolling is the phone's own, and the board's place and zoom wait unchanged.
+  const listed = useListView();
+  const openBoard = useAppState((s) => s.boards.open);
+  const inList = useAppState((s) => (listed ? JSON.stringify(listOrder(s.board)) : '')); // one string, so only a new order draws this again
   // Every block is drawn here, in place, and stays where it is in the page when the order changes (a drop
   // brings its block to the front): moving an element in the DOM would cancel its glide into the grid and
   // restart a playing video. A card dragged out of a container isn't in the order yet: drawn loose, last,
@@ -43,10 +52,13 @@ export function Canvas() {
   const domOrder = useRef<string[]>([]);
   const blockIds = useMemo(() => {
     const wanted = new Set(draggedCard ? [...order, draggedCard] : order);
-    const kept = domOrder.current.filter((id) => wanted.has(id));
+    // Not while typing in the list: moving the card with the cursor in the page would take the cursor out of it.
+    // simple: cards that change places meanwhile (an edit from another device) take them at the next change after it.
+    const typing = isTextField(document.activeElement) && !!ref.current?.contains(document.activeElement);
+    const kept = inList && !typing ? (JSON.parse(inList) as string[]) : domOrder.current.filter((id) => wanted.has(id));
     const placed = new Set(kept);
     return (domOrder.current = [...kept, ...[...wanted].filter((id) => !placed.has(id))]);
-  }, [order, draggedCard]);
+  }, [order, draggedCard, inList]);
   const land = useDragState((s) => s.ui.drag?.land ?? s.ui.newDrag?.land ?? null);
   const guides = useDragState((s) => s.ui.drag?.guides ?? NO_GUIDES);
   const newDrag = useAppState((s) => s.ui.newDrag);
@@ -65,6 +77,7 @@ export function Canvas() {
     // That would shift everything drawn on it away from the pointer (owner bug report: the
     // selection box sat above the pointer), so turn it into a pan of the board instead.
     const unscroll = () => {
+      if (isListed()) return; // the phone's list does scroll
       const { scrollLeft: x, scrollTop: y } = el;
       if (!x && !y) return;
       el.scrollLeft = 0;
@@ -83,13 +96,40 @@ export function Canvas() {
   // layout, view-only (no add rows) or a web font arriving changes every block's height, so draw them all again to measure them.
   useLayoutEffect(() => {
     if (ref.current) wakeAll(ref.current);
-  }, [view.fontSize, phone, readOnly]);
+  }, [view.fontSize, phone, readOnly, listed]);
   useEffect(() => {
     const fonts = document.fonts;
     const redraw = () => ref.current && wakeAll(ref.current);
     fonts?.addEventListener('loadingdone', redraw);
     return () => fonts?.removeEventListener('loadingdone', redraw);
   }, []);
+
+  // The list starts at its top, and so does the next board opened in it; the board itself is never scrolled.
+  useLayoutEffect(() => {
+    ref.current!.scrollTop = 0;
+  }, [listed, openBoard]);
+  useEffect(() => {
+    if (!listed) return;
+    const el = ref.current!;
+    // A card just added (and so selected) comes into view: a new one goes at the end of the list.
+    let before = appStore.getState();
+    const unsubscribe = appStore.subscribe(() => {
+      const last = before;
+      const now = (before = appStore.getState());
+      const id = now.ui.selection[0];
+      if (!id || now.ui.selection === last.ui.selection || now.boards.open !== last.boards.open || blockOf(last.board, id)) return;
+      requestAnimationFrame(() => el.querySelector(`[data-card-id="${CSS.escape(id)}"], [data-col-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+    });
+    // A checklist item lifted by a finger moves with it, and the list stays still.
+    const still = (e: TouchEvent) => {
+      if (appStore.getState().ui.itemDrag && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchmove', still, { passive: false });
+    return () => {
+      unsubscribe();
+      el.removeEventListener('touchmove', still);
+    };
+  }, [listed]);
 
   // Opening the board shows what's on it, centred (owner request): once when the page loads, and
   // again if the online copy arrives on an empty screen. Waits two frames so real heights are known.
@@ -113,13 +153,13 @@ export function Canvas() {
       const overCanvas = e.target instanceof Node && el.contains(e.target);
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        if (!overCanvas) return;
+        if (!overCanvas || isListed()) return;
         const r = el.getBoundingClientRect();
         const { dy } = wheelPixels(e, el.clientHeight);
         appStore.zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, wheelZoomFactor(dy));
         return;
       }
-      if (!overCanvas) return;
+      if (!overCanvas || isListed()) return; // the list scrolls by itself
       e.preventDefault();
       const { x, y } = wheelPan(e, el.clientHeight);
       appStore.panBy(x, y);
@@ -134,6 +174,7 @@ export function Canvas() {
     if (!phone) return;
     const el = ref.current!;
     const onFocus = (e: FocusEvent) => {
+      if (isListed()) return; // the list is always the screen's width
       const field = e.target;
       if (!(field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type !== 'checkbox'))) return;
       const block = field.closest<HTMLElement>('[data-card-id], [data-col-id]');
@@ -198,6 +239,7 @@ export function Canvas() {
   // (a pan, a selection box, a block or item drag) is cancelled and the touches belong to the pinch
   // until every finger has lifted.
   useEffect(() => {
+    if (listed) return; // the list has no zoom
     const el = ref.current!;
     const fingers = new Map<number, Point>();
     // The view and the two fingers (relative to the canvas) when the pinch began.
@@ -256,7 +298,7 @@ export function Canvas() {
       el.removeEventListener('pointerup', onUp, true);
       el.removeEventListener('pointercancel', onUp, true);
     };
-  }, []);
+  }, [listed]);
 
   function onPointerDownCapture(e: React.PointerEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
@@ -266,7 +308,7 @@ export function Canvas() {
 
   // Blocks stop their own presses, so these handle presses on empty board.
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || listed) return;
     const keep = e.ctrlKey || e.metaKey || e.shiftKey;
     if (!keep) appStore.clearSelection();
     // Clicking the board takes focus away from any text field (e.g. the board name).
@@ -280,6 +322,13 @@ export function Canvas() {
     drag.current = { id: e.pointerId, mode: keep && e.pointerType === 'mouse' && !appStore.viewOnly() ? 'marquee' : 'pan', x: e.clientX, y: e.clientY, start: at };
     press.current = finger ? { id: e.pointerId, down: { x: e.clientX, y: e.clientY, t: Date.now() }, moved: false } : null;
     if (drag.current.mode === 'marquee') startBox(keep);
+  }
+
+  // In the list a press between the cards may be the start of a scroll: only a tap there lets go of the selection and the text.
+  function onClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (!listed || (e.target as Element).closest(NON_EMPTY_CANVAS)) return;
+    appStore.clearSelection();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
 
   // Drag a box; everything it touches is selected (Ctrl adds to the selection).
@@ -351,6 +400,7 @@ export function Canvas() {
   // (owner request, job 193). Its drag has no pointer id of its own (-1).
   useBoxButtons(ref, {
     begin(x, y, keep) {
+      if (isListed()) return;
       if (!keep) appStore.clearSelection();
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       drag.current = { id: -1, mode: 'marquee', x, y, start: clientToCanvas(x, y) };
@@ -383,16 +433,17 @@ export function Canvas() {
   return (
     <div
       ref={ref}
-      className={`canvas${panning ? ' panning' : ''}`}
+      className={`canvas${panning ? ' panning' : ''}${listed ? ' as-list' : ''}`}
       data-big-text={FONT_SCALE[view.fontSize] >= 2.25 ? '' : undefined}
       data-testid="canvas"
       role="main"
-      aria-label="Board"
+      aria-label={listed ? 'Board, as a list' : 'Board'}
       data-pan-x={view.panX}
       data-pan-y={view.panY}
-      data-zoom={view.zoom}
+      data-zoom={listed ? 1 : view.zoom}
       onPointerDownCapture={onPointerDownCapture}
       onPointerDown={onPointerDown}
+      onClick={onClick}
       onDoubleClick={onDoubleClick}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => {
@@ -408,15 +459,15 @@ export function Canvas() {
       style={{
         // Text size on cards and containers (A− / A+).
         '--fs': FONT_SCALE[view.fontSize],
-        backgroundImage: `radial-gradient(${dot} ${grid.dotRadius}px, transparent ${grid.dotRadius + 0.2}px)`,
+        backgroundImage: listed ? undefined : `radial-gradient(${dot} ${grid.dotRadius}px, transparent ${grid.dotRadius + 0.2}px)`,
         backgroundSize: `${grid.size}px ${grid.size}px`,
         backgroundPosition: `${grid.offsetX}px ${grid.offsetY}px`,
       } as CSSProperties}
     >
       {empty && !readOnly && <EmptyStart />}
-      <div className="world" style={{ transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
+      <div className="world" style={listed ? undefined : { transform: `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})` }}>
         <BoardReadOnly value={readOnly}>
-          {blockIds.map((id) => (columns[id] ? <ColumnView key={id} id={id} /> : <CardView key={id} id={id} inColumn={false} />))}
+          <InListView value={listed}>{blockIds.map((id) => (columns[id] ? <ColumnView key={id} id={id} /> : <CardView key={id} id={id} inColumn={false} />))}</InListView>
         </BoardReadOnly>
         {/* Alignment guides: where the dragged block lines up with another (owner request). */}
         {/* Keyed by place in the list: two guides can share axis, line and start (the block lined up
@@ -473,7 +524,7 @@ export function Canvas() {
  */
 function itemGhostStyle({ at, lift }: ItemDrag): CSSProperties {
   const canvas = canvasRect();
-  if (!lift) return { translate: ghostBeside((canvas?.left ?? 0) + at.x, (canvas?.top ?? 0) + at.y) };
+  if (!lift) return { translate: ghostBeside((canvas?.left ?? 0) + at.x, (canvas?.top ?? 0) + at.y - listScroll()) };
   const x = Math.max(8, Math.min(at.x - lift.width / 2, (canvas?.width ?? Infinity) - lift.width - 8));
   return { width: lift.width, translate: `${x}px max(8px, calc(${at.y + 12}px - 100%))` };
 }

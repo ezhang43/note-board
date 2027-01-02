@@ -202,6 +202,12 @@ test('on a phone, a viewer has the badge and no Undo, Redo or Add in the bottom 
   await expect(more.getByRole('button', { name: 'Snap to grid' })).toHaveCount(0);
   expect((await box(more.getByRole('button', { name: 'Search' }))).height).toBeGreaterThanOrEqual(44);
   expect(await bob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // The list (owner request 2027-01-02) is only another way to look at the board, so a viewer has it too; its text still can't be changed.
+  await bar.getByRole('button', { name: 'List view' }).click();
+  await expect(bob.getByTestId('canvas')).toHaveClass(/as-list/);
+  expect((await box(bob.locator('.world > [data-card-id]').first())).width).toBe(366);
+  await expect(noteTexts(bob)).toHaveValue('Tent');
+  await expect(noteTexts(bob)).toHaveAttribute('readonly', '');
   expect(bob.errors).toEqual([]);
 });
 

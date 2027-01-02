@@ -1,6 +1,5 @@
 import { edgePanStep } from '../model/edgePan';
-import { appStore } from '../store/appStore';
-import { canvasRect } from './canvasDom';
+import { canvasRect, isListed, panBoard } from './canvasDom';
 
 type Pointer = { clientX: number; clientY: number };
 
@@ -26,12 +25,13 @@ export function followEdges(onPan: (p: Pointer, moved: { dx: number; dy: number 
     const area = canvasRect();
     if (!last || !area) return;
     const step = edgePanStep({ x: last.clientX, y: last.clientY }, area);
+    if (isListed()) step.dx = 0; // the phone's list only goes up and down, and its items' grips are close to the side
     if (!step.dx && !step.dy) {
       armed = true;
       return;
     }
     if (!armed || !isActive()) return;
-    appStore.panBy(step.dx, step.dy);
+    panBoard(step.dx, step.dy);
     onPan(last, step);
   };
   frame = requestAnimationFrame(tick);

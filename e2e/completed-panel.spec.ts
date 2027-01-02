@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, arrange, cards, clickEmpty, columns, freshBoardEachTest, more, toggleCompleted } from './helpers';
+import { add, cards, cleanUpButton, clickEmpty, columns, freshBoardEachTest, more, toggleCompleted } from './helpers';
 
 // Completed panel (Job #51, owner OK 2026-10-15): the board's Completed card is no longer drawn on
 // the board. Its contents show in a Completed panel, opened by an entry in the ⋯ More menu (a tile in
@@ -7,8 +7,6 @@ import { add, arrange, cards, clickEmpty, columns, freshBoardEachTest, more, tog
 
 freshBoardEachTest();
 
-// The toolbar's Clean up, in the Arrange menu (opened first).
-const cleanUpButton = async (page: Page) => (await arrange(page)).getByRole('button', { name: 'Clean up', exact: true });
 // Completed lives in the toolbar's ⋯ More menu (owner request 2026-11-12).
 const completedButton = (page: Page) => page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Completed', exact: true });
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Completed' });
@@ -34,7 +32,7 @@ const tick = (list: Locator, text: string) =>
 test('Clean up fills the Completed panel, not the board; unticking there sends an item back, one undo step', async ({ page }) => {
   const groceries = await makeList(page, 'Groceries', ['bread', 'milk', 'eggs']);
   await tick(groceries, 'milk');
-  await (await cleanUpButton(page)).click();
+  await cleanUpButton(page).click();
   expect(await texts(groceries)).toEqual(['bread', 'eggs']);
 
   // Nothing new on the board, and the panel stays shut until asked for.
@@ -85,7 +83,7 @@ test('sub-items show under their item, and the newest day comes first', async ({
   await page.keyboard.type('socks');
   await page.keyboard.press('Tab');
   await tick(list, 'socks'); // ticks "pack" too: an item with an open sub-item would stay in the list
-  await (await cleanUpButton(page)).click();
+  await cleanUpButton(page).click();
   await toggleCompleted(page);
   await expect(panel(page).locator('.completed-text')).toHaveText(['pack', 'socks']);
   await expect(panel(page).locator('.completed-from')).toHaveText(['Trip']);
@@ -94,7 +92,7 @@ test('sub-items show under their item, and the newest day comes first', async ({
 test('Find points at ⋯ and the Completed entry while the panel is shut, and marks the text when it is open', async ({ page }) => {
   const list = await makeList(page, 'Shop', ['milk', 'bread']);
   await tick(list, 'milk');
-  await (await cleanUpButton(page)).click();
+  await cleanUpButton(page).click();
   await page.keyboard.press('Control+f');
   await page.getByRole('searchbox', { name: 'Search the board' }).fill('milk');
   const status = page.getByRole('search').getByRole('status');
@@ -111,7 +109,7 @@ test('Find points at ⋯ and the Completed entry while the panel is shut, and ma
 test('a Completed card saved in a column (an older board) is not drawn and not counted', async ({ page }) => {
   const list = await makeList(page, 'Shop', ['milk', 'bread']);
   await tick(list, 'milk');
-  await (await cleanUpButton(page)).click();
+  await cleanUpButton(page).click();
   await clickEmpty(page);
   await add(page, 'New container');
   await page.keyboard.type('Later');

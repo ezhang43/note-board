@@ -42,7 +42,7 @@ test('toolbar buttons have no box until pointed at; the Add buttons sit in one g
   await fontsLoaded(page);
   await page.mouse.move(700, 600);
   const bar = page.locator('header.toolbar');
-  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Color of selected cards and containers', 'Arrange', 'More']) {
+  for (const name of ['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Color of selected cards and containers', 'Arrange', 'Clean up', 'More']) {
     const b = bar.getByRole('button', { name, exact: true });
     expect(await css(b, 'border-top-color'), `${name}: border`).toBe(CLEAR);
     expect(await css(b, 'background-color'), `${name}: fill`).toBe(CLEAR);

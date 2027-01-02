@@ -329,6 +329,8 @@
   font-size: calc(12px * var(--fs, 1));
 }
 .card-preview { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview-title { --pad: 0px; max-width: 100%; vertical-align: top; }
+.preview-title > input { text-overflow: ellipsis; }
 .card.collapsed .card-meta { font-size: calc(13px * var(--fs, 1)); font-weight: 500; }
 /* A collapsed loose card shows its title in the middle: the left padding matches the buttons on the right (never more than 30%, so big buttons at A+ don't push past a narrow card). */
 .card.loose.collapsed .card-meta { padding-left: min(calc(2 * var(--btn) + 2px), 30%, calc(100% - 2 * var(--btn) - 10px)); text-align: center; }

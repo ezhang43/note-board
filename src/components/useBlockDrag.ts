@@ -28,7 +28,16 @@ export function blockPointerDown(kind: 'card' | 'column', id: string) {
     // In the phone's list a finger landing on a card may be the start of a scroll: a tap selects it, as the finger lifts (blockHoldPointerDown).
     if (e.pointerType === 'touch' && isListed()) return;
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
-    const interactive = !!(e.target as Element).closest(INTERACTIVE);
+    // A collapsed card's title, not yet typed in, is dragged by a mouse like the blank card around it; a click without a drag types in it.
+    const title = additive || e.pointerType === 'touch' ? null : (e.target as Element).closest<HTMLInputElement>('.preview-title input');
+    const typeIn =
+      title && title !== document.activeElement
+        ? () => {
+            title.focus({ preventScroll: true });
+            title.setSelectionRange(title.value.length, title.value.length);
+          }
+        : undefined;
+    const interactive = !typeIn && !!(e.target as Element).closest(INTERACTIVE);
     // Clicking into a text field selects just that block; a modifier-click toggles it. By finger the
     // selection is kept for now: a long press on the text must move the whole selection, and a quick
     // tap narrows it to this block when the finger lifts (blockHoldPointerDown).
@@ -45,13 +54,18 @@ export function blockPointerDown(kind: 'card' | 'column', id: string) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     // By finger the board moves instead, unless the finger rests first (blockHoldPointerDown).
     // Nor in the phone's list: a card's place is on the board, and the list only reads it.
-    if (additive || e.pointerType === 'touch' || isListed()) return;
+    if (additive || e.pointerType === 'touch') return;
+    if (isListed()) return typeIn?.();
     // On a read-only board (job 161) dragging a block moves the board.
-    if (appStore.viewOnly()) return trackPan({ x: e.clientX, y: e.clientY });
+    if (appStore.viewOnly()) return trackPan({ x: e.clientX, y: e.clientY }, typeIn);
     // So does dragging a locked block; a plain click still narrows a bigger selection to it.
-    if (isLocked(appStore.getState().board, id)) return trackPan({ x: e.clientX, y: e.clientY }, () => appStore.select(id));
+    if (isLocked(appStore.getState().board, id))
+      return trackPan({ x: e.clientX, y: e.clientY }, () => {
+        appStore.select(id);
+        typeIn?.();
+      });
 
-    trackDrag(kind, id, e.currentTarget, { x: e.clientX, y: e.clientY }, e.pointerId);
+    trackDrag(kind, id, e.currentTarget, { x: e.clientX, y: e.clientY }, e.pointerId, undefined, typeIn);
   };
 }
 
@@ -127,7 +141,7 @@ function trackPan(start: { x: number; y: number }, click?: () => void) {
  * Follow the pointer from `start`: past 5px the block is dragged; letting go drops it. After a
  * long press (`hold`) the block lifts at once, under the finger at `hold.at`.
  */
-function trackDrag(kind: 'card' | 'column', id: string, el: HTMLElement, start: { x: number; y: number }, pointerId: number, hold?: { at: { x: number; y: number }; done: () => void }) {
+function trackDrag(kind: 'card' | 'column', id: string, el: HTMLElement, start: { x: number; y: number }, pointerId: number, hold?: { at: { x: number; y: number }; done: () => void }, click?: () => void) {
   let offset: { x: number; y: number } | null = null;
 
   const onMove = (ev: { clientX: number; clientY: number }) => {
@@ -169,7 +183,10 @@ function trackDrag(kind: 'card' | 'column', id: string, el: HTMLElement, start: 
     hold?.done();
     if (!offset) {
       // A plain click on a block that was part of a bigger selection selects just that block.
-      if (ev.type === 'pointerup') appStore.select(id);
+      if (ev.type === 'pointerup') {
+        appStore.select(id);
+        click?.();
+      }
       return;
     }
     if (ev.type === 'pointercancel') return appStore.cancelDrag();

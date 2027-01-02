@@ -22,8 +22,35 @@ describe('GoatCounter loader', () => {
 
   it("counts the page path only, never the query: a share link's ?join= key stays in the browser", () => {
     const s = run('ezhang43.github.io', '/note-board/', '?join=s_ab12cd34.k3y9secret');
-    expect(JSON.parse((s.dataset as Record<string, string>).goatcounterSettings)).toEqual({ path: '/note-board/' });
+    expect(JSON.parse((s.dataset as Record<string, string>).goatcounterSettings)).toEqual({ path: '/note-board/', no_onload: true });
     expect(JSON.stringify(s)).not.toContain('secret');
+  });
+
+  it('blanks the query count.js adds to every count by itself, then counts the visit once the page is seen', () => {
+    // As count.js has it (gc.zgo.at/count.js, 2027-01-02): `q: location.search`, whatever its settings say.
+    const sent: unknown[] = [];
+    const goatcounter = {
+      get_data: (vars?: { path?: string }) => ({ p: vars?.path ?? '/note-board/', q: '?join=s_ab12cd34.k3y9secret' }),
+      count: (vars?: { path?: string }) => void sent.push(goatcounter.get_data(vars)),
+    };
+    const script: { dataset: object; onload?: () => void } = { dataset: {} };
+    const listeners = new Set<() => void>();
+    const document = {
+      visibilityState: 'hidden',
+      createElement: () => script,
+      head: { appendChild: () => {} },
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    };
+    new Function('location', 'document', 'window', goatcounterLoader)({ hostname: 'ezhang43.github.io', pathname: '/note-board/' }, document, { goatcounter });
+    script.onload!();
+    expect(sent).toEqual([]);
+    document.visibilityState = 'visible';
+    for (const l of [...listeners]) l();
+    for (const l of [...listeners]) l();
+    expect(sent).toEqual([{ p: '/note-board/', q: '' }]);
+    goatcounter.count({ path: 'Journal' }); // a button count (src/buttonCounts.ts)
+    expect(sent[1]).toEqual({ p: 'Journal', q: '' });
   });
 
   it("adds nothing for another project's pages on the same github.io address", () => {

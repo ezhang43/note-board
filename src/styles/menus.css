@@ -38,6 +38,15 @@
 .phone-more .file-menu { position: static; box-shadow: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .file-menu button.file-menu-danger { color: var(--danger); }
 
+/* How full the online space is (owner OK, 2027-01-02): at the top of File, its words in line with the menu's own. */
+.online-space { padding: 6px 10px 10px 36px; color: var(--ink-soft); font-size: 12px; line-height: 1.4; }
+.online-space-head { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.online-space-track { height: 6px; margin-top: 5px; border-radius: var(--radius-pill); background: var(--hover); overflow: hidden; }
+.online-space-track > div { height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+.online-space-track.almost-full > div { background: var(--danger); }
+.online-space p { margin: 6px 0 0; }
+.phone-sheet .online-space { padding: 2px 14px 12px 16px; font-size: 13px; }
+
 /*
  * Appearance menu (job 112): the Dark mode switch, then the color themes as two columns of dot + name. It opens inside
  * ⋯ and stays open while it is used. The switch is drawn like the others in ⋯.

@@ -11,6 +11,7 @@ import { DeleteAccountPanel } from './components/DeleteAccountPanel';
 import { AiSettingsDialog } from './components/AiSettings';
 import { AiTidyDialog } from './components/AiTidyDialog';
 import { BrainDumpDialog } from './components/BrainDumpDialog';
+import { MoveDialog } from './components/MoveDialog';
 import { FeedbackPanel } from './components/FeedbackPanel';
 import { FindBar } from './components/FindBar';
 import { FolderBackupPanel } from './components/FolderBackupPanel';
@@ -19,6 +20,7 @@ import { HistoryPanel, PreviewBar } from './components/HistoryPanel';
 import { ItemBar } from './components/ItemBar';
 import { LiveRegion } from './components/LiveRegion';
 import { PhoneBar } from './components/PhoneBar';
+import { OnlineSpaceNote } from './components/OnlineSpace';
 import { NoticeBanner } from './components/SharePanel';
 import { ShortcutsPanel } from './components/ShortcutsPanel';
 import { Visualizer } from './components/lazyPanels';
@@ -45,6 +47,7 @@ import { canBackUpToFolder, folderBackup } from './store/folderBackup';
 import { announce } from './store/announce';
 import { useShortcuts } from './components/useShortcuts';
 import { useDropPaste } from './components/useDropPaste';
+import { useLaunch } from './components/useLaunch';
 
 /** What a panel's resize strip is called: "Resize journal". */
 const RESIZE_NAME = { history: 'version history', pomodoro: 'focus timer', completed: 'completed', journal: 'journal', habits: 'habits' } as const;
@@ -62,6 +65,7 @@ const closeHabits = () => appStore.toggleSidePanel('habits');
 export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?: string | null }) {
   useShortcuts();
   useDropPaste();
+  useLaunch();
   // Automatic backup runs while the board is up: on the published site, from when this person's boards are in until they sign out.
   useEffect(() => {
     if (!canBackUpToFolder()) return;
@@ -215,12 +219,14 @@ export function App({ onSignOut, saveNote }: { onSignOut?: () => void; saveNote?
       <Visualizer />
       <DeleteCompleted />
       <NoticeBanner />
+      <OnlineSpaceNote />
       <ViewOnlyNote />
       <UndoToast />
       <DeleteAccountPanel />
       <FeedbackPanel />
       <FolderBackupPanel />
       <BrainDumpDialog />
+      <MoveDialog />
       <AiSettingsDialog />
       <AiTidyDialog />
       <Tour />

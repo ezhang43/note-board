@@ -8,6 +8,7 @@ import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRe
 import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { webAddress } from '../../model/media';
+import type { SharedCard } from '../../model/launch';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
 import { returnPushes } from '../../model/placement';
@@ -86,6 +87,13 @@ export function addCardsInLanes(ctx: StoreContext, cards: Card[], replaceId?: st
   return true;
 }
 
+/** "2 cards", "1 container and 3 cards": blocks `ids`, counting the cards inside the containers (one also selected only once). */
+export function blocksText(board: Board, ids: string[]): string {
+  const cols = ids.filter((id) => board.columns[id]);
+  const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
+  return [cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ');
+}
+
 /** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
 export interface Copied {
   blocks: { entries: ClipEntry[]; pastes: number } | null;
@@ -135,11 +143,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
 
   /** Deletes `ids` as one undo step, then says "Deleted 2 cards" / "Deleted 1 container and 3 cards", with Undo. */
   function deleteBlocks(ids: string[], ui: Partial<Ui> = {}) {
-    const board = ctx.state.board;
-    const cols = ids.filter((id) => board.columns[id]);
-    // The cards inside deleted containers go too (unless also selected, so none is counted twice).
-    const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
-    const text = `Deleted ${[cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ')}`;
+    const text = `Deleted ${blocksText(ctx.state.board, ids)}`;
     ctx.deleting(text, () =>
       commit((b) => {
         const next = B.deleteBlocks(b, ids);
@@ -394,6 +398,11 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const card = { ...createCard('link'), url: address };
       dropCard(card, selPlace('link', at, null, columnId));
       return true;
+    },
+    /** Something shared from another app (model/launch.ts): placed as a pasted card is. False where the board can't be changed. */
+    addShared(shared: SharedCard): boolean {
+      const kind = 'url' in shared ? 'link' : 'note';
+      return dropCard({ ...createCard(kind), ...shared }, selPlace(kind)) !== null;
     },
     /** Phone (owner request): starting to edit in block `id` (a card in a container: the container) fills the screen's width with it, and the top of the tapped block (`top.from`, in canvas pixels) goes to `top.to`. */
     fitBlockWidth(id: string, top: { from: number; to: number }) {

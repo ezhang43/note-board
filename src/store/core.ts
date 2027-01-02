@@ -8,7 +8,9 @@ import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
 import type { PublicSubBoard } from '../model/publicPage';
 import { recordPushes, type Pushes } from '../model/placement';
-import { blockOf, createBoard, layoutSnapshot, type LayoutSnapshot } from '../model/board';
+import { blockOf, createBoard, deleteBlocks, layoutSnapshot, shownName, type LayoutSnapshot } from '../model/board';
+import { movedBlocks, putBlocks, sameBlock, type Moved } from '../model/moveToBoard';
+import { mayMove, noRoomBack, overfills, type MoveState } from './moveRules';
 import { caretAfterStep, cursorAfterStep, type TypingAt } from '../model/undoCursor';
 import { tick, type BoardMarks } from './undoClock';
 import { dropEmptyFolds } from '../model/checklist';
@@ -114,6 +116,13 @@ export interface StoreContext {
    * old version is shown.
    */
   commitTo(id: string, fn: (b: Board) => Board, merge?: string): void;
+  /**
+   * Moves blocks `ids` of the open board to board `to`, in one change. It is an undo step here; on `to` it isn't one (Ctrl+Z
+   * there must never take the blocks away from both boards): they are on every undo step of `to` from then on instead.
+   * Undoing it here also takes them off `to`, except any that were changed there since; redoing it moves them again.
+   * False (nothing changed) when it can't be done. The caller has checked that `to` may take them.
+   */
+  moveBlocks(ids: string[], to: string): boolean;
   /** Undo or redo on board `id`'s own history, open or not; other boards are left alone. `typing`: the item the cursor is in (read from the page when left out). */
   undoOn(id: string, which: 'undo' | 'redo', typing?: TypingAt): void;
   /**
@@ -140,6 +149,7 @@ export interface StoreContext {
 /** What is cleared on screen when a different board is shown. */
 const BOARD_SWITCH_UI: Partial<Ui> = {
   selection: [],
+  moveOpen: false, // it is for the blocks selected on the board being left
   confirm: null,
   tidyNote: null, // the Tidy with AI dialog belongs to a note on the board being left
   deleteCompleted: null,
@@ -254,15 +264,34 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
   const histories = new Map<string, History>();
   const boardHistory = (id = state.boards.open) => histories.get(id) ?? emptyHistory;
   const boardOf = (id: string) => (id === state.boards.open ? state.board : state.boards.others[id]);
-  const withBoard = (id: string, board: Board) =>
-    id === state.boards.open
-      ? { board, boards: state.boards }
-      : { board: state.board, boards: { ...state.boards, others: { ...state.boards.others, [id]: board } } };
+  const withBoard = (id: string, board: Board, now: Pick<AppState, 'board' | 'boards'> = state) =>
+    id === now.boards.open
+      ? { board, boards: now.boards }
+      : { board: now.board, boards: { ...now.boards, others: { ...now.boards.others, [id]: board } } };
   // On the counter shared with the calendar's undo (undoClock.ts): when each undo step was made (or redone) and each redo
   // step undone, keyed by its board, kept beside the history (never in the board, which is saved), and the last new change.
   const madeAt = new WeakMap<Board, number>();
   const undoneAt = new WeakMap<Board, number>();
   let changedAt = 0;
+  /**
+   * The undo and redo steps that moved blocks (`ids` here, when this board was `from`) to board `to`, where they are
+   * `moved`: keyed, like the marks above, by the board in the history that the step goes to.
+   */
+  type Move = { from: Board; to: string; ids: string[]; moved: Moved };
+  const moves = { undo: new WeakMap<Board, Move>(), redo: new WeakMap<Board, Move>() };
+  /** Makes `change` to every undo and redo step of board `id` too, each keeping its marks. */
+  function changeSteps(id: string, change: (b: Board) => Board) {
+    const h = histories.get(id);
+    if (!h) return;
+    const stepped = (at: WeakMap<Board, number>, moved: WeakMap<Board, Move>) => (b: Board) => {
+      const next = change(b);
+      const [time, move] = [at.get(b), moved.get(b)];
+      if (time) at.set(next, time);
+      if (move) moved.set(next, move);
+      return next;
+    };
+    histories.set(id, { ...h, past: h.past.map(stepped(madeAt, moves.undo)), future: h.future.map(stepped(undoneAt, moves.redo)) });
+  }
   /** recordChange, marking the step (a burst of typing joined to the last step marks it newer). */
   function record(h: History, before: Board, merge: string | null): History {
     const next = recordChange(h, before, merge, Date.now());
@@ -583,6 +612,70 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
 
   const commitTo: StoreContext['commitTo'] = (id, fn, merge) => void commitBoard(id, fn, { merge });
 
+  /** Puts blocks `ids` of `from` on board `to` and on each of its undo steps; returns the boards with them there (`from` still has them too). */
+  function arrive(from: Board, ids: string[], to: string) {
+    const there = boardOf(to);
+    const moved = movedBlocks(from, ids, there, measured);
+    changeSteps(to, (b) => putBlocks(b, moved));
+    return { boards: withBoard(to, putBlocks(there, moved)), move: { from, to, ids, moved } };
+  }
+
+  function moveBlocks(ids: string[], to: string): boolean {
+    const from = state.boards.open;
+    const before = state.board;
+    if (state.ui.preview || locked() || locked(to) || to === from || !boardOf(to)) return false;
+    const left = deleteBlocks(before, ids);
+    if (left === before) return false;
+    const { boards, move } = arrive(before, ids, to);
+    histories.set(from, record(boardHistory(from), before, null));
+    moves.undo.set(before, move);
+    edits++;
+    // Both boards in one change, so nothing ever saves the one without the other.
+    set({ ...state, ...withBoard(from, left, boards), ui: uiWith({ selection: [], itemSel: null, confirm: null, colourMenuOpen: false, drag: null, moveOpen: false }) });
+    return true;
+  }
+
+  /**
+   * The other board's part of undoing or redoing a move of blocks (see StoreContext.moveBlocks), worked out before the step
+   * is shown: the boards as they then are, or null when a redo can't be done (the rules of a move don't allow it now).
+   */
+  function stepMove(which: 'undo' | 'redo', id: string, before: Board, after: Board): Pick<AppState, 'board' | 'boards'> | null {
+    const move = moves[which].get(after);
+    if (!move) return state;
+    const there = boardOf(move.to);
+    const rules: MoveState = { ui: state.ui, ws: workspace(), measured };
+    const { moved, from } = move;
+    if (which === 'redo') {
+      // Only what goes from here now: a block that has come back from elsewhere since is on every step, this one too.
+      const ids = move.ids.filter((b) => blockOf(before, b) && !blockOf(after, b));
+      // One still over there as it went (an undo had no room to take it back) only leaves this board: nothing arrives again.
+      const coming = ids.filter((b) => !moved.order.some((to, i) => moved.was[i] === b && !!there && sameBlock(there, moved, to)));
+      if (ids.length && (!mayMove(rules, id, ids, move.to) || (coming.length && overfills(rules, id, coming, move.to)))) return null;
+      moves.redo.delete(after);
+      if (!ids.length) return state;
+      if (!coming.length) {
+        moves.undo.set(before, move);
+        return state;
+      }
+      const again = arrive(before, coming, move.to);
+      moves.undo.set(before, again.move);
+      return again.boards;
+    }
+    moves.undo.delete(after); // the next change made here starts from this same board, and isn't a move
+    moves.redo.set(before, move);
+    // A block is taken off the other board only if it is there as it came and the very same block is back here: never lost.
+    const open = !!there && !locked(move.to);
+    const back = open ? moved.order.filter((b, i) => sameBlock(there, moved, b) && sameBlock(after, from, moved.was[i])) : [];
+    if (!back.length) return state;
+    // No room online for them back here: they stay there too, where a copy of them is saved.
+    if (noRoomBack(rules, id, after, move.to)) {
+      announce(`It is still on “${shownName(there!.name)}” too: this board has no room for it online.`);
+      return state;
+    }
+    changeSteps(move.to, (b) => deleteBlocks(b, back.filter((x) => sameBlock(b, moved, x))));
+    return withBoard(move.to, deleteBlocks(there!, back));
+  }
+
   /**
    * Undo or redo on board `id` (open or not). `typing` is the checklist item the cursor is in
    * (read from the page unless given), with `caret`, where it is in the text. The item is asked to take the cursor
@@ -596,6 +689,8 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     if (!before || !h || state.ui.preview || locked(id)) return;
     const step = (which === 'undo' ? undoStep : redoStep)(h, before);
     if (!step) return;
+    const now = stepMove(which, id, before, step.board);
+    if (!now) return announce('That board can’t take these cards any more.');
     marked(which, step.history);
     histories.set(id, step.history);
     if (step.board !== before) edits++; // counted before it shows, for version history
@@ -611,8 +706,9 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
           ...(panelSel ? { itemSel: null } : {}),
           ...(panelDrag ? { itemDrag: null } : {}),
           ...(to ? { focusItem: to.itemId, focusOffset: caretAfterStep(before, step.board, cursor!, to) } : to === null ? { focusItem: null, focusOffset: null } : {}),
+          ...(now.board !== state.board ? { selection: liveSelection(now.board), itemSel: null } : {}), // a move undone took blocks off the open board
         };
-        set({ ...state, ...withBoard(id, step.board), ...(Object.keys(ui).length ? { ui: uiWith(ui) } : {}) });
+        set({ ...state, ...withBoard(id, step.board, now), ...(Object.keys(ui).length ? { ui: uiWith(ui) } : {}) });
       }
       return;
     }
@@ -621,15 +717,16 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     // Moved to another list: that list is the one selected, as while typing in it, so Delete after Escape never takes the other card.
     const moved = to && to.cardId !== cursor!.cardId ? { selection: [to.cardId] } : {};
     const ui: Partial<Ui> = to ? { focusItem: to.itemId, focusOffset: caretAfterStep(before, step.board, cursor!, to), ...moved } : to === null ? { selection: [] } : {};
-    restore(step.board, true, state.boards, ui);
+    restore(step.board, true, now.boards, ui);
   }
 
   function deleting(text: string, run: () => unknown, board = state.boards.open) {
-    const before = edits;
+    const [before, outside] = [edits, outsideChanges];
     run();
     if (edits === before) return false;
     announce(text);
-    set({ ...state, ui: uiWith({ undoToast: { text, board, edits, outside: outsideChanges } }) });
+    // Boards that came from elsewhere during `run` (they had waited for a drag to end) cleared the undo steps: no Undo to offer.
+    set({ ...state, ui: uiWith({ undoToast: { text, board, edits, outside } }) });
     return true;
   }
 
@@ -708,6 +805,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
     openBoard,
     replaceWorkspace,
     commitTo,
+    moveBlocks,
     undoOn,
     historyOf: (id) => histories.get(id),
     deleting,

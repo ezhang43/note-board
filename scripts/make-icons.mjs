@@ -17,6 +17,18 @@ const maskable = svg
 // corners would show black).
 const square = svg.replace('rx="112"', 'rx="0"');
 
+// The shortcuts shown when the app's icon is held (manifest.webmanifest): the same drawings as the app's own
+// buttons (src/components/icons.tsx), brown on a honey circle.
+const shortcut = (/** @type {string} */ drawing) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="#FFCF3F"/>` +
+  `<g transform="translate(12 12)" fill="none" stroke="#3A2614" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${drawing}</g></svg>`;
+const brainDump = shortcut('<path d="M4 6h8M4 12h5M4 18h8"/><path d="M17 4v6M14 7h6M17 14v6M14 17h6"/>');
+const checklist = shortcut(
+  '<path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3" rx="1"/>' +
+    '<path d="M8.5 11l1.2 1.2 2.1-2.4M8.5 16l1.2 1.2 2.1-2.4M14 11h2M14 16h2"/>',
+);
+const journal = shortcut('<path d="M6 3.5h11.5a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M4 17.5a2 2 0 0 1 2-2h12.5M9 8h6"/>');
+
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const [file, source, size] of [
@@ -24,6 +36,9 @@ for (const [file, source, size] of [
   ['busyants-512.png', svg, 512],
   ['busyants-maskable-512.png', maskable, 512],
   ['busyants-apple-180.png', square, 180],
+  ['busyants-brain-dump-192.png', brainDump, 192],
+  ['busyants-checklist-192.png', checklist, 192],
+  ['busyants-journal-192.png', journal, 192],
 ]) {
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(

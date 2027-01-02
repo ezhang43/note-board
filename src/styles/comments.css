@@ -271,11 +271,17 @@ button.estimate-chip:active { transform: scale(0.97); }
   color: var(--ink);
   font-size: 14px;
 }
+/* On a phone as wide as its words need, up to the screen: placed from the middle, it would otherwise stop at half of it. */
+.app.phone .notice-banner { width: max-content; }
+/* The online space note waits behind any other note, as they stand in the same place. */
+.app:has(.notice-banner:not(.online-space-note)) .online-space-note { display: none; }
 
 /* Focus timer (owner request: Pomodoro), shown in the side panel (the right-hand spot, like Version history). */
 .pomodoro { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 0; font-size: 14px; }
 .pomodoro-phase { margin: 0; font-weight: 600; color: var(--accent-ink); }
 .pomodoro-clock { font-size: 56px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; text-align: center; padding: 8px 0; }
+.tb-button.pomodoro-more { align-self: center; height: 32px; margin: -6px 0 6px; }
+.tb-button.pomodoro-more[aria-disabled='true'] { opacity: 0.4; }
 .pomodoro-actions { display: flex; gap: 8px; justify-content: center; }
 .tb-button.pomodoro-start { min-width: 88px; justify-content: center; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .pomodoro-heading { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
@@ -295,6 +301,10 @@ button.estimate-chip:active { transform: scale(0.97); }
 .pomodoro-unit { color: var(--ink-soft); font-size: 13px; }
 .pomodoro-chime { display: flex; align-items: center; gap: 8px; margin-top: 4px; cursor: pointer; }
 .pomodoro-chime input { width: 16px; height: 16px; accent-color: var(--accent); }
+.pomodoro-volume { display: flex; align-items: center; gap: 10px; padding-left: 24px; }
+.pomodoro-volume input { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.pomodoro-volume:has(:disabled) { opacity: 0.5; }
+.pomodoro-volume input:disabled { cursor: default; }
 /* Its round button by the zoom control widens to show the time left while a round runs or is paused. */
 .help-button.pomodoro-button.with-time { width: auto; padding: 0 10px; gap: 6px; border-radius: 17px; color: var(--accent-ink); }
 .pomodoro-left { font-variant-numeric: tabular-nums; font-weight: 600; }

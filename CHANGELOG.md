@@ -1,5 +1,92 @@
 # Changelog
 
+## Room for a slightly bigger sign-in screen (2027-01-03)
+
+- Nothing changes on screen: the limit on how much script the sign-in screen may download is now 560 KB (was 555).
+
+## Journal templates (2027-01-02)
+
+- **+ Template** under today's page puts in a Morning check-in or a Weekly review with one press, with the cursor on the first line to write on. One Ctrl+Z takes it out.
+- Make your own: **Save this page as a template** (or **New template**), name it, and change or delete it with the pencil.
+- Your templates are kept with your Journal, so they sync and are backed up like your notes. Days and notes already written are unchanged.
+
+## Journal: search, a day picker and a highlight key (2027-01-02)
+
+- The Journal has its own **Search** (the magnifier at the top of the panel). It looks only in your journal days and general notes, and lists what it finds with the words marked. Click one to read it right there.
+- The same button shows a **month of days**. Days you wrote on have a dot: click one to jump straight to it. ‹ › and the month's name skip the months with nothing written.
+- **Ctrl+Shift+H** highlights the selected words in yellow, and takes it off again (⌘+Shift+H on a Mac).
+- Searching never changes a note, and closing the search puts the Journal back as you left it. Nothing about saved boards changes.
+
+## Lock a card in place (2027-01-03)
+
+- Select a card or container, then Arrange › **Lock in place** (on a phone: ⋯). It can't be dragged or resized, and nothing else moves it.
+- A small padlock sits in its corner. Click the padlock, or Arrange › Unlock, to let it move again.
+- Install the new Claude extension (1.11.0); the old one can't change boards that hold a lock.
+- Typing and ticking still work on a locked card. Dragging it moves the board instead.
+
+## Line up cards, and dim the ones you don't need (2027-01-02)
+
+- **Line up**: select two or more cards or containers, then Arrange › Line up. They go into neat rows and columns with even gaps, and anything in the way moves aside. One Undo puts it all back. On a phone it is in ⋯, next to Same width.
+- **Dim cards**: open Search (Ctrl+F) and press Dim cards. Choose Matches, Open items or a color, and every other card fades. Nothing moves and nothing is saved; closing Search brings every card back.
+- The Search bar is narrower on a computer, so it covers less of the board.
+
+## List view of a board on a phone (2027-01-02)
+
+- On a phone, a new **List view** button in the bottom bar (between + and ⋯) shows the board as a list: every card and container one under another, as wide as the screen. Tap it again to go back to the board.
+- They are your real cards: tick, type, fold, open boards and move checklist items as usual. Just swipe to scroll.
+- A new card made with + goes to the end of the list.
+- Your cards don't move on the board when you look at the list. The phone remembers the choice, for every board.
+
+## Archive finished boards (2027-01-02)
+
+- **Boards › Archive this board** takes a finished board out of the Boards menu, with the boards inside it. Nothing on it is deleted or changed.
+- **Boards › Archived** lists them. **Open** has a look; **Bring back** puts the board in the menu again, where it was. They stay for as long as you like, unlike Trash.
+- A card that opens an archived board stays where it is, still opens it, and says "Archived".
+- Searching all boards still finds what is on an archived board, and Ctrl+arrow keys pass over them.
+- On a short screen, such as a phone with many boards, every row of the Boards menu is now in reach.
+- The Claude Desktop extension you have keeps working. A later update of it will also mark archived boards.
+
+## Switch boards with Ctrl+1 to 9, and keyboard moves stay in view (2027-01-03)
+
+- Ctrl+1 to Ctrl+9 open the first to ninth board in the Boards menu (⌘ on a Mac). While BusyAnts has the keyboard, they no longer switch browser tabs.
+- Alt+arrows, and Up / Down between checklist items, now move the board so what you land on is in view and not under a side panel.
+
+## Automatic backup to a folder (2027-01-02)
+
+- New in ⋯ › File: **Automatic backup…** Pick a folder on your computer and BusyAnts keeps a copy of every board in it, by itself, while it is open: about a minute after each change, and when you leave the page.
+- You get one file a day. Earlier days are kept, and BusyAnts never deletes a file. Restore from backup… reads them like any other backup.
+- The same window shows when the last backup was made, and has Back up now, Change folder… and Turn off.
+- It works in Chrome and Edge on a computer. Firefox and Safari don't let a website save to a folder, and it isn't offered on phones, so the row isn't shown there.
+- On a later visit your browser may ask again. A note then says backup is paused, with an Allow button; picking "Allow on every visit" stops the asking.
+- Boards already saved are not changed.
+
+## Time estimates sit next to their text (2027-01-02)
+
+- A list's total now sits right after its "0/5" count, and an item's time tag right after its words.
+
+## Very big boards move and drag more smoothly (2027-01-02)
+
+- Moving or zooming a board no longer makes every card and checklist row check whether it changed. Dragging a card asks only the parts that show the drag, and finds the list or container under the pointer without searching the whole board.
+- Measured on a test machine with made-up boards, in pictures a second (60 is fully smooth): moving a board of 1,000 cards went from about 44 to 60, and of 2,000 cards from about 26 to 60. Dragging a card went from about 27 to 44 at 1,000 cards, and from about 14 to 21 at 2,000. Boards of up to about 300 cards were already close to smooth.
+- Boards inside boards were checked too (200 boards, and a chain 30 levels deep): they were not slow.
+- Nothing looks or works differently, and boards are saved exactly as before.
+
+## Try a board before signing in (2027-01-02)
+
+- The sign-in page and the About page have a new link, "Try it without signing in". It opens the whole app on an empty board, with no account.
+- The board stays only in that browser. A small note on it says so, with a "Sign in to keep it" button. Sharing, Google Calendar, feedback and AI settings need an account, so they aren't there.
+- After signing in, the app asks once whether to add it. Yes adds it as a new board and opens it. The boards already in the account are never changed or replaced. "Not now" leaves it in the browser.
+- The copy in the browser is removed only after the board is safely saved online.
+- The FAQ and the Privacy policy explain it (the policy's date is now January 2, 2027). Boards already saved are not changed.
+
+## Calendar usability fixes (2027-01-03)
+
+- Save and Delete stay on screen in the event form on a phone or a short window.
+- The Undo message moves to the top while an event card or form is open, so it no longer covers it.
+- When Google Calendar can't be reached, the panel says that, not "isn't connected yet".
+- An event that can't be changed yet says why.
+- Searching hides the week, month and arrow buttons, which did nothing there.
+
 ## Claude Code best-practices check (2027-01-01)
 
 - Nothing changed on Anthropic's side since the 2026-12-30 check: all 21 pages are the same and there is no newer version.

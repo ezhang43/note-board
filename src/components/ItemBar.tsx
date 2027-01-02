@@ -121,6 +121,13 @@ export function ItemBar() {
     return () => void root.removeProperty('--item-bar-clear');
   }, [inPanelNow, cover]);
 
+  // The board's list has room below its end for the keyboard whatever is being typed in (search, say), so its last card can be shown above it.
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--keyboard-cover', `${cover}px`);
+    return () => void root.removeProperty('--keyboard-cover');
+  }, [cover]);
+
   // After the room above is made, so the panel can scroll far enough.
   useLayoutEffect(() => {
     if (typing) keepCaretClear();

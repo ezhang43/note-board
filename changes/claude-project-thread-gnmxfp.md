@@ -1,4 +1,4 @@
-## List view of a board on a phone (2 January 2027)
+## List view of a board on a phone (2027-01-02)
 
 - On a phone, a new **List view** button in the bottom bar (between + and ⋯) shows the board as a list: every card and container one under another, as wide as the screen. Tap it again to go back to the board.
 - They are your real cards: tick, type, fold, open boards and move checklist items as usual. Just swipe to scroll.

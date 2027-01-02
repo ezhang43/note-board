@@ -32,8 +32,10 @@ export const drawnZoom = () => (isListed() ? 1 : appStore.getState().view.zoom);
 
 /** Moves what is shown by this many screen pixels: the board, or the phone's list (up and down only), which scrolls. */
 export function panBoard(dx: number, dy: number) {
-  if (isListed()) canvasEl!.scrollTop -= dy;
-  else appStore.panBy(dx, dy);
+  if (!isListed()) return appStore.panBy(dx, dy);
+  // No further than the cards go: a lifted item's label at the bottom edge would make the page longer, and so on without end.
+  const end = canvasEl!.querySelector<HTMLElement>('.world')!.offsetHeight - canvasEl!.clientHeight;
+  canvasEl!.scrollTop = Math.min(canvasEl!.scrollTop - dy, Math.max(0, end));
 }
 
 /** Where the board area is on screen (null before it is drawn). */

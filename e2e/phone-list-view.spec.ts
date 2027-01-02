@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { boardPos, fontsLoaded, holdAndDrag, touch } from './helpers';
+import { boardPos, fontsLoaded, holdAndDrag, holdAndMoveSteps, touch } from './helpers';
 
 // Phone list view (owner request 2027-01-02): the List view button in the bottom bar shows the open board as a list,
 // its containers and loose cards one under another in reading order, as wide as the screen. They are the board's own
@@ -286,6 +286,66 @@ test('an empty board shows its template picks; a wide window shows the board', a
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(canvas(page)).not.toHaveClass(/as-list/);
   expect(await boardPos(card(page, 't1'))).toEqual({ x: 400, y: 320 });
+});
+
+// Found by the code review (2027-01-02).
+
+test('left alone, the list measures nothing: cards far down stay undrawn', async ({ page }) => {
+  // Four lines of 24.8px: heights that are not whole pixels, which a card kept undrawn at a whole number changes by a hair.
+  const long = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`y${i}`, { ...base, id: `y${i}`, kind: 'note', text: 'one\ntwo\nthree\nfour', x: 0, y: 900 + i * 240 }]));
+  await seed(page, { on: true, cards: long, order: Object.keys(long) });
+  await expect.poll(() => page.locator('.world > [data-far]').count()).toBeGreaterThan(3);
+  await page.waitForTimeout(300);
+  const measured = await page.locator('.world').evaluate(async (world) => {
+    let n = 0;
+    const mo = new MutationObserver((all) => (n += all.length));
+    mo.observe(world, { attributes: true, attributeFilter: ['class', 'data-far'], subtree: true });
+    await new Promise((r) => setTimeout(r, 500));
+    mo.disconnect();
+    return n;
+  });
+  expect(measured).toBe(0);
+});
+
+test('an item held at the bottom edge scrolls the list to its end and no further', async ({ page }) => {
+  await seed(page, { on: true, extra: 4 });
+  const from = await mid(page, '.canvas [data-item-id="tent"]');
+  const c = (await canvas(page).boundingBox())!;
+  await touch(page, holdAndMoveSteps(from, { x: 195, y: c.y + c.height - 2 }));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(200);
+  await page.waitForTimeout(1200);
+  const end = await page.locator('.world').evaluate((w) => (w as HTMLElement).offsetHeight - w.parentElement!.clientHeight);
+  expect(await scrolled(page)).toBe(end);
+  await touch(page, [{ type: 'touchEnd' }]);
+});
+
+test('an item moved straight down along the side of the screen scrolls the list too', async ({ page }) => {
+  await seed(page, { on: true, extra: 4 });
+  const row = (await page.locator('.canvas [data-item-id="tent"]').boundingBox())!;
+  const c = (await canvas(page).boundingBox())!;
+  const x = 390 - 30; // closer to the side than the strip that moves the board
+  await touch(page, holdAndMoveSteps({ x, y: row.y + row.height / 2 }, { x, y: c.y + c.height - 10 }));
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(100);
+  await touch(page, [{ type: 'touchEnd' }]);
+});
+
+test('search shows a match in the last card above the keyboard', async ({ page }) => {
+  await page.addInitScript(() => {
+    // A keyboard that covers the page, as on an iPhone.
+    const fake = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    Object.defineProperty(window, 'visualViewport', { value: fake, configurable: true });
+    (window as unknown as { keyboard: (h: number) => void }).keyboard = (h) => {
+      fake.height = window.innerHeight - h;
+      fake.dispatchEvent(new Event('resize'));
+    };
+  });
+  await seed(page, { on: true, extra: 3 });
+  await bar(page).getByRole('button', { name: 'More', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Search' }).tap();
+  await page.evaluate(() => (window as unknown as { keyboard: (h: number) => void }).keyboard(330));
+  await page.keyboard.type('Extra 2');
+  const text = card(page, 'x2').getByLabel('Note text');
+  await expect.poll(async () => (await text.boundingBox())!.y + 30).toBeLessThan(844 - 330);
 });
 
 test.describe('on a small phone', () => {

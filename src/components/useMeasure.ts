@@ -17,8 +17,14 @@ export function useMeasuredHeight(id: string, ref: RefObject<HTMLElement | null>
     const el = ref.current;
     if (!el) return;
     if (listed) {
-      let first = true; // an observer always reports once as it starts: the effect above has asked for that one
-      const ro = new ResizeObserver(() => (first ? (first = false) : measureForBoard(el)));
+      // Only a new height of the card itself counts. A far one (farAway.ts) is kept at whole pixels, so going far and being
+      // drawn again changes it by a hair: measuring draws it, and would start that over, without end.
+      let height = el.offsetHeight;
+      const ro = new ResizeObserver(() => {
+        if (isFar(el) || el.offsetHeight === height) return;
+        height = el.offsetHeight;
+        measureForBoard(el);
+      });
       ro.observe(el);
       return () => ro.disconnect();
     }

@@ -1,3 +1,0 @@
-- 2027-01-03 (Lock a card, decided under Eric's "decide yourself"): locks are saved with the board, so they sync. No saved format number change: an older reader drops the lock and loses nothing else. The Claude extension 1.10.0 refuses every change to your own boards once any card is locked, so the extension is now 1.11.0 and needs installing again.
-- 2027-01-03 (Lock a card, after the independent check): a card that grows into a locked one below goes to the nearest free space, which can be above; kept as the app's usual rule, since overlapping is never allowed.
-- 2027-01-03 (Lock a card, calls made while building): locked blocks can still be deleted, recolored, collapsed and moved to another board; a pasted copy is unlocked; dragging a locked block pans the board.

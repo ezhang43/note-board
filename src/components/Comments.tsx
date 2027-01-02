@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { collapsedPreview } from '../model/cards';
 import { canDelete, canResolve, chipOf, COMMENT_MAX, commentable, lastAt, sinceLabel, threadOf, threadPlace, type Comment } from '../model/comments';
 import { linksIn } from '../model/links';
-import { useAppState } from '../store/appStore';
+import { useAppState, useViewState } from '../store/appStore';
 import type { ShareInfo } from '../store/store';
 import { collab, useSharing } from '../sync/collabSession';
 import { ask } from './ConfirmDialog';
@@ -106,7 +106,7 @@ export function CommentThread() {
 function Thread({ share, cardId, title, opener }: { share: ShareInfo; cardId: string; title: string; opener: HTMLElement | null }) {
   const sharing = useSharing();
   const phone = usePhone();
-  const view = useAppState((s) => s.view);
+  const view = useViewState((s) => s.view);
   const board = useAppState((s) => s.board);
   const ref = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);

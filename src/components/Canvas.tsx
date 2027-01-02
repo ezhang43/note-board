@@ -4,7 +4,7 @@ import { FONT_SCALE } from '../model/font';
 import { isDoubleTap, pressKind, type Touch } from '../model/tapZoom';
 import { isBlank } from '../model/templates';
 import { gridStyle, wheelPan, wheelPixels, wheelZoomFactor } from '../model/view';
-import { appStore, useAppState, useViewOnly } from '../store/appStore';
+import { appStore, useAppState, useDragState, useViewOnly, useViewState } from '../store/appStore';
 import { BoardReadOnly } from './textBox';
 import type { Point, View } from '../model/types';
 import type { ItemDrag } from '../store/store';
@@ -24,7 +24,7 @@ const NEW_CARD_LABEL = { note: 'New note', todo: 'New checklist', link: 'New lin
 const NON_EMPTY_CANVAS = '[data-card-id], [data-col-id], .empty-start-inner, button, a, input, textarea, [contenteditable]';
 
 export function Canvas() {
-  const view = useAppState((s) => s.view);
+  const view = useViewState((s) => s.view);
   const snap = useAppState((s) => s.board.snap);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -33,7 +33,7 @@ export function Canvas() {
   const readOnly = useViewOnly();
   // Nothing drawn (a Completed record is kept but never drawn): show the template picks (not on an old version being looked at).
   const empty = useAppState((s) => isBlank(s.board) && !s.ui.preview);
-  const draggedCard = useAppState((s) => (s.ui.drag?.kind === 'card' ? s.ui.drag.id : null));
+  const draggedCard = useDragState((s) => (s.ui.drag?.kind === 'card' ? s.ui.drag.id : null));
   const columns = useAppState((s) => s.board.columns);
   // Every block is drawn here, in place, and stays where it is in the page when the order changes (a drop
   // brings its block to the front): moving an element in the DOM would cancel its glide into the grid and
@@ -46,8 +46,8 @@ export function Canvas() {
     const placed = new Set(kept);
     return (domOrder.current = [...kept, ...[...wanted].filter((id) => !placed.has(id))]);
   }, [order, draggedCard]);
-  const land = useAppState((s) => s.ui.drag?.land ?? s.ui.newDrag?.land ?? null);
-  const guides = useAppState((s) => s.ui.drag?.guides ?? NO_GUIDES);
+  const land = useDragState((s) => s.ui.drag?.land ?? s.ui.newDrag?.land ?? null);
+  const guides = useDragState((s) => s.ui.drag?.guides ?? NO_GUIDES);
   const newDrag = useAppState((s) => s.ui.newDrag);
   const resizeLabel = useAppState((s) => s.ui.resize);
 

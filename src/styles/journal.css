@@ -170,6 +170,7 @@
 .journal-template { scroll-margin: 64px 0 12px; border-color: var(--accent); }
 .jm-tag { flex: none; color: var(--ink-soft); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .journal-template .jn-head { gap: 8px; margin-bottom: 8px; }
+.journal-template .jn-del { margin-right: 16px; } /* well clear of Done, so a finger doesn't delete */
 @media (hover: hover) {
   .jm-row:hover { background: var(--hover); }
 }

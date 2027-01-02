@@ -817,10 +817,18 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       onRename={(name) => appStore.renameJournalTemplate(writing.id, name)}
       onDelete={() => {
         appStore.deleteJournalTemplate(writing.id);
-        doneTemplate();
+        // The panel takes the keyboard, not a text box (as a general note's trash): on a phone the Undo message stays in sight.
+        typing.current = null;
+        setTemplate(null);
+        root.current?.focus();
       }}
       onDone={doneTemplate}
       toText={() => handles.current.get(writing.id)?.focusEnd()}
+      // From the name field the Formatting bar acts on this template, not on the note typed in before.
+      onName={() => {
+        active.current = handles.current.get(writing.id) ?? null;
+        setLook(PLAIN);
+      }}
     >
       <RichEditor {...wire(writing.id)} value={richOf(writing.id)} label={`Template, ${writing.name}`} placeholder="Headings or questions to start a page with…" onChange={(rich, typed) => appStore.setJournal(writing.id, rich, typed)} />
     </TemplateSheet>

@@ -59,7 +59,7 @@ export function TemplateMenu({ own, blank, onInsert, onInsertOwn, onEdit, onNew 
 }
 
 /** One of the person's templates, being written: its name, a trash, Done, and its text box (`children`). A new one has its name selected. */
-export function TemplateSheet({ name, isNew, ask, claim, onRename, onDelete, onDone, toText, children }: { name: string; isNew: boolean; ask: number; claim: () => boolean; onRename: (name: string) => void; onDelete: () => void; onDone: () => void; toText: () => void; children: ReactNode }) {
+export function TemplateSheet({ name, isNew, ask, claim, onRename, onDelete, onDone, toText, onName, children }: { name: string; isNew: boolean; ask: number; claim: () => boolean; onRename: (name: string) => void; onDelete: () => void; onDone: () => void; toText: () => void; onName: () => void; children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -92,6 +92,7 @@ export function TemplateSheet({ name, isNew, ask, claim, onRename, onDelete, onD
           aria-label="Template name"
           defaultValue={name}
           maxLength={NOTE_NAME_MAX}
+          onFocus={onName}
           onBlur={save}
           onKeyDown={(e) => {
             // A key in an input method (IME), such as the Enter that picks a character, is part of the typing.

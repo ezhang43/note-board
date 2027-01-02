@@ -177,6 +177,34 @@ for (const width of [390, 430]) {
   });
 }
 
+test('right after New template, the Formatting bar acts on the template, not today’s page', async ({ page }) => {
+  await openJournal(page);
+  await page.keyboard.type('today words');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('x');
+  await button(page).click();
+  await row(page, 'Save this page as a template').click();
+  await expect(nameField(page)).toBeFocused();
+  await panel(page).getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bulleted list' }).click();
+  await expect(sheet(page).locator('[data-type="bullet"]')).toHaveCount(1);
+  await expect(today(page).locator('[data-type="bullet"]')).toHaveCount(0);
+});
+
+test('deleting a template leaves no text box focused (so a phone’s keyboard stays down), and the trash is well clear of Done', async ({ page }) => {
+  await openJournal(page);
+  await button(page).click();
+  await row(page, 'New template').click();
+  const trash = (await sheet(page).getByRole('button', { name: /^Delete/ }).boundingBox())!;
+  const done = (await sheet(page).getByRole('button', { name: 'Done' }).boundingBox())!;
+  expect(done.x - (trash.x + trash.width)).toBeGreaterThanOrEqual(20);
+  await sheet(page).getByRole('button', { name: /^Delete/ }).click();
+  expect(await page.evaluate(() => (document.activeElement as HTMLElement).className)).toBe('journal-panel');
+  await page.keyboard.press('Control+z');
+  await button(page).click();
+  await expect(row(page, 'Untitled template')).toBeVisible();
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
   test('the menu fits the screen with rows big enough to press', async ({ page }) => {

@@ -37,7 +37,7 @@ export function JournalSearch({ input, query, found, onQuery, onDown, onClose }:
 
 /** One month of days: those in `days` have writing (a dot under them) or are today, and can be picked. Weeks start on Monday, as the Journal's do. */
 export function JournalDays({ days, today, onPick }: { days: ReadonlySet<DayKey>; today: DayKey; onPick: (day: DayKey) => void }) {
-  const months = journalFindMonths(days);
+  const months = journalFindMonths(days, today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const root = useRef<HTMLDivElement>(null);
   const at = months.indexOf(month);
@@ -45,7 +45,8 @@ export function JournalDays({ days, today, onPick }: { days: ReadonlySet<DayKey>
   // One Tab stop for all the days; the arrow keys go between them.
   const stop = inMonth.includes(today) ? today : inMonth[0];
   const turn = (by: 1 | -1, label: string) => (
-    <button type="button" className="icon-button" aria-label={label} title={label} disabled={!months[at + by]} onClick={() => setMonth(months[at + by])}>
+    // aria-disabled, not disabled: at the last month the button keeps the keyboard.
+    <button type="button" className="icon-button" aria-label={label} title={label} aria-disabled={!months[at + by]} onClick={() => months[at + by] && setMonth(months[at + by])}>
       {by > 0 ? '‹' : '›'}
     </button>
   );

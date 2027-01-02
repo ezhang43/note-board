@@ -259,7 +259,7 @@
 .jf-days { margin: 12px 0 0; padding: 8px 12px 12px; background: var(--canvas); border: 1px solid var(--card-edge); border-radius: var(--radius-card); }
 .jf-month { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .jf-month .icon-button { font-size: 18px; line-height: 1; color: var(--ink-soft); }
-.jf-month .icon-button:disabled { opacity: 0.3; }
+.jf-month .icon-button[aria-disabled='true'] { opacity: 0.3; cursor: default; }
 .jf-month select { height: 32px; padding: 0 6px; border: none; border-radius: var(--radius-control); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; }
 .jf-month option { background: var(--surface); color: var(--ink); }
 .jf-grid { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; row-gap: 2px; }

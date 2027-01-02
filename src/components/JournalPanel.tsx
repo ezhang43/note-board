@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { JOURNAL_KNOWN_KEY, JOURNAL_NOTES, NOTE_NAME_MAX, UNTITLED_NOTE, groupJournal, isGroupOpen, isoWeek, journalBody, journalDateLine, journalDayKey, journalEntries, journalLongDate, journalPeek, journalWords, noteName, openDay, openToday, parseJournalOpen, toggleGroup, type JournalOpen } from '../model/journal';
-import { findPeek, journalDays, wordsFound } from '../model/journalFind';
+import { dayWords, findPeek, journalDays, wordsFound } from '../model/journalFind';
 import { buildSummaryRich, collectTodaySummary } from '../model/journalSummary';
 import { newId } from '../model/cards';
 import { dayKey } from '../model/completed';
@@ -249,7 +249,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       const c = board?.cards[id];
       return c?.kind === 'note' && (has(noteName(c.text)) || has(journalBody(c.text)));
     });
-    setFind({ query, ids: new Set([...notes, ...entries.filter((e) => has(e.body)).map((e) => e.id)]), open: new Set() });
+    setFind({ query, ids: new Set([...notes, ...entries.filter((e) => has(dayWords(e))).map((e) => e.id)]), open: new Set() });
   };
   const pickDay = (key: DayKey) => {
     const ids = entries.filter((e) => journalDayKey(e.date) === key).map((e) => e.id);
@@ -285,16 +285,16 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   });
   useEscapeLayer(!!find, (e) => {
     const el = e.target;
-    // A first Escape leaves a note's text box, and one outside the Journal isn't the search's.
-    if (!(el instanceof Element) || !scroller()?.contains(el) || (isTextField(el) && el !== findInput.current)) return false;
+    // A first Escape leaves a note's text box (or ends an input method's own typing), and one on the board or another panel isn't the search's.
+    if (e.isComposing || !(el instanceof Element) || (el !== document.body && !scroller()?.contains(el)) || (isTextField(el) && el !== findInput.current)) return false;
     closeFind();
     findButton.current?.focus();
     return true;
   });
   useJournalMarks(root, find?.query ?? '');
   /** The line shown after a folded note's date or name: the one found while searching, else the first with words. */
-  const peekOf = (body: string) => {
-    const hit = find && searching ? findPeek(body, find.query) : null;
+  const peekOf = (body: string, searched = body) => {
+    const hit = find && searching ? findPeek(searched, find.query) : null;
     return hit ? <Marked {...hit} /> : journalPeek(body);
   };
   const turnFound = (id: string) =>
@@ -361,7 +361,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
         return next;
       });
     };
-    const peek = shut ? peekOf(e.body) : '';
+    const peek = shut ? peekOf(e.body, dayWords(e)) : '';
     const key = journalDayKey(e.date);
     const label = `Journal, ${e.date}`;
     const canType = isToday || editing === e.id;

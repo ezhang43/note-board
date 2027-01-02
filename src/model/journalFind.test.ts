@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPeek, journalDays, journalFindMonths, stepDay, wordsFound } from './journalFind';
+import { dayWords, findPeek, journalDays, journalFindMonths, stepDay, wordsFound } from './journalFind';
 import { openDay, type JournalOpen } from './journal';
 
 describe('findPeek: the line of a note a search found', () => {
@@ -28,6 +28,13 @@ describe('findPeek: the line of a note a search found', () => {
   });
 });
 
+describe('dayWords: what is searched in a day', () => {
+  it('is its title and its words, never its date', () => {
+    expect(dayWords({ date: 'Sun 18 Oct 2026 Trip to Rome', body: 'sun' })).toBe('Trip to Rome\nsun');
+    expect(dayWords({ date: 'Sun 18 Oct 2026', body: 'rain' })).toBe('\nrain');
+  });
+});
+
 describe('wordsFound: what the search says it found', () => {
   it('counts days and general notes', () => {
     expect(wordsFound(3, 0)).toBe('3 days');
@@ -47,9 +54,12 @@ describe('the day picker', () => {
   it('offers the days with something written, and today', () => {
     expect([...journalDays(entries, '2026-10-14')].sort()).toEqual(['2026-01-02', '2026-10-13', '2026-10-14']);
   });
+  it('offers a day with only a title, and leaves today out while it has no note (its adding was undone)', () => {
+    expect([...journalDays([{ date: 'Fri 2 Jan 2026 Trip to Rome', body: '' }], '2026-10-14')]).toEqual(['2026-01-02']);
+  });
   it('steps through the months that hold such a day, this month among them, newest first', () => {
-    expect(journalFindMonths(journalDays(entries, '2026-10-14'))).toEqual(['2026-10', '2026-01']);
-    expect(journalFindMonths(journalDays([], '2026-10-14'))).toEqual(['2026-10']);
+    expect(journalFindMonths(journalDays(entries, '2026-10-14'), '2026-10-14')).toEqual(['2026-10', '2026-01']);
+    expect(journalFindMonths(journalDays([], '2026-10-14'), '2026-10-14')).toEqual(['2026-10']);
   });
   it('arrow keys go to the next day that can be picked, a week at a time with up and down', () => {
     const days = ['2026-10-01', '2026-10-05', '2026-10-06', '2026-10-13', '2026-10-30'];

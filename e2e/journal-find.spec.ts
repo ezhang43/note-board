@@ -182,6 +182,37 @@ test('the day picker shows which days have writing, and picking one opens it, wh
   await expect(box(page, TODAY)).toBeInViewport();
 });
 
+test('Ctrl+Z in the search box undoes its own typing, never the Journal', async ({ page }) => {
+  await page.keyboard.type('!');
+  await expect(box(page, TODAY)).toHaveText('quiet morning!');
+  await find(page).click();
+  await page.keyboard.type('mlik');
+  await page.keyboard.press('Control+z');
+  await expect(search(page)).not.toHaveValue('mlik');
+  await page.keyboard.press('Escape');
+  await expect(box(page, TODAY)).toHaveText('quiet morning!');
+});
+
+test('Escape in an input method leaves the search and its words alone', async ({ page }) => {
+  await find(page).click();
+  await search(page).fill('milk');
+  await search(page).evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true })));
+  await expect(search(page)).toHaveValue('milk');
+  await expect(panel(page)).toBeVisible();
+});
+
+test('at the oldest month its button keeps the keyboard, and Escape there closes only the search', async ({ page }) => {
+  await find(page).click();
+  const earlier = month(page).getByRole('button', { name: 'Earlier month' });
+  await earlier.click();
+  await earlier.click();
+  await expect(earlier).toBeDisabled();
+  await expect(earlier).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search(page)).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+});
+
 test('the day picker works from the keyboard', async ({ page }) => {
   await find(page).click();
   await page.keyboard.press('ArrowDown'); // from the search box into the month, on today

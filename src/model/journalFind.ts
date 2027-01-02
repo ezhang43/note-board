@@ -1,5 +1,5 @@
 import type { DayKey } from './calendar';
-import { DIVIDER, journalDayKey, journalPeek } from './journal';
+import { DIVIDER, journalDayKey, journalPeek, journalTitle } from './journal';
 import { rangesIn } from './search';
 
 // Finding things in the Journal (owner request, 2027-01-02): a search of the Journal alone, and a month of days to jump to.
@@ -27,14 +27,22 @@ export function wordsFound(days: number, notes: number): string {
   return [...n(days, 'day'), ...n(notes, 'general note')].join(', ') || 'Nothing found';
 }
 
-/** The days the picker offers: those with something written, and today. */
+/** A day's words, as searched: its title, if the date line has one, then what is written under it. */
+export const dayWords = (e: { date: string; body: string }): string => `${journalTitle(e.date)}\n${e.body}`;
+
+/** The days the picker offers: those with something written, and today (its note is there unless it was just undone). */
 export function journalDays(entries: readonly { date: string; body: string }[], today: DayKey): Set<DayKey> {
-  return new Set([today, ...entries.flatMap((e) => (journalPeek(e.body) ? (journalDayKey(e.date) ?? []) : []))]);
+  return new Set(
+    entries.flatMap((e) => {
+      const key = journalDayKey(e.date);
+      return key && (key === today || journalPeek(dayWords(e))) ? key : [];
+    }),
+  );
 }
 
-/** The months ("2026-10") with a day the picker offers, newest first. */
-export function journalFindMonths(days: ReadonlySet<DayKey>): string[] {
-  return [...new Set([...days].map((d) => d.slice(0, 7)))].sort().reverse();
+/** The months ("2026-10") with a day the picker offers, and this month, newest first. */
+export function journalFindMonths(days: ReadonlySet<DayKey>, today: DayKey): string[] {
+  return [...new Set([today, ...days].map((d) => d.slice(0, 7)))].sort().reverse();
 }
 
 /**

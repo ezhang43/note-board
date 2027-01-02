@@ -281,6 +281,9 @@ export function journalDayKey(date: string): DayKey | null {
   return addDays(`${m[3]}-${String(MONTHS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`, 0);
 }
 
+/** The words typed after the date on a date line ("Sun 18 Oct 2026 Trip to Rome"), a day's title; '' when there are none. */
+export const journalTitle = (date: string): string => date.replace(DATE_LINE, '').trim();
+
 export interface JournalWeek<T> { id: string; label: string; entries: T[] }
 export interface JournalMonth<T> { id: string; label: string; weeks: JournalWeek<T>[] }
 export interface JournalYear<T> { id: string; label: string; months: JournalMonth<T>[] }

@@ -77,3 +77,28 @@ test('with room to spare the pill keeps its words, with or without a panel', asy
   await expect(page.getByRole('complementary', { name: 'Version history' })).toBeVisible();
   expect((await search.boundingBox())!.width).toBeGreaterThan(60);
 });
+
+test('beside a panel the running focus timer still shows its time, and everything fits', async ({ page }) => {
+  // The longest it gets: almost 2 hours past 0:00.
+  await page.addInitScript(() => {
+    const timer = { phase: 'focus', round: 1, endsAt: Date.now() - 119 * 60_000, left: null, past: 'counting' };
+    localStorage.setItem('note-board:pomodoro', JSON.stringify({ timer }));
+  });
+  await openSignedIn(page, 1280);
+  const timer = dock(page).getByRole('button', { name: /^Focus timer, 119:\d\d past 0:00$/ });
+  for (const x of [840, 300]) {
+    if (x === 840) await openJournalAt(page, x);
+    else {
+      const strip = (await handle(page).boundingBox())!;
+      await page.mouse.move(strip.x + strip.width / 2, strip.y + 200);
+      await page.mouse.down();
+      await page.mouse.move(x, strip.y + 200, { steps: 6 });
+      await page.mouse.up();
+    }
+    await expect.poll(async () => (await timer.locator('.pomodoro-left').boundingBox())!.width).toBeGreaterThan(30);
+    const pill = (await dock(page).locator('.dock-tools').boundingBox())!;
+    expect(pill.x).toBeGreaterThanOrEqual(0);
+    expect(pill.x + pill.width).toBeLessThanOrEqual(x);
+    await timer.click({ trial: true });
+  }
+});

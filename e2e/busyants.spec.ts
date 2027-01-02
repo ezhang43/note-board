@@ -417,6 +417,8 @@ test('Collapse all closes the gaps: a card under a column moves up to sit right 
   await add(page, 'Note');
   await page.keyboard.press('Escape');
   const note = page.locator('.card.loose').first();
+  // All of it on screen first: dragging to a spot below the window would move the board under the pointer.
+  await page.getByRole('button', { name: 'Fit to screen' }).click();
   const c = (await col.boundingBox())!;
   const n = (await note.boundingBox())!;
   await page.mouse.move(n.x + 30, n.y + 10);

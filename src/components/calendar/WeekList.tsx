@@ -59,6 +59,8 @@ export function DayEvents({
             key={`gap:${row.gap.startTime}-${row.gap.endTime}`}
             type="button"
             className="cal-gap"
+            data-from={row.gap.startTime}
+            data-to={row.gap.endTime}
             aria-label={`${gapDurationLabel(row.gap.minutes)}, ${gapTimeLabel(row.gap.startTime, row.gap.endTime)}. Schedule an event on ${label}`}
             onClick={(ev) => onAddGap!(row.gap, ev.currentTarget)}
           >

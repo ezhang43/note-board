@@ -1,7 +1,7 @@
 import { addDays, addMonths, MONTHS, MONTH_NAMES, weekDays, weekStart, type DayKey } from './calendar';
 import { newId } from './cards';
 import { isBold, type BoldKey } from './palette';
-import type { Board, Card, TodoCard, TodoItem } from './types';
+import type { Board, Card, Column, TodoCard, TodoItem } from './types';
 import { boardTree, type Workspace } from './workspace';
 
 // Habits (owner request, 2026-10-19): the Habits button opens a side panel of daily habits, kept
@@ -30,13 +30,32 @@ export function findHabitsBoard(ws: Workspace, shared: string[]): string | null 
   return boardTree(ws).find(({ id }) => ws.boards[id].name === HABITS_NAME && !shared.includes(id))?.id ?? null;
 }
 
-/** The habits on a board, in board order (a container's cards in its place). */
-export function habitList(board: Board): TodoCard[] {
-  return board.order
-    .flatMap((id) => board.columns[id]?.cardIds ?? [id])
-    .map((id) => board.cards[id])
-    .filter((c): c is TodoCard => !!c && isHabit(c));
-}
+/**
+ * Archived habits (owner request, 2027-01-02) are kept, ticks and all, in a container with this title on the
+ * Habits board: a container is something every saved board could already have, so the saved format is unchanged.
+ */
+export const ARCHIVE_TITLE = 'Archived';
+export const isArchive = (c: Column) => c.title === ARCHIVE_TITLE;
+
+const habitsIn = (board: Board, ids: string[]): TodoCard[] => ids.map((id) => board.cards[id]).filter((c): c is TodoCard => !!c && isHabit(c));
+
+/** The habits in the panel's list, in board order (a container's cards in its place), without the archived ones. */
+export const habitList = (board: Board): TodoCard[] =>
+  habitsIn(
+    board,
+    board.order.flatMap((id) => {
+      const column = board.columns[id];
+      if (!column) return [id];
+      return isArchive(column) ? [] : column.cardIds;
+    }),
+  );
+
+/** The archived habits, the one archived last first. */
+export const archivedHabits = (board: Board): TodoCard[] =>
+  habitsIn(
+    board,
+    board.order.flatMap((id) => (board.columns[id] && isArchive(board.columns[id]) ? board.columns[id].cardIds : [])),
+  );
 
 /** The days ticked, each once (on a board in a share, two devices ticking the same day leave two items once merged). */
 export const tickedDays = (habit: TodoCard): Set<DayKey> => new Set(habit.items.filter(isTick).map((i) => i.text));
@@ -89,7 +108,7 @@ export function habitYear(key: DayKey): { month: DayKey; days: DayKey[] }[] {
 
 /**
  * The Habits board kept out of the Boards menu: the one the panel uses, when no card opens it and
- * it holds only habits, so nothing on it is out of sight. Never the home board.
+ * it holds only habits, archived ones too, so nothing on it is out of sight. Never the home board.
  */
 export function hiddenHabits(ws: Workspace, shared: string[]): string | null {
   const id = findHabitsBoard(ws, shared);
@@ -97,7 +116,7 @@ export function hiddenHabits(ws: Workspace, shared: string[]): string | null {
   const board = ws.boards[id];
   const cards = Object.values(board.cards);
   // A second Weight card (two devices) isn't read by the panel, so the board stays listed, to be seen.
-  if (Object.keys(board.columns).length || !cards.every((c) => isHabit(c) || isOnlyWeights(c)) || cards.filter(isWeightCard).length > 1) return null;
+  if (!Object.values(board.columns).every(isArchive) || !cards.every((c) => isHabit(c) || isOnlyWeights(c)) || cards.filter(isWeightCard).length > 1) return null;
   const opened = Object.values(ws.boards).some((b) => Object.values(b.cards).some((c) => c.kind === 'board' && c.boardId === id));
   return opened ? null : id;
 }

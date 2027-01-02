@@ -143,7 +143,7 @@ test('a collapsed list has no Clean up and keeps its preview text', async ({ pag
   await seed(page, { w: 240, title: 'Packing list', ticked: true, collapsed: true });
   await expect(cleanUp(page)).toHaveCount(0);
   await expect(card(page).locator('.card-meta')).toBeVisible();
-  await expect(card(page).locator('.card-meta')).toHaveText('Packing list');
+  await expect(card(page).locator('.card-meta').getByLabel('List title')).toHaveValue('Packing list');
 });
 
 test.describe('on a phone', () => {

@@ -77,9 +77,17 @@ test('every published page carries the GoatCounter loader, and nothing is reques
 // Job 117: on the real address the counter is added, with the owner's site code, and is given the path only (a share link's key is never sent).
 test('on the published address the counter is added and sent the page path without the query', async ({ page, baseURL }) => {
   const local = new URL(baseURL!).origin;
-  // Pretend the build is served from the published address; the counter's own script is a stub that records how it was added.
+  // Pretend the build is served from the published address; the counter's own script is a stub that records how it was added and, like the real one, adds the address's query to what it sends.
   await page.route('https://ezhang43.github.io/note-board/**', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('https://ezhang43.github.io', local) }) }));
-  await page.route('https://gc.zgo.at/count.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'window.__gc = { site: document.currentScript.dataset.goatcounter, settings: document.currentScript.dataset.goatcounterSettings };' }));
+  await page.route('https://gc.zgo.at/count.js', (route) => route.fulfill({ contentType: 'text/javascript', body: 'var d = document.currentScript.dataset; window.goatcounter = { get_data: () => ({ q: location.search }), count: () => (window.__gc = { site: d.goatcounter, settings: d.goatcounterSettings, sent: goatcounter.get_data() }) };' }));
   await page.goto('https://ezhang43.github.io/note-board/about/?join=s_ab12cd34.k3y9secret');
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __gc?: unknown }).__gc)).toEqual({ site: 'https://busyants.goatcounter.com/count', settings: '{"path":"/note-board/about/"}' });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __gc?: unknown }).__gc)).toEqual({ site: 'https://busyants.goatcounter.com/count', settings: '{"path":"/note-board/about/","no_onload":true}', sent: { q: '' } });
+});
+
+// The counter is also told which page someone came from (count.js sends document.referrer): from a share link's sign-in screen that must not hold the key.
+test("a page opened from a share link's sign-in screen isn't told the link's key", async ({ page }) => {
+  await page.goto('./?join=s_ab12cd34.k3y9secret');
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Privacy policy');
+  expect(await page.evaluate(() => document.referrer)).toBe(`${new URL(page.url()).origin}/`);
 });

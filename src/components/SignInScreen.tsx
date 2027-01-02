@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { parseJoin } from '../model/sharing';
-import { trialKept } from '../model/trialKey';
+import { address, trialKept } from '../model/trialKey';
 import type { SessionStatus } from '../sync/session';
 
 interface Props {
@@ -31,7 +31,7 @@ function usePromise(tried: boolean): boolean {
   useEffect(() => {
     if (!tried) return;
     import('../model/trial')
-      .then(({ promisesTrial }) => setPromise(promisesTrial(localStorage)))
+      .then((m) => setPromise(m.promisesTrial(localStorage)))
       .catch(() => {});
   }, [tried]);
   return promise;
@@ -40,7 +40,7 @@ function usePromise(tried: boolean): boolean {
 /** Shown instead of the board until an account is signed in and its board has loaded. */
 export function SignInScreen({ status, error, deleted = false, onSignIn, onSignOut }: Props) {
   const base = import.meta.env.BASE_URL;
-  const search = typeof location === 'undefined' ? '' : location.search;
+  const search = address();
   const joining = !!parseJoin(search);
   const copying = /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(search);
   // A board tried in this browser before signing in (?try); a share or copy link is for another board, so it isn't mentioned there.

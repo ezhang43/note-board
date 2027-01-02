@@ -14,7 +14,7 @@ export const ADDED_KEY = `${TRIAL}added`;
 export const TOO_BIG_KEY = `${TRIAL}too-big`;
 
 /** The address's ?… part (none where there is no page, as in unit tests). */
-const address = () => (typeof location === 'undefined' ? '' : location.search);
+export const address = () => (typeof location === 'undefined' ? '' : location.search);
 /** Whether the page was opened to try a board. */
 export const trying = (search = address()) => new URLSearchParams(search).has('try');
 /** Whether it was opened from a share or copy link, which brings a board (and perhaps a question) of its own. */

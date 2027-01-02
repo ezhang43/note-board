@@ -5,7 +5,7 @@ import { ZOOM_STEP } from '../model/constants';
 import { copyPageLink, parsePublicId, readPublicPage } from '../model/publicPage';
 import { BOARD_NAME_KEY } from '../model/search';
 import { zoomLabel } from '../model/view';
-import { appStore, useAppState } from '../store/appStore';
+import { appStore, useAppState, useViewState } from '../store/appStore';
 import type { PublicPageReader } from '../store/publicPage';
 import { Canvas } from './Canvas';
 import { CardFocusModal } from './CardFocusModal';
@@ -97,7 +97,7 @@ function PublicBoardView({ pid, allowCopy }: { pid: string; allowCopy: boolean }
   useShortcuts();
   const phone = usePhone();
   const name = useAppState((s) => shownName(s.board.name));
-  const zoom = useAppState((s) => s.view.zoom);
+  const zoom = useViewState((s) => s.view.zoom);
   const theme = useAppState((s) => s.view.theme);
   const findOpen = useAppState((s) => s.ui.find !== null);
   const findTarget = useAppState((s) => s.ui.find?.current?.key === BOARD_NAME_KEY);

@@ -2,7 +2,7 @@ import type React from 'react';
 import { blockOf } from '../model/board';
 import { DRAG_THRESHOLD } from '../model/constants';
 import { MOVE_FULL_NOTE } from '../store/actions/moveToBoard';
-import { appStore, useAppState } from '../store/appStore';
+import { appStore, useDragState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
 import { boardCardUnder, clientToBoard, columnUnder, dropIndex, isListed, listUnder } from './canvasDom';
 import { followEdges } from './edgeFollow';
@@ -183,15 +183,15 @@ function trackDrag(kind: 'card' | 'column', id: string, el: HTMLElement, start: 
  */
 export function useDragPosition(id: string, own: { x: number; y: number }): { x: number; y: number } {
   const [dx, dy] = useGroupOffset(id);
-  const bx = useAppState((s) => s.ui.drag?.bumped[id]?.x);
-  const by = useAppState((s) => s.ui.drag?.bumped[id]?.y);
+  const bx = useDragState((s) => s.ui.drag?.bumped[id]?.x);
+  const by = useDragState((s) => s.ui.drag?.bumped[id]?.y);
   if (bx !== undefined && by !== undefined) return { x: bx, y: by };
   return { x: own.x + dx, y: own.y + dy };
 }
 
 /** How far this block is being moved as part of a group drag (0, 0 when it isn't). */
 function useGroupOffset(id: string): [number, number] {
-  const dx = useAppState((s) => (s.ui.drag?.group.includes(id) ? s.ui.drag.x - s.ui.drag.startX : 0));
-  const dy = useAppState((s) => (s.ui.drag?.group.includes(id) ? s.ui.drag.y - s.ui.drag.startY : 0));
+  const dx = useDragState((s) => (s.ui.drag?.group.includes(id) ? s.ui.drag.x - s.ui.drag.startX : 0));
+  const dy = useDragState((s) => (s.ui.drag?.group.includes(id) ? s.ui.drag.y - s.ui.drag.startY : 0));
   return [dx, dy];
 }

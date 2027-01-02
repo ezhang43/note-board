@@ -61,8 +61,16 @@ export function otherBlockSizes(block: HTMLElement) {
     .map((el) => ({ id: (el.dataset.cardId ?? el.dataset.colId)!, w: el.offsetWidth, h: el.offsetHeight }));
 }
 
+/**
+ * The loose cards and containers, which sit straight on the board. Read off the board itself: searching
+ * everything inside it is slow on a board of hundreds of cards, and a drag asks on every mouse move.
+ */
+function looseElements(): HTMLElement[] {
+  return Array.from(canvasEl?.querySelector('.world')?.children ?? []) as HTMLElement[];
+}
+
 function columnElements(): HTMLElement[] {
-  return canvasEl ? Array.from(canvasEl.querySelectorAll<HTMLElement>('[data-col-id]')) : [];
+  return looseElements().filter((el) => el.dataset.colId);
 }
 
 /** The column under the pointer, for dropping a card into. */
@@ -75,36 +83,38 @@ export function columnUnder(clientX: number, clientY: number): string | null {
 }
 
 /**
- * The loose card under the pointer that is, or holds, an element matching `selector`, other than the blocks being dragged.
- * Tested where each card sits when not pushed aside by the drag, so it doesn't move away from under the pointer.
+ * The loose card of `kind` under the pointer (a checklist: its title row or items; a board card: all of it), other than
+ * the blocks being dragged. Tested where each card sits when not pushed aside by the drag, so it doesn't move away from under the pointer.
  */
-function looseUnder(selector: string, clientX: number, clientY: number): string | null {
+function looseUnder(kind: 'todo' | 'board', clientX: number, clientY: number): string | null {
   if (!canvasEl) return null;
   const { board, view, ui } = appStore.getState();
   let found: string | null = null;
-  for (const el of canvasEl.querySelectorAll<HTMLElement>(selector)) {
-    const id = (el.dataset.todoOf ?? el.dataset.cardId)!;
-    const card = board.cards[id];
-    if (id === ui.drag?.id || ui.drag?.group.includes(id) || !card || !board.order.includes(id)) continue;
+  for (const block of looseElements()) {
+    const id = block.dataset.cardId;
+    const card = id ? board.cards[id] : undefined;
     // A card far off the screen (farAway.ts) can't be under the pointer, and measuring inside it would lay it out.
-    if (el.closest('[data-far]')) continue;
+    if (!id || card?.kind !== kind || id === ui.drag?.id || ui.drag?.group.includes(id) || block.hasAttribute('data-far')) continue;
     const pushed = ui.drag?.bumped[id];
     const dx = pushed ? (card.x - pushed.x) * view.zoom : 0;
     const dy = pushed ? (card.y - pushed.y) * view.zoom : 0;
-    const r = el.getBoundingClientRect();
+    const under = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy;
+    };
     // simple: the last card found is taken as the one on top, and a note lying over it doesn't
     // hide it. Fine while cards rarely overlap (they are pushed apart); use elementsFromPoint if they do.
-    if (clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy) found = id;
+    if (under(block) && (kind === 'board' || Array.from(block.querySelectorAll('[data-todo-of]')).some(under))) found = id;
   }
   // Behind a side panel or a bar, which lie over the board, it is out of sight (the dragged block is on the board itself).
   return found && canvasEl.contains(document.elementFromPoint(clientX, clientY)) ? found : null;
 }
 
 /** The loose checklist whose title row or items are under the pointer (its header counts as part of it since the title moved onto the button row, job 186), for pouring a dragged list into. */
-export const listUnder = (clientX: number, clientY: number) => looseUnder('[data-todo-of]', clientX, clientY);
+export const listUnder = (clientX: number, clientY: number) => looseUnder('todo', clientX, clientY);
 
 /** The loose board card under the pointer, for moving what is dragged to the board it opens. */
-export const boardCardUnder = (clientX: number, clientY: number) => looseUnder('[data-kind="board"]', clientX, clientY);
+export const boardCardUnder = (clientX: number, clientY: number) => looseUnder('board', clientX, clientY);
 
 /** Where in a column a card dropped at this height goes. */
 export function dropIndex(columnId: string, clientY: number): number {

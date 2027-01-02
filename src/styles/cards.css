@@ -134,6 +134,15 @@
 .card.loose { position: absolute; }
 /* A loose card or container more than a screen outside the visible board isn't drawn, at the size it had (src/components/farAway.ts). */
 :is(.card, .column)[data-far] { content-visibility: auto; contain-intrinsic-size: var(--far-w) var(--far-h); }
+/*
+ * Speed (owner request 2027-01-02): a card nobody is using is painted apart from the rest of the board, so dragging,
+ * panning and zooming don't repaint every card. Its touch areas and resize grips reach a little past its edges, so the
+ * room round it counts as part of it (48px); anything new drawn further out than that would be cut off.
+ * Only where the browser can keep that room.
+ */
+@supports (overflow-clip-margin: 48px) {
+  .card:not(:focus-within, .selected, .dragging) { contain: content; overflow-clip-margin: 48px; }
+}
 
 /*
  * No title band (owner decision 2026-10-16): cards are plain paper with a bold title. A colour picked in

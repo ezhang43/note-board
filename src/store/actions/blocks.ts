@@ -9,6 +9,7 @@ import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { lineUp } from '../../model/lineUp';
 import { webAddress } from '../../model/media';
+import type { SharedCard } from '../../model/launch';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
 import type { ColorKey } from '../../model/palette';
 import { returnPushes } from '../../model/placement';
@@ -401,6 +402,11 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const card = { ...createCard('link'), url: address };
       dropCard(card, selPlace('link', at, null, columnId));
       return true;
+    },
+    /** Something shared from another app (model/launch.ts): placed as a pasted card is. False where the board can't be changed. */
+    addShared(shared: SharedCard): boolean {
+      const kind = 'url' in shared ? 'link' : 'note';
+      return dropCard({ ...createCard(kind), ...shared }, selPlace(kind)) !== null;
     },
     /** Phone (owner request): starting to edit in block `id` (a card in a container: the container) fills the screen's width with it, and the top of the tapped block (`top.from`, in canvas pixels) goes to `top.to`. */
     fitBlockWidth(id: string, top: { from: number; to: number }) {

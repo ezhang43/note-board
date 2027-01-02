@@ -5,7 +5,7 @@ import { box, cards, fontsLoaded } from './helpers';
 // The toolbar holds board tools only (owner pick, 2026-12-31, "B"): Version history, Completed, Visualizer, File,
 // Appearance, AI settings, Keyboard shortcuts, Feedback, Buy me a coffee and Sign out are in ⋯ at every width.
 // Below 1180px wide (owner pick, 2026-10-22, job #165b) Brain dump, Tidy with AI and Arrange fold into ⋯ too (Share
-// stays); at 880px and below the Add and Color buttons show icons only. It has to fit, with nothing cut off.
+// and Clean up stay); at 880px and below the Add and Color buttons show icons only. It has to fit, with nothing cut off.
 
 const sample = fileURLToPath(new URL('./fixtures/milanote-sample.md', import.meta.url));
 const toolbar = (page: Page) => page.locator('header.toolbar');
@@ -34,10 +34,10 @@ async function expectFits(page: Page, width: number) {
 }
 
 for (const width of [600, 667, 768, 834, 1024, 1179]) {
-  test(`at ${width}px the toolbar fits, with Share visible and the rest in ⋯`, async ({ page }) => {
+  test(`at ${width}px the toolbar fits, with Clean up and Share visible and the rest in ⋯`, async ({ page }) => {
     const errors = await start(page, width);
     await expectFits(page, width);
-    await expect(toolbar(page).getByRole('button', { name: 'Share', exact: true })).toBeVisible();
+    for (const name of ['Clean up', 'Share']) await expect(toolbar(page).getByRole('button', { name, exact: true })).toBeVisible();
     for (const name of ['Arrange', 'Brain dump', ...IN_MORE]) await expect(toolbar(page).getByRole('button', { name, exact: true })).toHaveCount(0);
     await expect(more(page)).toBeVisible();
     // The Add buttons keep their names (and tooltips) whether or not their words show.
@@ -56,10 +56,10 @@ for (const width of [1180, 1280, 1440]) {
   test(`at ${width}px the toolbar holds board tools only, and everything else is in ⋯ in four groups`, async ({ page }) => {
     await start(page, width);
     await expectFits(page, width);
-    // Left to right, after the board's name: ten buttons, each with its word where it has one.
+    // Left to right, after the board's name: eleven buttons, each with its word where it has one.
     const names = await toolbar(page).locator('.toolbar-spacer ~ *').evaluateAll((els) => els.flatMap((el) => (el.matches('button') ? [el] : [...el.querySelectorAll('button')])).map((b) => b.getAttribute('aria-label') ?? b.textContent));
-    expect(names).toEqual(['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Note', 'Checklist', 'New container', 'Brain dump', 'Color of selected cards and containers', 'Arrange', 'Share', 'More']);
-    for (const name of ['Note', 'Share']) await expect(toolbar(page).getByRole('button', { name, exact: true }).locator('.tb-label')).toBeVisible();
+    expect(names).toEqual(['Undo (Ctrl+Z)', 'Redo (Ctrl+Y)', 'Note', 'Checklist', 'New container', 'Brain dump', 'Color of selected cards and containers', 'Arrange', 'Clean up', 'Share', 'More']);
+    for (const name of ['Note', 'Clean up', 'Share']) await expect(toolbar(page).getByRole('button', { name, exact: true }).locator('.tb-label')).toBeVisible();
     await more(page).click();
     expect(await groups(page)).toEqual([IN_MORE.slice(0, 4), IN_MORE.slice(4, 7), IN_MORE.slice(7, 9), ['Sign out']]);
   });
@@ -227,7 +227,7 @@ for (const [width, sub] of [[1180, false], [1180, true], [1280, false], [1280, t
   test(`with an AI key saved, at ${width}px${sub ? ' inside a sub-board' : ''} the toolbar fits, with Share and ⋯ fully visible`, async ({ page }) => {
     await startWithKey(page, width, sub);
     await expectFits(page, width);
-    for (const name of ['More', 'Share']) {
+    for (const name of ['More', 'Share', 'Clean up']) {
       const b = await box(toolbar(page).getByRole('button', { name, exact: true }));
       expect(b.x + b.width, `${name} inside the window`).toBeLessThanOrEqual(width);
     }

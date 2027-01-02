@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, arrange, cards, fontsLoaded, freshBoardEachTest, openFile } from './helpers';
+import { add, cleanUpButton, cards, fontsLoaded, freshBoardEachTest, openFile } from './helpers';
 
 // Interface review 181 C, the small findings (job 182): arrow keys in the File and Boards menus (C-L1),
 // focus after Undo (C-L2), a board card's count (C-L3), focus back after the Share and Feedback panels
@@ -55,7 +55,7 @@ test('C-L3: a board card counts the cards you can see, not the hidden Completed 
   await add(page, 'Checklist');
   await page.keyboard.type('milk');
   await page.locator('[data-card-id] input[type="checkbox"]').first().check();
-  await (await arrange(page)).getByRole('button', { name: 'Clean up', exact: true }).click();
+  await cleanUpButton(page).click();
   await expect(cards(page)).toHaveCount(1);
   await page.getByRole('button', { name: /^Back to/ }).click();
   await expect(cards(page).first().locator('.board-card-count')).toHaveText('1 card');

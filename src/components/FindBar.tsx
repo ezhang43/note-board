@@ -3,9 +3,11 @@ import { shownName } from '../model/board';
 import { findMatches, findMatchesAcross, inFoldedItem, type BoardMatch, type Match } from '../model/search';
 import { appStore, useAppState } from '../store/appStore';
 import { revealOnBoard } from './canvasDom';
+import { DimFilters, useDimming } from './DimFilters';
 import { useEscapeLayer } from './escapeLayer';
 import { ArrowIcon, CloseIcon } from './icons';
 import { panelCovers } from './textField';
+import { isPhone } from './usePhone';
 
 /** The element to bring into view for a match: its marked text, or what hides it. */
 function targetOf(m: Match): Element | null {
@@ -56,6 +58,9 @@ export function FindBar() {
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const open = find !== null;
+  // The filters' own row, shut again when Search closes.
+  const [dimOpen, setDimOpen] = useState(false);
+  const dimming = useDimming();
 
   // Ctrl+F opens the board's search instead of the browser's (which can't move the board).
   useEffect(() => {
@@ -75,6 +80,7 @@ export function FindBar() {
 
   useEffect(() => {
     if (open) input.current?.focus();
+    else setDimOpen(false);
   }, [open]);
 
   // A new search starts at the first match.
@@ -154,20 +160,36 @@ export function FindBar() {
       <button type="button" className="icon-button" aria-label="Close search" title="Close (Esc)" onClick={appStore.closeFind}>
         <CloseIcon />
       </button>
-      <div className="find-scope" role="group" aria-label="Where to search">
-        {([false, true] as const).map((wide) => (
-          <button
-            key={String(wide)}
-            type="button"
-            aria-pressed={all === wide}
-            className={all === wide ? 'find-scope-option on' : 'find-scope-option'}
-            onMouseDown={(e) => e.preventDefault()} // the search box keeps the cursor, so Enter still steps
-            onClick={() => appStore.setFindAll(wide)}
-          >
-            {wide ? 'All boards' : 'This board'}
-          </button>
-        ))}
+      <div className="find-row">
+        <div className="find-scope" role="group" aria-label="Where to search">
+          {([false, true] as const).map((wide) => (
+            <button
+              key={String(wide)}
+              type="button"
+              aria-pressed={all === wide}
+              className={all === wide ? 'find-scope-option on' : 'find-scope-option'}
+              onMouseDown={(e) => e.preventDefault()} // the search box keeps the cursor, so Enter still steps
+              onClick={() => appStore.setFindAll(wide)}
+            >
+              {wide ? 'All boards' : 'This board'}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-expanded={dimOpen}
+          className={dimOpen || dimming ? 'find-scope-option find-dim-open on' : 'find-scope-option find-dim-open'}
+          title="Dim the cards that don't match a filter"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (!dimOpen && isPhone()) input.current?.blur(); // the keyboard would cover most of what is left of the board
+            setDimOpen(!dimOpen);
+          }}
+        >
+          Dim cards
+        </button>
       </div>
+      {dimOpen && <DimFilters />}
     </div>
   );
 }

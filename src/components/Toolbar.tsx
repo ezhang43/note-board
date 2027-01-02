@@ -34,7 +34,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, LineUpIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -508,6 +508,23 @@ export function SameWidthButton({ labelled = false }: { labelled?: boolean }) {
   );
 }
 
+/** Line up (owner request 2027-01-02): the selected loose cards and containers go into neat rows and columns. Faded with fewer than two selected. */
+export function LineUpButton() {
+  const ready = useAppState((s) => s.ui.selection.filter((id) => s.board.order.includes(id)).length >= 2);
+  return (
+    <button
+      type="button"
+      className="tb-button faded-colour quiet"
+      title={ready ? 'Put the selected cards and containers in neat rows and columns' : 'Select two or more cards or containers first'}
+      aria-disabled={ready ? undefined : true}
+      onClick={() => ready && appStore.lineUpSelection()}
+    >
+      <LineUpIcon />
+      Line up
+    </button>
+  );
+}
+
 /**
  * Appearance menu (job 112): the Dark mode switch (pressed = dark) and the color themes. Both
  * choices are remembered on this device only. A row in ⋯ More that opens inside it, on a computer
@@ -562,14 +579,14 @@ export function CleanUpButton() {
 }
 
 /**
- * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width and Clean up in
+ * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width, Line up and Clean up in
  * one small popover. Clicks inside keep it open (Snap shows its new state); a click elsewhere closes it.
  */
 function ArrangeMenu() {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
-      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, clean up" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, line up, clean up" onClick={() => setOpen((o) => !o)}>
         <ArrangeIcon />
         Arrange
         <CaretIcon />
@@ -579,6 +596,7 @@ function ArrangeMenu() {
           <SnapButton />
           <CollapseAllButton labelled />
           <SameWidthButton labelled />
+          <LineUpButton />
           <CleanUpButton />
         </div>
       )}

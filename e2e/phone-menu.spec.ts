@@ -100,24 +100,24 @@ test('signed out and not published: no Share, Calendar, Feedback or Sign out, an
   await expect(menu(page).getByRole('button', { name: 'Share' })).toHaveCount(0);
 });
 
-test('the Board group: text size, Snap to grid, Color, then Collapse all · Same width · Clean up in one row', async ({ page }) => {
+test('the Board group: text size, Snap to grid, Color, then Collapse all · Same width · Line up · Clean up in one row', async ({ page }) => {
   await openSignedIn(page);
   const a = arrange(page);
   for (const name of ['Smaller text', 'Larger text', 'Snap to grid', 'Color of selected cards and containers'])
     await expect(a.getByRole('button', { name, exact: true })).toBeVisible();
-  const three = await Promise.all(['Collapse all', 'Same width', 'Clean up'].map((name) => box(a.getByRole('button', { name, exact: true }))));
-  expect(three[1].y).toBe(three[0].y);
-  expect(three[2].y).toBe(three[0].y);
-  expect(three[0].x).toBeLessThan(three[1].x);
-  expect(three[1].x).toBeLessThan(three[2].x);
-  for (const x of three) expect(x.height).toBeGreaterThanOrEqual(44);
+  const four = await Promise.all(['Collapse all', 'Same width', 'Line up', 'Clean up'].map((name) => box(a.getByRole('button', { name, exact: true }))));
+  for (const [i, x] of four.entries()) {
+    expect(x.y).toBe(four[0].y);
+    if (i) expect(x.x).toBeGreaterThan(four[i - 1].x);
+    expect(x.height).toBeGreaterThanOrEqual(44);
+  }
   // The text-size buttons are tap-sized too, and share their row evenly.
   for (const name of ['Smaller text', 'Larger text']) expect((await box(a.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(44);
-  // Snap to grid is first below the text-size row; the one row of three is last.
+  // Snap to grid is first below the text-size row; the one row of four is last.
   const snap = await box(a.getByRole('button', { name: 'Snap to grid' }));
   const colour = await box(a.getByRole('button', { name: 'Color of selected cards and containers' }));
   expect(snap.y).toBeLessThan(colour.y);
-  expect(colour.y).toBeLessThan(three[0].y);
+  expect(colour.y).toBeLessThan(four[0].y);
 });
 
 test('the More group, in order: File, Appearance, AI settings, Visualizer, About, Buy me a coffee, Sign out', async ({ page }) => {

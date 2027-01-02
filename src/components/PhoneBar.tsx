@@ -12,6 +12,7 @@ import {
   AppearanceMenu,
   FeedbackButton,
   FileMenu,
+  LineUpButton,
   SameWidthButton,
   SnapButton,
   TidyButton,
@@ -121,9 +122,10 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
                   <ColourControl />
                   <TidyButton labelled onOpen={() => setOpen(null)} />
                 </div>
-                <div className="phone-trio">
+                <div className="phone-four">
                   <CollapseAllButton labelled />
                   <SameWidthButton labelled />
+                  <LineUpButton />
                   <CleanUpButton />
                 </div>
               </>

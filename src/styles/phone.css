@@ -59,6 +59,7 @@
   .app.phone .find-bar .icon-button { width: 44px; height: 44px; }
   .app.phone .find-bar input { height: 44px; }
   .app.phone .find-scope-option { height: 44px; font-size: 15px; }
+  .app.phone .find-dim-color { width: 44px; height: 44px; }
 
   /* The Boards and File menus. */
   .boards-menu button[role='menuitem'], .file-menu button { height: 44px; }

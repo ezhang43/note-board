@@ -69,7 +69,7 @@ async function inlineOtherSitePictures(copy: HTMLElement, scale: number) {
 }
 
 /** State classes that only mean something while someone is working on the board. */
-const WORKING = ['selected', 'dragging', 'find-target', 'drop-target', 'size-match', 'append-target', 'following'];
+const WORKING = ['selected', 'dragging', 'find-target', 'drop-target', 'size-match', 'append-target', 'following', 'dimmed'];
 
 /** One more frame, so a "Preparing…" note is on the screen before the drawing starts. */
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));

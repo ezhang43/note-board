@@ -1,3 +1,5 @@
+import { ARCHIVE_ID } from './workspace';
+
 // Deleting your account and data (job #63, required by Google Play for apps with sign-in).
 
 /** A share on this person's list, with who shared it (null: gone, or no longer readable by them). */
@@ -28,7 +30,7 @@ export function planShares(uid: string, shares: ShareOwner[]): { deleteForEveryo
 export function deletionCounts(boardIds: string[], shares: { boards: string[]; owner: boolean }[]) {
   const theirs = new Set(shares.filter((s) => !s.owner).flatMap((s) => s.boards));
   return {
-    boards: boardIds.filter((id) => !theirs.has(id)).length,
+    boards: boardIds.filter((id) => !theirs.has(id) && id !== ARCHIVE_ID).length, // not the app's own list of archived boards
     sharedByMe: shares.filter((s) => s.owner).length,
     sharedWithMe: shares.filter((s) => !s.owner).length,
   };

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { dayKey, draftFor, dragDraft, emailGuests, newDraft, rangeLabel, searchDayLabel, searchGroups, timeLabel, type CalEvent, type DayKey, type Draft } from '../model/calendar';
 import { gapDraft, type FreeGap } from '../model/calendarGaps';
+import { itemDraft } from '../model/calendarItem';
 import { appStore, useAppState } from '../store/appStore';
 import { calendar, useCalendar, type CalendarState } from '../store/calendar';
+import { takeItemDrops } from './calendarDrop';
 import { useEscapeLayer } from './escapeLayer';
 import { CalendarDaysIcon, CloseIcon, ExternalIcon, SearchIcon } from './icons';
 import { beginEventDrag } from './eventDrag';
@@ -25,8 +27,12 @@ import { DayEvents, WeekList } from './calendar/WeekList';
  */
 export function CalendarButton({ topBar = false }: { topBar?: boolean }) {
   const open = useAppState((s) => s.ui.sidePanel === 'calendar');
-  // Google's sign-in script, loaded ahead so the click can open its window straight away.
-  useEffect(() => calendar.prepare(), []);
+  // Google's sign-in script, loaded ahead so the click can open its window straight away; and the events, fetched
+  // ahead when that needs no window, so they are there at the first click (owner request, 2027-01-02).
+  useEffect(() => {
+    calendar.prepare();
+    void calendar.warm();
+  }, []);
   if (!calendar.available) return null;
   return (
     <button
@@ -126,6 +132,8 @@ export function CalendarPanel() {
       }
     });
   };
+  // Checklist items let go on a day or a free-time gap open the new-event form with their words in it (owner request, 2027-01-02).
+  useEffect(() => takeItemDrops(({ day, gap, opener }, items) => openOverlay({ kind: 'form', event: null, draft: itemDraft(day, gap, items), opener })), []);
   // N, T, ← and → (owner request 2026-11-17); N closes an open card, as a click on a + would.
   const showSearch = () => {
     setOverlay((o) => (o?.kind === 'card' ? null : o));

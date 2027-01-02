@@ -18,6 +18,8 @@ export interface RichEditorHandle {
   focusEnd(): void;
   toggle(mark: Toggle): void;
   setMark(key: 'font' | 'hl', value: string | undefined): void; // sizes go through setSize
+  /** The highlighter button and Ctrl+Shift+H: yellow, or none when all of it is yellow already. */
+  highlight(): void;
   /** The size box's − and +. */
   stepSize(dir: 1 | -1): void;
   /** A size picked from the size box's list, in px. */
@@ -302,6 +304,11 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
         (rich, sel) => R.setMark(rich, sel, key, v as never),
         (l) => ({ ...l, [key]: v }),
       ),
+    highlight: () =>
+      format(
+        (rich, sel) => R.setMark(rich, sel, 'hl', yellow(R.marksAt(rich, sel)) ? undefined : 'yellow'),
+        (l) => ({ ...l, hl: yellow(l) ? undefined : 'yellow' }),
+      ),
     stepSize: (dir) =>
       format(
         (rich, sel) => R.stepSizes(rich, sel, dir),
@@ -490,6 +497,7 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
     if (size) run(() => handle.stepSize(size));
     else if (e.shiftKey) {
       if (e.code === 'KeyX') run(() => handle.toggle('s'));
+      else if (e.code === 'KeyH') run(() => handle.highlight()); // owner request 2027-01-02
       else if (e.code === 'Digit7') run(() => handle.list('number'));
       else if (e.code === 'Digit8') run(() => handle.list('bullet'));
     } else if (key === 'b' || key === 'i' || key === 'u') run(() => handle.toggle(key));
@@ -524,13 +532,8 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
   };
 
   const copy = (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
-    const sel = readSel(e.currentTarget);
-    if (!sel || collapsed(sel)) return;
-    e.preventDefault();
-    e.clipboardData.setData('text/plain', R.plainOfSel(cur.current, sel));
-    // The lines with their looks ride along under our own type (other apps never see it), so a paste in the Journal keeps them.
-    e.clipboardData.setData(JOURNAL_MARKER, encodeRich(R.sliceSel(cur.current, sel)));
-    if (cut) {
+    const sel = copySel(e, cur.current, readSel(e.currentTarget));
+    if (sel && cut) {
       const edit = R.deleteSel(cur.current, sel);
       apply(edit.rich, at(edit.at), true);
     }
@@ -563,6 +566,50 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
   );
 }
 
+/**
+ * A note shown for reading only (owner request, 2027-01-02: an old day opens for reading), drawn as the editor draws it.
+ * Nothing in it can be typed, pasted or cut; its words can be selected and copied, with their looks.
+ */
+export function RichReader({ value, label }: { value: Rich; label: string }) {
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    draw(root.current!, value);
+  }, [value]);
+  return <article ref={root} className="rich" aria-label={label} onCopy={(e) => copySel(e, value, readerSel(e.currentTarget, value))} />;
+}
+
+/**
+ * The selection in a note shown for reading. Unlike in a text box, the browser may end it past the note (a triple click
+ * on its last line, a drag below it): that end counts as the note's own. Null when another note's words are selected too.
+ */
+function readerSel(root: HTMLElement, rich: Rich): Sel | null {
+  const s = document.getSelection();
+  if (!s?.rangeCount) return null;
+  const range = s.getRangeAt(0);
+  const others = [...(root.closest('.journal-panel')?.querySelectorAll('.rich') ?? [])].filter((el) => el !== root && range.intersectsNode(el));
+  const words = (el: Element) => {
+    const part = range.cloneRange();
+    if (!el.contains(range.startContainer)) part.setStart(el, 0);
+    if (!el.contains(range.endContainer)) part.setEnd(el, el.childNodes.length);
+    return part.toString();
+  };
+  if (others.some(words)) return null;
+  return {
+    start: root.contains(range.startContainer) ? posOf(root, range.startContainer, range.startOffset) : { b: 0, o: 0 },
+    end: root.contains(range.endContainer) ? posOf(root, range.endContainer, range.endOffset) : endOf(rich),
+  };
+}
+
+/** Puts the selected words (`sel`) of a note on the clipboard. The selection, or null when there is none (the browser's own copy). */
+function copySel(e: React.ClipboardEvent<HTMLElement>, rich: Rich, sel: Sel | null): Sel | null {
+  if (!sel || collapsed(sel)) return null;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', R.plainOfSel(rich, sel));
+  // The lines with their looks ride along under our own type (other apps never see it), so a paste in the Journal keeps them.
+  e.clipboardData.setData(JOURNAL_MARKER, encodeRich(R.sliceSel(rich, sel)));
+  return sel;
+}
+
 /** The lines to paste from what is on the clipboard: Journal lines, or copied checklist items as a bulleted list; undefined for anything else or anything unreadable. */
 function linesFrom(dt: DataTransfer): Rich | undefined {
   if (dt.types.includes(JOURNAL_MARKER)) return decodeRich(dt.getData(JOURNAL_MARKER));
@@ -570,6 +617,9 @@ function linesFrom(dt: DataTransfer): Rich | undefined {
   const items = decodeItems(dt.getData(ITEMS_MARKER));
   return items && itemsToRich(items);
 }
+
+/** All of the selection has the yellow highlight (the highlighter button shows pressed). */
+export const yellow = (l: Look): boolean => l.hl === 'yellow' && !l.mixed?.includes('hl');
 
 function lookOfMarks(m: Marks): Partial<Look> {
   return { b: !!m.b, i: !!m.i, u: !!m.u, s: !!m.s, size: m.size, font: m.font, hl: m.hl };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { finishDeletion } from './account';
+import { finishDeletion, onAccountDeleted } from './account';
 import type { Store } from '../store/store';
 
 // Clearing this device once an account is deleted (job #63; the AI key, job 12b). The device's
@@ -78,6 +78,24 @@ describe('finishDeletion', () => {
     vi.stubGlobal('sessionStorage', tab);
     finishDeletion(store, blocked as unknown as Storage, 'me', []);
     expect(tab.map.has('note-board:ai-key')).toBe(false);
+    expect(reload).toHaveBeenCalled();
+  });
+
+  // Last: what listens stays for the rest of the file.
+  it('the folder backup stops before the board is emptied, and the page reloads once it has let go (2027-01-02)', async () => {
+    vi.stubGlobal('sessionStorage', fakeStorage({}));
+    const order: string[] = [];
+    let letGo = () => {};
+    onAccountDeleted(() => {
+      order.push('told');
+      return new Promise<void>((done) => (letGo = done));
+    });
+    const emptied = { replaceWorkspace: () => void order.push('emptied'), flush: vi.fn() } as unknown as Store;
+    const done = finishDeletion(emptied, fakeStorage({}) as unknown as Storage, 'me', []);
+    expect(order).toEqual(['told', 'emptied']);
+    expect(reload).not.toHaveBeenCalled();
+    letGo();
+    await done;
     expect(reload).toHaveBeenCalled();
   });
 });

@@ -1,5 +1,184 @@
 # Changelog
 
+## Claude Code best-practices check (2027-01-01)
+
+- Nothing changed on Anthropic's side since the 2026-12-30 check: all 21 pages are the same and there is no newer version.
+- Corrected eight notes in `docs/claude-best-practices.md` that no longer matched how this project works, most of them spotted by Gemini.
+- Two new questions for the owner: two Claude Code checks that look at the wrong folder in some worktree sessions (Q19), and whether to track the Security page (Q20).
+- Fixed a Journal browser test that had "this year" written in it as 2026, so it failed on every pull request from 1 January 2027. The Journal itself was right.
+- Nothing changes in the app.
+
+## A list adds up its time estimates (2027-01-02)
+
+- A checklist with time estimates now shows their total, such as **2h 15m**, by its "0/3" count, just above the time tags. It appears with the first estimate you enter and goes with the last; a list with none looks as before.
+- It counts every item, sub-items too, ticked or not. "Won't do" items are left out, as they are from the count.
+- In the Checklist panel, the main list, This Evening and Later each show their own.
+- No list changes height. On a very narrow card with big text there can be no room for it; make the card wider and it is there.
+
+## Rounder letters (2027-01-01)
+
+- Cards, menus and panels are written in Nunito, a rounder and softer typeface. Titles keep theirs.
+- The letters are fitted: a medium weight, a touch closer together, so your words take the same lines as before. Only at the two biggest text sizes (175% and 200%) can a long text take one more line.
+- In the Font menu, "Plex Sans" is now "Standard". "Rounded" is listed for titles only, since everything else is in those letters already. Text you had set to Rounded stays so.
+- Boards already saved are not changed.
+
+## Checklist text centered on its box again (2027-01-01)
+
+- With the new rounder letters, the text of a checklist item sat about 1px too high against its tick box. It is centered again, at every text size, for wrapped items, sub-items and ticked ones, on cards and in the Checklist and Completed panels.
+- The little fold arrow beside a parent item moves with its box. Nothing else moves, and boards already saved are not changed.
+
+## A cozier BusyAnts (2027-01-01)
+
+- Everything that was black in light mode is now the brown of the BusyAnts ant: words, the dark pills, tick boxes and the phone's bars. Each other color theme has a deep shade of its own there (Ocean a deep blue, Forest a deep green, and so on).
+- Cards, menus and panels are cream paper instead of white, on a slightly warmer board.
+- Dark mode is like lamplight: deep browns with cream words. In the other color themes the dark board, cards and panels take the theme's own color.
+- Little ants in the empty places: one carries a card over the templates of an empty board, three walk in a line in Habits before your first habit, and one has a mug of tea in an empty Completed panel.
+- New: when everything in your main checklist and This Evening is ticked, the Checklist panel says "All done for today. Put your feet up." with the ant and its tea. Things left in Later don't hold it back.
+- Cards and containers have a soft shadow, so they rest on the board.
+- The honey toolbar, the container colors, every button's place and the size of every card are as they were. Boards already saved are not changed.
+
+## Underline on checklist text (2027-01-02)
+
+- Checklist items, note text, card titles and container titles can be underlined, as well as bolded and italicised: **Ctrl+U** (⌘U on a Mac) or the **U** button on the format bar. A ticked item shows both the underline and the strike line. Boards are now saved as version 9. Reload BusyAnts on every device and every open tab, and ask anyone you share boards with to reload too. Install the Claude connector 1.10.0: older ones can't read your boards once they're saved this way.
+
+## Focus button off the collapse arrow, collapsed container titles in the middle (2027-01-01)
+
+- The **Focus card** button no longer lies over the collapse arrow on checklists and notes. It had a fixed spot, so from 130% text size the growing arrow ran into it; now it always sits to the left of the other buttons, at every text size, on shared boards with the Comments button too.
+- On a collapsed checklist or note it sits beside the words instead of touching them, and while you type a checklist's title it never covers the letters.
+- It never covers a checklist's count ("0/2") either. With a long title the button sits on the count's line; where title and count fill the line, the count moves left a little while you point at the title row, and back again after.
+- The **clock** on a checklist item is now as big as the trash can beside it, with the same line thickness, and grows with the text size like the trash can and the dots.
+- A collapsed container now shows its title in the middle, like a collapsed checklist. While its buttons show, a longer title slides left just enough to stay clear of them.
+- An item's **trash can** sits closer to the 6 dots at bigger text sizes, as close as the dots are to the clock. Where you press to delete hasn't moved.
+
+## Rearrange your habits, and archive old ones (2027-01-02)
+
+- **Put habits in the order you want.** In the Habits panel's Week view, point at a habit and drag its six dots up or down (on a phone the dots are always there). On the keyboard, Alt+↑ and Alt+↓ on a habit's name or ⋯ move it, in any view.
+- **Archive a habit you have stopped.** ⋯ → **Archive habit** takes it out of the list and out of today's count, and keeps its name, color and every day you ticked.
+- Archived habits wait in a folded **Archived** line under the list. **Restore** puts one back with all its ticks; the trash can deletes it for good.
+- Every move, archive and restore can be undone with Ctrl+Z. Habits you already have are unchanged, in the same order.
+
+## Clean up is back on the toolbar (2027-01-02)
+
+- **Clean up** is a button of its own on the toolbar again, right after Arrange: one click moves every ticked item on the board into Completed. It is faded while nothing is ticked.
+- In a window under 1180px wide it shows only its broom, like Share shows only its picture, so the board's name keeps its room.
+- It is no longer inside the Arrange menu. On a phone it stays where it was, in ⋯. Ctrl+Shift+C still does the same.
+
+## Time estimates in the Main checklist (2027-01-02)
+
+- Items in the Main checklist have the clock again, like items on a board: point at an item and click the clock between the dots and the moon to say how long it should take (15m, 30m, 45m, 1h, 2h or your own minutes). The time shows as a small tag on the item. It works in This Evening and Later too, and the time goes along when an item moves between them.
+- Times saved there before they were hidden on December 4 show again. Nothing in boards already saved changes.
+- The moon and sun buttons are now as big as the clock and trash can beside them, and drawn with the same line.
+- On a phone the clock shows on the item you are typing in, and items there have a little less room for their text.
+- With big text in a narrow Checklist, items show no clock, so the words keep their room. Make the Checklist wider and it is back.
+- The time box now follows its item when the Checklist scrolls, closes when the item is scrolled away, and opens beside the clock you pressed when the Main checklist is also open as a board.
+- Fixed: with someone else's view-only board open, your own Checklist had lost its trash cans, drag dots, move arrows and Clean up. They stay now.
+
+## Who may merge a risky change (2027-01-02)
+
+- The session that independently checks a high-risk pull request may now merge and publish it once it passes and "All tests" is green. The session that built it still can't. Nothing in the app changed.
+- Gemini's second-opinion review is no longer part of the rules. The script stays in `scripts/`.
+
+## Share links stay out of the visit counter (2027-01-02)
+
+- Fixed: when someone opened a share link, the visit counter (GoatCounter) was also sent the end of the address, which holds the link's key. It now gets the page's name only, as the Privacy policy says.
+- Opening About, Privacy or Terms from a share link's sign-in screen no longer passes the key along either.
+- Visits and button uses are counted as before. Nothing changes in boards already saved, and existing share links keep working.
+
+## Share to BusyAnts, and shortcuts on the app's icon (2027-01-02)
+
+- On an Android phone with BusyAnts installed, it is now in the Share list of other apps. Share a page or some text, check the board's name, tap Add, and it is a card on your board. A page becomes a link card with its title; text becomes a note.
+- It asks before adding, and says so when other people can see the board (shared, or with a public page).
+- Hold the app's icon (on Windows, right-click it in the taskbar) for Brain dump, Checklist and Journal.
+- If BusyAnts is already on your phone, these show up after Chrome updates it by itself. Removing and installing it again is quicker.
+- iPhones don't allow either for web apps. Nothing changes in boards already saved.
+
+## Drag a checklist item onto a calendar day (2027-01-02)
+
+- With the **Google Calendar** panel open, drag a checklist item by its grip onto a day, in the Week or Month view. A new event opens with the item's words already in it: press **Enter** to save it, or Escape to forget it. It works from a list on the board and from the Checklist panel.
+- **The item stays in your list.** Nothing is sent to Google until you save, and no due date is added to the item.
+- Drop it on a **free-time gap** ("45m free") and the event takes that time. If the item has a **time estimate**, the event lasts that long. A time in the item's words, such as "Dinner with Sam 8pm", becomes the start time.
+- Letting an item go over the Journal, Habits or another panel on the right no longer makes a new list hidden under that panel: the item goes back to its list. **Escape** while dragging an item now cancels the drag.
+
+## Move cards to another board (2027-01-02)
+
+- Select one or more cards or containers, open **Arrange** and choose **Move to board…**, then pick the board. On a phone it is in the **⋯** menu. No more copy, paste and delete.
+- Or **drag them onto a board card**: it gets a dashed outline, and letting go moves them into that board.
+- A message says where they went, with **Undo**. Undo puts them back where they were and takes them off the other board.
+- Boards you can only view are listed but faded.
+
+## The Visualizer is a honeycomb, with up to 8 items at a time (2027-01-01)
+
+- The **Visualizer** has a new, cozier look in BusyAnts' own colors: finished items drop in as honey and splash into a honeycomb, each category with its own part of the comb, while ants run round the tray and a honey pot in the middle keeps count.
+- **Up to 8 item cards** show at a time (it was 4, and 2 on a phone), and "Just finished" lists the last 8.
+- **You choose how lively it is:** Upbeat, Chaotic or Wild. It opens on Chaotic, and your choice is remembered on that device. The **Calm** button, which stopped all motion, is gone.
+- It follows your **color theme and dark mode** now, instead of always being dark and purple.
+- What it counts is unchanged, and it still only reads your boards.
+
+## A warning before your boards are full (2027-01-02)
+
+- **File** in the ⋯ menu now shows your **online space**: a small bar with how much of it your boards and Trash take, such as "30% used". Before, the app only said so once a save had been refused.
+- At **80% full** a note tells you, and once more at **95%**. Close it and it stays away.
+- From 80%, File also says how to make room: delete boards or long notes, and remember that boards in Trash still count.
+- On a phone, the app's notes use the width of the screen instead of half of it.
+- Nothing about how boards are saved has changed.
+
+## Answer calendar invites in BusyAnts (2027-01-02)
+
+- Open an invite in the **Google Calendar** panel and answer **Yes**, **Maybe** or **No** on its card, without going to Google Calendar. Your answer shows at once, and you can change it at any time.
+- The organizer is told, the same way as when you answer in Google Calendar. **Undo** puts your earlier answer back and tells them that too.
+- A repeating invite asks whether you are answering **Only this event** or **All events in the series**.
+- It uses the calendar permission you have already given: Google won't ask for anything new.
+
+## Claude Code setup: checks that follow the worktree (2027-01-01)
+
+- When Claude edits a separate copy of the project (a worktree), the type check and the "this is a high-risk file" reminder now look at that copy. Before, they could look at the main folder, so a mistake or a risky file went unmentioned until GitHub's tests.
+- In a copy where the packages aren't installed yet, the type check says so, with the command to run, instead of listing errors that aren't real.
+- The high-risk reminder now says what really happens with a high-risk change: the crew coordinator merges it after checking it.
+- The daily best-practices check also reads Anthropic's Security page.
+- Nothing changes in the app.
+
+## Old journal days open for reading, with an Edit button (2027-01-02)
+
+- In the Journal panel, opening a day other than today now shows it **for reading**. A stray click or key can't change it any more.
+- A small **Edit** button under the day's date lets you type in it, with the cursor at the end of the words. The button then reads **Done**, which goes back to reading. Everything you type is saved as you type, as before.
+- Only one old day can be edited at a time. Folding it, shutting its week or month, editing another day or closing the journal puts it back to reading.
+- You can still select and copy words from a day you are reading; pasted in the Journal, they keep their looks.
+- Today's page and the general notes work as before, ready to type in. Nothing about saved boards changes.
+
+## A steadier search test (2027-01-02)
+
+- Nothing changes in the app. One browser test of Search ("a match in the open board's own name doesn't move the board") failed about 1 time in 20, because it measured a board before it had finished centering itself after being opened. It now checks a board that was never left.
+
+## Search finds boards by name (2027-01-02)
+
+- With **All boards** on, Search (Ctrl+F) now finds boards by their **name** too, not only what is on them. They come first: type part of a name and press Enter, and that board opens with its name marked in orange at the top.
+- Until you go there, the count names the board, such as "1 of 3 · Garage"; once it is open it says "in the board name".
+- **This board** works as before: it looks only at what is on the board.
+- Fixed: while you typed a search one letter at a time, the current match lost its orange mark after the first letter (it stayed yellow). It now stays orange.
+
+## The focus timer keeps counting past 0:00 (2027-01-02)
+
+- When a **focus round** reaches 0:00 it chimes once and keeps counting up (+00:01, +02:10), so it no longer stops you mid-flow. **Take a break** starts the break when you're ready. Untick **Keep counting past 0:00** in the panel for the old way.
+- **+5 min** makes the current round or break five minutes longer, before or after 0:00.
+- A **Volume** slider for the chime. It plays once when you let go, so you can hear how loud it is.
+- Minutes worked past 0:00, and added with +5 min, count in the focus minutes of the Journal's "Insert today's summary".
+- Fixed: beside an open side panel in a narrower window, the Timer button now shows the time again, as it was meant to.
+
+## Duplicate a whole board (2027-01-02)
+
+- **Boards › Duplicate this board…** makes a separate copy of the board you are on and opens it, named "… copy". Handy for lists you use again, like packing or a weekly plan.
+- If anything is ticked, the question has a tick box, **Untick everything in the copy**, so the copy starts fresh. The original keeps its ticks.
+- Boards inside it are copied too, so a change on the copy never shows on the original.
+- Items already cleaned up into Completed are not copied, and neither are comments or sharing: the copy is yours alone.
+- A copy that would not fit in your online space is not made, and a note says so.
+
+## The calendar opens at once (2027-01-02)
+
+- Clicking Calendar now shows your events straight away, including the first click in a new session.
+- The app fetches them as it opens, and keeps a copy on this device to show while Google is asked for the latest. Anything you changed in Google Calendar replaces it a moment later.
+- Events from the saved copy can't be changed until Google has answered. The copy is removed when you sign out or disconnect the calendar.
+- The Privacy page says so.
+
 ## Claude Code hooks in exec form and four new tracked docs pages (2026-12-30)
 
 - Behind the scenes: switched the three project hooks in `.claude/settings.json` (`bash`, `risky`, `typecheck`) from shell form to exec form (`"command": "node"` with `"args": ["${CLAUDE_PROJECT_DIR}/scripts/claude-hooks.mjs", ...]`), so they run reliably on Windows PowerShell without shell quoting or `$CLAUDE_PROJECT_DIR` expansion issues (Q15).

@@ -62,6 +62,16 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 /* While Version history shows an old version (PR 274 check): read-only, like a read-only board, with its badge. */
 .checklist-panel .checklist-old { margin-right: auto; height: 24px; font-size: 12px; }
 .app.previewing .checklist-panel .checklist-count { margin-right: 0; }
+/* Each list's time estimates added up, after its count (owner request 2027-01-02). In a narrow panel the header has no room for it beside Clean up or the badge. */
+.checklist-panel .title-total { margin-left: 4px; font-size: 12px; line-height: inherit; }
+.checklist-panel .history-head { container-type: inline-size; }
+.checklist-panel .history-head .title-total { position: relative; top: 0.14em; margin-right: auto; font-size: 13px; }
+.checklist-panel .checklist-count:has(+ .title-total), .app.previewing .checklist-panel .history-head .title-total { margin-right: 0; }
+@container (max-width: 320px) {
+  .history-head .title-total:has(+ .list-clean-up) { display: none; }
+  .checklist-panel .checklist-count:has(+ .title-total + .list-clean-up) { margin-right: auto; }
+}
+@container (max-width: 380px) { .history-head .title-total:has(+ .checklist-old) { display: none; } }
 .app.previewing .checklist-panel :is(.item-arrows, .item-evening, .item-trash, .item-grip, .estimate-chip.add, .list-clean-up) { display: none; }
 /* The list itself: a checklist card without its frame, as wide as the panel. */
 /* The list starts --checklist-inset in from the panel's padding, so a parent's fold arrow lines up with the title "Checklist" and the tick boxes sit clear of the edge (owner, 2026-11-21). */
@@ -265,9 +275,10 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 }
 /* The count may name a board ("3 of 12 · Garage"): long names are cut short (the full text is its tooltip). */
 .find-count { min-width: 64px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--ink-soft); white-space: nowrap; text-align: center; }
-/* This board / All boards: a row of its own under the box. */
+/* This board / All boards, and Dim cards: a row of its own under the box. */
 .find-bar { flex-wrap: wrap; }
-.find-scope { flex: 0 0 100%; display: flex; gap: 4px; padding-top: 2px; }
+.find-row { flex: none; width: 0; min-width: 100%; display: flex; gap: 4px; padding-top: 2px; }
+.find-scope { flex: 1; display: flex; gap: 4px; }
 .find-scope-option {
   flex: 1;
   height: 28px;
@@ -284,12 +295,28 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 }
 .find-scope-option.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .find-bar .icon-button:disabled { opacity: 0.4; cursor: default; }
+/* Dim cards: the filters in a row of their own under it; more colors than fit wrap. */
+.find-scope-option.find-dim-open { flex: none; padding: 0 12px; }
+.find-dim { flex: none; width: 0; min-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-soft); }
+.find-dim-label { margin-right: 4px; padding-left: 2px; white-space: nowrap; }
+.find-dim-count { margin-left: auto; padding: 0 6px; white-space: nowrap; }
+.find-dim .find-scope-option { flex: none; padding: 0 10px; }
+.find-dim .find-scope-option[aria-disabled] { opacity: 0.45; }
+.find-dim-color { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: default; }
+.find-dim-color > span { width: 18px; height: 18px; border: 1.5px solid; border-radius: 50%; }
+.find-dim-color[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+@media (hover: hover) {
+  .find-dim-color[aria-pressed='false']:hover { background: var(--hover); }
+}
+/* Faded, unless it is being used: selected, typed in, or holding the current match. */
+:is(.card, .column).dimmed:not(.selected, .find-target, :focus-within, :has(.selected, .find-target, .find-current, [data-current])) { opacity: 0.3; }
 .app.phone .find-bar { top: 60px; left: 8px; right: 8px; }
 .app.phone .find-bar input { flex: 1; width: auto; min-width: 0; height: 40px; font-size: 16px; }
 .app.phone .find-bar .icon-button { width: 40px; height: 40px; }
 .app.phone .find-count { order: 1; flex: 0 0 100%; min-width: 0; max-width: none; text-align: left; }
 .app.phone .find-count:empty { position: absolute; width: 0; height: 0; overflow: hidden; }
-.app.phone .find-scope { order: 2; }
+.app.phone .find-row { order: 2; }
+.app.phone .find-dim { order: 3; }
 
 .find-marks, .word-marks, .text-mirror, .tail-marks {
   grid-area: 1 / 1;

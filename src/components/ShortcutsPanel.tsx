@@ -41,9 +41,9 @@ const GROUPS: { title: string; keys: Row[] }[] = [
   {
     title: 'Text',
     keys: [
-      ['Ctrl+B / Ctrl+I', 'Bold / italic: the whole text box, selected items, or every box in selected cards'],
+      ['Ctrl+B / Ctrl+I / Ctrl+U', 'Bold / italic / underline: the whole text box, selected items, or every box in selected cards'],
       ['Ctrl+Shift+. / Ctrl+Shift+,', 'Larger / smaller, one size at a time (10 to 36), as in Google Docs'],
-      ['Highlight some text', 'Shows the format bar: bold, italic, size and font'],
+      ['Highlight some text', 'Shows the format bar: bold, italic, underline, size and font'],
       ['Alt+F10', 'With text highlighted: move into the format bar (arrows or Tab to move around it, Enter to press, Escape to go back to the text)'],
     ],
   },
@@ -75,6 +75,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
     keys: [
       ['Ctrl+B / Ctrl+I / Ctrl+U', 'Bold / italic / underline the selected words (or what you type next)'],
       ['Ctrl+Shift+X', 'Strikethrough'],
+      ['Ctrl+Shift+H', 'Highlight yellow; again to take it off'],
       ['Ctrl+Shift+8 / Ctrl+Shift+7', 'Bulleted / numbered list'],
       ['Ctrl+Shift+. / Ctrl+Shift+,', 'Larger / smaller text: the next size up or down in the Aa menu, as in Google Docs'],
       ['Alt+I, then R', 'Divider line, as the Divider button does (Option on a Mac), as in Google Docs'],

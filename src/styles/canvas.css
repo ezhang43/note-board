@@ -146,13 +146,14 @@
 /* Short of room: icons only (the word stays as the accessible name and tooltip); the timer keeps its time. */
 @container (max-width: 1120px) {
   .corner-controls .dock-tools .help-button.dock-tool { width: 36px; padding: 0; gap: 0; font-size: 0; }
-  .corner-controls .dock-tools .help-button.pomodoro-button.with-time { width: auto; padding: 0 8px; gap: 6px; }
+  .corner-controls .dock-tools .help-button.pomodoro-button.with-time { width: auto; padding: 0 8px; gap: 6px; font-size: 13px; }
 }
 /* Still short: two rows, the pill on top, right-aligned; the rest wraps below it. */
 @container (max-width: 600px) {
   .corner-controls::before { content: ''; order: 1; flex-basis: 100%; height: 0; }
   .corner-controls > * { order: 2; }
   .corner-controls > .save-note, .corner-controls > .dock-tools { order: 0; }
+  .pomodoro-button.with-time svg { display: none; } /* room for the time alone */
 }
 
 .zoom-control {

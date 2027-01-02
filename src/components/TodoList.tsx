@@ -17,6 +17,7 @@ import { marksOf } from '../model/wordRange';
 import { anchorOf, nearestPoint, offsetAt } from './wordPoint';
 import { leaveField } from './lostCursor';
 import { EstimateChip } from './Estimate';
+import { totalLabel } from '../model/estimate';
 
 /** The rows drawn: a folded item's sub-items are not (owner request, 2026-11-09). */
 function flatten(items: TodoItem[], depth = 0): { item: TodoItem; depth: number }[] {
@@ -30,6 +31,7 @@ export function TodoTitle({ card }: { card: TodoCard }) {
   // "3/5" after the title (owner request, 2026-11-03): worked out here, never saved. Plain text, so it is not editable, not focusable and not part of the title.
   // Screen readers get "3 of 5 done" as the title's description instead of the drawn numbers.
   const { done, total } = doneCount(card.items);
+  const time = totalLabel(card.items); // drawn beside the count by whoever draws this title (CardView, CardFocusModal)
   const countId = useId();
   return (
     <>
@@ -55,7 +57,7 @@ export function TodoTitle({ card }: { card: TodoCard }) {
             {done}/{total}
           </span>
           <span id={countId} hidden>
-            {done} of {total} done
+            {done} of {total} done{time && `, time estimates: ${time} in total`}
           </span>
         </>
       )}

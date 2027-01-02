@@ -3,15 +3,15 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
 type WithErrors = Page & { errors: string[] };
 
 /** Open a fresh board for each test and fail the test if the page throws an error. */
-export function freshBoardEachTest() {
-  test.beforeEach(async ({ page }) => {
+export function freshBoardEachTest(on: Pick<typeof test, 'beforeEach' | 'afterEach'> = test) {
+  on.beforeEach(async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     (page as WithErrors).errors = errors;
     await page.goto('/');
     await fontsLoaded(page);
   });
-  test.afterEach(async ({ page }) => {
+  on.afterEach(async ({ page }) => {
     expect((page as WithErrors).errors).toEqual([]);
   });
 }
@@ -42,7 +42,7 @@ export async function add(page: Page, name: 'Note' | 'Checklist' | 'New containe
 }
 
 /**
- * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width) unless it is
+ * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width, Move to board) unless it is
  * already open, and returns it. A click on the board or a card closes it again.
  */
 export async function arrange(page: Page) {

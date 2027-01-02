@@ -143,7 +143,7 @@ test('from the keyboard: Alt+F10, Enter on the number opens the list; picking a 
   await expect(bar(page)).toBeVisible();
   const note = page.getByLabel('Note text');
   await page.keyboard.press('Alt+F10');
-  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight'); // Bold → Italic → − → the number
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight'); // Bold → Italic → Underline → − → the number
   await expect(sizeBox(page)).toBeFocused();
   await page.keyboard.press('Enter');
   const list = bar(page).getByRole('group', { name: 'Sizes' });

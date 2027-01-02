@@ -2,6 +2,7 @@ import { boxProps } from './textBox';
 import { shownCardIds } from '../model/board';
 import { memo, use, useRef, type CSSProperties } from 'react';
 import { swatchFor } from '../model/theme';
+import { useDimmed } from './DimFilters';
 import { appStore, useAppState } from '../store/appStore';
 import { AutoSizeInput } from './AutoSizeInput';
 import { useTakeFocus } from './useTakeFocus';
@@ -64,6 +65,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
   useFarAway(ref, col);
   // Search: the current match is out of sight inside this collapsed column, so the column is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);
+  const dim = useDimmed(id);
   // Every hook is above this: while a block is dragged a version can show without it, and it must still draw nothing.
   if (!col) return null;
 
@@ -86,6 +88,7 @@ export const ColumnView = memo(function ColumnView({ id }: { id: string }) {
     col.collapsed && 'collapsed',
     col.color && 'colored',
     findTarget && 'find-target',
+    dim && 'dimmed',
   ];
 
   return (

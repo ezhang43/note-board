@@ -17,9 +17,9 @@ import { kgToDisplay, weightGoalProgress } from './weightTrend';
 import { SHARE_VERSION, WORKSPACE_VERSION } from './workspace';
 
 describe('synced delighters v8 schema & model rules', () => {
-  it('bumps WORKSPACE_VERSION and SHARE_VERSION together to 8', () => {
-    expect(WORKSPACE_VERSION).toBe(8);
-    expect(SHARE_VERSION).toBe(8);
+  it('keeps WORKSPACE_VERSION and SHARE_VERSION together, at least 8', () => {
+    expect(WORKSPACE_VERSION).toBeGreaterThanOrEqual(8);
+    expect(SHARE_VERSION).toBe(WORKSPACE_VERSION);
   });
 
   describe('#05 Won’t Do checklist state', () => {

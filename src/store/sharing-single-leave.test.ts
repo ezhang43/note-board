@@ -412,4 +412,20 @@ describe('leaving a share sends one leave', () => {
     expect(notices).toEqual([]);
     expect(sharing.isShared('n1')).toBe(false);
   });
+
+  it('leaving a board that was archived leaves no list of archived boards behind', async () => {
+    const owner = server.backendFor(dan);
+    const data = JSON.stringify({ version: 3, home: 'n1', boards: { n1: { name: 'Trip', snap: true, cards: {}, columns: {}, order: [] } } });
+    await owner.createShare('sgood', 'n1', 'goodkey', data, 'dan-page');
+    const page = slowLeaveDevice(person('carol'), 'held');
+    const joined = page.sharing.join('sgood', 'goodkey');
+    await settle();
+    await joined;
+    expect(page.store.archiveBoard('n1')).toBe(true);
+    const left = page.sharing.leave('sgood');
+    await settle();
+    await left;
+    expect(page.store.workspace().boards.n1).toBeUndefined();
+    expect(page.store.workspace().boards['archived-boards']).toBeUndefined();
+  });
 });

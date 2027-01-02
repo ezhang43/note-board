@@ -223,6 +223,6 @@ export async function startDemo(person: Person) {
       active = start();
       throw e;
     }
-    finishDeletion(appStore, localStorage, person.uid, done.shareIds, `${person.uid}:`);
+    await finishDeletion(appStore, localStorage, person.uid, done.shareIds, `${person.uid}:`);
   });
 }

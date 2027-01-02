@@ -348,6 +348,21 @@ test('search shows a match in the last card above the keyboard', async ({ page }
   await expect.poll(async () => (await text.boundingBox())!.y + 30).toBeLessThan(844 - 330);
 });
 
+test.describe('in a narrow window used with a mouse', () => {
+  test.use({ hasTouch: false, isMobile: false });
+  test('a dragged item’s label stays beside the pointer after the list has scrolled', async ({ page }) => {
+    await seed(page, { on: true, extra: 6 });
+    await canvas(page).evaluate((e) => (e.scrollTop = 60));
+    const g = (await page.locator('.canvas [data-item-id="tent"] .item-grip').boundingBox())!;
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(150, g.y + 80, { steps: 8 });
+    const ghost = (await page.getByTestId('item-ghost').boundingBox())!;
+    expect(Math.abs(ghost.y - (g.y + 80 + 10))).toBeLessThan(6);
+    await page.mouse.up();
+  });
+});
+
 test.describe('on a small phone', () => {
   test.use({ viewport: { width: 320, height: 568 } });
   test('the five buttons and the list fit', async ({ page }) => {

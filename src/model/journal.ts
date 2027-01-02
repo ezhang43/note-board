@@ -281,6 +281,9 @@ export function journalDayKey(date: string): DayKey | null {
   return addDays(`${m[3]}-${String(MONTHS.indexOf(m[2]) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`, 0);
 }
 
+/** The words typed after the date on a date line ("Sun 18 Oct 2026 Trip to Rome"), a day's title; '' when there are none. */
+export const journalTitle = (date: string): string => date.replace(DATE_LINE, '').trim();
+
 export interface JournalWeek<T> { id: string; label: string; entries: T[] }
 export interface JournalMonth<T> { id: string; label: string; weeks: JournalWeek<T>[] }
 export interface JournalYear<T> { id: string; label: string; months: JournalMonth<T>[] }
@@ -376,6 +379,11 @@ export function openToday(choices: JournalOpen, today: DayKey): JournalOpen {
   const next = { ...choices };
   for (const id of groupIds(today)) if (next[id] === false) delete next[id];
   return next;
+}
+
+/** The choices with the year, month and week of the day `key` open (owner request, 2027-01-02: a day picked in the day picker). */
+export function openDay(choices: JournalOpen, key: DayKey, today: DayKey): JournalOpen {
+  return groupIds(key).reduce((next, id) => (isGroupOpen(next, id, today) ? next : toggleGroup(next, id, today)), choices);
 }
 
 const GROUP_ID = /^\d{4}(-\d{2}(\/\d{4}-\d{2}-\d{2})?)?$/;

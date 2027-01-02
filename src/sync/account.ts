@@ -49,13 +49,20 @@ export const useAccountPanel = () => useSyncExternalStore(account.subscribe, acc
 /** Set just before the page reloads after deleting, so the sign-in screen can say so (once). */
 const DELETED_KEY = 'note-board:account-deleted';
 
+/** What else keeps something of the person's on this device (the folder backup), told here: its code isn't part of the sign-in screen's. */
+const deletedListeners = new Set<() => Promise<unknown>>();
+export const onAccountDeleted = (listener: () => Promise<unknown>) => void deletedListeners.add(listener);
+/** The page reloads after this long even if one of those hasn't answered. */
+const DELETED_WAIT_MS = 2000;
+
 /**
  * Once everything online is deleted: clears person `uid`'s data from this device (see accountKeys;
  * `shareIds`: the shares just dealt with, `prefix`: a demo person's keys) and reloads, so nothing
  * of theirs stays in memory either. The board on screen is emptied first, so a save still waiting
- * can't write their boards back.
+ * can't write their boards back; before that, onAccountDeleted's listeners stop, so the emptied board isn't backed up.
  */
-export function finishDeletion(store: Store, storage: Storage, uid: string, shareIds: string[], prefix = '') {
+export async function finishDeletion(store: Store, storage: Storage, uid: string, shareIds: string[], prefix = '') {
+  const forgotten = [...deletedListeners].map((forget) => forget().catch((e: unknown) => console.warn(e)));
   store.replaceWorkspace(parseWorkspace(null));
   store.flush();
   // The AI key may be kept for this tab instead (job 12b): on its own, so blocked device storage can't skip it.
@@ -71,6 +78,7 @@ export function finishDeletion(store: Store, storage: Storage, uid: string, shar
   } catch {
     // Storage blocked: there is nothing kept on the device to clear.
   }
+  if (forgotten.length) await Promise.race([Promise.all(forgotten), new Promise((done) => setTimeout(done, DELETED_WAIT_MS))]);
   location.reload();
 }
 

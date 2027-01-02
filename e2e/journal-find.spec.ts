@@ -238,8 +238,9 @@ test.describe('on a phone', () => {
     await expect(search(page)).toBeVisible();
     await expect(search(page)).not.toBeFocused();
     for (const b of [find(page), pick(page, TUESDAY), month(page).getByRole('button', { name: 'Earlier month' }), panel(page).getByRole('button', { name: 'Close the search' })]) {
+      // Polled: a button just tapped is a little smaller for a moment.
+      await expect.poll(async () => Math.round((await b.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
       const r = (await b.boundingBox())!;
-      expect(Math.round(r.height)).toBeGreaterThanOrEqual(44);
       expect(r.x + r.width).toBeLessThanOrEqual(360);
     }
     await pick(page, TUESDAY).tap();

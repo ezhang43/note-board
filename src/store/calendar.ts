@@ -27,6 +27,8 @@ export const SERIES_ZONE = 'This series is in another time zone: change all of i
 export const SERIES_ALL_DAY = 'This event was changed to or from all day on its own: change all of the series in Google Calendar.';
 /** "All events in the series" for an invite to only some of them: Google has no answer of theirs to the whole series. */
 export const SERIES_NOT_INVITED = 'You’re not invited to the whole series: answer only this event.';
+/** An "All events" answer reached the series but not the event clicked, which has an answer of its own. */
+export const EVENT_NOT_ANSWERED = 'The series was answered, but not this event: answer it again with “Only this event”.';
 /** A Ctrl+Z or Ctrl+Y that didn't get through: its step is kept, and the message has Try again (owner decision 2026-11-17). */
 export const UNDO_FAILED = 'Undo didn’t reach Google Calendar.';
 export const REDO_FAILED = 'Redo didn’t reach Google Calendar.';
@@ -591,7 +593,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     }
     // The person went, or the calendar was disconnected, while Google answered: nothing to show, keep or fetch.
     if (who !== era) return null;
-    seriesSent('Event saved', event.id, seriesId, step, started);
+    seriesSent('Event saved', event.id, seriesId, step, remember(started));
     return null;
   }
 
@@ -600,10 +602,10 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
    * is fetched again behind it, quietly. Until then the series' events show as on their way and can't be changed again
    * (Google may have given them new ids).
    */
-  function seriesSent(text: string, id: string, seriesId: string, step: Step | null, started: number) {
-    const e = remember(started);
+  function seriesSent(text: string, id: string, seriesId: string, step: Step | null, e: Entry) {
     e.settle(step);
-    tell(text, step ? e : null);
+    // Unless Ctrl+Z already took it back while Google answered (see `instant`).
+    if (!e.flying) tell(text, step ? e : null);
     const key = `reload ${++standIns}`;
     const ids = (state.events ?? []).filter((x) => x.id === id || x.series === seriesId).map((x) => x.id);
     const release = trackFlight(key, ids, seriesId);
@@ -615,50 +617,65 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   }
 
   /**
-   * Answers every event of a repeating invite, waiting for Google as "All events" always does. One answered (or moved) on
-   * its own keeps its own entry at Google, so the event clicked gets the answer itself too, first, as in saveSeries.
+   * Answers every event of a repeating invite, waiting for Google as "All events" always does. Google keeps the answer of
+   * an event answered on its own, so the event clicked is read again after, and given the answer itself if it needs it.
    */
   async function answerSeries(event: CalEvent, seriesId: string, reply: Reply): Promise<string | null> {
-    const started = tick();
     const who = era;
     const g = bound();
     const was = myReply(event);
+    // On the undo list from now, and the last message goes, as with a change shown at once: an older step never races it.
+    const entry = remember();
+    const release = trackFlight(`answer ${++standIns}`, [event.id], seriesId, { done: null });
+    const stop = (note: string | null) => {
+      release();
+      entry.settle(null);
+      return note;
+    };
+    const say = (e: CalEvent, r: Reply | null) => g.update(e.id, replyBody(e, r), true);
     let series: CalEvent | null = null;
-    let own: boolean;
     try {
       series = await g.get(seriesId);
-      if (!series?.invite) return SERIES_NOT_INVITED;
-      own = was !== reply && (event.moved || was !== myReply(series));
-      if (own) await g.update(event.id, replyBody(event, reply), true);
+      if (!series?.invite) return stop(SERIES_NOT_INVITED);
+      await say(series, reply);
     } catch (err) {
-      return !series && err instanceof CalendarApiError && err.status === 404 ? SERIES_NOT_INVITED : SAVE_FAILED;
+      return stop(!series && err instanceof CalendarApiError && err.status === 404 ? SERIES_NOT_INVITED : SAVE_FAILED);
     }
     const all = series;
-    const sayAll = (r: Reply | null) => g.update(seriesId, replyBody(all, r), true);
-    const sayOwn = async (r: Reply | null) => void (own && (await g.update(event.id, replyBody(event, r), true)));
+    const allWas = myReply(all);
+    let own = false;
+    let note: string | null = null;
     try {
-      await sayAll(reply);
+      const now = await g.get(event.id);
+      own = now !== null && myReply(now) !== reply;
+      if (own) await say(event, reply);
     } catch {
-      if (!own) return SAVE_FAILED;
-      // Only this event was answered: show the calendar as it now is, and say so.
-      if (who === era) await load();
-      return SERIES_FAILED;
+      // Not read again: the calendar fetched below shows what Google has. Not answered: said on the card.
+      if (own) note = EVENT_NOT_ANSWERED;
     }
-    if (who !== era) return null;
-    const step: Step = {
-      undo: async () => {
-        await sayAll(myReply(all));
-        await sayOwn(was).catch(() => Promise.reject(new Error(UNDO_PART)));
+    if (who !== era) return stop(null);
+    // Whether the event goes its own way in Undo and Ctrl+Y: it has an answer of its own, or had one other than the series'.
+    const apart = note === null && (own || was !== allWas);
+    release();
+    seriesSent(
+      `You replied ${replyLabel(reply)}`,
+      event.id,
+      seriesId,
+      {
+        undo: async () => {
+          await say(all, allWas);
+          if (apart) await say(event, was).catch(() => Promise.reject(new Error(UNDO_PART)));
+        },
+        redo: async () => {
+          if (apart) await say(event, reply);
+          await say(all, reply).catch((e) => Promise.reject(apart ? new Error(SERIES_FAILED) : e));
+        },
+        ids: [event.id],
+        series: seriesId,
       },
-      redo: async () => {
-        await sayOwn(reply);
-        await sayAll(reply).catch((e) => Promise.reject(own ? new Error(SERIES_FAILED) : e));
-      },
-      ids: [event.id],
-      series: seriesId,
-    };
-    seriesSent(`You replied ${replyLabel(reply)}`, event.id, seriesId, step, started);
-    return null;
+      entry,
+    );
+    return note;
   }
 
   const rangeKey = (view: CalView, day: DayKey) => `${view} ${viewRange(view, day).from}`;

@@ -100,6 +100,7 @@ test('a repeating invite asks which events; Escape closes only the question; the
       status = r.postDataJSON().attendees[0].responseStatus;
       return route.fulfill({ json: {} });
     }
+    if (url.pathname.endsWith('/choir_1')) return route.fulfill({ json: weekly('choir_1', status, { recurringEventId: 'choir' }) });
     if (url.pathname.endsWith('/choir')) return route.fulfill({ json: weekly('choir', status, { recurrence: ['RRULE:FREQ=WEEKLY'] }) });
     const res = await route.fetch();
     const body = await res.json();
@@ -114,6 +115,15 @@ test('a repeating invite asks which events; Escape closes only the question; the
   await page.keyboard.press('Escape');
   await expect(which).toHaveCount(0);
   await expect(card(page)).toBeFocused();
+  // Enter held down on an answer only opens the question: its auto-repeat never answers it (code review, 2027-01-02).
+  await say(page, 'No').focus();
+  await page.keyboard.down('Enter');
+  await expect(which).toBeVisible();
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(which).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(which).toHaveCount(0);
   expect(sent).toEqual([]);
 
   await say(page, 'Yes').click();
@@ -127,6 +137,8 @@ test('a repeating invite asks which events; Escape closes only the question; the
   await which.getByRole('button', { name: 'Only this event' }).click();
   await expect(toast(page)).toContainText('You replied No');
   expect(sent).toEqual(['choir', 'choir_1']);
+  // A fetch for the weeks around may still be on its way through the route above.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test.describe('on a phone', () => {

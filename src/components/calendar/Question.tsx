@@ -56,21 +56,22 @@ export function Question({ event, ask, repeatChanged = false, next, onCancel }: 
   const which = { save: 'Save changes to which events?', answer: 'Answer for which events?', delete: `Delete “${event?.title}”?` };
   const title = ask.step === 'emails' ? 'Send update emails to guests?' : which[ask.action];
   const pick = (all: boolean) => () => next(ask.action, draft, { all, reply: ask.reply }, 'which');
-  // A series' delete question takes the keyboard itself, not a delete button, so a held Enter's auto-repeat
-  // (from the trash or the form's Delete) can't delete "Only this event" (job #209). Tab reaches the buttons.
-  const pair = ask.step === 'which' && ask.action === 'delete';
+  // A series' delete or answer question takes the keyboard itself, not a button, so a held Enter's auto-repeat (from
+  // the trash, the form's Delete or an answer) can't pick "Only this event" (job #209). Tab reaches the buttons.
+  const hold = ask.step === 'which' && ask.action !== 'save';
+  const pair = hold && ask.action === 'delete';
   const seriesOnly = ask.step === 'which' && ask.action === 'save' && repeatChanged;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (pair) box.current?.focus();
-  }, [pair]);
+    if (hold) box.current?.focus();
+  }, [hold]);
   return (
     <div
       ref={box}
       className="confirm cal-confirm"
       role="alertdialog"
       aria-label={title}
-      tabIndex={pair ? -1 : undefined}
+      tabIndex={hold ? -1 : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onCancel();
       }}
@@ -97,7 +98,7 @@ export function Question({ event, ask, repeatChanged = false, next, onCancel }: 
               </button>
             )}
             {!seriesOnly && (
-              <button type="button" className={ask.action === 'delete' ? 'confirm-delete' : 'confirm-send'} autoFocus={!pair} onClick={pick(false)}>
+              <button type="button" className={ask.action === 'delete' ? 'confirm-delete' : 'confirm-send'} autoFocus={!hold} onClick={pick(false)}>
                 Only this event
               </button>
             )}

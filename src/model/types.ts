@@ -14,6 +14,7 @@ export interface TextStyle {
   size?: 'small' | 'large' | number;
   bold?: true;
   italic?: true;
+  underline?: true;
   font?: 'serif' | 'rounded' | 'hand' | 'mono';
 }
 

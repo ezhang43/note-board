@@ -45,7 +45,7 @@ describe('richToItems (a Journal selection pasted into a checklist)', () => {
       { type: 'bullet', runs: [run('a', { size: 12 }), run('b', { size: 24 })] },
     ];
     const out = richToItems(rich, makeId);
-    expect(out[0].style).toEqual({ bold: true, italic: true, font: 'serif' });
+    expect(out[0].style).toEqual({ bold: true, italic: true, underline: true, font: 'serif' });
     expect(out[1].style).toBeUndefined();
     // A size is the same number of px on the item (owner request 2026-11-19); the Journal's old Small is 12, as an item's Small pastes into the Journal.
     expect(out[2].style).toEqual({ size: 12 });
@@ -102,6 +102,11 @@ describe('itemsToRich (copied checklist items pasted into the Journal)', () => {
       ['bullet', 4, 'l5'],
       ['bullet', 0, 'next'],
     ]);
+  });
+
+  it('keeps underline on a checklist item pasted into the Journal, and back', () => {
+    const out = richToItems(itemsToRich([item('a', [], { style: { underline: true } })]), () => 'n');
+    expect(out[0].style).toEqual({ underline: true });
   });
 
   it('keeps bold, italic, font and size where the Journal has the same look, and sends ticked items without the tick', () => {

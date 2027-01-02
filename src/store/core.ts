@@ -3,7 +3,7 @@ import { emptyHistory, recordChange, redo as redoStep, undo as undoStep, type Hi
 import { closeGaps, settle, type MeasuredHeight } from '../model/layout';
 import { packInLanes, placeCards } from '../model/milanote';
 import { BOARD_KEY, OWNER_KEY, UNREADABLE_KEY, VIEW_KEY, parseView, serializeView, type StorageLike } from '../model/persist';
-import { OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
+import { OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, versionOf, type Workspace } from '../model/workspace';
 import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
 import type { PublicSubBoard } from '../model/publicPage';
@@ -833,6 +833,8 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
       flushBoard();
       flushView();
     },
+    /** The version number of the save this page opened from (null: none, or unreadable). */
+    openedVersion: () => (got && saved != null ? versionOf(saved) : null),
     /** How many boards have arrived from elsewhere (so a change can be told apart from one made here). */
     outsideChanges: () => outsideChanges,
     /** How many of those were a backup of every board, put in place on this page. */

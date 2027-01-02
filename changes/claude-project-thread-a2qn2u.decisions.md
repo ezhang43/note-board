@@ -1,0 +1,1 @@
+- 2027-01-02 (owner decision: "yes" to "should I change that rule so the thread that checks a risky change can also merge and publish it once it passes?") The independent checker of a high-risk pull request may merge and publish it once it passes and "All tests" is green. The session that built it still can't. The coordinator may still merge them too.

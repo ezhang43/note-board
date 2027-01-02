@@ -524,7 +524,7 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
   };
 
   const copy = (e: React.ClipboardEvent<HTMLDivElement>, cut: boolean) => {
-    const sel = copySel(e, cur.current);
+    const sel = copySel(e, cur.current, readSel(e.currentTarget));
     if (sel && cut) {
       const edit = R.deleteSel(cur.current, sel);
       apply(edit.rich, at(edit.at), true);
@@ -567,12 +567,33 @@ export function RichReader({ value, label }: { value: Rich; label: string }) {
   useLayoutEffect(() => {
     draw(root.current!, value);
   }, [value]);
-  return <article ref={root} className="rich" aria-label={label} onCopy={(e) => copySel(e, value)} />;
+  return <article ref={root} className="rich" aria-label={label} onCopy={(e) => copySel(e, value, readerSel(e.currentTarget, value))} />;
 }
 
-/** Puts the selected words of the note shown in `e.currentTarget` on the clipboard. The selection, or null when there is none (the browser's own copy). */
-function copySel(e: React.ClipboardEvent<HTMLElement>, rich: Rich): Sel | null {
-  const sel = readSel(e.currentTarget);
+/**
+ * The selection in a note shown for reading. Unlike in a text box, the browser may end it past the note (a triple click
+ * on its last line, a drag below it): that end counts as the note's own. Null when another note's words are selected too.
+ */
+function readerSel(root: HTMLElement, rich: Rich): Sel | null {
+  const s = document.getSelection();
+  if (!s?.rangeCount) return null;
+  const range = s.getRangeAt(0);
+  const others = [...(root.closest('.journal-panel')?.querySelectorAll('.rich') ?? [])].filter((el) => el !== root && range.intersectsNode(el));
+  const words = (el: Element) => {
+    const part = range.cloneRange();
+    if (!el.contains(range.startContainer)) part.setStart(el, 0);
+    if (!el.contains(range.endContainer)) part.setEnd(el, el.childNodes.length);
+    return part.toString();
+  };
+  if (others.some(words)) return null;
+  return {
+    start: root.contains(range.startContainer) ? posOf(root, range.startContainer, range.startOffset) : { b: 0, o: 0 },
+    end: root.contains(range.endContainer) ? posOf(root, range.endContainer, range.endOffset) : endOf(rich),
+  };
+}
+
+/** Puts the selected words (`sel`) of a note on the clipboard. The selection, or null when there is none (the browser's own copy). */
+function copySel(e: React.ClipboardEvent<HTMLElement>, rich: Rich, sel: Sel | null): Sel | null {
   if (!sel || collapsed(sel)) return null;
   e.preventDefault();
   e.clipboardData.setData('text/plain', R.plainOfSel(rich, sel));

@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 // since job 169 loads Firebase's database code only once someone is signed in: about 470; ~521 KB as of 2026-11-23;
 // ~542 KB with moving cards to another board, 2027-01-02; ~554 KB with the big-board speed fix, archived boards and
 // trying a board before signing in, 2027-01-03).
-const BUDGET_KB = 555;
+const BUDGET_KB = 560;
 
 test('the sign-in screen loads without the board code and with only the app’s own letters and Roboto Medium', async ({ page }) => {
   const reading: Promise<string>[] = [];

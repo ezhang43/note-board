@@ -28,8 +28,10 @@ function worker(network: { page: string | null; files: Record<string, string> },
     };
   };
   const listeners: Record<string, (e: unknown) => void> = {};
+  const asked: string[] = [];
   const fetcher = async (r: string | { url: string }) => {
     const url = typeof r === 'string' ? r : r.url;
+    asked.push(url);
     const body = url === SCOPE ? network.page : network.files[url];
     if (body == null) throw new TypeError('offline');
     return new Response(body);
@@ -61,7 +63,7 @@ function worker(network: { page: string | null; files: Record<string, string> },
     await new Promise((r) => setTimeout(r, 0));
     return res;
   }
-  return { all, request, setNetwork: (n: typeof network) => Object.assign(network, n), breakSaving };
+  return { all, asked, request, setNetwork: (n: typeof network) => Object.assign(network, n), breakSaving };
 }
 
 describe('the offline copy’s built files', () => {
@@ -123,5 +125,16 @@ describe('the offline copy’s built files', () => {
     const res = await w.request(SCOPE, true);
     expect(await res.text()).toBe('<p>page</p>');
     expect(w.all().has(`${SCOPE}assets/a1.js`)).toBe(true);
+  });
+
+  it('something shared from another app stays on the device: only the plain page is asked for, online or offline', async () => {
+    const w = worker({ page: '<p>page</p>', files: {} });
+    const shared = `${SCOPE}?share-title=&share-text=${'my private thought '.repeat(2000)}&share-url=`;
+    expect(await (await w.request(shared, true))!.text()).toBe('<p>page</p>');
+    expect(w.asked).toEqual([SCOPE]);
+    expect([...w.all().keys()]).toEqual([SCOPE]);
+    w.setNetwork({ page: null, files: {} });
+    expect(await (await w.request(shared, true))!.text()).toBe('<p>page</p>');
+    expect(w.asked.join()).not.toContain('private');
   });
 });

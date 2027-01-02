@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, arrange, box, cards, clickEmpty, freshBoardEachTest, grabPoint, toggleCompleted } from './helpers';
+import { add, cleanUpButton, box, cards, clickEmpty, freshBoardEachTest, grabPoint, toggleCompleted } from './helpers';
 
 // Fixes from the 2026-10-02 code review.
 
@@ -64,7 +64,7 @@ test.describe('with motion allowed', () => {
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
     await list.locator('[data-item-id]').first().getByLabel('Done').click();
-    await (await arrange(page)).getByRole('button', { name: 'Clean up' }).click();
+    await cleanUpButton(page).click();
     await expect(list.getByLabel('Item text')).toHaveCount(1);
     await toggleCompleted(page);
     await expect(page.getByRole('complementary', { name: 'Completed' }).getByText('first')).toBeVisible();

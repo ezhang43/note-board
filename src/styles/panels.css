@@ -315,6 +315,8 @@ a.tb-button { text-decoration: none; box-sizing: border-box; }
 .find-mark { background: var(--find-mark); color: inherit; border-radius: 2px; }
 .find-mark.current { background: var(--find-current); box-shadow: 0 0 0 2px var(--find-current); }
 .find-marks .find-mark { color: transparent; }
+/* A board's name is filled whole: the words found may be cut off at its end, and a ring there would look like a focus ring. */
+:is(.board-name, .public-board-title).find-target { background: var(--find-current); box-shadow: 0 0 0 2px var(--find-current); border-radius: 6px; }
 .tail-marks::before { content: attr(data-value); }
 .card.find-target, .column.find-target, .help-button.find-target, .tb-button.find-target, .link-url.find-current { outline: 3px solid var(--find-outline); outline-offset: 2px; }
 

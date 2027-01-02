@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, arrange, cards, clickEmpty, fontsLoaded, freshBoardEachTest } from './helpers';
+import { add, cleanUpButton, cards, clickEmpty, fontsLoaded, freshBoardEachTest } from './helpers';
 
 // Owner request 2026-11-12: "put version history in the top right navigation in the three dots, and
 // same with completed items". Version history and Completed are entries of the toolbar's ⋯ More menu
@@ -80,7 +80,7 @@ test('Search rings ⋯ while a match sits in the shut Completed panel, and the C
   await page.getByLabel('Item text').first().click();
   await page.keyboard.type('milk');
   await page.getByLabel('Done').first().click();
-  await (await arrange(page)).getByRole('button', { name: 'Clean up', exact: true }).click();
+  await cleanUpButton(page).click();
   await expect(cards(page)).toHaveCount(1);
   await page.keyboard.press('Control+f');
   await page.getByRole('searchbox', { name: 'Search the board' }).fill('milk');

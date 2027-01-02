@@ -14,6 +14,7 @@ import { BrainDumpDialog } from './components/BrainDumpDialog';
 import { MoveDialog } from './components/MoveDialog';
 import { FeedbackPanel } from './components/FeedbackPanel';
 import { FindBar } from './components/FindBar';
+import { FolderBackupPanel } from './components/FolderBackupPanel';
 import { FormatBar } from './components/FormatBar';
 import { HistoryPanel, PreviewBar } from './components/HistoryPanel';
 import { ItemBar } from './components/ItemBar';
@@ -43,6 +44,7 @@ import { ExpandPanelIcon } from './components/icons';
 import { clampPanelWidth, expandedMonthWidth, expandedSplitWidths, PANEL_MIN } from './model/calendar';
 import { panelWidths, usePanelWidths } from './store/panelWidths';
 import { calendar } from './store/calendar';
+import { canBackUpToFolder, folderBackup } from './store/folderBackup';
 import { announce } from './store/announce';
 import { useShortcuts } from './components/useShortcuts';
 import { useDropPaste } from './components/useDropPaste';
@@ -66,6 +68,12 @@ export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void;
   useShortcuts();
   useDropPaste();
   useLaunch();
+  // Automatic backup runs while the board is up: on the published site, from when this person's boards are in until they sign out.
+  useEffect(() => {
+    if (!canBackUpToFolder()) return;
+    folderBackup.start(appStore);
+    return folderBackup.stop;
+  }, []);
   // null = saving online failed (the banner shows): said aloud too, as it appears.
   useEffect(() => {
     if (saveNote === null) announce('Couldn’t save online. Changes are on this device only.');
@@ -219,6 +227,7 @@ export function App({ onSignOut, onSignIn, saveNote }: { onSignOut?: () => void;
       <UndoToast />
       <DeleteAccountPanel />
       <FeedbackPanel />
+      <FolderBackupPanel />
       <BrainDumpDialog />
       <MoveDialog />
       <AiSettingsDialog />

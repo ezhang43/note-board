@@ -109,7 +109,7 @@ function Panel({ remove }: { remove: () => Promise<void> }) {
         </ul>
         <p className="delete-account-note">Feedback you sent isn’t deleted with your account: email ezhang43@gmail.com to have it removed.</p>
         <p className="delete-account-backup">
-          Backup files you download stay on your device.
+          Backup files you download, or keep in a backup folder, stay on your device.
           <button type="button" className="tb-button" onClick={downloadBackup}>
             Download a backup first
           </button>

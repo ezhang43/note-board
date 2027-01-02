@@ -69,16 +69,11 @@ test('a collapsed loose card shows its title in the middle', async ({ page }) =>
   await card.getByLabel('List title').fill('Shopping');
   await card.getByRole('button', { name: 'Collapse card' }).click();
   const meta = card.locator('.card-meta');
-  await expect(meta).toHaveText('Shopping');
+  await expect(meta.getByLabel('List title')).toHaveValue('Shopping');
 
-  const range = await meta.evaluate((el) => {
-    const r = document.createRange();
-    r.selectNodeContents(el);
-    const t = r.getBoundingClientRect();
-    return { left: t.left, right: t.right };
-  });
+  const title = await box(meta.getByLabel('List title'));
   const c = await box(card);
-  const textMid = (range.left + range.right) / 2;
+  const textMid = title.x + title.width / 2;
   expect(Math.abs(textMid - (c.x + c.width / 2))).toBeLessThan(4);
 });
 

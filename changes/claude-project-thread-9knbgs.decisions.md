@@ -1,0 +1,1 @@
+- 2027-01-03 (while building, not asked): a collapsed checklist or link card title is typed in where it shows; a collapsed note keeps its plain first line (it has no title); the arrow keys still pass over collapsed cards, as before.

@@ -14,6 +14,8 @@ const FIELDS = 'textarea, input:not([type="checkbox"])';
 type Field = HTMLTextAreaElement | HTMLInputElement;
 
 function fieldsOf(card: Element): Field[] {
+  // The arrows pass over a collapsed card, whose title is still typed in by clicking it.
+  if (card.matches('.card.collapsed')) return [];
   return Array.from(card.querySelectorAll<Field>(FIELDS));
 }
 

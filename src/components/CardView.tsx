@@ -130,7 +130,11 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       <div className="card-header" data-todo-of={card.kind === 'todo' && !card.collapsed ? id : undefined}>
         <span className="card-meta">
           {(card.kind === 'note' || (card.kind === 'todo' && card.collapsed)) && <FocusButton id={id} />}
-          {card.collapsed && <span className="card-preview">{card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)}</span>}
+          {card.collapsed && (
+            <span className="card-preview">
+              {card.kind === 'todo' || card.kind === 'link' ? <CollapsedTitle card={card} /> : card.kind === 'board' ? <BoardCardName cardId={card.id} boardId={card.boardId} /> : collapsedPreview(card)}
+            </span>
+          )}
         </span>
         {!publicView && <CommentChip id={id} />}
         {card.kind === 'note' && <EstimateChip cardId={id} itemId={null} estimate={card.estimate} />}
@@ -189,6 +193,22 @@ function FocusButton({ id, list }: { id: string; list?: TodoCard }) {
         onClick={() => focusCard.open(id)}
       />
     </span>
+  );
+}
+
+/** A collapsed list's or link's title, edited where its preview shows (owner report 2027-01-03). A mouse drag on it moves the card (useBlockDrag.ts). */
+function CollapsedTitle({ card }: { card: TodoCard | LinkCard }) {
+  return (
+    <AutoSizeInput
+      className="preview-title"
+      aria-label={card.kind === 'todo' ? 'List title' : 'Link title'}
+      placeholder={collapsedPreview({ ...card, title: '' }) || 'Title'}
+      value={card.title}
+      onChange={(title) => appStore.setCardTitle(card.id, title)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+      }}
+    />
   );
 }
 

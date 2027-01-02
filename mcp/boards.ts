@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { tuckedBoards } from '../src/model/archive';
 import { shownName } from '../src/model/board';
 import { hrefOf } from '../src/model/cards';
 import { estimateLabel, tickedOn } from '../src/model/estimate';
@@ -27,6 +28,8 @@ export interface BoardEntry {
   sharedBy: string | null;
   /** The board whose board card opens it, if any. */
   parent: string | null;
+  /** Archived in the app, itself or with the board it is inside: out of its Boards menu, but still there. */
+  archived: boolean;
 }
 
 export interface Collected {
@@ -55,21 +58,21 @@ export function collectBoards(snap: Snapshot): Collected {
   // The Boards menu's order over all of them together, so a shared board opened from an own board
   // is "inside" it. With no own boards, the first share's board goes first.
   const all: Workspace = { home: own ? ws.home : (firstRoot ?? ''), boards: ws.boards };
+  const archived = tuckedBoards(all);
   const isShared = (id: string) => (sharedBy[id] === undefined ? 0 : 1);
   const entries = (all.home ? boardTree(all) : [])
     .map((r) => r.id)
     .sort((a, b) => isShared(a) - isShared(b))
     .map((id): BoardEntry => {
       const path = pathTo(all, id);
-      return { id, name: ws.boards[id].name, board: ws.boards[id], home: Boolean(own) && id === ws.home, sharedBy: sharedBy[id] ?? null, parent: path.length > 1 ? path[path.length - 2] : null };
+      return { id, name: ws.boards[id].name, board: ws.boards[id], home: Boolean(own) && id === ws.home, sharedBy: sharedBy[id] ?? null, parent: path.length > 1 ? path[path.length - 2] : null, archived: archived.has(id) };
     });
   return { entries, ownUnreadable: snap.own != null && !own };
 }
 
 function tags(e: BoardEntry): string {
   if (e.home) return ' [home board]';
-  if (e.sharedBy) return ` [shared by ${e.sharedBy}, read-only]`;
-  return '';
+  return `${e.sharedBy ? ` [shared by ${e.sharedBy}, read-only]` : ''}${e.archived ? ' [archived]' : ''}`;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

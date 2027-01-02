@@ -1,3 +1,4 @@
+import { withoutArchived } from './archive';
 import { addCard, columnOf } from './board';
 import { createBoardCard, newId, type MakeId } from './cards';
 import { CARD_W, NEW_BLOCK_H } from './constants';
@@ -139,6 +140,8 @@ export function restoreFromTrash(ws: Workspace, id: string, opts: RestoreOptions
   delete restTrash[id];
   const trash = Object.keys(restTrash).length ? restTrash : undefined;
   if (ws.boards[id]) return ws; // still live (see parseTrash): not restored, kept in Trash
+  // Archived on another device meanwhile: it comes back to the Boards menu all the same.
+  ws = withoutArchived(ws, id);
 
   const makeId = opts.makeId ?? newId;
   const centre = opts.centre ?? { x: 40 + CARD_W / 2, y: 40 + NEW_BLOCK_H.board / 2 };

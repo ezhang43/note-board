@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withArchived } from '../src/model/archive';
 import { recolour, resizeCard, setCollapsedFor, updateCard } from '../src/model/board';
 import { editItems, toggleFold } from '../src/model/checklist';
 import { serializeBoard } from '../src/model/persist';
@@ -24,6 +25,19 @@ describe('collecting boards', () => {
     const snap = sampleSnapshot();
     snap.shares[0] = { ...snap.shares[0], mine: true };
     expect(collectBoards(snap).entries.find((e) => e.id === 'trip')!.sharedBy).toBe('you');
+  });
+
+  it('marks archived boards, and leaves the app’s own list of them out', () => {
+    const { ws } = readWorkspace(sampleSnapshot().own)!;
+    const got = collectBoards({ ...sampleSnapshot(), own: serializeWorkspace(withArchived(withArchived(ws, 'work'), 'gone')) });
+    expect(got.entries.map((e) => [e.id, e.archived])).toEqual([
+      ['home', false],
+      ['work', true],
+      ['trip', false],
+      ['packing', false],
+    ]);
+    expect(listBoardsText(got)).toMatch(/- Work \(id: work\) inside Home \[archived\] — /);
+    expect(listBoardsText(got).match(/archived/gi)).toHaveLength(1);
   });
 
   it('nothing saved online yet gives no boards and says so', () => {

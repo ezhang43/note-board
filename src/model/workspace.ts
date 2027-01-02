@@ -20,6 +20,15 @@ export const OPEN_BOARD_KEY = 'note-board:open';
 /** The id the home board gets when an older single board is read. */
 export const HOME_ID = 'home';
 /**
+ * The board that lists the archived boards (owner request, 2027-01-02; see archive.ts): one note per
+ * archived board, whose id says which. It is an ordinary board, so the saved format stays as it is and
+ * syncs, merges and backs up as it did; always this id, so two devices that each make it end up with one.
+ * It opens no board and is never shown or opened itself.
+ */
+export const ARCHIVE_ID = 'archived-boards';
+/** The id of the note that says board `id` is archived. */
+export const archiveNote = (id: string) => `archived_${id}`;
+/**
  * Saved shape of a workspace: { version, home, boards } (each board as in version 2). Raised by one
  * whenever the saved shape changes, even by one field (review 137-A M1): an older copy of the app
  * still open then refuses the boards instead of dropping what it doesn't know and saving that loss.
@@ -67,7 +76,7 @@ export function readWorkspace(raw: string | null, now = Date.now()): { ws: Works
   }
   const ids = Object.keys(boards);
   if (!ids.length) return null;
-  const home = isId(data.home) && boards[data.home] ? data.home : ids[0];
+  const home = isId(data.home) && boards[data.home] ? data.home : (ids.find((id) => id !== ARCHIVE_ID) ?? ids[0]);
   const trash = parseTrash(data.trash, home, now);
   return { ws: trash ? { home, boards, trash } : { home, boards }, legacy: false };
 }
@@ -102,11 +111,11 @@ function linkedBoards(ws: Workspace): Set<string> {
 /**
  * The board list, in the order the Boards menu shows it: the home board and the boards inside it
  * (each indented under the board that opens it), then each board that no card opens, with its own.
- * Every board is listed once, even when boards open each other.
+ * Every board is listed once, even when boards open each other, but not the list of archived boards.
  */
 export function boardTree(ws: Workspace): { id: string; depth: number }[] {
   const rows: { id: string; depth: number }[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<string>(ws.home === ARCHIVE_ID ? [] : [ARCHIVE_ID]);
   const walk = (id: string, depth: number) => {
     if (seen.has(id) || !ws.boards[id]) return;
     seen.add(id);
@@ -156,6 +165,7 @@ export function pathTo(ws: Workspace, id: string): string[] {
 /**
  * Deletes board `id` and every card that opens it, on every board, placing the board into Trash with
  * the deletion time and its board cards' places. Boards inside it are kept (they then stand alone).
+ * It leaves the list of archived boards too, so Restore puts it back in the Boards menu.
  * The home board is never deleted.
  */
 export function withoutBoard(ws: Workspace, id: string, now = Date.now()): Workspace {
@@ -164,18 +174,18 @@ export function withoutBoard(ws: Workspace, id: string, now = Date.now()): Works
   const boards: Record<string, Board> = {};
   for (const [bid, board] of Object.entries(ws.boards)) {
     if (bid === id) continue;
-    const gone = Object.values(board.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id);
+    const gone = Object.values(board.cards).filter((c) => (c.kind === 'board' && c.boardId === id) || (bid === ARCHIVE_ID && c.id === archiveNote(id))).map((c) => c.id);
     boards[bid] = gone.length ? deleteBlocks(board, gone) : board;
   }
   const trash: Record<string, TrashedBoard> = { ...ws.trash, [id]: { board: ws.boards[id], deletedAt: now, cards } };
   return { home: ws.home, boards, trash };
 }
 
-/** An empty, unnamed board that isn't home and that no card opens: a new board left unused. */
+/** An empty, unnamed board that isn't home or archived and that no card opens: a new board left unused. */
 export function isLeftoverBoard(ws: Workspace, id: string): boolean {
   const b = ws.boards[id];
   if (!b || id === ws.home || b.name.trim() || b.order.length || Object.keys(b.cards).length) return false;
-  if (linkedBoards(ws).has(id)) return false;
+  if (linkedBoards(ws).has(id) || ws.boards[ARCHIVE_ID]?.cards[archiveNote(id)]) return false;
   // A card for it on a board waiting in Trash (job 376) still opens it: restoring that board needs it.
   return !Object.values(ws.trash ?? {}).some((t) => Object.values(t.board.cards).some((c) => c.kind === 'board' && c.boardId === id));
 }

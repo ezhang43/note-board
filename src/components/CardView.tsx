@@ -10,6 +10,7 @@ import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
 import { mediaOf, type Media } from '../model/media';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard } from '../model/types';
+import { ARCHIVE_ID, archiveNote } from '../model/workspace';
 import { appStore, useAppState } from '../store/appStore';
 import { focusCard } from '../store/focusCard';
 import { AutoSizeInput } from './AutoSizeInput';
@@ -239,7 +240,7 @@ function BoardCardName({ cardId, boardId }: { cardId: string; boardId: string })
 
 /**
  * A board card (owner request: boards inside boards): the board's name, how many cards are on it,
- * and Open board. Double-clicking the card opens it too. A deleted board's card says so.
+ * and Open board. Double-clicking the card opens it too. A deleted or archived board's card says so.
  * On a published public page (job 378), unpublished sub-boards show "Not published" and never open;
  * published sub-boards link to their own public page.
  */
@@ -251,6 +252,7 @@ function BoardBody({ card }: { card: BoardCard }) {
     const b = s.boards.open === card.boardId ? s.board : s.boards.others[card.boardId];
     return b ? Object.values(b.cards).filter((c) => c.kind !== 'completed').length : -1; // the Completed record isn't drawn
   });
+  const archived = useAppState((s) => !s.ui.publicView && !!s.boards.others[ARCHIVE_ID]?.cards[archiveNote(card.boardId)]);
   if (publicView) {
     if (!publicSub) {
       return (
@@ -271,7 +273,7 @@ function BoardBody({ card }: { card: BoardCard }) {
   const open = () => count >= 0 && appStore.openBoard(card.boardId);
   return (
     <div className="board-body" onDoubleClick={open}>
-      <span className="board-card-count">{count < 0 ? 'This board was deleted' : `${count} card${count === 1 ? '' : 's'}`}</span>
+      <span className="board-card-count">{count < 0 ? 'This board was deleted' : `${count} card${count === 1 ? '' : 's'}${archived ? ' · Archived' : ''}`}</span>
       <button type="button" className="tb-button board-open" aria-disabled={count < 0 ? true : undefined} onClick={open}>
         Open board
       </button>

@@ -1,3 +1,4 @@
+import { listedBoards, tuckedBoards, withArchived, withoutArchived } from '../../model/archive';
 import * as B from '../../model/board';
 import { createBoardCard, newId } from '../../model/cards';
 import { CARD_W, NEW_BLOCK_H } from '../../model/constants';
@@ -8,7 +9,7 @@ import { spotForNewBlock } from '../../model/layout';
 import { deleteFromTrash, restoreFromTrash, type TrashedBoard } from '../../model/trash';
 import { MAX_SCENES, captureScene, cleanSceneName, sceneView } from '../../model/scenes';
 import type { Board, Scene } from '../../model/types';
-import { boardNeighbor, pathTo, withoutBoard, type Workspace } from '../../model/workspace';
+import { ARCHIVE_ID, boardNeighbor, boardTree, pathTo, withoutBoard, type Workspace } from '../../model/workspace';
 import { boardRights, restorable } from '../../model/sharing';
 import type { StoreContext } from '../core';
 
@@ -38,6 +39,17 @@ export function boardActions(ctx: StoreContext) {
     const ws = ctx.workspace();
     // Not until it is known which boards are shared (and so which are hidden special boards).
     return ctx.state.ui.sharesKnown && !!ws.boards[id] && boardRights(ctx.state.ui.shares, id, ws.home).delete && !specialHiddenIds(ws).includes(id);
+  };
+
+  /** Whether board `id` may be archived here: as for deleting, but any board in a share may be (it only leaves this person's own menu), and not one already out of the menu. */
+  const canArchiveBoard = (id: string): boolean => {
+    const ws = ctx.workspace();
+    return ctx.state.ui.sharesKnown && !!ws.boards[id] && id !== ws.home && id !== ARCHIVE_ID && !specialHiddenIds(ws).includes(id) && !tuckedBoards(ws).has(id);
+  };
+  /** Saves the list of archived boards as it is in `ws`. Like adding or deleting a board, not undoable. */
+  const setArchive = (ws: Workspace) => {
+    const list = ws.boards[ARCHIVE_ID];
+    if (list && list !== ctx.state.boards.others[ARCHIVE_ID]) setOthers((o) => ({ ...o, [ARCHIVE_ID]: list }));
   };
 
   /** Whether deleting board `id` puts it in this person's Trash: not one in a share someone else shared with them. */
@@ -70,9 +82,32 @@ export function boardActions(ctx: StoreContext) {
   };
 
   return {
-    hiddenBoards: hidden,
+    /** The boards the Boards menu leaves out, never the open one: the panels' own boards, and the archived ones with the boards inside them. */
+    hiddenBoards: (): string[] => [...new Set([...hidden(), ...tuckedBoards(ctx.workspace())])].filter((id) => id !== ctx.state.boards.open),
+    /** The Boards menu's rows, in order. */
+    listedBoards(): ReturnType<typeof boardTree> {
+      const skip = hidden();
+      return boardTree(listedBoards(ctx.workspace(), ctx.state.boards.open)).filter(({ id }) => !skip.includes(id));
+    },
     canDeleteBoard,
     deleteGoesToTrash,
+    canArchiveBoard,
+    /**
+     * Archives board `id` (owner request, 2027-01-02): it leaves the Boards menu, with the boards inside it, until it is
+     * brought back. If the open board goes with it, the board above opens. Returns whether it was archived.
+     */
+    archiveBoard(id: string): boolean {
+      if (!canArchiveBoard(id)) return false;
+      ctx.updateUi({ preview: null }); // an old version being looked at is put away first
+      const ws = ctx.workspace();
+      const path = pathTo(listedBoards(ws, id), id);
+      const after = withArchived(ws, id);
+      setArchive(after);
+      if (tuckedBoards(after).has(ctx.state.boards.open)) openBoard(path.length > 1 ? path[path.length - 2] : ws.home);
+      return true;
+    },
+    /** Brings an archived board back to the Boards menu (with the archived board it is inside, if any). Which board is open stays as it is. */
+    bringBackBoard: (id: string) => setArchive(withoutArchived(ctx.workspace(), id)),
     openBoard,
     /** A board's name ('' if unnamed or gone). */
     boardName(id: string): string {
@@ -84,9 +119,12 @@ export function boardActions(ctx: StoreContext) {
     /** Ctrl+arrow keys: opens the next / previous / parent / first inner board and returns its id; null (nothing opens) at an end. */
     moveBoard(move: Parameters<typeof boardNeighbor>[2]): string | null {
       // The hidden Journal, Habits and Main checklist boards are passed over, as in the Boards menu.
-      const ws = ctx.workspace();
+      // So are the archived ones, except for going up or down from one of them.
+      const all = ctx.workspace();
+      const { open } = ctx.state.boards;
+      const ws = (move === 'up' || move === 'down') && tuckedBoards(all).has(open) ? all : listedBoards(all, open);
       const skip = hidden();
-      let id = boardNeighbor(ws, ctx.state.boards.open, move);
+      let id = boardNeighbor(ws, open, move);
       while (id && skip.includes(id)) id = boardNeighbor(ws, id, move);
       if (id) openBoard(id);
       return id && ctx.state.boards.open === id ? id : null;
@@ -242,7 +280,7 @@ export function boardActions(ctx: StoreContext) {
       // come back too (check of PR #94), each as one change on its own undo; a version without one leaves it as it is.
       for (const id of hidden()) if (ws.boards[id]) ctx.commitTo(id, () => ws.boards[id]);
       const open = ctx.state.boards.open;
-      const missing = Object.keys(ws.boards).filter((id) => id !== open && !ctx.workspace().boards[id]);
+      const missing = Object.keys(ws.boards).filter((id) => id !== open && id !== ARCHIVE_ID && !ctx.workspace().boards[id]); // which boards are archived stays as it is now
       const { ids, kept } = restorable(ctx.state.ui.shares, ws.boards[open] ? [open, ...missing] : missing);
       const back = ids.filter((id) => id !== open);
       if (back.length) {
@@ -253,6 +291,7 @@ export function boardActions(ctx: StoreContext) {
           back.forEach((id) => delete next[id]);
           return next;
         });
+        back.forEach((id) => setArchive(withoutArchived(ctx.workspace(), id))); // back in the Boards menu too
       }
       const then = ids.includes(open) ? ws.boards[open] : undefined;
       if (then) commit(() => then, { ui: { historyOpen: false, selection: [], itemSel: null } });

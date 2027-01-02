@@ -3,7 +3,7 @@ import { emptyHistory, recordChange, redo as redoStep, undo as undoStep, type Hi
 import { closeGaps, settle, type MeasuredHeight } from '../model/layout';
 import { packInLanes, placeCards } from '../model/milanote';
 import { BOARD_KEY, OWNER_KEY, UNREADABLE_KEY, VIEW_KEY, parseView, serializeView, type StorageLike } from '../model/persist';
-import { OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
+import { ARCHIVE_ID, OPEN_BOARD_KEY, isLeftoverBoard, parseWorkspace, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import type { TrashedBoard } from '../model/trash';
 import { savedByNewer, viewOnly } from '../model/sharing';
 import type { PublicSubBoard } from '../model/publicPage';
@@ -166,9 +166,9 @@ function workspaceFrom(board: Board, boards: Boards): Workspace {
   return Object.keys(boards.trash).length ? { home: boards.home, boards: sorted, trash: boards.trash } : { home: boards.home, boards: sorted };
 }
 
-/** Splits a workspace into the board to open (`open`, if it exists, else home) and the others. */
+/** Splits a workspace into the board to open (`open`, if it exists, else home) and the others. The list of archived boards never opens. */
 function split(ws: Workspace, open: string | null): { board: Board; boards: Boards } {
-  const id = open && ws.boards[open] ? open : ws.home;
+  const id = open && open !== ARCHIVE_ID && ws.boards[open] ? open : ws.home;
   const others = { ...ws.boards };
   delete others[id];
   return { board: ws.boards[id], boards: { home: ws.home, open: id, others, trash: ws.trash ?? {} } };
@@ -495,7 +495,7 @@ export function createCore(storage: StorageLike | null, schedule: Schedule) {
 
   function openBoard(id: string) {
     const { boards } = state;
-    if (id === boards.open || !boards.others[id]) return;
+    if (id === boards.open || id === ARCHIVE_ID || !boards.others[id]) return;
     forgetShownBoard();
     const left = boards.open;
     const others = { ...boards.others, [left]: state.board };

@@ -1,6 +1,6 @@
 import { shownName } from './board';
 import type { Board } from './types';
-import { asVersion, boardLinks, readWorkspace, serializeWorkspace, SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
+import { ARCHIVE_ID, asVersion, boardLinks, readWorkspace, serializeWorkspace, SHARE_VERSION, WORKSPACE_VERSION, type Workspace } from './workspace';
 
 // Sharing a board (owner request, 2026-10-05): a shared board takes every board inside it along, and
 // is saved online apart from its owner's other boards, so everyone it is shared with can edit it.
@@ -33,11 +33,11 @@ export function boardsToShare(ws: Workspace, root: string, taken: Set<string>): 
  * saved online can't make one of this person's own boards part of a share. Nor does a card added
  * here to a board in `own` (already one of this person's own boards when the card was added: a card
  * pasted or moved in from elsewhere just opens it, for them only; main session check, 2026-10-06).
- * With its starting board gone from here, it still holds its other boards. Never the home board,
+ * With its starting board gone from here, it still holds its other boards. Never the home board, the list of archived boards,
  * nor a board in `taken` (held by another share).
  */
 export function groupBoardIds(ws: Workspace, root: string, agreed: Record<string, Board>, taken: Set<string>, cameWith = new Set<string>(), own = new Set<string>()): string[] {
-  const ok = (id: string) => Boolean(ws.boards[id]) && id !== ws.home && !taken.has(id);
+  const ok = (id: string) => Boolean(ws.boards[id]) && id !== ws.home && id !== ARCHIVE_ID && !taken.has(id);
   if (!agreed[root] || root === ws.home || taken.has(root)) return [];
   const came = new Set([...cameWith, ...boardCardKeys(agreed)]);
   const out: string[] = [];
@@ -124,10 +124,11 @@ export function boardCardKeys(boards: Record<string, Board>): Set<string> {
 
 /**
  * Boards in a share's data (`incoming`) that have the id of a board here that isn't one of the
- * share's (`held`): taking them would replace one of this person's own boards.
+ * share's (`held`): taking them would replace one of this person's own boards. The list of archived
+ * boards always counts as theirs, made yet or not, so a share can't say which of their boards are archived.
  */
 export function clashingBoards(ws: Workspace, incoming: Record<string, Board>, held: string[]): string[] {
-  return Object.keys(incoming).filter((id) => (ws.boards[id] || id === ws.home) && !held.includes(id));
+  return Object.keys(incoming).filter((id) => id === ARCHIVE_ID || ((ws.boards[id] || id === ws.home) && !held.includes(id)));
 }
 
 /** The shared boards as saved online: the same shape as a person's boards, with the shared board as "home". */

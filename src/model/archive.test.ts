@@ -119,7 +119,8 @@ describe('the list of archived boards', () => {
   it('is never listed, searched or opened as a board of its own, nor taken for the home board', () => {
     const ws = archive(sample(), 'trips');
     expect(boardTree(ws).map((r) => r.id)).not.toContain(ARCHIVE_ID);
-    expect(findMatchesAcross(ws, 'h', 'trips')).toEqual([]);
+    expect(findMatchesAcross(ws, 'h', 'trips').map((m) => m.boardId)).toEqual(['trips']); // by its own name, not its line on the list
+    expect(findMatchesAcross(ws, 'h', 'archived')).toEqual([]);
     const { h: _lost, ...boards } = ws.boards;
     expect(readWorkspace(JSON.stringify({ ...JSON.parse(serializeWorkspace(ws)), boards }))!.ws.home).not.toBe(ARCHIVE_ID);
   });

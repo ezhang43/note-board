@@ -80,13 +80,18 @@ test('an archived board can be opened and brought back from its own menu, also f
   await expect(listed(page)).toHaveText(['Home', 'Lisbon trip', 'Food']);
 });
 
-test('search over all boards still finds what is on an archived board', async ({ page }) => {
+test('search over all boards still finds an archived board by its name and what is on it', async ({ page }) => {
   await lisbon(page);
   await fromBoards(page, 'Archive this board');
   await page.keyboard.press('Control+f');
   await page.getByRole('searchbox', { name: 'Search the board' }).fill('nata');
   await page.getByRole('search').getByRole('button', { name: 'All boards', exact: true }).click();
   await expect(page.getByRole('search').getByRole('status')).toHaveText('1 of 1 · Food');
+  // By its name too, though the menu doesn't list it; the app's own list of archived boards never is.
+  await page.getByRole('searchbox', { name: 'Search the board' }).fill('lisbon');
+  await expect(page.getByRole('search').getByRole('status')).toHaveText('1 of 1 · Lisbon trip');
+  await page.getByRole('searchbox', { name: 'Search the board' }).fill('archived');
+  await expect(page.getByRole('search').getByRole('status')).toHaveText('No matches');
 });
 
 test.describe('on a phone', () => {

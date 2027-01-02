@@ -1,7 +1,7 @@
 import { ZOOM_STEP } from '../model/constants';
 import { FONT_SIZES } from '../model/font';
 import { zoomLabel } from '../model/view';
-import { appStore, useAppState } from '../store/appStore';
+import { appStore, useAppState, useViewState } from '../store/appStore';
 import { FitIcon, MinusIcon, PlusIcon, SearchIcon } from './icons';
 import { usePhone } from './usePhone';
 import { PomodoroButton } from './PomodoroPanel';
@@ -17,7 +17,7 @@ import { ScenesControl } from './ScenesControl';
  * text size (A− / A+) and the zoom control.
  */
 export function ZoomControl({ saveNote }: { saveNote?: string | null }) {
-  const zoom = useAppState((s) => s.view.zoom);
+  const zoom = useViewState((s) => s.view.zoom);
   const findOpen = useAppState((s) => s.ui.find !== null);
   const note = saveNote && (
     <span className="save-note" role="status">

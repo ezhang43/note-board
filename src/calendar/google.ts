@@ -257,6 +257,29 @@ export function keptToken(): string | null {
   return cached?.token ?? null;
 }
 
+/**
+ * A token that needs no Google window: the one kept, else the calendar helper's, else null. For the fetch made as
+ * the app opens, before any click (owner request, 2027-01-02).
+ */
+export async function quietToken(): Promise<string | null | 'disconnected'> {
+  const kept = keptToken();
+  const user = uid();
+  if (kept || !user || !HELPER_URL || Date.now() < helperDownUntil) return kept;
+  const asked = connection;
+  try {
+    const answer = await helperAccess(await idToken());
+    // Not connected: the first click opens the window at once.
+    if (answer === 'not-connected' && user === uid()) {
+      notConnected = user;
+      return 'disconnected';
+    }
+    return typeof answer === 'object' ? fromAnswer(user, answer, asked) : null;
+  } catch (e) {
+    if (e instanceof HelperDown) helperDownUntil = Date.now() + HELPER_RETRY_MS;
+    return null;
+  }
+}
+
 export function forget() {
   cached = null;
   dropAccess(device);

@@ -24,6 +24,8 @@ export function defaultSource(): CalendarSource | null {
       prepare: () => void google().then((g) => g.prepare()),
       keptToken: () => (ready ? Promise.resolve(ready.keptToken()) : google().then((g) => g.keptToken())),
       person: () => ready?.person(),
+      quietToken: () => google().then((g) => g.quietToken()),
+      ready: () => google().then(() => {}),
       // Only with the calendar helper (owner decision 2026-11-20); its address is fixed when the site is built.
       disconnect: HELPER_URL ? () => google().then((g) => g.disconnect()) : undefined,
     };
@@ -76,6 +78,16 @@ export function defaultSource(): CalendarSource | null {
       : undefined,
     forget: () => dropAccess(device),
     keptToken: async () => readAccess(device, demo.uid)?.token ?? null,
+    // As on the published site: what is kept, else the helper's, never the pretend window.
+    async quietToken() {
+      const kept = readAccess(device, demo.uid);
+      if (kept) return kept.token;
+      if (!helper) return null;
+      const fresh = await askHelper('access');
+      // As on the published site: Connect then goes straight to the window.
+      if (!fresh) notConnected = true;
+      return fresh ? keepDemo(fresh) : 'disconnected';
+    },
     person: () => demo.uid,
   };
 }

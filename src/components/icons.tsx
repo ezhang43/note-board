@@ -180,6 +180,16 @@ export function MinusIcon() {
 }
 
 /** Phone bar: more board actions. */
+/** The phone's list view: cards one under another. */
+export function ListViewIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth="1.9" {...common}>
+      <rect x="4" y="4" width="16" height="6.5" rx="2" />
+      <rect x="4" y="13.5" width="16" height="6.5" rx="2" />
+    </svg>
+  );
+}
+
 export function MoreIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.4" {...common}>

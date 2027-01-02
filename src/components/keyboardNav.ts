@@ -1,6 +1,7 @@
 import { nearestInDirection, type Direction } from '../model/geometry';
 import { appStore, storeOfCard } from '../store/appStore';
 import type { ItemSelection } from '../store/store';
+import { panBoard } from './canvasDom';
 import { caretOnFirstLine, caretOnLastLine } from './caret';
 import { leaveField } from './lostCursor';
 import { isTextField } from './textField';
@@ -40,7 +41,7 @@ function reveal(el: Element) {
     if (end > viewEnd - MARGIN) return viewEnd - MARGIN - end;
     return 0;
   };
-  appStore.panBy(shift(r.left, r.right, view.left, view.right), shift(r.top, r.bottom, view.top, view.bottom));
+  panBoard(shift(r.left, r.right, view.left, view.right), shift(r.top, r.bottom, view.top, view.bottom));
 }
 
 /** Selects a block (card or column) and puts the cursor in one of its fields (if it has any). */

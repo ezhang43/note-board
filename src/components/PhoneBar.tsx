@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { ShareButton } from './SharePanel';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
-import { CoffeeIcon, InfoIcon, MoreIcon, PlusIcon, RedoIcon, SearchIcon, SignOutIcon, UndoIcon } from './icons';
+import { CoffeeIcon, InfoIcon, ListViewIcon, MoreIcon, PlusIcon, RedoIcon, SearchIcon, SignOutIcon, UndoIcon } from './icons';
 import {
   AiSettingsButton,
   BrainDumpButton,
@@ -24,10 +24,13 @@ import { VisualizerButton } from './VisualizerButton';
 import { HistoryButton } from './HistoryPanel';
 import { PomodoroButton } from './PomodoroPanel';
 import { HabitsButton } from './HabitsPanel';
+import { listView } from '../store/listView';
+import { useListOn, useListView } from './useListView';
 
 /**
  * Phone layout (owner request): a bar along the bottom, in reach of a thumb, with Undo, Redo,
- * + (add a card or container) and ⋯ (every other toolbar button). Tapping outside an open menu closes it.
+ * + (add a card or container), the list view (owner request 2027-01-02) and ⋯ (every other toolbar button).
+ * Tapping outside an open menu closes it.
  */
 export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const canUndo = useAppState((s) => s.ui.canUndo);
@@ -35,6 +38,8 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   // A read-only board (job 161): no Undo, Redo, Add or arranging; text size stays.
   const viewOnly = useViewOnly();
   const [open, setOpen] = useState<'add' | 'more' | null>(null);
+  const listOn = useListOn();
+  const listed = useListView();
   const root = useRef<HTMLDivElement>(null);
   // A panel opened from the top bar's buttons (also with the keyboard, which is no tap outside) closes the menus.
   const panel = useAppState((s) => s.ui.sidePanel ?? (s.ui.checklistOpen ? 'checklist' : null));
@@ -51,9 +56,10 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
   const toggle = (menu: 'add' | 'more') => setOpen((o) => (o === menu ? null : menu));
   const add = (kind: 'note' | 'todo' | 'column' | 'board') => {
     setOpen(null);
+    if (listed) appStore.aimBelow(kind);
     if (kind === 'column') appStore.addColumn();
     else if (kind === 'board') appStore.addBoardCard();
-    else appStore.addCard(kind, true);
+    else appStore.addCard(kind, !listed); // as wide as the screen at the board's zoom, which the list doesn't show
   };
 
   return (
@@ -170,6 +176,17 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
             </button>
           </>
         )}
+        <button
+          type="button"
+          aria-label="List view"
+          aria-pressed={listOn}
+          onClick={() => {
+            setOpen(null);
+            listView.toggle();
+          }}
+        >
+          <ListViewIcon />
+        </button>
         <button type="button" aria-label="More" aria-haspopup="dialog" aria-expanded={open === 'more'} onClick={() => toggle('more')}>
           <MoreIcon />
         </button>

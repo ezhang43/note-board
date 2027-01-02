@@ -122,8 +122,8 @@
 }
 .phone-bar > button[aria-disabled='true'] { opacity: 0.4; }
 /* Pressed: shows the moment a finger lands (the shrink is in the motion block at the end). */
-.phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true']) { background: rgb(255 255 255 / 0.14); }
-.phone-bar > button[aria-expanded='true'] { background: rgb(255 255 255 / 0.2); }
+.phone-bar > button:active:not([aria-disabled='true'], .phone-add-button, [aria-expanded='true'], [aria-pressed='true']) { background: rgb(255 255 255 / 0.14); }
+.phone-bar > button:is([aria-expanded='true'], [aria-pressed='true']) { background: rgb(255 255 255 / 0.2); }
 .phone-bar > .phone-add-button { background: var(--honey); color: var(--honey-ink); }
 .phone-bar > .phone-add-button[aria-expanded='true'] { background: var(--on-phone-bar); }
 .phone-sheet {

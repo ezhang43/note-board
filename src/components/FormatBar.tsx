@@ -190,6 +190,7 @@ export function FormatBar() {
     document.addEventListener('focusout', later, true);
     document.addEventListener('keydown', toBar);
     window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true); // the phone's list and the Checklist panel scroll under it
     return () => {
       document.removeEventListener('selectionchange', changed);
       document.removeEventListener('select', changed, true);
@@ -202,6 +203,7 @@ export function FormatBar() {
       document.removeEventListener('focusout', later, true);
       document.removeEventListener('keydown', toBar);
       window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
     };
   }, []);
 

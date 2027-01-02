@@ -1,8 +1,8 @@
 import { dropOnRow } from '../model/checklist';
 import { DRAG_THRESHOLD } from '../model/constants';
 import type { ItemDrag, ItemHint } from '../store/store';
-import { appStore, storeOfCard } from '../store/appStore';
-import { clientToBoard, clientToCanvas, isOverCanvas } from './canvasDom';
+import { storeOfCard } from '../store/appStore';
+import { clientToBoard, clientToCanvas, drawnZoom, isListed, isOverCanvas } from './canvasDom';
 import { followEdges, NO_EDGES } from './edgeFollow';
 import { isTextField } from './textField';
 import { pressKind, type Touch } from '../model/tapZoom';
@@ -123,7 +123,7 @@ function placeOf(cardId: string, start: { x: number; y: number }, inPanel?: bool
   const focus = !!hit?.closest('.focus-modal');
   const checklist = !focus && (inPanel ?? !!hit?.closest('.checklist-panel'));
   const panel = focus || checklist;
-  return { store: storeOfCard(cardId), zoom: panel ? 1 : appStore.getState().view.zoom, panel, scope: focus ? '.focus-modal' : checklist ? '.checklist-panel' : null };
+  return { store: storeOfCard(cardId), zoom: panel ? 1 : drawnZoom(), panel, scope: focus ? '.focus-modal' : checklist ? '.checklist-panel' : null };
 }
 
 /**
@@ -164,7 +164,7 @@ function itemHintAt(clientX: number, clientY: number, d: ItemDrag, at: DragPlace
       break;
     }
   }
-  if (at.panel || !isOverCanvas(clientX, clientY)) return null; // the panel's list is never dragged out into a new one
+  if (at.panel || isListed() || !isOverCanvas(clientX, clientY)) return null; // the panel's list is never dragged out into a new one, and the phone's list has no empty board to drop on
   const p = clientToBoard(clientX, clientY);
   return { newList: { x: p.x - 20, y: p.y - 20 }, columnId };
 }

@@ -64,7 +64,7 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   // Search: the current match is out of sight inside this card, so the card is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);
   const ref = useRef<HTMLElement>(null);
-  useMeasuredHeight(id, ref);
+  useMeasuredHeight(id, ref, card);
   useFarAway(ref, card, !inColumn);
   // Every hook is above this: while a block is dragged a version can show without it, and it must still draw nothing.
   // The Completed record shows in the Completed panel, never on the board.

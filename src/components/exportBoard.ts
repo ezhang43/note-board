@@ -84,18 +84,25 @@ export async function boardPicture(kind: 'png' | 'pdf'): Promise<Blob | null> {
   if (!canvas || !world) return null;
   // Cards far off the screen aren't drawn (farAway.ts): the picture shows every one, at its real size.
   wakeAll(world);
+  // Shown as the phone's list: back to the board's own places for this moment (nothing is painted before they are put back).
+  const scrolled = canvas.scrollTop;
+  const listed = canvas.classList.contains('as-list');
+  canvas.classList.remove('as-list');
   const zoom = Number(canvas.dataset.zoom) || 1;
   const origin = world.getBoundingClientRect();
   const blocks = [...world.querySelectorAll<HTMLElement>(':scope > [data-card-id], :scope > [data-col-id]')].map((el) => {
     const r = el.getBoundingClientRect();
     return { x: (r.left - origin.left) / zoom, y: (r.top - origin.top) / zoom, w: r.width / zoom, h: r.height / zoom };
   });
+  // The hidden copy: unzoomed, moved so the area starts at its corner, nothing selected.
+  const copy = canvas.cloneNode(true) as HTMLElement;
+  if (listed) {
+    canvas.classList.add('as-list');
+    canvas.scrollTop = scrolled;
+  }
   const area = exportArea(blocks, EXPORT_MARGIN);
   if (!area) return null;
   const scale = exportScale(area.w, area.h);
-
-  // The hidden copy: unzoomed, moved so the area starts at its corner, nothing selected.
-  const copy = canvas.cloneNode(true) as HTMLElement;
   copy.classList.add('export-clone');
   copy.removeAttribute('data-testid');
   copy.setAttribute('aria-hidden', 'true');

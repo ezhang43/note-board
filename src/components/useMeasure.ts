@@ -1,19 +1,63 @@
-import { useEffect, useLayoutEffect, type RefObject } from 'react';
+import { use, useEffect, useLayoutEffect, type RefObject } from 'react';
 import { appStore } from '../store/appStore';
 import { isFar, wake, watchFar } from './farAway';
+import { InListView } from './useListView';
 
-/** Tells the store how tall a block is drawn, so new blocks can be placed clear of it. */
-export function useMeasuredHeight(id: string, ref: RefObject<HTMLElement | null>) {
+/**
+ * Tells the store how tall a block is drawn, so new blocks can be placed clear of it. In the phone's list,
+ * where it is drawn as wide as the screen, that is how tall it would be on the board (measureForBoard).
+ */
+export function useMeasuredHeight(id: string, ref: RefObject<HTMLElement | null>, data: unknown) {
+  const listed = use(InListView);
+  useEffect(() => {
+    const el = ref.current;
+    if (listed && el) measureForBoard(el);
+  }, [listed, ref, data]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (listed) {
+      let first = true; // an observer always reports once as it starts: the effect above has asked for that one
+      const ro = new ResizeObserver(() => (first ? (first = false) : measureForBoard(el)));
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
     // A far block isn't drawn: its size then is only the one it is kept at, never a new height.
     const update = () => !isFar(el) && appStore.setMeasuredHeight(id, el.offsetHeight);
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [id, ref]);
+  }, [id, ref, listed]);
+}
+
+const waiting = new Set<HTMLElement>();
+
+/**
+ * Measures the block on the board that `el` is, or is in, at the size it has there, on the next frame, with
+ * every other block waiting for it: `.board-size` takes them out of the list for that moment (styles/canvas.css).
+ * So the blocks around one that grows, shrinks or is added in the list make room on the board as usual, and
+ * nothing is moved by the heights the list draws.
+ */
+function measureForBoard(el: HTMLElement) {
+  const block = el.closest<HTMLElement>('.world > *');
+  if (!block) return;
+  if (!waiting.size) requestAnimationFrame(measureWaiting);
+  waiting.add(block);
+}
+
+function measureWaiting() {
+  const blocks = [...waiting].filter((el) => el.isConnected);
+  waiting.clear();
+  const list = blocks[0]?.closest<HTMLElement>('.canvas.as-list');
+  if (!list) return; // the board is shown again: its blocks measure themselves
+  const at = list.scrollTop;
+  blocks.forEach(wake);
+  blocks.forEach((el) => el.classList.add('board-size'));
+  const heights = blocks.flatMap((b) => [b, ...b.querySelectorAll<HTMLElement>('[data-card-id]')]).map((el) => [(el.dataset.cardId ?? el.dataset.colId)!, el.offsetHeight] as const);
+  blocks.forEach((el) => el.classList.remove('board-size'));
+  if (list.scrollTop !== at) list.scrollTop = at; // the list was shorter for a moment
+  for (const [id, h] of heights) appStore.setMeasuredHeight(id, h);
 }
 
 /**

@@ -1,6 +1,5 @@
 import { edgePanStep } from '../model/edgePan';
-import { appStore } from '../store/appStore';
-import { canvasRect } from './canvasDom';
+import { canvasRect, panBoard } from './canvasDom';
 
 type Pointer = { clientX: number; clientY: number };
 
@@ -31,7 +30,7 @@ export function followEdges(onPan: (p: Pointer, moved: { dx: number; dy: number 
       return;
     }
     if (!armed || !isActive()) return;
-    appStore.panBy(step.dx, step.dy);
+    panBoard(step.dx, step.dy);
     onPan(last, step);
   };
   frame = requestAnimationFrame(tick);

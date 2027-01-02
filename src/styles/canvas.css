@@ -20,6 +20,39 @@
   transform-origin: 0 0;
 }
 
+/*
+ * The phone's list view (owner request 2027-01-02): the board's own cards, one under another and as wide as the screen,
+ * in reading order (src/model/listOrder.ts). Where a card is on the board and how big stay in its style attribute, set
+ * aside here. `.board-size` puts one back for a moment, to measure how tall it is there (src/components/useMeasure.ts).
+ */
+.canvas.as-list {
+  overflow: hidden auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y; /* no page zoom: back on the board, a pinch couldn't undo it */
+}
+.as-list > .world {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: auto;
+  height: auto;
+  padding: 12px 12px calc(56px + var(--item-bar-clear, 0px));
+}
+.as-list > .world > * { flex: none; transition: none; }
+.as-list > .world > :not(.board-size) {
+  --col-n: 296 !important; /* a container's buttons have at least a small phone's width for their size */
+  position: relative;
+  left: auto !important;
+  top: auto !important;
+  width: auto !important;
+  min-height: 0 !important;
+}
+.as-list > .world > .card.collapsed:not(.board-size) { min-height: 60px !important; }
+.as-list > .world > :not(.board-size) .note-text > textarea { min-height: 44px; } /* a short note is short here: more of the list fits */
+.as-list :is(.resize-grip, .resize-edge, .resize-corner) { display: none; }
+
 /* ---------- zoom control ---------- */
 
 /* Shown on the published site when the last upload was refused (e.g. the board is too big). */

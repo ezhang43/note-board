@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { safeToEdit } from '../../mcp/boards';
+import { serializeWorkspace } from './workspace';
 import { addCard, addColumn, blockOf, createBoard, layoutSnapshot, matchWidths, moveBlocksBy, restoreLayout, setSnap, shiftInColumn } from './board';
 import { createCard, createColumn } from './cards';
 import { copyBlocks, pasteBlocks } from './clipboard';
@@ -169,5 +171,27 @@ describe('saving a lock', () => {
 
   it('a public page does not carry it', () => {
     expect(JSON.stringify(sanitizeBoardForPublic(b))).not.toContain('locked');
+  });
+});
+
+describe('from the independent check', () => {
+  it('Line up keeps a row together when a locked card is in the way: the block goes just past it', () => {
+    const b = boardOf([['a', 0, 0], ['l', 320, 0], ['b', 640, 0]], ['l']);
+    const once = lineUp(b, ['a', 'l', 'b'], measured);
+    expect([at(once, 'a'), at(once, 'l'), at(once, 'b')]).toEqual([[0, 0], [320, 0], [580, 0]]);
+    expect(lineUp(once, ['a', 'l', 'b'], measured)).toBe(once);
+    expect(settle(once, measured)).toBe(once);
+  });
+
+  it('a card that grows into a locked one below goes to the nearest free space (as SPEC says)', () => {
+    const b = boardOf([['a', 0, 200], ['l', 0, 310]], ['l']);
+    const grown = settle(b, (id) => (id === 'a' ? 180 : H), ['a'], true);
+    expect(at(grown, 'l')).toEqual([0, 310]);
+    expect(at(grown, 'a')).not.toEqual([0, 200]);
+  });
+
+  it('the Claude extension built from this code may still change boards that hold a lock', () => {
+    const raw = serializeWorkspace({ home: 'home', boards: { home: boardOf([['a', 0, 0]], ['a']) } });
+    expect(safeToEdit(raw)).toEqual({ ok: true });
   });
 });

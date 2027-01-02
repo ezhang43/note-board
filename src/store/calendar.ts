@@ -165,13 +165,16 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   let generation = 0;
   /** Kept ranges not asked of Google since the panel was last opened: shown at once, then fetched again. */
   const stale = new Set<string>();
-  /** Ranges and events from the copy on this device that Google hasn't confirmed yet: shown, but not changed. */
+  /** The ranges that came from the copy on this device. */
   const copied = new Set<string>();
-  const unconfirmed = new Set<string>();
+  /**
+   * Events from that copy, or fetched before the panel was last opened: shown, but not changed, as Google may have a newer
+   * one. By object, so each old form stays locked in every range holding it, while Google's answer (a new object) is not.
+   */
+  const old = new WeakSet<CalEvent>();
   const forget = () => {
     stale.clear();
     copied.clear();
-    unconfirmed.clear();
     cache.clear();
     fetching.clear();
     seriesReads.clear();
@@ -183,7 +186,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (fetched) {
       stale.delete(key);
       copied.delete(key);
-      for (const e of events) unconfirmed.delete(e.id);
+      for (const e of events) old.delete(e);
       saveCopySoon();
     }
     cache.delete(key);
@@ -219,7 +222,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   let changingIds: string[] = [];
   const set = (patch: Partial<CalendarState>) => {
     state = { ...state, ...patch };
-    const waiting = (state.events ?? []).filter((e) => unconfirmed.has(e.id)).map((e) => e.id);
+    const waiting = (state.events ?? []).filter((e) => old.has(e)).map((e) => e.id);
     const sending = [...changingIds, ...waiting];
     if (sending.join() !== state.sending.join()) state = { ...state, sending };
     listeners.forEach((l) => l());
@@ -344,7 +347,10 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (cancelLoad) asked++;
     if (keepEvents) {
       // The same person opening the panel again: what was fetched is shown while it is fetched afresh.
-      for (const key of cache.keys()) stale.add(key);
+      for (const [key, events] of cache) {
+        stale.add(key);
+        for (const e of events) old.add(e);
+      }
       seriesReads.clear();
       searchIndex = null;
       cachedIndex = null;
@@ -780,6 +786,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     return { events: loaded.length ? withEarly(events) : null, loaded };
   }
 
+  /** How many listings for the panel are still waiting on Google. */
+  let listing = 0;
   /** `scrolled`: the Week list was scrolled there by hand (a week that fails to come then stays a placeholder). */
   async function load(scrolled = false): Promise<void> {
     if (!api) return;
@@ -813,7 +821,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       }
     }
     try {
-      const events = await api.list(from, to);
+      listing++;
+      const events = await api.list(from, to).finally(() => listing--);
       // Another person since: this is not theirs, so it is neither kept nor shown; ask again for them.
       if (changedPerson()) return n === asked ? load() : undefined;
       if (at === generation) keep(key, events, true);
@@ -830,13 +839,14 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     } catch (e) {
       if (changedPerson()) return n === asked ? load() : undefined;
       const err = accessNote(e);
-      // Offline (or Google is down) with the copy from this device on show: it stays, and says so.
-      if (copied.has(key) && !err.needsAccess && canRetry(e)) {
+      // Offline (or Google is down) with events from before on show: they stay, and say so.
+      if (stale.has(key) && cache.has(key) && !err.needsAccess && canRetry(e)) {
         if (n === asked) set({ loading: false, note: SAVED_ONLY });
         return;
       }
       cache.delete(key);
       if (n !== asked) return;
+      if (err.needsAccess) dropKept();
       // Scrolled into a week that didn't come: it stays a placeholder (asked again when scrolled back to) and the weeks
       // shown stay. Stepped to (‹ ›, Today), with nothing shown, or when Google needs connecting again: the usual note.
       if (view === 'week' && scrolled && !err.needsAccess && state.loaded.length) set({ loading: false });
@@ -855,6 +865,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (!api?.listQuiet) return;
     await api.ready?.().catch(() => {});
     restore();
+    // Only for someone who has used the calendar on this device: nobody else's app asks anything as it opens.
+    if (!cache.size) return;
     showKept();
     const view = state.view;
     const w = WINDOW[view];
@@ -869,7 +881,14 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (answer === 'disconnected') {
       if (who !== era) return;
       dropCopy(() => storage);
-      if (copied.size) resetSession({ loading: false }, true);
+      const shown = state.events?.some((e) => old.has(e));
+      for (const key of copied) {
+        cache.delete(key);
+        stale.delete(key);
+      }
+      copied.clear();
+      // A load still waiting goes on (it asks for access, or says why not); otherwise the panel says it is disconnected.
+      if (shown) set({ events: null, loaded: [], ...(listing ? { loading: true } : { note: DISCONNECTED, needsAccess: true }) });
       return;
     }
     // Not if anything changed meanwhile, or it is another person's.
@@ -915,8 +934,15 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       keep(r.key, r.events);
       stale.add(r.key);
       copied.add(r.key);
-      for (const e of r.events) unconfirmed.add(e.id);
+      for (const e of r.events) old.add(e);
     }
+  }
+  /** No access: nothing fetched before is shown again, here or in a new session. */
+  function dropKept() {
+    dropCopy(() => storage);
+    cache.clear();
+    stale.clear();
+    copied.clear();
   }
   /** The panel is waiting for Google and the range it looks at is now kept: shown meanwhile. */
   function showKept() {

@@ -274,8 +274,8 @@ export async function quietToken(): Promise<string | null | 'disconnected'> {
       return 'disconnected';
     }
     return typeof answer === 'object' ? fromAnswer(user, answer, asked) : null;
-  } catch (e) {
-    if (e instanceof HelperDown) helperDownUntil = Date.now() + HELPER_RETRY_MS;
+  } catch {
+    // Not held against the helper: the click still asks it, rather than opening Google's window.
     return null;
   }
 }

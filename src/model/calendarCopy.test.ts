@@ -40,4 +40,17 @@ describe('the kept copy of events', () => {
     writeCopy(storage, 'me', [ranges[0], { key: 'week 2026-10-11', events: [ev('c')] }], 600);
     expect(readCopy(storage, 'me').map((r) => r.key)).toEqual(['week 2026-10-04']);
   });
+  it('is not kept when it would take the room the boards need to save', () => {
+    const map = new Map<string, string>();
+    const storage = () => ({
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (v.length > 500_000) throw new Error('full');
+        map.set(k, v);
+      },
+      removeItem: (k: string) => void map.delete(k),
+    });
+    writeCopy(storage, 'me', ranges);
+    expect(map.size).toBe(0);
+  });
 });

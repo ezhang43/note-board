@@ -2,10 +2,13 @@
 // (owner decision, 2027-01-02). Only ever shown first: Google is asked each time and what it says wins.
 // One person's; removed on sign-out, another person signing in, Disconnect calendar and a lost connection.
 import type { CalEvent } from './calendar';
+import { BOARD_KEY } from './persist';
 
 export const COPY_KEY = 'note-board:calendar-events';
 /** The most characters kept, so the copy never crowds out the boards, which share this storage. */
 export const COPY_LIMIT = 150_000;
+/** Characters left free for the boards (or twice their saved size if more), as the AI labels do (store/aiLabels.ts). */
+const BOARDS_ROOM = 1_000_000;
 
 type Kept = (Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>) | null;
 /** A fetched week or month: its key in the store, and its events. */
@@ -32,7 +35,17 @@ export function writeCopy(storage: () => Kept, user: string, ranges: KeptRange[]
     kept.push([r.key, r.events.map((e) => e.id)]);
   }
   try {
-    storage()?.setItem(COPY_KEY, JSON.stringify({ v: 1, user, ranges: kept, events: [...events.values()] }));
+    const s = storage();
+    if (!s) return;
+    const text = JSON.stringify({ v: 1, user, ranges: kept, events: [...events.values()] });
+    // A test write that size, removed at once: storage doesn't say how much is free.
+    const probe = `${COPY_KEY}:room`;
+    try {
+      s.setItem(probe, 'x'.repeat(text.length + Math.max(BOARDS_ROOM, 2 * (s.getItem(BOARD_KEY)?.length ?? 0))));
+    } finally {
+      s.removeItem?.(probe);
+    }
+    s.setItem(COPY_KEY, text);
   } catch {
     // Full or blocked: better no copy than an old one.
     dropCopy(storage);

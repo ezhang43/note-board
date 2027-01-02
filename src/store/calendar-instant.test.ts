@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CalEvent } from '../model/calendar';
+import { NoAccess, type CalEvent } from '../model/calendar';
 import { calendarApi, createCalendar, SAVED_ONLY, type CalendarApi, type CalendarSource } from './calendar';
+import { accountKeys } from './account';
 
 // The calendar opens with its events already there (owner request, 2027-01-02): fetched quietly as the app
 // opens, and kept between opens, then refreshed.
@@ -52,10 +53,30 @@ function fake() {
 const tickOnce = () => new Promise((done) => setTimeout(done));
 const ids = (events: CalEvent[] | null) => events?.map((e) => e.id);
 
+const box = () => {
+  const map = new Map<string, string>();
+  return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
+};
+/** The storage of a device the calendar was opened on before, holding `events`. */
+async function used(events = [ev('a')]) {
+  const storage = box();
+  const before = fake();
+  before.state.events = events;
+  await createCalendar(before.api, today, storage, false).open();
+  await tickOnce();
+  return storage;
+}
+
 describe('fetching before the calendar is opened', () => {
+  it('does not ask at all on a device the calendar was never opened on', async () => {
+    const { api, calls } = fake();
+    await createCalendar(api, today, box()).warm();
+    expect(calls).toEqual([]);
+  });
+
   it('has the events there as soon as the panel opens', async () => {
     const { api, state } = fake();
-    const cal = createCalendar(api, today, null);
+    const cal = createCalendar(api, today, await used());
     await cal.warm();
     state.hold = true;
     void cal.open();
@@ -65,7 +86,7 @@ describe('fetching before the calendar is opened', () => {
 
   it('shows them as soon as they land when the panel was opened meanwhile', async () => {
     const { api, state, release } = fake();
-    const cal = createCalendar(api, today, null, false);
+    const cal = createCalendar(api, today, await used([]), false);
     state.hold = true;
     const warming = cal.warm();
     state.hold = false;
@@ -83,16 +104,15 @@ describe('fetching before the calendar is opened', () => {
   it('does nothing when there is no access without Google’s window', async () => {
     const { api, state, calls } = fake();
     state.quiet = false;
-    const cal = createCalendar(api, today, null);
+    const cal = createCalendar(api, today, await used([]));
     await cal.warm();
     expect(calls).toEqual(['quiet']);
-    expect(cal.get().events).toBeNull();
     expect(cal.get().note).toBeNull();
   });
 
   it('keeps nothing that belongs to a person who has since signed out', async () => {
     const { api, state, release } = fake();
-    const cal = createCalendar(api, today, null);
+    const cal = createCalendar(api, today, await used([]));
     state.hold = true;
     const warming = cal.warm();
     await tickOnce();
@@ -171,10 +191,6 @@ describe('the quiet fetch', () => {
 });
 
 describe('in a new session, from the copy kept on this device (owner decision, 2027-01-02)', () => {
-  const box = () => {
-    const map = new Map<string, string>();
-    return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
-  };
   /** One session that saw `a`, then a new one where Google now has `events` and answers only when released. */
   async function later(events: CalEvent[], change: Partial<CalendarApi> = {}) {
     const storage = box();
@@ -242,5 +258,89 @@ describe('in a new session, from the copy kept on this device (owner decision, 2
     state.person = 'you';
     void cal.open();
     expect(cal.get().events).toBeNull();
+  });
+
+  it('keeps an old copy locked in every view until Google has answered for that view', async () => {
+    const storage = box();
+    const first = createCalendar(fake().api, today, storage, false);
+    await first.open();
+    await first.setView('month');
+    await tickOnce();
+    const next = fake();
+    const cal = createCalendar(next.api, today, storage, false);
+    await cal.open();
+    expect(cal.get().sending).toEqual([]);
+    next.state.hold = true;
+    void cal.setView('month');
+    expect(ids(cal.get().events)).toEqual(['a']);
+    expect(cal.get().sending).toEqual(['a']);
+  });
+
+  it('does not unlock the copy because another event was changed', async () => {
+    const { cal } = await later([ev('a')], {
+      list: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+      create: async () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    await cal.open();
+    await cal.save(null, { title: 'new', allDay: false, startDate: '2026-10-06', startTime: '12:00', endDate: '2026-10-06', endTime: '13:00', guests: [] });
+    await cal.settled();
+    expect(cal.get().sending).toEqual(['a']);
+  });
+
+  it('locks what was fetched earlier in the session while it is fetched again', async () => {
+    const { api, state } = fake();
+    const cal = createCalendar(api, today, null, false);
+    await cal.open();
+    state.hold = true;
+    void cal.open();
+    expect(cal.get().sending).toEqual(['a']);
+  });
+
+  it('keeps showing what it has when it goes offline after fetching', async () => {
+    const { api } = fake();
+    let online = true;
+    const list = api.list;
+    api.list = (from, to) => (online ? list(from, to) : Promise.reject(new TypeError('Failed to fetch')));
+    const cal = createCalendar(api, today, null, false);
+    await cal.open();
+    online = false;
+    await cal.open();
+    expect(ids(cal.get().events)).toEqual(['a']);
+    expect(cal.get().note).toBe(SAVED_ONLY);
+  });
+
+  it('drops the copy when opening finds there is no access', async () => {
+    const { cal, storage } = await later([ev('a')], {
+      list: async () => {
+        throw new NoAccess('window');
+      },
+    });
+    await cal.open();
+    expect(storage.map.size).toBe(0);
+    expect(cal.get().events).toBeNull();
+    expect(cal.get().needsAccess).toBe(true);
+  });
+
+  it('does not stay on Loading when the disconnect is found while the panel is opening', async () => {
+    let answer = () => {};
+    const { cal } = await later([ev('a')], { listQuiet: () => new Promise((done) => (answer = () => done('disconnected'))), list: () => new Promise(() => {}) });
+    const warming = cal.warm();
+    await tickOnce();
+    void cal.open();
+    answer();
+    await warming;
+    expect(cal.get().events).toBeNull();
+    expect(cal.get().loading).toBe(true);
+    expect(cal.get().note).toBeNull();
+  });
+});
+
+describe('deleting the account', () => {
+  it('removes the copy of events', () => {
+    expect(accountKeys(['note-board:calendar-events'], 'me', [], null)).toEqual(['note-board:calendar-events']);
   });
 });

@@ -21,11 +21,19 @@ describe('a new card made on a phone', () => {
     expect(card.x * zoom + panX).toBeGreaterThanOrEqual(0);
     expect((card.x + card.w!) * zoom + panX).toBeLessThanOrEqual(390);
   });
-  it('follows the zoom: zoomed out, the same screen width is more board', () => {
+  it('follows a zoom-in: the same screen width is less board', () => {
     const s = phone();
-    s.zoomAt({ x: 195, y: 350 }, 0.5);
+    s.zoomAt({ x: 195, y: 350 }, 1.5);
     s.addCard('note', true);
     expect(only(s).w).toBe(Math.round((390 - 2 * PHONE_MARGIN) / s.getState().view.zoom));
+  });
+  it('zoomed out, is sized for the zoom it is typed at, not for the whole board on screen', () => {
+    for (const make of [(s: ReturnType<typeof phone>) => s.addCard('todo', true), (s: ReturnType<typeof phone>) => s.addListAt({ x: 0, y: 0 }, true)]) {
+      const s = phone();
+      s.zoomAt({ x: 195, y: 350 }, 0.5);
+      make(s);
+      expect(only(s).w).toBe(390 - 2 * PHONE_MARGIN);
+    }
   });
   it('is the usual width on a computer', () => {
     const s = phone();

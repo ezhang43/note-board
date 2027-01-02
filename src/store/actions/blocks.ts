@@ -105,6 +105,9 @@ export interface Copied {
 
 export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null, items: null }) {
   const { commit, updateUi, updateView, requestSettle, measured, liveSelection, layout } = ctx;
+  // Phone: a new card fills the screen at the zoom it will be typed at. Typing zooms a zoomed-out board in to
+  // readable text, so the width of the whole zoomed-out screen would run off it.
+  const newPhoneWidth = (v: View) => phoneCardWidth(ctx.viewportSize().width, Math.max(v.zoom, phoneReadableZoom(v.fontSize)));
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
@@ -372,7 +375,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     addCard(kind: CardKind, phone = false) {
       const { board, ui, view } = ctx.state;
       const into = B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null);
-      const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
+      const w = phone && !into ? newPhoneWidth(view) : null;
       addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? NEW_CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
     },
     /** How tall a block is drawn, if it has been measured. */
@@ -383,7 +386,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     /** A double tap on the empty board (touch screens): a new checklist there. On a phone it fills the screen's width, like + does. */
     addListAt(at: Point, phone = false) {
       if (ctx.viewOnly()) return;
-      const w = phone ? phoneCardWidth(ctx.viewportSize().width, ctx.state.view.zoom) : null;
+      const w = phone ? newPhoneWidth(ctx.state.view) : null;
       addNewCard(ctx, 'todo', selPlace('todo', at, w ?? NEW_CARD_W), w);
     },
     addPastedNote(raw: string): string | null {

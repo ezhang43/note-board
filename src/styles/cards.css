@@ -760,7 +760,7 @@ dialog.ask::backdrop { background: color-mix(in srgb, var(--ink) 18%, transparen
   box-shadow: var(--shadow-pop);
 }
 .ask-card h2 { margin: 0; font-size: 20px; }
-.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.ask-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink-soft); white-space: pre-line; overflow-wrap: anywhere; }
 .ask-check { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; cursor: pointer; }
 .ask-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 @media (pointer: coarse) { .ask-check { min-height: 44px; } }

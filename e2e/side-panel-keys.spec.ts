@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, arrange, cards, clickEmpty, freshBoardEachTest, toggleCompleted, toggleHistory } from './helpers';
+import { add, cleanUpButton, cards, clickEmpty, freshBoardEachTest, toggleCompleted, toggleHistory } from './helpers';
 
 // Keys pressed while the keyboard is in a side panel never act on the board behind it (job 165a,
 // from the interface review U1). Only the Journal and Habits panels were protected: with a note
@@ -33,7 +33,7 @@ test('Backspace on a Completed panel tick box leaves the selected note alone', a
   await add(page, 'Checklist');
   await page.keyboard.type('milk');
   await page.locator('[data-card-id] input[type="checkbox"]').first().check();
-  await (await arrange(page)).getByRole('button', { name: 'Clean up', exact: true }).click();
+  await cleanUpButton(page).click();
   await clickEmpty(page);
   await selectedNote(page);
   await toggleCompleted(page);

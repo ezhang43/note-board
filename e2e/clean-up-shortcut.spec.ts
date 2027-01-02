@@ -3,7 +3,7 @@ import { add, cards, clickEmpty, freshBoardEachTest, toggleCompleted } from './h
 
 freshBoardEachTest();
 
-// Owner request (2026-12-05): "ctrl shift c should clean up". Ctrl+Shift+C (⌘+Shift+C on a Mac) does what the Arrange menu's
+// Owner request (2026-12-05): "ctrl shift c should clean up". Ctrl+Shift+C (⌘+Shift+C on a Mac) does what the toolbar's
 // Clean up does, on the open board, and never copies. With the Main checklist panel focused it cleans up that panel's list.
 
 const items = (l: Locator) => l.getByLabel('Item text');

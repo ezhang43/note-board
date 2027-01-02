@@ -11,8 +11,9 @@ import { CARD_W, COLLAPSED_MIN_H } from '../model/constants';
 import { mediaOf, type Media } from '../model/media';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard, TodoCard } from '../model/types';
+import { ARCHIVE_ID, archiveNote } from '../model/workspace';
 import { useDimmed } from './DimFilters';
-import { appStore, useAppState } from '../store/appStore';
+import { appStore, useAppState, useDragState } from '../store/appStore';
 import { focusCard } from '../store/focusCard';
 import { AutoSizeInput } from './AutoSizeInput';
 import { CommentChip } from './Comments';
@@ -52,14 +53,14 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   });
   const selected = useAppState((s) => s.ui.selection.includes(id));
   const theme = useAppState((s) => s.view.theme);
-  const drag = useAppState((s) => (s.ui.drag?.id === id ? s.ui.drag : null));
+  const drag = useDragState((s) => (s.ui.drag?.id === id ? s.ui.drag : null));
   const resize = useAppState((s) => (s.ui.resize?.id === id ? s.ui.resize : null));
   const sizeMatch = useAppState((s) => !!s.ui.resize?.matchIds.includes(id));
   // Where to draw it while something is being dragged (pushed aside, or moving with a group).
   const dragPos = useDragPosition(id, card ?? { x: 0, y: 0 });
-  const inGroupDrag = useAppState((s) => !!s.ui.drag?.group.includes(id));
+  const inGroupDrag = useDragState((s) => !!s.ui.drag?.group.includes(id));
   // A list about to take dragged items at its end, or a whole dragged list; a board card about to take what is dragged into its board: dashed outline.
-  const takes = useAppState((s) => {
+  const takes = useDragState((s) => {
     const h = s.ui.itemDrag?.hint;
     return s.ui.drag?.intoList === id || s.ui.drag?.intoBoard === id || (!!h && 'cardId' in h && h.cardId === id && h.drop.mode === 'append');
   });
@@ -248,7 +249,7 @@ function BoardCardName({ cardId, boardId }: { cardId: string; boardId: string })
 
 /**
  * A board card (owner request: boards inside boards): the board's name, how many cards are on it,
- * and Open board. Double-clicking the card opens it too. A deleted board's card says so.
+ * and Open board. Double-clicking the card opens it too. A deleted or archived board's card says so.
  * On a published public page (job 378), unpublished sub-boards show "Not published" and never open;
  * published sub-boards link to their own public page.
  */
@@ -260,6 +261,7 @@ function BoardBody({ card }: { card: BoardCard }) {
     const b = s.boards.open === card.boardId ? s.board : s.boards.others[card.boardId];
     return b ? Object.values(b.cards).filter((c) => c.kind !== 'completed').length : -1; // the Completed record isn't drawn
   });
+  const archived = useAppState((s) => !s.ui.publicView && !!s.boards.others[ARCHIVE_ID]?.cards[archiveNote(card.boardId)]);
   if (publicView) {
     if (!publicSub) {
       return (
@@ -280,7 +282,7 @@ function BoardBody({ card }: { card: BoardCard }) {
   const open = () => count >= 0 && appStore.openBoard(card.boardId);
   return (
     <div className="board-body" onDoubleClick={open}>
-      <span className="board-card-count">{count < 0 ? 'This board was deleted' : `${count} card${count === 1 ? '' : 's'}`}</span>
+      <span className="board-card-count">{count < 0 ? 'This board was deleted' : `${count} card${count === 1 ? '' : 's'}${archived ? ' · Archived' : ''}`}</span>
       <button type="button" className="tb-button board-open" aria-disabled={count < 0 ? true : undefined} onClick={open}>
         Open board
       </button>

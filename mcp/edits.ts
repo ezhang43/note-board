@@ -6,7 +6,7 @@ import { estimateLabel, readEstimate, setEstimate } from '../src/model/estimate'
 import { blockRect, spotForNewBlock, type MeasuredHeight } from '../src/model/layout';
 import { estimateHeight } from '../src/model/milanote';
 import type { Board, Card, NoteCard, TodoCard, TodoItem } from '../src/model/types';
-import { boardLinks, pathTo, withoutBoard, type Workspace } from '../src/model/workspace';
+import { ARCHIVE_ID, boardLinks, pathTo, withoutBoard, type Workspace } from '../src/model/workspace';
 
 // The connector's changes to a board (pure: no network). Each tool's request becomes an Edit: a
 // function from the boards to the changed boards and a plain list of what changed, made only
@@ -356,11 +356,11 @@ function whatWent(before: Workspace, after: Workspace, boardId: string): string[
   const lines: string[] = [];
   const nameOf = (id: string) => shownName(before.boards[id]?.name ?? '');
   for (const [id, b] of Object.entries(before.boards)) {
-    if (after.boards[id]) continue;
+    if (after.boards[id] || id === ARCHIVE_ID) continue;
     const kept = boardLinks(b).filter((to) => to !== id && after.boards[to]);
     lines.push(`the board "${nameOf(id)}" (id: ${id}), with ${plural(Object.keys(b.cards).length, 'card')}${kept.length ? ` (the boards inside it are kept and then stand alone: ${kept.map(nameOf).join(', ')})` : ''}`);
   }
-  const ids = [boardId, ...Object.keys(before.boards).filter((id) => id !== boardId)];
+  const ids = [boardId, ...Object.keys(before.boards).filter((id) => id !== boardId && id !== ARCHIVE_ID)];
   for (const id of ids) {
     const was = before.boards[id];
     const now = after.boards[id];
@@ -404,6 +404,7 @@ function whatWent(before: Workspace, after: Workspace, boardId: string): string[
 function fingerprint(before: Workspace, after: Workspace): string {
   const gone: unknown[] = [];
   for (const [id, b] of Object.entries(before.boards)) {
+    if (id === ARCHIVE_ID) continue; // the app’s own list, not something the person deletes
     const now = after.boards[id];
     if (!now) gone.push(['board', id, b]);
     if (!now || now === b) continue;

@@ -1,5 +1,5 @@
 import type { Board } from './types';
-import { OLDEST_WORKSPACE_VERSION, WORKSPACE_VERSION, asVersion, type Workspace } from './workspace';
+import { ARCHIVE_ID, OLDEST_WORKSPACE_VERSION, WORKSPACE_VERSION, asVersion, type Workspace } from './workspace';
 
 // Version history (owner request, like Google Docs): the board as it was, saved now and then,
 // to look back at and restore. Pure rules here; saving and loading live in src/store/versions.ts.
@@ -70,7 +70,7 @@ export function summarize(board: Board): { cards: number; columns: number } {
 
 /** Cards and columns on every board, and how many boards (left out when there is just one). */
 export function summarizeWorkspace(ws: Workspace): { cards: number; columns: number; boards?: number } {
-  const all = Object.values(ws.boards).map(summarize);
+  const all = Object.entries(ws.boards).filter(([id]) => id !== ARCHIVE_ID).map(([, b]) => summarize(b)); // not the app's own list of archived boards
   const sum = { cards: all.reduce((n, s) => n + s.cards, 0), columns: all.reduce((n, s) => n + s.columns, 0) };
   return all.length > 1 ? { ...sum, boards: all.length } : sum;
 }

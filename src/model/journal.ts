@@ -378,6 +378,11 @@ export function openToday(choices: JournalOpen, today: DayKey): JournalOpen {
   return next;
 }
 
+/** The choices with the year, month and week of the day `key` open (owner request, 2027-01-02: a day picked in the day picker). */
+export function openDay(choices: JournalOpen, key: DayKey, today: DayKey): JournalOpen {
+  return groupIds(key).reduce((next, id) => (isGroupOpen(next, id, today) ? next : toggleGroup(next, id, today)), choices);
+}
+
 const GROUP_ID = /^\d{4}(-\d{2}(\/\d{4}-\d{2}-\d{2})?)?$/;
 
 /** The remembered choices; anything missing or bad is dropped, so the defaults apply. */

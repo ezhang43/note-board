@@ -75,6 +75,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
     keys: [
       ['Ctrl+B / Ctrl+I / Ctrl+U', 'Bold / italic / underline the selected words (or what you type next)'],
       ['Ctrl+Shift+X', 'Strikethrough'],
+      ['Ctrl+Shift+H', 'Highlight yellow; again to take it off'],
       ['Ctrl+Shift+8 / Ctrl+Shift+7', 'Bulleted / numbered list'],
       ['Ctrl+Shift+. / Ctrl+Shift+,', 'Larger / smaller text: the next size up or down in the Aa menu, as in Google Docs'],
       ['Alt+I, then R', 'Divider line, as the Divider button does (Option on a Mac), as in Google Docs'],

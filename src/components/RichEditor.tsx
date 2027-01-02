@@ -18,6 +18,8 @@ export interface RichEditorHandle {
   focusEnd(): void;
   toggle(mark: Toggle): void;
   setMark(key: 'font' | 'hl', value: string | undefined): void; // sizes go through setSize
+  /** The highlighter button and Ctrl+Shift+H: yellow, or none when all of it is yellow already. */
+  highlight(): void;
   /** The size box's − and +. */
   stepSize(dir: 1 | -1): void;
   /** A size picked from the size box's list, in px. */
@@ -302,6 +304,11 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
         (rich, sel) => R.setMark(rich, sel, key, v as never),
         (l) => ({ ...l, [key]: v }),
       ),
+    highlight: () =>
+      format(
+        (rich, sel) => R.setMark(rich, sel, 'hl', yellow(R.marksAt(rich, sel)) ? undefined : 'yellow'),
+        (l) => ({ ...l, hl: yellow(l) ? undefined : 'yellow' }),
+      ),
     stepSize: (dir) =>
       format(
         (rich, sel) => R.stepSizes(rich, sel, dir),
@@ -490,6 +497,7 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
     if (size) run(() => handle.stepSize(size));
     else if (e.shiftKey) {
       if (e.code === 'KeyX') run(() => handle.toggle('s'));
+      else if (e.code === 'KeyH') run(() => handle.highlight()); // owner request 2027-01-02
       else if (e.code === 'Digit7') run(() => handle.list('number'));
       else if (e.code === 'Digit8') run(() => handle.list('bullet'));
     } else if (key === 'b' || key === 'i' || key === 'u') run(() => handle.toggle(key));
@@ -588,6 +596,9 @@ function linesFrom(dt: DataTransfer): Rich | undefined {
   const items = decodeItems(dt.getData(ITEMS_MARKER));
   return items && itemsToRich(items);
 }
+
+/** All of the selection has the yellow highlight (the highlighter button shows pressed). */
+export const yellow = (l: Look): boolean => l.hl === 'yellow' && !l.mixed?.includes('hl');
 
 function lookOfMarks(m: Marks): Partial<Look> {
   return { b: !!m.b, i: !!m.i, u: !!m.u, s: !!m.s, size: m.size, font: m.font, hl: m.hl };

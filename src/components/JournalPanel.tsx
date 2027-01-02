@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { JOURNAL_KNOWN_KEY, JOURNAL_NOTES, NOTE_NAME_MAX, UNTITLED_NOTE, groupJournal, isGroupOpen, isoWeek, journalBody, journalDateLine, journalDayKey, journalEntries, journalLongDate, journalPeek, journalWords, noteName, openToday, parseJournalOpen, toggleGroup, type JournalOpen } from '../model/journal';
+import { JOURNAL_KNOWN_KEY, JOURNAL_NOTES, NOTE_NAME_MAX, UNTITLED_NOTE, groupJournal, isGroupOpen, isoWeek, journalBody, journalDateLine, journalDayKey, journalEntries, journalLongDate, journalPeek, journalWords, noteName, openDay, openToday, parseJournalOpen, toggleGroup, type JournalOpen } from '../model/journal';
+import { findPeek, journalDays, wordsFound } from '../model/journalFind';
 import { buildSummaryRich, collectTodaySummary } from '../model/journalSummary';
 import { newId } from '../model/cards';
 import { dayKey } from '../model/completed';
+import type { DayKey } from '../model/calendar';
+import { rangesIn } from '../model/search';
 import { deepEqual } from '../model/merge';
 import { dropPlace, placeAmong, sortShift, type ListDrag } from '../model/listDrag';
 import { HIGHLIGHTS, journalRich, sizePx, type Look, type Toggle } from '../model/richText';
@@ -11,10 +14,13 @@ import { appStore, useAppState } from '../store/appStore';
 import { pomodoro } from '../store/pomodoroStore';
 import { BOARD_SAVE_DELAY } from '../store/store';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
-import { CaretIcon, CollapseAllIcon, PlusIcon, TrashIcon } from './icons';
-import { RichEditor, RichReader, type RichEditorHandle } from './RichEditor';
+import { CaretIcon, CollapseAllIcon, PlusIcon, SearchIcon, TrashIcon } from './icons';
+import { JournalDays, JournalSearch, Marked, useJournalMarks } from './JournalFind';
+import { RichEditor, RichReader, yellow, type RichEditorHandle } from './RichEditor';
 import { SidePanel } from './SidePanel';
 import { SizeBox } from './SizeBox';
+import { isTextField } from './textField';
+import { usePhone } from './usePhone';
 
 /** Which year, month and week groups are open: kept on this device only, never in the board's data (owner request, 2026-10-19). */
 const OPEN_KEY = 'note-board:journal-open';
@@ -212,6 +218,93 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     }
   });
 
+  /**
+   * The Journal's Search (owner request, 2027-01-02; view state): null while it is shut. With words in it the panel lists
+   * the notes they were in when typed (`ids`; kept until the words change, so a note edited there doesn't go away), all
+   * folded but those in `open`; the folds outside the search stay as they were.
+   */
+  const [find, setFind] = useState<{ query: string; ids: ReadonlySet<string>; open: ReadonlySet<string> } | null>(null);
+  const searching = !!find?.query.trim();
+  const findInput = useRef<HTMLInputElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const scroller = () => root.current?.closest('.side-panel');
+  /** How far the panel was scrolled when Search opened. */
+  const scrolled = useRef(0);
+  /** Where the panel goes once Search has closed: the day picked, or back to how far it was scrolled. */
+  const landing = useRef<{ day: string } | { scroll: number } | null>(null);
+  const phone = usePhone();
+  const openFind = () => {
+    scrolled.current = scroller()?.scrollTop ?? 0;
+    setFind({ query: '', ids: new Set(), open: new Set() });
+  };
+  const closeFind = (day?: string) => {
+    if (!find) return;
+    landing.current = day ? { day } : { scroll: scrolled.current };
+    setFind(null);
+  };
+  const setQuery = (query: string) => {
+    const has = (text: string) => !!findPeek(text, query);
+    const notes = written.filter((id) => {
+      const c = board?.cards[id];
+      return c?.kind === 'note' && (has(noteName(c.text)) || has(journalBody(c.text)));
+    });
+    setFind({ query, ids: new Set([...notes, ...entries.filter((e) => has(e.body)).map((e) => e.id)]), open: new Set() });
+  };
+  const pickDay = (key: DayKey) => {
+    const ids = entries.filter((e) => journalDayKey(e.date) === key).map((e) => e.id);
+    if (!ids.length) return;
+    setChoices((was) => openDay(was, key, today));
+    setTurned((was) => {
+      const next = new Set([...was, ...ids]);
+      if (key === today && todayEntry) next.delete(todayEntry.id); // turned over, today's page would be folded
+      return next;
+    });
+    closeFind(ids[0]);
+  };
+  // On a phone or touch screen the search box waits for a tap, so the keyboard doesn't cover the days (as in Habits).
+  useEffect(() => {
+    if (!find) return;
+    scroller()?.scrollTo(0, 0);
+    if (!phone && !window.matchMedia?.('(pointer: coarse)').matches) findInput.current?.focus();
+  }, [!find]);
+  useEffect(() => {
+    if (searching) scroller()?.scrollTo(0, 0);
+  }, [find?.query]);
+  useLayoutEffect(() => {
+    const to = landing.current;
+    landing.current = null;
+    const box = scroller();
+    if (!to || !box) return;
+    if ('scroll' in to) return void (box.scrollTop = to.scroll);
+    const row = root.current?.querySelector(`[data-entry="${CSS.escape(to.day)}"]`);
+    if (!row || !top.current) return;
+    if (to.day === todayEntry?.id) first.current?.focusEnd();
+    else row.querySelector<HTMLElement>('.jg-day')?.focus({ preventScroll: true });
+    box.scrollTop += row.getBoundingClientRect().top - top.current.getBoundingClientRect().bottom - 8;
+  });
+  useEscapeLayer(!!find, (e) => {
+    const el = e.target;
+    // A first Escape leaves a note's text box, and one outside the Journal isn't the search's.
+    if (!(el instanceof Element) || !scroller()?.contains(el) || (isTextField(el) && el !== findInput.current)) return false;
+    closeFind();
+    findButton.current?.focus();
+    return true;
+  });
+  useJournalMarks(root, find?.query ?? '');
+  /** The line shown after a folded note's date or name: the one found while searching, else the first with words. */
+  const peekOf = (body: string) => {
+    const hit = find && searching ? findPeek(body, find.query) : null;
+    return hit ? <Marked {...hit} /> : journalPeek(body);
+  };
+  const turnFound = (id: string) =>
+    setFind((was) => {
+      if (!was) return was;
+      const open = new Set(was.open);
+      if (!open.delete(id)) open.add(id);
+      return { ...was, open };
+    });
+
   // A press outside the bar, or Escape, shuts the menu.
   useOutsidePointerDown(styleOpen, tools, () => setStyleOpen(false));
   useEscapeLayer(styleOpen, () => {
@@ -256,18 +349,19 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
   const entry = (e: (typeof entries)[number], isToday: boolean) => {
     const card = board?.cards[e.id];
     const value = journalRich(card?.kind === 'note' ? card.text : '', card?.kind === 'note' ? card.rich : undefined);
-    const shut = isToday === turned.has(e.id);
+    const shut = find && searching ? !find.open.has(e.id) : isToday === turned.has(e.id);
     const fold = (ev: React.MouseEvent<HTMLButtonElement>) => {
       // Folding the day holding the cursor takes the cursor to this header, not to the panel (see the layout effect above).
       if (!shut) typing.current = null;
       ev.currentTarget.focus();
+      if (searching) return turnFound(e.id);
       setTurned((was) => {
         const next = new Set(was);
         if (!next.delete(e.id)) next.add(e.id);
         return next;
       });
     };
-    const peek = shut ? journalPeek(e.body) : '';
+    const peek = shut ? peekOf(e.body) : '';
     const key = journalDayKey(e.date);
     const label = `Journal, ${e.date}`;
     const canType = isToday || editing === e.id;
@@ -325,7 +419,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
         queueMicrotask(() => first.current?.focusEnd());
       };
       return (
-        <section key={e.id} className={`journal-entry journal-page${shut ? ' shut' : ''}`}>
+        <section key={e.id} data-entry={e.id} className={`journal-entry journal-page${shut ? ' shut' : ''}`}>
           <h3>
             <button type="button" className="jg-head jg-day" aria-expanded={!shut} onClick={fold}>
               <span className="sr-only">{e.date}</span>
@@ -359,7 +453,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       );
     }
     return (
-      <section key={e.id} className={`journal-entry journal-row${shut ? ' shut' : ''}`}>
+      <section key={e.id} data-entry={e.id} className={`journal-entry journal-row${shut ? ' shut' : ''}`}>
         <h3>
           <button type="button" className="jg-head jg-day" aria-expanded={!shut} onClick={fold}>
             <span className="sr-only">{e.date}</span>
@@ -467,7 +561,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     const name = noteName(text) || UNTITLED_NOTE;
     const value = journalRich(text, card?.kind === 'note' ? card.rich : undefined);
     const peek = journalPeek(journalBody(text));
-    const open = !shutNotes.has(key);
+    const open = find && searching ? find.open.has(key) : !shutNotes.has(key);
     const editing = renaming?.key === key ? renaming : null;
     const finish = (save: boolean) => {
       // Enter or Escape unmounts the field; a blur that follows finds `renaming` already gone. A field that
@@ -509,6 +603,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
               // Folding it while it holds the cursor takes the cursor to this arrow, as a day's fold does.
               if (open) typing.current = null;
               ev.currentTarget.focus();
+              if (searching) return turnFound(key);
               setShutNotes((was) => {
                 const next = new Set(was);
                 if (!next.delete(key)) next.add(key);
@@ -540,10 +635,10 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
             />
           ) : (
             <button type="button" className="jn-name jp-title" aria-label={`Rename ${name}`} title="Rename" onClick={() => setRenaming({ key, draft: name })}>
-              {name}
+              {find && searching ? <Marked text={name} marks={rangesIn(name, find.query)} /> : name}
             </button>
           )}
-          {!open && !editing && peek && <span className="jg-peek">{peek}</span>}
+          {!open && !editing && peek && <span className="jg-peek">{peekOf(journalBody(text))}</span>}
           <span className="jn-tools">
             {count > 1 && (
               // Not in the Tab order: the keyboard moves a note with Alt+Up / Alt+Down on its header instead.
@@ -634,6 +729,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
       aria-label="Add a general note"
       title="Add a general note"
       onClick={() => {
+        closeFind();
         const added = appStore.addJournalNote(generals[0]);
         if (added) setRenaming({ key: added, draft: UNTITLED_NOTE });
       }}
@@ -656,6 +752,7 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
         // Folding the note that holds the cursor: the keyboard stays on this button (a click doesn't focus a button in Safari).
         if (!allShut && typing.current?.closest('.journal-notes')) typing.current = null;
         ev.currentTarget.focus();
+        closeFind();
         setShutNotes(allShut ? new Set() : new Set(generals));
       }}
     >
@@ -663,96 +760,147 @@ export function JournalPanel({ onClose }: { onClose: () => void }) {
     </button>
   );
 
+  // The notes found, in place of the whole Journal: general notes, today's page, then the days under their month.
+  const noteHits = find && searching ? written.filter((id) => find.ids.has(id)) : [];
+  const dayHits = find && searching ? entries.filter((e) => find.ids.has(e.id)) : [];
+  const results = (
+    <>
+      {noteHits.map((id) => generalSheet(id, 1))}
+      {todayEntry && dayHits.includes(todayEntry) && entry(todayEntry, true)}
+      {groupJournal(
+        dayHits.filter((e) => e !== todayEntry),
+        today,
+      ).flatMap((y) =>
+        y.months.map((m) => (
+          <div key={m.id} className="jg">
+            <div className="jg-month jf-in">
+              {m.label} {y.label}
+            </div>
+            {m.weeks.flatMap((w) => w.entries.map((e) => entry(e, false)))}
+          </div>
+        )),
+      )}
+    </>
+  );
+  const findLabel = 'Search the Journal or go to a day';
+
   return (
     <SidePanel
       title="Journal"
       onClose={onClose}
       actions={
         <>
+          {board && (
+            <button type="button" className="icon-button" aria-label={findLabel} title={findLabel} aria-expanded={!!find} ref={findButton} onClick={() => (find ? closeFind() : openFind())}>
+              <SearchIcon />
+            </button>
+          )}
           {foldAllButton}
           {addButton}
         </>
       }
     >
       <div className="journal-panel" tabIndex={-1} ref={root}>
-        <div className="journal-tools" role="toolbar" aria-label="Formatting" ref={tools} onPointerDown={keep} onMouseDown={keep}>
-          {markButton('b', 'Bold', 'Ctrl+B', 'B')}
-          {markButton('i', 'Italic', 'Ctrl+I', 'I')}
-          {markButton('u', 'Underline', 'Ctrl+U', 'U')}
-          {markButton('s', 'Strikethrough', 'Ctrl+Shift+X', 'S')}
-          <span className="jt-sep" aria-hidden />
-          {listButton('bullet', 'Bulleted list', 'Ctrl+Shift+8', '•')}
-          {listButton('number', 'Numbered list', 'Ctrl+Shift+7', '1.')}
-          <button type="button" aria-label="Divider" title="Divider (Alt+I, then R)" onClick={() => act((h) => h.divider())}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-              <path d="M2 8h12" />
-              <path d="M4 3.5h8M4 12.5h8" opacity="0.45" />
-            </svg>
-          </button>
-          <span className="jt-sep" aria-hidden />
-          <button type="button" className="jt-hl" aria-label="Highlight yellow" title="Highlight yellow" aria-pressed={is('hl', 'yellow')} onClick={() => act((h) => h.setMark('hl', is('hl', 'yellow') ? undefined : 'yellow'))}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M3 11.5l5.6-5.6 2.5 2.5L5.5 14H3zM9.2 5.3L11 3.5l2 2-1.8 1.8M3 14h3" />
-            </svg>
-          </button>
-          <button type="button" className="jt-aa" aria-label="Text style" title="Style, size, font and highlight" aria-haspopup="true" aria-expanded={styleOpen} onClick={() => {
-              setSizesOpen(false); // the size list starts shut each time the menu opens
-              setStyleOpen((o) => !o);
-            }}>
-            <span aria-hidden>
-              <b>A</b>
-              <small>a</small>
-            </span>
-            <CaretIcon />
-          </button>
-          {styleOpen && (
-            <div className="jt-menu" role="group" aria-label="Text style">
-              <div className="jt-row">
-                <span className="jt-label">Style</span>
-                <div className="jt-mini" role="group" aria-label="Style">
-                  {choice('Normal', look.type === 'p', () => act((h) => h.setType('p')))}
-                  {choice('Heading 1', look.type === 'h1', () => act((h) => h.setType('h1')))}
-                  {choice('Heading 2', look.type === 'h2', () => act((h) => h.setType('h2')))}
+        <div className="journal-top" ref={top}>
+          <div className="journal-tools" role="toolbar" aria-label="Formatting" ref={tools} onPointerDown={keep} onMouseDown={keep}>
+            {markButton('b', 'Bold', 'Ctrl+B', 'B')}
+            {markButton('i', 'Italic', 'Ctrl+I', 'I')}
+            {markButton('u', 'Underline', 'Ctrl+U', 'U')}
+            {markButton('s', 'Strikethrough', 'Ctrl+Shift+X', 'S')}
+            <span className="jt-sep" aria-hidden />
+            {listButton('bullet', 'Bulleted list', 'Ctrl+Shift+8', '•')}
+            {listButton('number', 'Numbered list', 'Ctrl+Shift+7', '1.')}
+            <button type="button" aria-label="Divider" title="Divider (Alt+I, then R)" onClick={() => act((h) => h.divider())}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                <path d="M2 8h12" />
+                <path d="M4 3.5h8M4 12.5h8" opacity="0.45" />
+              </svg>
+            </button>
+            <span className="jt-sep" aria-hidden />
+            <button type="button" className="jt-hl" aria-label="Highlight yellow" title="Highlight yellow (Ctrl+Shift+H)" aria-pressed={yellow(look)} onClick={() => act((h) => h.highlight())}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 11.5l5.6-5.6 2.5 2.5L5.5 14H3zM9.2 5.3L11 3.5l2 2-1.8 1.8M3 14h3" />
+              </svg>
+            </button>
+            <button type="button" className="jt-aa" aria-label="Text style" title="Style, size, font and highlight" aria-haspopup="true" aria-expanded={styleOpen} onClick={() => {
+                setSizesOpen(false); // the size list starts shut each time the menu opens
+                setStyleOpen((o) => !o);
+              }}>
+              <span aria-hidden>
+                <b>A</b>
+                <small>a</small>
+              </span>
+              <CaretIcon />
+            </button>
+            {styleOpen && (
+              <div className="jt-menu" role="group" aria-label="Text style">
+                <div className="jt-row">
+                  <span className="jt-label">Style</span>
+                  <div className="jt-mini" role="group" aria-label="Style">
+                    {choice('Normal', look.type === 'p', () => act((h) => h.setType('p')))}
+                    {choice('Heading 1', look.type === 'h1', () => act((h) => h.setType('h1')))}
+                    {choice('Heading 2', look.type === 'h2', () => act((h) => h.setType('h2')))}
+                  </div>
+                </div>
+                <div className="jt-row">
+                  <span className="jt-label">Size</span>
+                  <SizeBox
+                    px={mixedSize ? null : px}
+                    open={sizesOpen}
+                    onToggle={() => setSizesOpen((o) => !o)}
+                    onStep={(dir) => act((h) => h.stepSize(dir))}
+                    onPick={(n) => {
+                      act((h) => h.setSize(n));
+                      setSizesOpen(false);
+                    }}
+                    onDone={() => {
+                      setSizesOpen(false);
+                      act((h) => h.el?.focus({ preventScroll: true }));
+                    }}
+                  />
+                </div>
+                <div className="jt-row">
+                  <span className="jt-label">Font</span>
+                  <div className="jt-fonts" role="group" aria-label="Font">
+                    {fontChoices(false, look.font).map((f) => choice(f.label, is('font', f.key === 'sans' ? '' : f.key), () => act((h) => h.setMark('font', f.key === 'sans' ? undefined : f.key)), { fontFamily: `var(--font${f.key === 'sans' ? '' : `-${f.key}`})` }))}
+                  </div>
+                </div>
+                <div className="jt-row">
+                  <span className="jt-label">Highlight</span>
+                  <div className="jt-hls" role="group" aria-label="Highlight">
+                    {HIGHLIGHTS.map((c) => (
+                      <button key={c} type="button" className="jt-dot" data-hl={c} aria-label={c[0].toUpperCase() + c.slice(1)} title={c[0].toUpperCase() + c.slice(1)} aria-pressed={is('hl', c)} onClick={() => act((h) => h.setMark('hl', c))} />
+                    ))}
+                    {choice('None', is('hl', ''), () => act((h) => h.setMark('hl', undefined)))}
+                  </div>
                 </div>
               </div>
-              <div className="jt-row">
-                <span className="jt-label">Size</span>
-                <SizeBox
-                  px={mixedSize ? null : px}
-                  open={sizesOpen}
-                  onToggle={() => setSizesOpen((o) => !o)}
-                  onStep={(dir) => act((h) => h.stepSize(dir))}
-                  onPick={(n) => {
-                    act((h) => h.setSize(n));
-                    setSizesOpen(false);
-                  }}
-                  onDone={() => {
-                    setSizesOpen(false);
-                    act((h) => h.el?.focus({ preventScroll: true }));
-                  }}
-                />
-              </div>
-              <div className="jt-row">
-                <span className="jt-label">Font</span>
-                <div className="jt-fonts" role="group" aria-label="Font">
-                  {fontChoices(false, look.font).map((f) => choice(f.label, is('font', f.key === 'sans' ? '' : f.key), () => act((h) => h.setMark('font', f.key === 'sans' ? undefined : f.key)), { fontFamily: `var(--font${f.key === 'sans' ? '' : `-${f.key}`})` }))}
-                </div>
-              </div>
-              <div className="jt-row">
-                <span className="jt-label">Highlight</span>
-                <div className="jt-hls" role="group" aria-label="Highlight">
-                  {HIGHLIGHTS.map((c) => (
-                    <button key={c} type="button" className="jt-dot" data-hl={c} aria-label={c[0].toUpperCase() + c.slice(1)} title={c[0].toUpperCase() + c.slice(1)} aria-pressed={is('hl', c)} onClick={() => act((h) => h.setMark('hl', c))} />
-                  ))}
-                  {choice('None', is('hl', ''), () => act((h) => h.setMark('hl', undefined)))}
-                </div>
-              </div>
-            </div>
+            )}
+          </div>
+          {find && (
+            <JournalSearch
+              input={findInput}
+              query={find.query}
+              found={searching ? wordsFound(dayHits.length, noteHits.length) : ''}
+              onQuery={setQuery}
+              onDown={() => root.current?.querySelector<HTMLElement>(searching ? '.journal-notes .jg-notes, .journal-entry .jg-day' : '.jf-day[tabindex="0"]')?.focus()}
+              onClose={() => {
+                closeFind();
+                findButton.current?.focus();
+              }}
+            />
           )}
         </div>
-        {board && generals.map((id) => generalSheet(id, generals.length))}
-        {todayEntry && entry(todayEntry, true)}
-        {timeline}
+        {find && !searching && <JournalDays days={journalDays(entries, today)} today={today} onPick={pickDay} />}
+        {searching ? (
+          results
+        ) : (
+          <>
+            {board && generals.map((id) => generalSheet(id, generals.length))}
+            {todayEntry && entry(todayEntry, true)}
+            {timeline}
+          </>
+        )}
       </div>
     </SidePanel>
   );

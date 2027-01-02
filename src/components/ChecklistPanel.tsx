@@ -1,10 +1,11 @@
 import { use, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { TeaAnt } from './ants';
+import { EstimateTotal } from './Estimate';
 import { GrowTextarea } from './GrowTextarea';
 import { BoardReadOnly, ChecklistPanelSection } from './textBox';
 import { doneCount, hasTicked } from '../model/checklist';
-import { clockFits } from '../model/estimate';
+import { clockFits, totalLabel } from '../model/estimate';
 import { FONT_SCALE } from '../model/font';
 import { checklistCardOf, eveningCardOf, laterCardOf } from '../model/mainChecklist';
 import type { ItemDrag } from '../store/store';
@@ -130,6 +131,7 @@ export function ChecklistPanel({ width }: { width: number }) {
             {done}/{total}
           </span>
         )}
+        <EstimateTotal label={card && totalLabel(card.items)} />
         {previewing && <span className="role-badge checklist-old">Viewing an old version</span>}
         {!previewing && anyTicked && (
           <button
@@ -181,6 +183,7 @@ export function ChecklistPanel({ width }: { width: number }) {
                 {eveningCount.done}/{eveningCount.total}
               </span>
             )}
+            <EstimateTotal label={eveningCard && totalLabel(eveningCard.items)} />
             <span className="checklist-later-rule" aria-hidden="true" />
           </button>
           {!eveningCollapsed &&
@@ -224,6 +227,7 @@ export function ChecklistPanel({ width }: { width: number }) {
                 {laterCount.done}/{laterCount.total}
               </span>
             )}
+            <EstimateTotal label={laterCard && totalLabel(laterCard.items)} />
             <span className="checklist-later-rule" aria-hidden="true" />
           </button>
           {!laterCollapsed && (

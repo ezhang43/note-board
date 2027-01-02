@@ -1,6 +1,7 @@
 import { BoardReadOnly, boxProps } from './textBox';
 import { TITLE_PX } from '../model/textStyle';
-import { EstimateChip } from './Estimate';
+import { EstimateChip, EstimateTotal } from './Estimate';
+import { totalLabel } from '../model/estimate';
 import { memo, use, useRef, useState, type CSSProperties } from 'react';
 import { shownName } from '../model/board';
 import { publicPageLink } from '../model/publicPage';
@@ -164,10 +165,14 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   );
 });
 
-/** Opens a note or checklist in focus mode. Its slot is as wide as the room left on its line, and takes none of it (styles.css: .focus-slot). */
-function FocusButton({ id }: { id: string }) {
+/**
+ * Opens a note or checklist in focus mode. Its slot is as wide as the room left on its line, and takes none of it (styles.css: .focus-slot).
+ * So an open list's time estimates added up (`total`) sit in it too; --n, its number of letters, is how the styles know its width.
+ */
+function FocusButton({ id, total }: { id: string; total?: string | null }) {
   return (
-    <span className="focus-slot">
+    <span className={total ? 'focus-slot has-total' : 'focus-slot'} style={total ? ({ '--n': total.length } as CSSProperties) : undefined}>
+      {total && <EstimateTotal label={total} quiet />}
       <button
         type="button"
         className="focus-chip ci ci-focus"
@@ -187,7 +192,7 @@ const CardTitle = memo(function CardTitle({ card, boardName }: { card: Card; boa
       // The cell lets the count share the title's line when there is room and drop under it when there is not; the arrow and trash can stay on the title's line either way.
       return (
         <div className="title-cell">
-          <FocusButton id={card.id} />
+          <FocusButton id={card.id} total={totalLabel(card.items)} />
           <TodoTitle card={card} />
         </div>
       );

@@ -488,6 +488,58 @@
   .canvas .card:not(.selected, :focus-within) .focus-chip { visibility: hidden; pointer-events: none; }
 }
 
+/*
+ * A list's time estimates added up (owner request 2027-01-02), at the right end of its count's line, over the items' time tags,
+ * with the button to its left. It sits in the button's slot, so it takes no room: no saved list changes height, and the title
+ * and count stay where they are. The slot is as wide as what the title and count leave and as tall as its line, so it says
+ * where the total goes:
+ * - room for it and the button (--short is 0 or less): on that line, level with the count;
+ * - not beside the title: just under that line, over the first tag;
+ * - not beside a count that is on a line of its own (at most 1.5em tall): the button goes up over the title's end, and the
+ *   total gets smaller, to 12px, then it goes. The count always stays whole.
+ */
+.focus-slot.has-total {
+  align-self: stretch;
+  height: auto;
+  container-type: size;
+  pointer-events: none;
+  --in: max(0px, 24px - 18px * var(--hb)); /* as far in as the tags' right end */
+  --w: calc(var(--n) * 7.5 + 4); /* the total's width at 13px, or a little over, from its number of letters */
+  --tw: calc(var(--w) * 1px * var(--fs, 1));
+}
+.has-total > * {
+  pointer-events: auto;
+  --room: calc(100cqi - var(--over) - var(--in) - 4px);
+  --short: calc(var(--tw) + 28px + var(--after) - var(--room));
+}
+.has-total > .title-total {
+  position: absolute;
+  z-index: 1; /* its top is over the button's empty edge */
+  right: calc(var(--over) + var(--in));
+  --top: calc(50cqh - 4.4px * var(--fs, 1)); /* level with the count */
+  top: calc(var(--top) + clamp(0px, var(--short) * 999, 50cqh - 0.6px * var(--fs, 1) - 5px));
+}
+.title-cell > .has-total > .focus-chip { top: calc(50cqh - 13px); right: calc(var(--over) + var(--after) + max(0px, var(--tw) + var(--in) + 4px - max(0px, var(--short) * 999))); }
+@container title-cell (max-width: 5em) { .has-total > .title-total { font-size: 13px; } }
+@container title-cell (max-width: 48px) { .has-total > .title-total { display: none; } }
+@container (max-height: 1.5em) {
+  .has-total > * { --fits: calc(var(--room) - var(--w) * 12px / 13); } /* at 12px */
+  .has-total > .title-total {
+    top: var(--top);
+    font-size: clamp(12px, var(--room) / (var(--w) / 13), 13px * var(--fs, 1));
+    max-width: clamp(0px, var(--fits) * 999, 100cqi);
+    overflow: hidden;
+  }
+  .title-cell > .has-total > .focus-chip { top: calc(50cqh - 13px - clamp(0px, min(var(--short), var(--fits)) * 999, 50cqh + var(--row) / 2)); }
+  /* Up there it is over letters, so it waits for the title row to be pointed at, and isn't there while the title is typed in. */
+  @container (max-width: calc(132px + 4.3em)) {
+    .title-cell:has(> .card-title > input:focus) > .has-total > .focus-chip { display: none; }
+    @media (hover: hover) {
+      .card:not(.selected, :focus-within) > .card-header:not(:hover) > .title-cell > .has-total > .focus-chip { opacity: 0; pointer-events: none; }
+    }
+  }
+}
+
 .focus-backdrop {
   position: fixed;
   inset: 0;
@@ -540,6 +592,7 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.focus-modal-title > .title-total { position: relative; top: var(--count-nudge); margin-left: 4px; }
 .focus-modal-kind {
   font-size: 13px;
   font-weight: 700;

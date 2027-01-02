@@ -38,6 +38,16 @@ export function serializeWorkspace(ws: Workspace, now = Date.now()): string {
   return JSON.stringify({ version: WORKSPACE_VERSION, home: ws.home, boards: ws.boards, ...(trash ? { trash } : {}) });
 }
 
+/** The version number saved text carries; null for text without one. */
+export function versionOf(raw: string): number | null {
+  try {
+    const v = (JSON.parse(raw) as { version?: unknown } | null)?.version;
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Saved text (as serializeWorkspace wrote it) as `version` would have saved the same boards: only the number differs. */
 export function asVersion(data: string, version: number): string {
   return JSON.stringify({ ...JSON.parse(data), version });

@@ -134,6 +134,7 @@ export function parseCard(id: string, c: unknown): Card | null {
     ...(c.titleColor === null || isColorKey(c.titleColor) ? { titleColor: c.titleColor } : {}),
     ...(c.collapsedH === null ? { collapsedH: null } : size(c.collapsedH) ? { collapsedH: size(c.collapsedH) } : {}),
     ...styleField(c.style),
+    ...(c.locked === true ? { locked: true as const } : {}),
   };
   if (kind === 'note') {
     // A Journal note's formatting is untrusted when loaded or imported: parseRich keeps only known values.
@@ -169,6 +170,7 @@ function parseColumn(id: string, c: unknown): Column | null {
     collapsed: bool(c.collapsed, false),
     cardIds: Array.isArray(c.cardIds) ? c.cardIds.filter(isId) : [],
     ...styleField(c.style),
+    ...(c.locked === true ? { locked: true as const } : {}),
   };
 }
 

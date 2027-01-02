@@ -34,6 +34,36 @@
   .resize-corner:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 }
 
+/* A locked block's padlock sits where its resize handle was, and is always shown (owner request 2027-01-02). */
+.lock-chip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lock-chip::after { width: 13px; height: 13px; }
+/* In a container, clear of the container's own padlock. */
+.column .card > .lock-chip { right: 20px; }
+/* A collapsed block is all header, so the padlock hangs off its corner, clear of the trash button. */
+.card.collapsed > .lock-chip, .column.collapsed > .lock-chip, .column .card.collapsed > .lock-chip { right: -9px; bottom: -9px; width: 20px; height: 20px; background: var(--card-bg); box-shadow: 0 0 0 1px var(--control-edge); }
+@media (hover: hover) {
+  .lock-chip:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); }
+}
+@media (pointer: coarse) {
+  .lock-chip::before { content: ''; position: absolute; inset: -11px; }
+  /* Outwards only, as the resize corner's is. */
+  :is(.card, .column).collapsed > .lock-chip::before { inset: 0 -24px -24px 0; }
+}
+
 .resize-edge {
   position: absolute;
   right: -5px;

@@ -1,5 +1,6 @@
 import { BLOCK_GAP, BLOCK_MIN_H, CARD_MIN_W, CARD_W, COLLAPSED_MIN_H, COLUMN_MIN_W, GRID, NEW_BLOCK_H } from './constants';
 import { freeSpot, overlaps, snapIf, snapToGrid } from './geometry';
+import { isLocked } from './lock';
 import type { Board, Point, Rect } from './types';
 
 /** Height of a block as last drawn on screen, in board pixels (undefined if not drawn yet). */
@@ -62,9 +63,11 @@ export function landingSpot(board: Board, id: string, x: number, y: number, size
  * before loose cards. Returns the same board when nothing needs to move.
  * With `pushDown` (used when blocks grow), a block that is below the one in its way (its top is
  * level with or lower than that block's top) is pushed straight down instead, never sideways.
+ * A locked block never moves, whoever is in its way: even an anchor makes room for it.
  */
 export function settle(board: Board, measured: MeasuredHeight, anchors: string[] = [], pushDown = false): Board {
   const rank = (id: string) => {
+    if (isLocked(board, id)) return -1;
     const a = anchors.indexOf(id);
     return a >= 0 ? a : anchors.length + (board.columns[id] ? 0 : 1);
   };
@@ -80,7 +83,7 @@ export function settle(board: Board, measured: MeasuredHeight, anchors: string[]
   for (const b of blocks) {
     let rect = b.rect;
     // One pixel of slack so rounding never makes blocks exactly 10px apart look "too close".
-    const hit = placed.filter((o) => overlaps(rect, o, BLOCK_GAP - 1));
+    const hit = isLocked(board, b.id) ? [] : placed.filter((o) => overlaps(rect, o, BLOCK_GAP - 1));
     if (hit.length) {
       const spot = pushDown && hit.every((o) => rect.y >= o.y) ? pushedDown(board, rect, placed) : freeSpot(rect, placed, BLOCK_GAP, stepFor(board));
       moves.set(b.id, spot);
@@ -108,7 +111,7 @@ export function settle(board: Board, measured: MeasuredHeight, anchors: string[]
  * round: the blocks that end at or left of it go left, keeping their order, and those to its right stay.
  * For a drag, blocks whose middle is left of its middle go left,
  * the others right; on a tie they go the way it came from (`movedX` > 0: it moved right, so they go
- * left). Blocks in `fixed` never move; when one of them is in the way the dragged block itself will
+ * left). Blocks in `fixed`, and locked ones, never move; when one of them is in the way the dragged block itself will
  * move instead, so nothing shifts. Returns the same board when nothing moves.
  * After a resize, `was` is the block's rectangle before it: its row is the blocks level with that,
  * so growing downwards over a block below never makes that one a row mate (job #142).
@@ -116,7 +119,7 @@ export function settle(board: Board, measured: MeasuredHeight, anchors: string[]
 export function shiftRow(board: Board, id: string, measured: MeasuredHeight, drag?: { movedX: number; fixed: string[] }, side: 'right' | 'left' = 'right', was?: Rect): Board {
   const a = blockRect(board, id, measured);
   if (!a) return board;
-  const fixed = new Set(drag?.fixed);
+  const fixed = new Set([...(drag?.fixed ?? []), ...board.order.filter((o) => isLocked(board, o))]);
   const rects = board.order.flatMap((o) => {
     const r = o === id ? null : blockRect(board, o, measured);
     return r ? [{ id: o, r }] : [];
@@ -169,7 +172,7 @@ export function pushUp(board: Board, id: string, measured: MeasuredHeight, wasTo
   if (!a) return board;
   const above = board.order.flatMap((o) => {
     const r = o === id ? null : blockRect(board, o, measured);
-    return r && r.y < wasTop && r.y + r.h <= wasTop + BLOCK_GAP - 1 ? [{ id: o, r }] : [];
+    return r && !isLocked(board, o) && r.y < wasTop && r.y + r.h <= wasTop + BLOCK_GAP - 1 ? [{ id: o, r }] : [];
   });
   above.sort((p, q) => q.r.y + q.r.h - (p.r.y + p.r.h));
   const placed = [a];
@@ -208,18 +211,18 @@ function pushedDown(board: Board, rect: Rect, placed: Rect[]): Point {
 
 const snapSize = (v: number | null, min: number) => (v == null ? v : Math.max(min, snapToGrid(v)));
 
-/** Turning snapping back on: every block's position and resized size moves to the nearest grid point. */
+/** Turning snapping back on: every block's position and resized size moves to the nearest grid point, except a locked one's. */
 export function snapAll(board: Board): Board {
   const cards = Object.fromEntries(
     Object.entries(board.cards).map(([id, c]) => [
       id,
-      { ...c, x: snapToGrid(c.x), y: snapToGrid(c.y), w: snapSize(c.w, CARD_MIN_W), h: snapSize(c.h, BLOCK_MIN_H), ...(c.collapsedH != null && { collapsedH: snapSize(c.collapsedH, COLLAPSED_MIN_H) }) },
+      c.locked ? c : { ...c, x: snapToGrid(c.x), y: snapToGrid(c.y), w: snapSize(c.w, CARD_MIN_W), h: snapSize(c.h, BLOCK_MIN_H), ...(c.collapsedH != null && { collapsedH: snapSize(c.collapsedH, COLLAPSED_MIN_H) }) },
     ]),
   );
   const columns = Object.fromEntries(
     Object.entries(board.columns).map(([id, c]) => [
       id,
-      { ...c, x: snapToGrid(c.x), y: snapToGrid(c.y), w: Math.max(COLUMN_MIN_W, snapToGrid(c.w)), h: snapSize(c.h, BLOCK_MIN_H) },
+      c.locked ? c : { ...c, x: snapToGrid(c.x), y: snapToGrid(c.y), w: Math.max(COLUMN_MIN_W, snapToGrid(c.w)), h: snapSize(c.h, BLOCK_MIN_H) },
     ]),
   );
   return { ...board, cards, columns };
@@ -230,15 +233,16 @@ export function snapAll(board: Board): Board {
  * each block moves straight up by as much as the block above it shrank, so it keeps the spacing it
  * had under that block when it was open. Worked out from where blocks were before collapsing
  * (`before`) and their open heights (`openH`), with their heights now (`measured`), so it can run
- * again as heights arrive. Only blocks that `canMove` are moved; nothing ever moves down.
+ * again as heights arrive. Only blocks that `mayMove` and aren't locked are moved; nothing ever moves down.
  */
 export function closeGaps(
   board: Board,
   before: Record<string, Point>,
   openH: Record<string, number>,
   measured: MeasuredHeight,
-  canMove: (id: string) => boolean = () => true,
+  mayMove: (id: string) => boolean = () => true,
 ): Board {
+  const canMove = (id: string) => mayMove(id) && !isLocked(board, id);
   const blocks = board.order.flatMap((id) => {
     const at = before[id];
     const r = blockRect(board, id, measured);

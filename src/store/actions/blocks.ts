@@ -8,6 +8,7 @@ import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRe
 import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
 import { lineUp } from '../../model/lineUp';
+import { allLocked, setLocked } from '../../model/lock';
 import { webAddress } from '../../model/media';
 import type { SharedCard } from '../../model/launch';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
@@ -551,6 +552,15 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       if (ids.length < 2) return;
       commit((b) => B.matchWidths(b, ids));
       requestSettle(ids);
+    },
+    /** Lock or unlock (owner request 2027-01-02): locks every selected block, or unlocks them when all are locked. One undo step. */
+    toggleLock() {
+      const ids = liveSelection(ctx.state.board);
+      if (ids.length) commit((b) => setLocked(b, ids, !allLocked(b, ids)));
+    },
+    /** A locked block's padlock. */
+    unlock(id: string) {
+      commit((b) => setLocked(b, [id], false));
     },
     /** Line up (owner request 2027-01-02): the selected loose cards and columns go into neat rows and columns; whatever they would cover moves. One undo step. */
     lineUpSelection() {

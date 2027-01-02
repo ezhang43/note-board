@@ -1,6 +1,7 @@
 import { GRID } from './constants';
-import { snapIf } from './geometry';
+import { overlaps, snapIf } from './geometry';
 import { blockRect, type MeasuredHeight } from './layout';
+import { isLocked } from './lock';
 import type { Board, Rect } from './types';
 
 // Line up (owner request 2027-01-02: "line up selected cards in one click"): the selected blocks go
@@ -51,7 +52,7 @@ function columnsOf(rows: Block[][]): number[] {
 }
 
 /** One pass: where each block goes, in the blocks' rows and columns as they are now. */
-function pass(blocks: Block[]): Block[] {
+function pass(blocks: Block[], walls: Rect[], snap: boolean): Block[] {
   const rows = rowsOf(blocks);
   const cols = columnsOf(rows);
   const placed = rows.map((row) => {
@@ -76,9 +77,19 @@ function pass(blocks: Block[]): Block[] {
   return placed.flatMap((row) => {
     // Level with the lowest start in the row, so a tall block only holds back what is under it.
     const y = Math.max(...row.map((b) => free[b.col]));
+    // Where the row can go on from, once a locked block has pushed one of its blocks along.
+    let from = -Infinity;
     return row.map(({ id, r, col }) => {
       free[col] = y + r.h + LINE_UP_GAP;
-      return { id, r: { ...r, x: lefts[col], y } };
+      let x = Math.max(lefts[col], from);
+      // A locked block stays, so this one goes just past it, still in its row.
+      for (let wall; (wall = walls.find((w) => overlaps({ ...r, x, y }, w, LINE_UP_GAP - 1))); ) {
+        x = wall.x + wall.w + LINE_UP_GAP;
+        if (snap) x = Math.ceil(x / GRID) * GRID;
+        from = x + r.w + LINE_UP_GAP;
+      }
+      if (from > -Infinity) from = x + r.w + LINE_UP_GAP;
+      return { id, r: { ...r, x, y } };
     });
   });
 }
@@ -87,11 +98,11 @@ function pass(blocks: Block[]): Block[] {
  * Lines up the loose cards and containers among `ids`, from the top-left corner of the box around
  * them (on the grid when snapping is on). A block goes under the nearest column, keeping its row's
  * order. Tops are level along a row, left edges down a column. Returns the same board when there are
- * fewer than two, or nothing moves.
+ * fewer than two, or nothing moves. Locked ones are left out.
  */
 export function lineUp(board: Board, ids: string[], measured: MeasuredHeight): Board {
   const start = ids.flatMap((id): Block[] => {
-    const r = board.order.includes(id) ? blockRect(board, id, measured) : null;
+    const r = board.order.includes(id) && !isLocked(board, id) ? blockRect(board, id, measured) : null;
     return r ? [{ id, r }] : [];
   });
   if (start.length < 2) return board;
@@ -99,10 +110,11 @@ export function lineUp(board: Board, ids: string[], measured: MeasuredHeight): B
   const top = Math.min(...start.map(({ r }) => r.y));
   const [dx, dy] = [snapIf(board.snap, left) - left, snapIf(board.snap, top) - top];
   let blocks = start.map(({ id, r }) => ({ id, r: { ...r, x: r.x + dx, y: r.y + dy } }));
+  const walls = board.order.flatMap((id) => (isLocked(board, id) ? [blockRect(board, id, measured)!] : []));
   // Blocks can come level with each other as the gaps close, so go on until nothing moves: a second press then does nothing.
   for (let i = 0; i < MOST_PASSES; i++) {
     const was = new Map(blocks.map(({ id, r }) => [id, r]));
-    blocks = pass(blocks);
+    blocks = pass(blocks, walls, board.snap);
     if (blocks.every(({ id, r }) => r.x === was.get(id)!.x && r.y === was.get(id)!.y)) break;
   }
 

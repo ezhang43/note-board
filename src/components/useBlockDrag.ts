@@ -1,6 +1,7 @@
 import type React from 'react';
 import { blockOf } from '../model/board';
 import { DRAG_THRESHOLD } from '../model/constants';
+import { isLocked } from '../model/lock';
 import { MOVE_FULL_NOTE } from '../store/actions/moveToBoard';
 import { appStore, useDragState } from '../store/appStore';
 import { collab } from '../sync/collabSession';
@@ -47,6 +48,8 @@ export function blockPointerDown(kind: 'card' | 'column', id: string) {
     if (additive || e.pointerType === 'touch' || isListed()) return;
     // On a read-only board (job 161) dragging a block moves the board.
     if (appStore.viewOnly()) return trackPan({ x: e.clientX, y: e.clientY });
+    // So does dragging a locked block; a plain click still narrows a bigger selection to it.
+    if (isLocked(appStore.getState().board, id)) return trackPan({ x: e.clientX, y: e.clientY }, () => appStore.select(id));
 
     trackDrag(kind, id, e.currentTarget, { x: e.clientX, y: e.clientY }, e.pointerId);
   };
@@ -77,9 +80,11 @@ export function blockHoldPointerDown(kind: 'card' | 'column', id: string) {
     const onText = !!target.closest('input, textarea, select, label');
     // On a phone, resting on a checklist item lifts that item, not the whole card (owner request, job 114).
     const itemId = kind === 'card' && isPhone() ? target.closest<HTMLElement>('[data-item-id]')?.dataset.itemId : undefined;
+    // A locked block has nothing to lift (its checklist items still do), so a finger on it moves the board, with no buzz.
+    const fixed = !itemId && isLocked(appStore.getState().board, id);
     holdOrPan(
       e.nativeEvent,
-      typing
+      typing || fixed
         ? null
         : (start, at, done) => {
             if (appStore.viewOnly()) return done(); // nothing to lift on a read-only board (job 161)
@@ -98,14 +103,17 @@ export function blockHoldPointerDown(kind: 'card' | 'column', id: string) {
   };
 }
 
-/** Moves the board with the pointer from `start` until it lets go. */
-function trackPan(start: { x: number; y: number }) {
+/** Moves the board with the pointer from `start` until it lets go; `click` is for a press that never moved. */
+function trackPan(start: { x: number; y: number }, click?: () => void) {
   let at = start;
+  let moved = false;
   const onMove = (ev: PointerEvent) => {
+    moved ||= Math.hypot(ev.clientX - start.x, ev.clientY - start.y) >= DRAG_THRESHOLD;
     appStore.panBy(ev.clientX - at.x, ev.clientY - at.y);
     at = { x: ev.clientX, y: ev.clientY };
   };
-  const finish = () => {
+  const finish = (ev: PointerEvent) => {
+    if (!moved && ev.type === 'pointerup') click?.();
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', finish);

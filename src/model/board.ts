@@ -1,5 +1,6 @@
 import { isPermanent } from './cards';
 import { CARD_MAX_W, CARD_MIN_W, CARD_W, COLUMN_MAX_W, COLUMN_MIN_W, DEFAULT_BOARD_NAME } from './constants';
+import { isLocked } from './lock';
 import { AUTO_COLOUR_ORDER, type ColorKey } from './palette';
 import type { Board, Card, Column, Point, TodoItem } from './types';
 
@@ -191,7 +192,7 @@ export function layoutSnapshot(board: Board): LayoutSnapshot {
 /**
  * Expand all after Collapse all (owner request): every block opens (even ones that were collapsed
  * before; only `ids` and their cards, if given), and blocks still where Collapse all left them
- * (`after`) go back to where they were (`before`). Blocks moved in between stay put.
+ * (`after`) go back to where they were (`before`). Blocks moved in between, and locked ones, stay put.
  */
 export function restoreLayout(board: Board, before: LayoutSnapshot, after: LayoutSnapshot, ids?: string[]): Board {
   const opening = ids && new Set(withColumnCards(board, ids));
@@ -199,7 +200,7 @@ export function restoreLayout(board: Board, before: LayoutSnapshot, after: Layou
     const collapsed = opening && !opening.has(b.id) ? b.collapsed : false;
     const was = before.at[b.id];
     const left = after.at[b.id];
-    const unmoved = was && left && b.x === left.x && b.y === left.y && board.order.includes(b.id);
+    const unmoved = !b.locked && was && left && b.x === left.x && b.y === left.y && board.order.includes(b.id);
     const next = unmoved ? { ...b, collapsed, x: was.x, y: was.y } : { ...b, collapsed };
     return next.collapsed === b.collapsed && next.x === b.x && next.y === b.y ? b : next;
   };
@@ -210,7 +211,8 @@ export function restoreLayout(board: Board, before: LayoutSnapshot, after: Layou
 
 /**
  * Same width (owner request): every selected loose card and column takes the width of the first
- * one of them, kept within its own kind's limits. Cards inside columns follow their column.
+ * one of them, kept within its own kind's limits. Cards inside columns follow their column. A locked
+ * one keeps its own width (the first one's still counts).
  */
 export function matchWidths(board: Board, ids: string[]): Board {
   const top = ids.filter((id) => board.order.includes(id));
@@ -219,6 +221,7 @@ export function matchWidths(board: Board, ids: string[]): Board {
   const w = board.columns[top[0]] ? (first as Column).w : ((first as Card).w ?? CARD_W);
   let next = board;
   for (const id of top.slice(1)) {
+    if (isLocked(board, id)) continue;
     if (next.columns[id]) next = resizeColumn(next, id, Math.min(COLUMN_MAX_W, Math.max(COLUMN_MIN_W, w)));
     else next = resizeCard(next, id, Math.min(CARD_MAX_W, Math.max(CARD_MIN_W, w)));
   }
@@ -259,9 +262,9 @@ export function deleteBlocks(board: Board, ids: string[]): Board {
   return next;
 }
 
-/** Moves every listed top-level block (loose cards and columns) by dx, dy, bringing them to the front. */
+/** Moves every listed top-level block (loose cards and columns) by dx, dy, bringing them to the front. Locked ones stay. */
 export function moveBlocksBy(board: Board, ids: string[], dx: number, dy: number): Board {
-  const top = ids.filter((id) => board.order.includes(id));
+  const top = ids.filter((id) => board.order.includes(id) && !isLocked(board, id));
   if (!top.length || (dx === 0 && dy === 0)) return board;
   const cards = { ...board.cards };
   const columns = { ...board.columns };
@@ -272,10 +275,10 @@ export function moveBlocksBy(board: Board, ids: string[], dx: number, dy: number
   return { ...board, cards, columns, order: [...board.order.filter((id) => !top.includes(id)), ...top] };
 }
 
-/** Moves a card inside a column one place up (-1) or down (1). Same board at either end or when loose. */
+/** Moves a card inside a column one place up (-1) or down (1). Same board at either end, when loose or when locked. */
 export function shiftInColumn(board: Board, cardId: string, step: -1 | 1): Board {
   const col = columnOf(board, cardId);
-  if (!col) return board;
+  if (!col || isLocked(board, cardId)) return board;
   // An older board can keep its Completed record (not drawn) in a column: step past it.
   const shown = shownCardIds(board, col.id);
   const past = shown[shown.indexOf(cardId) + step];

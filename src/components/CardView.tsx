@@ -23,6 +23,7 @@ import { useTakeFocus } from './useTakeFocus';
 import { ExternalIcon } from './icons';
 import { TodoBody, TodoTitle } from './TodoList';
 import { blockHoldPointerDown, blockPointerDown, useDragPosition } from './useBlockDrag';
+import { Padlock } from './Lock';
 import { ResizeGrips } from './ResizeGrips';
 import { resizeKeyDown, resizePointerDown } from './useResize';
 import { useFarAway, useMeasuredHeight } from './useMeasure';
@@ -117,7 +118,7 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       onPointerDownCapture={blockHoldPointerDown('card', id)}
     >
       {/* Every other edge and corner resizes too, with the mouse or a finger (owner request 2026-10-21). First, so the buttons and tick boxes (and their touch areas) paint above them. */}
-      {!inColumn && (
+      {!inColumn && !card.locked && (
         <ResizeGrips
           kind="card"
           id={id}
@@ -156,15 +157,16 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
       </div>
       {!card.collapsed && <CardBody card={card} />}
       {/* A collapsed card can still be resized: wider or narrower from its right edge, or taller from its corner. */}
-      {!inColumn && card.collapsed && (
+      {!inColumn && !card.locked && card.collapsed && (
         <>
           <button type="button" className="resize-edge" aria-label="Resize card width" onPointerDown={resizePointerDown('card', id, 'e')} onKeyDown={resizeKeyDown('card', id, 'e')} />
           <button type="button" className="resize-corner ci ci-resize" aria-label="Resize card" onPointerDown={resizePointerDown('card', id, 'se', COLLAPSED_MIN_H)} onKeyDown={resizeKeyDown('card', id, 'se', COLLAPSED_MIN_H)} />
         </>
       )}
-      {!inColumn && !card.collapsed && (
+      {!inColumn && !card.locked && !card.collapsed && (
         <button type="button" className="resize-corner ci ci-resize" aria-label="Resize card" onPointerDown={resizePointerDown('card', id, 'se')} onKeyDown={resizeKeyDown('card', id, 'se')} />
       )}
+      {card.locked && <Padlock id={id} name="card" />}
     </article>
   );
 });

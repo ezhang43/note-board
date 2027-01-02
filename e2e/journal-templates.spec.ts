@@ -81,7 +81,7 @@ test('a page saved as a template can be named, used with its looks, changed and 
   await expect(sheet(page)).toContainText('agenda and notes');
   await sheet(page).getByRole('button', { name: 'Delete “Work meeting”' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.getByText('Deleted 1 template')).toBeVisible();
+  await expect(page.getByTestId('announcer')).toHaveText('Deleted 1 template');
   await page.keyboard.press('Control+z');
   await button(page).click();
   await expect(row(page, 'Work meeting')).toBeVisible();

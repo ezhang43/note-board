@@ -625,7 +625,7 @@ export function checklistActions(ctx: StoreContext, shared: { items: TodoItem[] 
       const d = ctx.state.ui.itemDrag;
       if (!d) return;
       const h = d.hint;
-      if (!h) return updateUi({ itemDrag: null });
+      if (!h || 'calendar' in h) return updateUi({ itemDrag: null });
       if ('panelSection' in h) {
         const id = newId('k');
         const title = h.panelSection === 'evening' ? EVENING_TITLE : h.panelSection === 'later' ? LATER_TITLE : CHECKLIST_TITLE;

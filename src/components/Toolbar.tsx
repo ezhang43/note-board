@@ -558,6 +558,7 @@ export function CleanUpButton() {
       title={any ? "Clean up: move every ticked item into the Completed panel, under today's date (Ctrl+Shift+C)" : 'Clean up: nothing ticked to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
+      {...keepsBlockCursor}
     >
       <BroomIcon />
       <span className="tb-label">Clean up</span>

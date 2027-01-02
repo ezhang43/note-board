@@ -78,3 +78,24 @@ test('the toolbar still fits at 600px and at 881px inside a sub-board with a lon
     expect((await box(toolbar(page).locator('.board-path'))).width, `the path at ${width}px`).toBeGreaterThanOrEqual(40);
   }
 });
+
+// Code review (2027-01-02): like Undo and Redo, it is pressed without taking the cursor out of the text. In the Arrange
+// menu no board key acted after a press; out here Backspace would have gone to the card, and deleted it.
+test('pressing Clean up while typing keeps the cursor in the text, so Backspace never deletes the card', async ({ page }) => {
+  await clickEmpty(page);
+  await add(page, 'Note');
+  await page.keyboard.type('hello');
+  await cleanUpButton(page).click({ force: true }); // faded: nothing to clean up
+  await expect(page.getByLabel('Note text')).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByLabel('Note text')).toHaveValue('hell');
+
+  await tickedList(page);
+  await items(page).last().click();
+  await cleanUpButton(page).click(); // and when it does clean up
+  await expect(items(page)).toHaveCount(1);
+  await expect(items(page)).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(items(page)).toHaveValue('brea');
+  await expect(page.locator('[data-card-id]')).toHaveCount(2);
+});

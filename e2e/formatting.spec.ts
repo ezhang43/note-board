@@ -133,3 +133,18 @@ test('with whole cards selected, Ctrl+B formats every text box in them', async (
   for (const f of [l.getByLabel('List title'), l.getByLabel('Item text').first(), page.getByLabel('Note text')])
     await expect.poll(() => css(f, 'font-weight')).toBe('600');
 });
+
+test.describe('on a narrow phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } });
+
+  test('the format bar stays on the screen', async ({ page }) => {
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'Add', exact: true }).tap();
+    await page.getByRole('menuitem', { name: 'Checklist' }).tap();
+    await page.keyboard.press('Enter'); // from the title to the first item
+    await page.keyboard.type('milk');
+    await page.keyboard.press('Control+a');
+    await expect(bar(page)).toBeVisible();
+    const edges = () => bar(page).evaluate((el) => [el.getBoundingClientRect().left >= 0, el.getBoundingClientRect().right <= innerWidth]);
+    await expect.poll(edges).toEqual([true, true]);
+  });
+});

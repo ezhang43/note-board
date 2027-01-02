@@ -324,6 +324,10 @@ export function FormatBar() {
 
   return (
     <div
+      // Held inside the window's right edge too (a phone): the bar's width is only known once it is drawn.
+      ref={(el) => {
+        if (el) el.style.left = `${Math.max(8, Math.min(target.left, window.innerWidth - el.offsetWidth - 8))}px`;
+      }}
       className={up ? 'format-bar' : 'format-bar below'}
       role="toolbar"
       aria-label="Text format"

@@ -12,6 +12,8 @@ export const TRIAL = 'trial:';
 export const NOT_NOW_KEY = `${TRIAL}not-now`;
 /** The trial was added to an account but isn't known to be saved online yet: whose, which boards, and the trial's fingerprint. */
 export const ADDED_KEY = `${TRIAL}added`;
+/** A fingerprint of the trial that didn't fit under the account's online limit, so the note saying so shows once. */
+export const TOO_BIG_KEY = `${TRIAL}too-big`;
 
 /** The address's ?… part (none where there is no page, as in unit tests). */
 const address = () => (typeof location === 'undefined' ? '' : location.search);
@@ -25,10 +27,35 @@ type DeviceStorage = StorageLike & { removeItem(key: string): void };
 /** How this device looks (light or dark, color theme, text size) is the same with or without an account. */
 const LOOKS: string[] = [THEME_KEY, COLOR_THEME_KEY, FONT_KEY, CHECKLIST_FONT_KEY];
 
+/** What one tab knows of the trial in the device's storage, so it never saves over another tab's work (store/trialTabs.ts). */
+export interface TrialTab {
+  /** The boards as this tab last read, saved or took them in. */
+  seen?: string | null;
+  /** Another tab saved since then: what to save instead, so that work stays. */
+  combine?: (seen: string | null, mine: string, theirs: string) => string;
+}
+export const thisTab: TrialTab = {};
+
 /** The device's storage as the trial sees it: everything but the device's look under names of its own. */
-export function trialStorage(storage: DeviceStorage): DeviceStorage {
+export function trialStorage(storage: DeviceStorage, tab: TrialTab = thisTab): DeviceStorage {
   const key = (k: string) => (LOOKS.includes(k) ? k : TRIAL + k);
-  return { getItem: (k) => storage.getItem(key(k)), setItem: (k, v) => storage.setItem(key(k), v), removeItem: (k) => storage.removeItem(key(k)) };
+  return {
+    getItem: (k) => {
+      const value = storage.getItem(key(k));
+      if (k === BOARD_KEY && tab.seen === undefined) tab.seen = value;
+      return value;
+    },
+    setItem: (k, v) => {
+      if (k !== BOARD_KEY) return storage.setItem(key(k), v);
+      const theirs = storage.getItem(key(k));
+      const saved = theirs !== null && theirs !== tab.seen && tab.combine ? tab.combine(tab.seen ?? null, v, theirs) : v;
+      // Theirs as it is (a newer version's): not taken in, so it is asked about again at the next save.
+      if (saved === theirs && saved !== v) return;
+      storage.setItem(key(k), saved);
+      tab.seen = saved;
+    },
+    removeItem: (k) => storage.removeItem(key(k)),
+  };
 }
 
 /** Whether a board tried here is kept on this device (false where storage is blocked). Opening the trial without changing anything keeps none. */

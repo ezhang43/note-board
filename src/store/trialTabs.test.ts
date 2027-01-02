@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BOARD_KEY } from '../model/persist';
-import { TRIAL, trialStorage } from '../model/trialKey';
+import { TRIAL, trialStorage, type TrialTab } from '../model/trialKey';
 import { createStore, type Store } from './store';
 import { followOtherTabs, savedHere } from './trialTabs';
 
@@ -11,14 +11,14 @@ const KEY = TRIAL + BOARD_KEY;
 /** One browser: what a tab writes, every other tab hears about, as a browser tells them. */
 function browser() {
   const d = new Map<string, string>();
-  const tabs: { store: Store; hear: (e: { key: string | null; oldValue: string | null; newValue: string | null }) => void; leave: ReturnType<typeof vi.fn> }[] = [];
+  const tabs: { newer: ReturnType<typeof vi.fn>; deaf?: boolean; store: Store; hear: (e: { key: string | null; oldValue: string | null; newValue: string | null }) => void; leave: ReturnType<typeof vi.fn> }[] = [];
   const full = { on: false };
   const put = (from: number, key: string, value: string | null) => {
     const old = d.get(key) ?? null;
     if (value === old) return;
     if (value === null) d.delete(key);
     else d.set(key, value);
-    tabs.forEach((t, i) => i !== from && t.hear({ key, oldValue: old, newValue: value }));
+    tabs.forEach((t, i) => i !== from && !t.deaf && t.hear({ key, oldValue: old, newValue: value }));
   };
   const storageOf = (i: number) => ({
     getItem: (k: string) => d.get(k) ?? null,
@@ -35,9 +35,11 @@ function browser() {
     clear: () => put(-1, KEY, null),
     device: storageOf(-1),
     open() {
-      const store = createStore(trialStorage(storageOf(tabs.length)), (fn) => fn());
+      const tab: TrialTab = {};
+      const store = createStore(trialStorage(storageOf(tabs.length), tab), (fn) => fn());
       const leave = vi.fn();
-      tabs.push({ store, hear: followOtherTabs(store, leave), leave });
+      const newer = vi.fn();
+      tabs.push({ store, hear: followOtherTabs(store, leave, tab, newer), leave, newer });
       return tabs.at(-1)!;
     },
   };
@@ -112,6 +114,75 @@ describe('a trial open in two tabs', () => {
     one.hear({ key: KEY, oldValue: null, newValue: '{"version":99}' });
     expect(one.leave).not.toHaveBeenCalled();
     expect(one.store.workspace()).toBe(before);
+  });
+});
+
+describe('an old trial tab', () => {
+  it('that missed the other tab’s save (frozen, or kept by Back) adds to it instead of writing over it, and shows it', async () => {
+    const b = browser();
+    const [old, newer] = [b.open(), b.open()];
+    write(newer.store, 'Milk');
+    old.deaf = true;
+    write(newer.store, 'Bread');
+    newer.store.flush();
+    write(old.store, 'Eggs');
+    old.store.flush();
+    await Promise.resolve();
+    expect(texts(old.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+    expect(texts(newer.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+    for (const word of ['Milk', 'Bread', 'Eggs']) expect(b.d.get(KEY)).toContain(word);
+  });
+
+  it('saving in the middle of a drag keeps what the other tab saved meanwhile', async () => {
+    const b = browser();
+    const [one, two] = [b.open(), b.open()];
+    write(one.store, 'Milk');
+    one.store.flush();
+    write(two.store, 'Bread');
+    const [id] = two.store.getState().board.order;
+    two.store.startDrag('card', id, 0, 0);
+    two.store.moveDrag(40, 0, null);
+    write(one.store, 'Eggs');
+    one.store.flush();
+    two.store.flush();
+    two.store.dropDrag(null);
+    await Promise.resolve();
+    for (const word of ['Milk', 'Bread', 'Eggs']) expect(b.d.get(KEY)).toContain(word);
+    expect(texts(one.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+    expect(texts(two.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+  });
+
+  it('still running an older version: a newer version’s save is never written over, and it says so', async () => {
+    const b = browser();
+    const newer = '{"version":99,"home":"home","boards":{}}';
+    for (const heard of [true, false]) {
+      const old = b.open();
+      write(old.store, 'Milk');
+      old.deaf = !heard;
+      b.device.setItem(KEY, newer);
+      write(old.store, 'Bread');
+      old.store.flush();
+      await Promise.resolve();
+      old.store.flush();
+      write(old.store, 'Eggs');
+      old.store.flush();
+      expect(b.d.get(KEY)).toBe(newer);
+      expect(old.newer).toHaveBeenCalled();
+      old.deaf = true;
+      b.clear();
+    }
+  });
+
+  it('what it deletes stays deleted once it has taken the other tab’s words', () => {
+    const b = browser();
+    const [one, two] = [b.open(), b.open()];
+    write(one.store, 'Milk');
+    one.store.flush();
+    const [id] = two.store.getState().board.order;
+    two.store.deleteCard(id);
+    two.store.flush();
+    expect(texts(one.store)).toEqual([]);
+    expect(b.d.get(KEY)).not.toContain('Milk');
   });
 });
 

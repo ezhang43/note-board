@@ -4,7 +4,8 @@ import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
 import { JOURNAL_NAME, findJournalBoard, hiddenJournal, readsAsDay } from './journal';
 import { CHECKLIST_NAME, findChecklistBoard, hiddenChecklist } from './mainChecklist';
 import type { Board, Card, TodoItem } from './types';
-import { boardLinks, type Workspace } from './workspace';
+import { contentHash } from './versions';
+import { boardLinks, readWorkspace, type Workspace } from './workspace';
 
 // What of a board tried before signing in (trialKey.ts) goes into the account (owner request, 2027-01-02): every board
 // with something on it, each as a new board beside the account's own. Nothing the account has is changed or replaced.
@@ -35,6 +36,12 @@ function untouched(b: Board): boolean {
 
 /** Whether anything was written on the trial, on any of its boards: then there is something to keep. */
 export const written = (trial: Workspace): boolean => Object.values(trial.boards).some((b) => !untouched(b));
+
+/** Whether signing in will bring the question about this trial (`raw` as saved, `notNow` the fingerprint turned down). */
+export function promisesTrial(raw: string | null, notNow: string | null): boolean {
+  const ws = readWorkspace(raw)?.ws;
+  return !!ws && written(ws) && contentHash(raw!) !== notNow;
+}
 
 /**
  * The boards `trial` adds to `account` (`shared`: the boards in it that came with a share), under new ids and with their

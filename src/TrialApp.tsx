@@ -1,10 +1,11 @@
 import { App } from './App';
 import { ask } from './components/ConfirmDialog';
-import { NOT_NOW_KEY, trialStorage } from './model/trialKey';
+import { NOT_NOW_KEY, TOO_BIG_KEY, trialStorage } from './model/trialKey';
 import { appStore } from './store/appStore';
 import { deviceStorage } from './store/env';
 import { followOtherTabs, savedHere } from './store/trialTabs';
 import { localVersionStore, startVersions } from './store/versions';
+import { collab } from './sync/collabSession';
 import { flushWhenHidden } from './sync/pageHide';
 
 // A board to try before signing in (?try on the app's address; owner request, 2027-01-02): the whole app with nobody
@@ -31,6 +32,7 @@ async function signIn() {
     return;
   // Asked for, so it is offered again even after a "Not now".
   device?.removeItem(NOT_NOW_KEY);
+  device?.removeItem(TOO_BIG_KEY);
   location.replace(signInPage);
 }
 
@@ -40,7 +42,9 @@ export function startTrial() {
   const device = deviceStorage();
   if (device) startVersions(appStore, localVersionStore(trialStorage(device)));
   // Several tabs on it show the same boards, and go to the sign-in screen once it was added to an account.
-  window.addEventListener('storage', followOtherTabs(appStore, () => location.replace(signInPage)));
+  window.addEventListener('storage', followOtherTabs(appStore, () => location.replace(signInPage), undefined, () =>
+    collab.setNotice('Another tab has a newer version of the app. Reload the page to get it. Until then, changes here aren’t saved.'),
+  ));
 }
 
 export const TrialApp = () => <App onSignIn={() => void signIn()} />;

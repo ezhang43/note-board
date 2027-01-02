@@ -36,6 +36,21 @@ test('"Sign in to keep it" goes to the sign-in screen, which says so, and the bo
   await expect(page.getByText('Milk')).toBeVisible();
 });
 
+test('the sign-in screen only promises to keep a board it will ask about', async ({ page }) => {
+  await page.goto('./?try');
+  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.keyboard.type('Milk');
+  await expect(page.getByRole('button', { name: 'Sign in to keep it' })).toBeVisible();
+  await page.goto('./');
+  await expect(page.getByText('Sign in to keep the board you tried.')).toBeVisible();
+  // Saved by a newer version: still there to go back to, but nothing to keep.
+  await page.goto('./?try');
+  await page.evaluate(() => localStorage.setItem('trial:note-board:v1', JSON.stringify({ version: 99 })));
+  await page.goto('./');
+  await expect(page.getByRole('link', { name: 'Back to the board you tried' })).toBeVisible();
+  await expect(page.getByText('Sign in to keep the board you tried.')).toHaveCount(0);
+});
+
 test('a share or copy link’s sign-in screen doesn’t offer a board to try', async ({ page }) => {
   for (const link of [`./?copy=${'a'.repeat(24)}`, `./?join=${'a'.repeat(20)}.${'b'.repeat(24)}`]) {
     await page.goto(link);

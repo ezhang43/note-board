@@ -2,7 +2,7 @@ import { askInTurn } from '../components/ConfirmDialog';
 import { shownName } from '../model/board';
 import { BOARD_KEY } from '../model/persist';
 import { trialBoards } from '../model/trial';
-import { ADDED_KEY, NOT_NOW_KEY, TRIAL, clearTrial } from '../model/trialKey';
+import { ADDED_KEY, NOT_NOW_KEY, TOO_BIG_KEY, TRIAL, clearTrial } from '../model/trialKey';
 import { contentHash } from '../model/versions';
 import { OPEN_BOARD_KEY, readWorkspace, serializeWorkspace } from '../model/workspace';
 import type { Store } from '../store/store';
@@ -102,7 +102,9 @@ export async function offerTrial(store: Store, device: Device, account: Account,
     // Boards in a share are saved apart and don't count (as in duplicateBoard).
     const own = Object.entries(ws.boards).filter(([id]) => id === ws.home || !shared().includes(id));
     if (!overLimit(serializeWorkspace({ ...ws, boards: { ...Object.fromEntries(own), ...add.boards } }))) return true;
-    note(device, NOT_NOW_KEY, of);
+    // Not a "Not now": it is asked about once there is room. The note shows once for the trial as it is.
+    if (device.getItem(TOO_BIG_KEY) === of) return false;
+    note(device, TOO_BIG_KEY, of);
     collab.setNotice('The board you tried couldn’t be added: it would pass your 900,000-character online limit. It’s still in this browser.');
     return false;
   };

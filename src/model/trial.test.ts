@@ -4,7 +4,9 @@ import { DEFAULT_BOARD_NAME } from './constants';
 import { HABITS_NAME } from './habits';
 import { JOURNAL_NAME, findJournalBoard } from './journal';
 import { CHECKLIST_NAME, CHECKLIST_TITLE } from './mainChecklist';
-import { TRIAL_NAME, trialBoards, written } from './trial';
+import { TRIAL_NAME, promisesTrial, trialBoards, written } from './trial';
+import { contentHash } from './versions';
+import { serializeWorkspace } from './workspace';
 import type { Board, Card } from './types';
 import { HOME_ID, type Workspace } from './workspace';
 
@@ -115,5 +117,18 @@ describe('the boards a trial adds to an account', () => {
     const before = JSON.stringify([trial, account]);
     trialBoards(trial, account, [], null, makeId);
     expect(JSON.stringify([trial, account])).toBe(before);
+  });
+});
+
+describe('what the sign-in screen may promise', () => {
+  const raw = serializeWorkspace(ws({ [HOME_ID]: holding('Trip', note('Milk')) }));
+
+  it('only a trial that will be asked about: something on it, readable, and not turned down as it is now', () => {
+    expect(promisesTrial(raw, null)).toBe(true);
+    expect(promisesTrial(raw, 'another')).toBe(true);
+    expect(promisesTrial(raw, contentHash(raw))).toBe(false);
+    expect(promisesTrial(serializeWorkspace(empty), null)).toBe(false);
+    expect(promisesTrial('{"version":99,"home":"home","boards":{}}', null)).toBe(false);
+    expect(promisesTrial(null, null)).toBe(false);
   });
 });

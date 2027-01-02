@@ -8,3 +8,6 @@
 - 2027-01-02 (call, recommended) The About page got a link and a few words only; its video and pictures are left as they are (owner, 2027-01-02: hold off on retaking them).
 - 2027-01-02 (call, recommended, from the code review) AI settings aren't shown on a board being tried: the key would be kept for nobody, where the next person to open it could use it.
 - 2027-01-02 (call, recommended, from the code review) Two tabs trying a board combine what was typed in both, with the same rules as two devices on one account, instead of the last one replacing the other.
+- 2027-01-03 (call, recommended, from the independent check) A trial refused for its size isn't a "Not now": the note shows once, and the app asks once there is room.
+- 2027-01-03 (call, recommended, from the independent check) The sign-in screen says it will keep a tried board only when it is going to ask about it.
+

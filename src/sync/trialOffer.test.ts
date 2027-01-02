@@ -244,6 +244,24 @@ describe('a board tried before signing in', () => {
     expect(collab.notice()).toMatch(/900,000-character/);
   });
 
+  it('refused for its size: the note isn’t repeated, and it is asked about once there is room', async () => {
+    tryBoard('b'.repeat(500_000));
+    store.addCard('note');
+    const big = store.getState().ui.selection[0];
+    store.setNoteText(big, 'a'.repeat(ONLINE_LIMIT - 450_000));
+    const ask = yes();
+    await offer(ask);
+    expect(device.getItem(NOT_NOW_KEY)).toBeNull();
+    collab.setNotice(null);
+    await offer(ask);
+    expect(collab.notice()).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+    store.setNoteText(big, 'short');
+    await offer(ask);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(collab.notice()).toMatch(/Added/);
+  });
+
   it('boards shared with the account don’t count towards its limit', async () => {
     tryBoard('b'.repeat(500_000));
     const theirs = store.newBoard();

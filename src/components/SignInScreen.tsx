@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { parseJoin } from '../model/sharing';
-import { trialKept } from '../model/trialKey';
+import { BOARD_KEY } from '../model/persist';
+import { NOT_NOW_KEY, TRIAL, trialKept } from '../model/trialKey';
 import type { SessionStatus } from '../sync/session';
 
 interface Props {
@@ -24,6 +26,22 @@ function GoogleG() {
   );
 }
 
+/** Whether to say a tried board can be kept: only when signing in will ask about it. Read in a chunk of its own, as the screen carries no board code. */
+function usePromise(tried: boolean): boolean {
+  const [promise, setPromise] = useState(false);
+  useEffect(() => {
+    if (!tried) return;
+    let on = true;
+    import('../model/trial')
+      .then(({ promisesTrial }) => on && setPromise(promisesTrial(localStorage.getItem(TRIAL + BOARD_KEY), localStorage.getItem(NOT_NOW_KEY))))
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [tried]);
+  return promise;
+}
+
 /** Shown instead of the board until an account is signed in and its board has loaded. */
 export function SignInScreen({ status, error, deleted = false, onSignIn, onSignOut }: Props) {
   const base = import.meta.env.BASE_URL;
@@ -31,6 +49,7 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
   const copying = typeof location !== 'undefined' && /[?&]copy=[A-Za-z0-9_-]{16,64}(?:&|$)/.test(location.search);
   // A board tried in this browser before signing in (?try); a share or copy link is for another board, so it isn't mentioned there.
   const tried = trialKept(() => localStorage);
+  const promise = usePromise(tried);
   return (
     <main className="sign-in">
       <div className="sign-in-panel">
@@ -48,7 +67,7 @@ export function SignInScreen({ status, error, deleted = false, onSignIn, onSignO
             {/* Opened from a share link (owner request: editing together); it is joined after signing in. */}
             {joining && <p className="sign-in-text">Sign in to open the board shared with you.</p>}
             {copying && <p className="sign-in-text">Sign in to copy this public board into your BusyAnts.</p>}
-            {tried && !joining && !copying && <p className="sign-in-text">Sign in to keep the board you tried.</p>}
+            {promise && !joining && !copying && <p className="sign-in-text">Sign in to keep the board you tried.</p>}
             {/* Shared from another app on a phone (model/launch.ts); added after signing in. */}
             {typeof location !== 'undefined' && /[?&]share-(?:title|text|url)=[^&]/.test(location.search) && <p className="sign-in-text">Sign in to add what you shared.</p>}
             <button type="button" className="google-button" onClick={onSignIn}>

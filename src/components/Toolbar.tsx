@@ -3,6 +3,7 @@ import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
 import { DONATE_URL } from '../model/constants';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
+import { BOARD_NAME_KEY } from '../model/search';
 import { boardRights, keptNotice } from '../model/sharing';
 import { COLOR_THEMES, swatchFor } from '../model/theme';
 import { backupFileName, boardAsMarkdown } from '../model/exportText';
@@ -614,9 +615,11 @@ function BoardName() {
   const name = useAppState((s) => s.board.name);
   // A board someone shared is renamed only by them (owner request: editing together).
   const canRename = useAppState((s) => boardRights(s.ui.shares, s.boards.open, s.boards.home).rename);
+  // The current search match: the whole name is marked, as the words found may be cut off at its end.
+  const findTarget = useAppState((s) => s.ui.find?.current?.key === BOARD_NAME_KEY);
   return (
     <AutoSizeInput
-      className="board-name"
+      className={findTarget ? 'board-name find-target' : 'board-name'}
       aria-label="Board name"
       placeholder="Untitled board"
       value={name}

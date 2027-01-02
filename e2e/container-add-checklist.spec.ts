@@ -114,8 +114,8 @@ test('at the biggest text a container keeps room for its title: its three button
   const larger = page.getByRole('button', { name: 'Larger text' });
   for (let i = 0; i < 12 && (await larger.getAttribute('aria-disabled')) !== 'true'; i++) await larger.click();
   await col.hover();
-  const zoom = (await box(col)).width / 320; // the container is the usual 320px wide; the board may be zoomed
-  const want = ((32 * (320 - 84)) / 96) * zoom; // about 65px
+  const zoom = (await box(col)).width / 360; // the container is the usual 360px wide; the board may be zoomed
+  const want = Math.min((32 * (360 - 84)) / 96, 80) * zoom; // a container this wide reaches the buttons' own largest size, 80px
   for (const name of ['Add a checklist', 'Collapse container', 'Delete container and its cards']) {
     expect((await box(col.getByRole('button', { name }))).width).toBeCloseTo(want, 0);
   }

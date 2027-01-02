@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arrange, fontsLoaded } from './helpers';
+import { arrange, fontsLoaded, clickEmpty } from './helpers';
 
 // Step 1: canvas, toolbar, pan and zoom, grid, and saving to the browser.
 
@@ -112,7 +112,7 @@ test('reset keeps the middle of the screen in place', async ({ page }) => {
 });
 
 test('Ctrl + = / − / 0 zoom from the keyboard', async ({ page }) => {
-  await page.getByTestId('canvas').click();
+  await clickEmpty(page); // (a click in the middle of an empty board would pick a template)
   await page.keyboard.press('Control+Equal');
   await expect(zoomLabel(page)).toHaveText('120%');
   await page.keyboard.press('Control+Minus');

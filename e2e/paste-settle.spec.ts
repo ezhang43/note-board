@@ -14,7 +14,7 @@ test('pasting a copy on top of a neighbor moves the neighbor aside to a free spo
   await dragTo(page, a, { x: 420, y: 300 });
   const ab = await box(a);
   // Put b where the pasted copy (40px down and right of a) will land on it.
-  await dragTo(page, b, { x: ab.x + 340 + 30, y: ab.y + 60 + 18 });
+  await dragTo(page, b, { x: ab.x + 360 + 30, y: ab.y + 60 + 18 });
   const before = await box(b);
   await page.mouse.click(ab.x + 30, ab.y + 18);
   await page.keyboard.press('Control+c');

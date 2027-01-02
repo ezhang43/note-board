@@ -30,20 +30,20 @@ describe('a new card made on a phone', () => {
   it('is the usual width on a computer', () => {
     const s = phone();
     s.addCard('note');
-    expect(only(s).w).toBe(320);
+    expect(only(s).w).toBe(340);
   });
   it('inside a selected container keeps following the container', () => {
     const s = phone();
-    s.addColumn();
+    s.addColumn(true);
     s.addCard('todo', true);
-    expect(only(s).w).toBe(320); // not drawn inside the container
+    expect(only(s).w).toBe(340); // not drawn inside the container
   });
 });
 
 describe('starting to edit a list on a phone', () => {
   it('zooms and pans so its block fills the screen width', () => {
     const s = phone();
-    s.addColumn();
+    s.addColumn(true);
     const col = s.getState().board.columns[s.getState().ui.selection[0]];
     s.fitBlockWidth(col.id, { from: 200, to: 12 });
     const { zoom, panX } = s.getState().view;
@@ -63,7 +63,7 @@ describe('starting to edit a list on a phone', () => {
   });
   it('for a card inside a container fits the container', () => {
     const s = phone();
-    s.addColumn();
+    s.addColumn(true);
     const col = s.getState().board.columns[s.getState().ui.selection[0]];
     s.addCard('note');
     s.fitBlockWidth(only(s).id, { from: 200, to: 12 });

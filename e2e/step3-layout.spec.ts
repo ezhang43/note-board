@@ -99,22 +99,22 @@ test('resizing a loose card from its corner snaps to the grid and shows the size
 
 test('within 8px of another block, the size matches it and both show dashed outlines', async ({ page }) => {
   const [a, b] = await twoNotes(page);
-  // Make the first note 400 wide.
+  // Make the first note 420 wide.
   const ha = await box(a.getByRole('button', { name: 'Resize card' }));
   await dragPointer(page, { x: ha.x + 9, y: ha.y + 9 }, { x: ha.x + 9 + 80, y: ha.y + 9 });
-  expect(await a.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(400);
+  expect(await a.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(420);
 
-  // Resize the second to just short of 400.
+  // Resize the second to just short of 420.
   const hb = await box(b.getByRole('button', { name: 'Resize card' }));
   await page.mouse.move(hb.x + 9, hb.y + 9);
   await page.mouse.down();
   await page.mouse.move(hb.x + 9 + 74, hb.y + 9, { steps: 10 });
   await expect(page.getByTestId('size-label')).toContainText(/same width( & height)? as 1 block/);
-  await expect(page.getByTestId('size-label')).toContainText('400 ×');
+  await expect(page.getByTestId('size-label')).toContainText('420 ×');
   await expect(a).toHaveClass(/size-match/);
   await page.mouse.up();
   await expect(a).not.toHaveClass(/size-match/);
-  expect(await b.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(400);
+  expect(await b.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(420);
   await expectNoOverlaps(page);
 });
 
@@ -129,7 +129,7 @@ test('column edge sets width only and the cards inside follow; a column with car
   const h0 = await col.evaluate((el) => (el as HTMLElement).offsetHeight);
   await dragPointer(page, { x: edge.x + 5, y: edge.y + 20 }, { x: edge.x + 5 + 100, y: edge.y + 60 });
   const w = await col.evaluate((el) => (el as HTMLElement).offsetWidth);
-  expect(w).toBe(420);
+  expect(w).toBe(460);
   expect(await col.evaluate((el) => (el as HTMLElement).offsetHeight)).toBe(h0);
   expect(await card.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(w - 20); // 10px of room at each side
 
@@ -158,10 +158,10 @@ test('a collapsed card can still be resized, from its right edge', async ({ page
   const edge = await box(note.getByRole('button', { name: 'Resize card width' }));
   const w0 = (await box(note)).width;
   await dragPointer(page, { x: edge.x + 5, y: edge.y + 5 }, { x: edge.x + 5 + 100, y: edge.y + 5 });
-  expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(420);
+  expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(440);
   expect((await box(note)).width).toBeGreaterThan(w0 + 90);
   await note.getByRole('button', { name: 'Expand card' }).click();
-  expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(420);
+  expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(440);
 });
 
 test('a note growing as you type pushes the block under it out of the way', async ({ page }) => {
@@ -254,9 +254,9 @@ test('a collapsed column can still be resized (width), from its right edge', asy
   await col.getByRole('button', { name: 'Collapse container' }).click();
   const edge = await box(col.getByRole('button', { name: 'Resize container width' }));
   await dragPointer(page, { x: edge.x + 5, y: edge.y + 5 }, { x: edge.x + 5 + 120, y: edge.y + 5 });
-  await expect.poll(() => col.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(440);
+  await expect.poll(() => col.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(480);
   await col.getByRole('button', { name: 'Expand container' }).click();
-  expect(await col.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(440);
+  expect(await col.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(480);
 });
 
 test('Collapse all collapses every card and column; the same button then expands them all; one undo step', async ({ page }) => {

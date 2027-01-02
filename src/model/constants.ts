@@ -27,9 +27,9 @@ export const COLUMN_MIN_H = 220;
  * The size new blocks start at (owner request 2027-01-02: 240 and 280 were too small to use). Saved on the
  * block when it is made, so blocks from before keep their size (an unsized card is still CARD_W).
  */
-export const NEW_CARD_W = 320;
+export const NEW_CARD_W = 340;
 export const NEW_LIST_H = 160;
-export const NEW_COLUMN_W = 320;
+export const NEW_COLUMN_W = 360;
 export const NEW_COLUMN_H = 260;
 
 /** Resizing limits. */

@@ -379,7 +379,7 @@ test('a list made from dragged-out items is as wide as the list they came from, 
   await dragPointer(page, h, { x: h.x + 160, y: h.y + 120 });
   const width = (l: Locator) => l.evaluate((el) => (el as HTMLElement).offsetWidth);
   const height = (l: Locator) => l.evaluate((el) => (el as HTMLElement).offsetHeight);
-  await expect.poll(() => width(list)).toBe(480);
+  await expect.poll(() => width(list)).toBe(500);
   const sourceHeight = await height(list);
 
   const canvas = await box(page.getByTestId('canvas'));
@@ -387,7 +387,7 @@ test('a list made from dragged-out items is as wide as the list they came from, 
   await expect(looseCards(page)).toHaveCount(2);
   const made = page.locator('.card.selected');
   expect(await texts(made)).toEqual(['move me']);
-  await expect.poll(() => width(made)).toBe(480);
+  await expect.poll(() => width(made)).toBe(500);
   expect(await height(made)).toBeLessThan(sourceHeight);
 });
 

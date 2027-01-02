@@ -65,9 +65,9 @@ test.describe('with motion on', () => {
     await page.mouse.move(h.x + 9, h.y + 9);
     await page.mouse.down();
     await page.mouse.move(h.x + 9 + 53, h.y + 9, { steps: 6 });
-    expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(320 + 53); // follows the pointer
-    await expect(page.getByTestId('size-label')).toHaveText(/^380 × /); // but says where it will land
+    expect(await note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(340 + 53); // follows the pointer
+    await expect(page.getByTestId('size-label')).toHaveText(/^400 × /); // but says where it will land
     await page.mouse.up();
-    await expect.poll(() => note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(380);
+    await expect.poll(() => note.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(400);
   });
 });

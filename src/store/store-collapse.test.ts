@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from './store';
 
+// These are about moving and pushing blocks, worked out for the sizes blocks used to start at (new ones start bigger, 2027-01-02).
+vi.mock('../model/constants', async (load) => ({ ...(await load<typeof import('../model/constants')>()), NEW_CARD_W: 240, NEW_COLUMN_W: 280, NEW_COLUMN_H: 220 }));
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
@@ -156,7 +159,7 @@ describe('Same width (owner request)', () => {
     expect(s.getState().board.cards[b].w).toBe(360);
     expect(s.getState().board.columns[col].w).toBe(360);
     s.undo();
-    expect(s.getState().board.cards[b].w).toBeNull();
+    expect(s.getState().board.cards[b].w).toBe(240);
   });
 });
 

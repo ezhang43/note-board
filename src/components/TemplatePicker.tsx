@@ -1,8 +1,11 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties, useRef } from 'react';
+import { isDoubleTap, pressKind, type Touch } from '../model/tapZoom';
 import { EXAMPLE, PREVIEW_ASPECT, TEMPLATES, templateBoard, templatePreview, type Template } from '../model/templates';
 import { swatchFor } from '../model/theme';
+import { clientToBoard, isListed } from './canvasDom';
 import { appStore, useAppState } from '../store/appStore';
 import { CarryAnt } from './ants';
+import { HOLD_MS } from './touchHold';
 import { usePhone } from './usePhone';
 import { toast } from './useShortcuts';
 
@@ -78,11 +81,35 @@ export function ExampleStrip({ after }: { after?: () => void }) {
 /** Shown in the middle of an empty board, in place of the one-line hint. */
 export function EmptyStart() {
   const phone = usePhone();
+  const down = useRef<Touch | null>(null);
+  const last = useRef<Touch | null>(null);
   return (
     // The board behind takes presses (pan, select); the picks stop them. A scroll over a picker taller than
     // the window scrolls it (not the board); otherwise it pans the board as everywhere else.
     <div className="empty-start" onWheel={(e) => !(e.ctrlKey || e.metaKey) && e.currentTarget.scrollHeight > e.currentTarget.clientHeight && e.stopPropagation()}>
-      <div className="empty-start-inner" onPointerDown={(e) => e.stopPropagation()}>
+      <div
+        className="empty-start-inner"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          down.current = e.pointerType === 'touch' && e.isPrimary && !(e.target as Element).closest('button') ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+          // No made-up mouse press after the tap: it would take the cursor out of the new checklist's title.
+          if (down.current) e.preventDefault();
+        }}
+        // A finger's double tap between the picks makes a checklist there, by the same rules as on the rest of the empty board.
+        onPointerUp={(e) => {
+          const from = down.current;
+          down.current = null;
+          if (!from) return;
+          e.stopPropagation();
+          const up = { x: e.clientX, y: e.clientY, t: Date.now() };
+          const tap = pressKind(from, up, false, HOLD_MS) === 'tap';
+          const double = tap && isDoubleTap(last.current, from);
+          last.current = tap && !double ? up : null;
+          if (double && !isListed()) appStore.addListAt(clientToBoard(e.clientX, e.clientY), phone);
+        }}
+        // A scroll of the picker, or a second finger, is not a tap.
+        onPointerCancel={() => (down.current = last.current = null)}
+      >
         <CarryAnt />
         <h2>Start from a template</h2>
         <p>Pick one, then change anything you like.</p>

@@ -3,7 +3,7 @@ import { announce, count } from '../announce';
 import { createCard, createColumn } from '../../model/cards';
 import { copyBlocks, pasteBlocks, type ClipEntry } from '../../model/clipboard';
 import { cleanUp, completedCardOf, dayKey, restoreEntry } from '../../model/completed';
-import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from '../../model/constants';
+import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H, NEW_CARD_W, NEW_COLUMN_H, NEW_COLUMN_W, NEW_LIST_H } from '../../model/constants';
 import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRects } from '../../model/layout';
 import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
@@ -45,14 +45,14 @@ const IMPORT_TOP_MARGIN = 40;
  * With `open`, the collapsed container it goes into is opened in the same step so the new card shows.
  */
 export function addNewCard(ctx: StoreContext, kind: CardKind, place: B.Placement, w: number | null = null, open = false) {
-  const card = { ...createCard(kind), w };
+  const card = { ...createCard(kind), w: w ?? NEW_CARD_W, h: kind === 'todo' ? NEW_LIST_H : null };
   ctx.commit((b) => B.addCard(open && place.type === 'column' ? B.toggleCollapsed(b, place.columnId) : b, card, place), { ui: { selection: [card.id], itemSel: null, focusBlock: card.id } });
   ctx.requestSettle([place.type === 'column' ? place.columnId : card.id]);
 }
 
 /** Adds a new column at a spot and selects it, with the cursor in its (empty) title. */
-export function addNewColumn(ctx: StoreContext, at: Point) {
-  const col = { ...createColumn(), ...at };
+export function addNewColumn(ctx: StoreContext, at: Point, w = NEW_COLUMN_W) {
+  const col = { ...createColumn(), w, h: NEW_COLUMN_H, ...at };
   ctx.commit((b) => B.addColumn(b, col), { ui: { selection: [col.id], itemSel: null, focusBlock: col.id } });
   ctx.requestSettle([col.id]);
 }
@@ -105,6 +105,9 @@ export interface Copied {
 
 export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null, items: null }) {
   const { commit, updateUi, updateView, requestSettle, measured, liveSelection, layout } = ctx;
+  // Phone: a new card fills the screen at the zoom it will be typed at. Typing zooms a zoomed-out board in to
+  // readable text, so the width of the whole zoomed-out screen would run off it.
+  const newPhoneWidth = (v: View) => phoneCardWidth(ctx.viewportSize().width, Math.max(v.zoom, phoneReadableZoom(v.fontSize)));
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
@@ -372,13 +375,19 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     addCard(kind: CardKind, phone = false) {
       const { board, ui, view } = ctx.state;
       const into = B.placementForNewCard(board, ui.selection.length === 1 ? ui.selection[0] : null);
-      const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
-      addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
+      const w = phone && !into ? newPhoneWidth(view) : null;
+      addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? NEW_CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
     },
     /** How tall a block is drawn, if it has been measured. */
     measuredHeight: measured,
     addNoteAt(at: Point) {
-      if (!ctx.viewOnly()) addNewCard(ctx, 'note', selPlace('note', at));
+      if (!ctx.viewOnly()) addNewCard(ctx, 'note', selPlace('note', at, NEW_CARD_W));
+    },
+    /** A double tap on the empty board (touch screens): a new checklist there. On a phone it fills the screen's width, like + does. */
+    addListAt(at: Point, phone = false) {
+      if (ctx.viewOnly()) return;
+      const w = phone ? newPhoneWidth(ctx.state.view) : null;
+      addNewCard(ctx, 'todo', selPlace('todo', at, w ?? NEW_CARD_W), w);
     },
     addPastedNote(raw: string): string | null {
       const text = raw.replace(/\r\n?/g, '\n').trim();
@@ -424,9 +433,10 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const rect = blockRect(ctx.state.board, B.topLevelOf(ctx.state.board, id), measured);
       if (rect) updateView((v) => viewFillingWidth(v, ctx.viewportSize(), rect, top, phoneReadableZoom(v.fontSize)));
     },
-    /** Clicking New column. */
-    addColumn() {
-      addNewColumn(ctx, spotForNewBlock(ctx.state.board, COLUMN_W, NEW_BLOCK_H.column, ctx.screenCentre(), measured));
+    /** Clicking New column. On a phone it stays narrower: a phone fills its screen with the container, so a narrower one shows bigger. */
+    addColumn(phone = false) {
+      const w = phone ? COLUMN_W : NEW_COLUMN_W;
+      addNewColumn(ctx, spotForNewBlock(ctx.state.board, w, NEW_BLOCK_H.column, ctx.screenCentre(), measured), w);
     },
 
     /**

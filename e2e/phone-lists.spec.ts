@@ -51,12 +51,12 @@ test.describe('a new card fills the screen width', () => {
 test.describe('starting to edit fills the screen width', () => {
   test('after zooming in, tapping into the list brings it back to the screen width, its edge at the margin', async ({ page }) => {
     await addMenu(page, 'Checklist');
-    // Tap the empty board (blurs the title) and double tap to zoom in one step. (A new card sits at the top, so the empty board is lower.)
-    const empty = { x: 195, y: 230 };
-    await page.touchscreen.tap(empty.x, empty.y);
-    await page.waitForTimeout(400);
-    await page.touchscreen.tap(empty.x, empty.y);
-    await page.touchscreen.tap(empty.x, empty.y);
+    // Tap the empty board (blurs the title) and zoom in two steps.
+    await page.touchscreen.tap(195, 230);
+    await page.mouse.move(195, 230);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -150);
+    await page.keyboard.up('Control');
     await expect.poll(() => zoom(page)).toBeGreaterThan(1.1);
     const zoomedIn = await zoom(page);
     await page.getByLabel('Item text').tap();

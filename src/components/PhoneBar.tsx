@@ -67,7 +67,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
       const pan = panToListEnd(board, kind, ui.selection.length === 1 ? ui.selection[0] : null, appStore.measuredHeight, view, end);
       if (pan) appStore.panBy(pan.dx, pan.dy);
     }
-    if (kind === 'column') appStore.addColumn();
+    if (kind === 'column') appStore.addColumn(true);
     else if (kind === 'board') appStore.addBoardCard();
     else appStore.addCard(kind, !listed); // as wide as the screen at the board's zoom, which the list doesn't show
   };

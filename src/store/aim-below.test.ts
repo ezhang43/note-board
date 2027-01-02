@@ -21,7 +21,7 @@ const aim = (s: S, kind: 'note' | 'todo' | 'column' | 'board') => {
 };
 const addLast = (s: S, kind: 'note' | 'todo' | 'column' | 'board') => {
   aim(s, kind);
-  if (kind === 'column') s.addColumn();
+  if (kind === 'column') s.addColumn(true);
   else if (kind === 'board') s.addBoardCard();
   else s.addCard(kind);
   vi.runAllTimers();
@@ -42,12 +42,12 @@ describe('a card added in the phone’s list', () => {
     expect(listOrder(s.getState().board)).toEqual([first, ...added]);
     const { board } = s.getState();
     const x = blockOf(board, first)!.x;
-    for (const id of added) expect(Math.abs(blockOf(board, id)!.x - x)).toBeLessThanOrEqual(20); // one column, on the grid
+    for (const id of added) expect(Math.abs(blockOf(board, id)!.x - x)).toBeLessThanOrEqual(40); // one column, on the grid (a narrower container is centred under the first card)
   });
 
   it('goes into the selected container, and the board stays where it is', () => {
     const s = phone();
-    s.addColumn();
+    s.addColumn(true);
     const col = s.getState().ui.selection[0];
     s.select(col);
     const before = s.getState().view;

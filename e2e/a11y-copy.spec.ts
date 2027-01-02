@@ -51,8 +51,9 @@ test('a card can be made 1280 wide from the keyboard, and no wider', async ({ pa
   const note = cards(page).first();
   const width = () => note.evaluate((el) => (el as HTMLElement).offsetWidth);
   await note.getByRole('button', { name: 'Resize card' }).focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowRight');
+  for (let i = 0; i < 9; i++) await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(width).toBe(1240);
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect.poll(width).toBe(1280);

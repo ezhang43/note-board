@@ -111,13 +111,20 @@ async function heights(page: Page) {
   });
 }
 
+// The widths templates' boards were saved at before 2027-01-02 (280, cards unsized).
+const atSavedWidths = (b: ReturnType<typeof templateBoard>) => ({
+  ...b,
+  columns: Object.fromEntries(Object.entries(b.columns).map(([id, c]) => [id, { ...c, w: 280 }])),
+  cards: Object.fromEntries(Object.entries(b.cards).map(([id, c]) => [id, { ...c, w: null }])),
+});
+
 // "No saved block gets taller" from a change of letters, at the sizes most people use (checked up to Huge; at 175% and
 // 200% a few long texts take one more line, which the owner saw before choosing).
 for (const size of ['small', 'normal', 'huge']) {
   test(`no text on the templates' boards takes more lines than it did before (${size})`, async ({ page }) => {
     let counted = 0;
     for (const t of [...TEMPLATES, EXAMPLE]) {
-      const board = serializeWorkspace({ home: 'home', boards: { home: templateBoard(t) } });
+      const board = serializeWorkspace({ home: 'home', boards: { home: atSavedWidths(templateBoard(t)) } });
       await page.evaluate(([k, s, b]) => { localStorage.setItem(k, s); localStorage.setItem('note-board:v1', b); }, [FONT_KEY, size, board]);
       await page.reload();
       await page.addStyleTag({ url: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap' }); // (waits for the sheet)

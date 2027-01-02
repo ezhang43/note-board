@@ -23,6 +23,15 @@ export const COLUMN_W = 280;
 /** Minimum height of an open column. */
 export const COLUMN_MIN_H = 220;
 
+/**
+ * The size new blocks start at (owner request 2027-01-02: 240 and 280 were too small to use). Saved on the
+ * block when it is made, so blocks from before keep their size (an unsized card is still CARD_W).
+ */
+export const NEW_CARD_W = 340;
+export const NEW_LIST_H = 160;
+export const NEW_COLUMN_W = 360;
+export const NEW_COLUMN_H = 260;
+
 /** Resizing limits. */
 export const CARD_MIN_W = 200;
 export const CARD_MAX_W = 1280;
@@ -49,7 +58,7 @@ export const COLUMN_DROP_REACH = 60;
  * Heights to assume for a brand-new block before it has been drawn and measured,
  * so it can be placed where it won't cover anything.
  */
-export const NEW_BLOCK_H = { note: 160, todo: 120, link: 160, completed: 160, board: 120, column: COLUMN_MIN_H } as const;
+export const NEW_BLOCK_H = { note: 160, todo: NEW_LIST_H, link: 160, completed: 160, board: 120, column: NEW_COLUMN_H } as const;
 
 /** The owner's Buy Me a Coffee page (owner request 2026-10-05), opened by the coffee button. */
 export const DONATE_URL = 'https://buymeacoffee.com/ezcookie';

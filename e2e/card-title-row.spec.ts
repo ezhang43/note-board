@@ -37,7 +37,7 @@ test('a checklist title is on the same line as the card buttons, and the card is
   const card = looseCards(page).first();
   await expectTitleOnButtonRow(card, card.getByLabel('List title'), card.getByLabel('Item text').first());
   // A title and one item: 1px edge + the 36px button row + the item + 12px padding, not 70px of band and title before the item.
-  expect((await box(card)).height).toBeLessThan(110);
+  expect((await box(card)).height).toBeLessThan(170); // a new list is at least 160 tall
 });
 
 test('a link card title is on the buttons line too', async ({ page }) => {

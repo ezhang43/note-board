@@ -1,5 +1,5 @@
 import { blockOf, placementForNewCard } from './board';
-import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from './constants';
+import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H, NEW_CARD_W } from './constants';
 import { topLevelRects, type MeasuredHeight } from './layout';
 import type { Board, Size, View } from './types';
 import { centreOf, screenToBoard } from './view';
@@ -34,7 +34,7 @@ export function listOrder(board: Board): string[] {
 export function panToListEnd(board: Board, kind: keyof typeof NEW_BLOCK_H, selected: string | null, measured: MeasuredHeight, view: View, size: Size) {
   const rects = topLevelRects(board, measured);
   if (!rects.length || (kind !== 'column' && placementForNewCard(board, selected))) return null;
-  const w = kind === 'column' ? COLUMN_W : CARD_W;
+  const w = kind === 'column' ? COLUMN_W : kind === 'board' ? CARD_W : NEW_CARD_W;
   const to = { x: Math.min(...rects.map((r) => r.x)) + w / 2, y: Math.max(...rects.map((r) => r.y + r.h)) + GRID + NEW_BLOCK_H[kind] / 2 };
   const now = screenToBoard(view, centreOf(size));
   return { dx: Math.round((now.x - to.x) * view.zoom), dy: Math.round((now.y - to.y) * view.zoom) };

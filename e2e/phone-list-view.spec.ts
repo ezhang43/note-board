@@ -171,7 +171,7 @@ for (const kind of ['Note', 'Checklist', 'Container', 'Sub-board']) {
     const at = await boardPos(card(page, id));
     expect(at.y).toBeGreaterThan(800 + 5 * 220);
     expect(at.y).toBeLessThan(800 + 6 * 220 + 200);
-    expect(await card(page, id).evaluate((e) => (e as HTMLElement).offsetWidth)).toBe(kind === 'Container' ? 280 : 240);
+    expect(await card(page, id).evaluate((e) => (e as HTMLElement).offsetWidth)).toBe(kind === 'Container' ? 280 : kind === 'Sub-board' ? 240 : 340);
   });
 }
 

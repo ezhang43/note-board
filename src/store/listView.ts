@@ -6,11 +6,12 @@ import { deviceStorage } from './env';
 const KEY = 'note-board:list-view';
 
 export function createListView(storage: Pick<Storage, 'getItem' | 'setItem'> | null) {
-  let on = false;
+  // On until the person turns it off (owner request 2027-01-03): a board shrunk to a phone is too small to read.
+  let on = true;
   try {
-    on = storage?.getItem(KEY) === '1';
+    on = storage?.getItem(KEY) !== '0';
   } catch {
-    // Blocked storage: the board, as usual.
+    // Blocked storage: the list, as usual.
   }
   const listeners = new Set<() => void>();
   return {

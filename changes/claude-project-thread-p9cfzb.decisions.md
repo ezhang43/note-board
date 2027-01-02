@@ -1,0 +1,1 @@
+- 2027-01-03 (owner, "yes do all" to the usability review) Phone list view starts on. A phone that had pressed the button and turned it off keeps the board. The button keeps its name "List view" and its on/off look, with the word "List" under the icon.

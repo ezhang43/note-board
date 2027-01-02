@@ -7,9 +7,10 @@ const desktop = { ...devices['Desktop Chrome'], viewport: { width: 1440, height:
 const ports = testPorts({ isWorktree: isGitWorktree(), folder: process.cwd(), env: process.env });
 
 // The welcome tour starts by itself on a new device; every test but e2e/tour.spec.ts starts with it already done.
+// A phone starts in list view (owner request 2027-01-03); tests measure the board, so the List button starts off.
 const tourDone = (port: number) => ({
   cookies: [],
-  origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'note-board:tour-done', value: '1' }] }],
+  origins: [{ origin: `http://localhost:${port}`, localStorage: [{ name: 'note-board:tour-done', value: '1' }, { name: 'note-board:list-view', value: '0' }] }],
 });
 
 export default defineConfig({

@@ -249,3 +249,86 @@ test('let go over Version history, an item from the board goes back too', async 
   await expect(cards(page)).toHaveCount(1);
   expect(await texts(cards(page).first())).toEqual(['one', 'two']);
 });
+
+test('the board stays still too while the item is over the calendar’s own header by the window’s edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1900, height: 900 });
+  await open(page);
+  await page.mouse.click(300, 700);
+  await add(page, 'Checklist');
+  await page.keyboard.type('one');
+  await openCalendar(page);
+  const canvas = page.getByTestId('canvas');
+  const pan = await canvas.getAttribute('data-pan-x');
+  const r = await box(calendar(page).getByRole('button', { name: 'Week', exact: true }));
+  await hold(page, cards(page).first(), 0, 1900 - 12, r.y + r.height / 2);
+  await page.waitForTimeout(250); // time for the edge to have moved the board, were it to
+  expect(await canvas.getAttribute('data-pan-x')).toBe(pan);
+  await page.mouse.up();
+  await expect(cards(page)).toHaveCount(1);
+});
+
+test('let go on a day of the calendar’s search results nothing happens, and no day is outlined', async ({ page }) => {
+  await open(page);
+  await inChecklist(page, ['Call the bank']);
+  await openCalendar(page);
+  await calendar(page).getByRole('button', { name: 'Search events' }).click();
+  await calendar(page).getByRole('searchbox', { name: 'Search events' }).fill('dentist');
+  const found = calendar(page).getByRole('button', { name: /Dentist/ }).first();
+  await expect(calendar(page).getByRole('button', { name: /Team stand-up/ })).toHaveCount(0);
+  const at = await middle(found);
+  await hold(page, checklist(page), 0, at.x, at.y);
+  await expect(calendar(page).locator('[data-drop]')).toHaveCount(0);
+  await expect(ghost(page)).not.toContainText('Add to');
+  await page.mouse.up();
+  await expect(form(page)).toHaveCount(0);
+  expect(await texts(checklist(page))).toEqual(['Call the bank']);
+});
+
+test('while an open event waits for Google no day is outlined, and letting go leaves that event open', async ({ page }) => {
+  await open(page);
+  await inChecklist(page, ['Call the bank']);
+  await openCalendar(page);
+  // Google never answers the deletion of a whole series, so its card stays, busy.
+  await page.route('**/__calendar/**', (route) => (route.request().method() === 'DELETE' ? undefined : route.continue()));
+  await day(page, daysFromToday(1)).getByRole('button', { name: /Team stand-up/ }).click();
+  const card = calendar(page).getByRole('dialog', { name: 'Team stand-up' });
+  await card.getByRole('button', { name: 'Delete event' }).click();
+  await card.getByRole('button', { name: 'All events' }).click();
+  await expect(card).toHaveAttribute('data-busy', 'true');
+  const at = await middle(day(page, daysFromToday(5)));
+  await hold(page, checklist(page), 0, at.x, at.y);
+  await expect(ghost(page)).toBeVisible();
+  await expect(calendar(page).locator('[data-drop]')).toHaveCount(0);
+  await expect(ghost(page)).not.toContainText('Add to');
+  await page.mouse.up();
+  await expect(form(page)).toHaveCount(0);
+  await expect(card).toBeVisible();
+  expect(await texts(checklist(page))).toEqual(['Call the bank']);
+});
+
+test('several selected items let go on a day make one event with all their words', async ({ page }) => {
+  await open(page);
+  await page.mouse.click(300, 700);
+  await add(page, 'Checklist');
+  for (const [i, text] of ['Milk', 'Bread', 'Eggs'].entries()) {
+    if (i) await page.keyboard.press('Enter');
+    await page.keyboard.type(text);
+  }
+  const list = cards(page).first();
+  await openCalendar(page);
+  // From the start of "Milk" to the start of "Eggs": all of the first two.
+  const [from, to] = [await box(list.getByLabel('Item text').nth(0)), await box(list.getByLabel('Item text').nth(2))];
+  await page.mouse.move(from.x + 1, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 1, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(list.locator('.todo-item.picked')).toHaveCount(2);
+  const at = await middle(day(page, daysFromToday(4)));
+  await hold(page, list, 1, at.x, at.y);
+  await expect(ghost(page)).toContainText('Add to Thu 19 Nov');
+  await page.mouse.up();
+  await expect(form(page).getByLabel('Title')).toHaveValue('Milk, Bread');
+  await page.keyboard.press('Enter');
+  await expect(day(page, daysFromToday(4)).getByRole('button', { name: '12 – 1pm Milk, Bread' })).toBeVisible();
+  expect(await texts(list)).toEqual(['Milk', 'Bread', 'Eggs']);
+});

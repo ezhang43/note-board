@@ -129,13 +129,7 @@ export function CalendarPanel() {
     });
   };
   // Checklist items let go on a day or a free-time gap open the new-event form with their words in it (owner request, 2027-01-02).
-  useEffect(() =>
-    takeItemDrops(({ day, gap, opener }, items) => {
-      // Not while the open form or card waits for Google (as for a dragged event).
-      if (document.querySelector('.side-panel .cal-card[data-busy]')) return;
-      openOverlay({ kind: 'form', event: null, draft: itemDraft(day, gap, items), opener });
-    }),
-  );
+  useEffect(() => takeItemDrops(({ day, gap, opener }, items) => openOverlay({ kind: 'form', event: null, draft: itemDraft(day, gap, items), opener })), []);
   // N, T, ← and → (owner request 2026-11-17); N closes an open card, as a click on a + would.
   const showSearch = () => {
     setOverlay((o) => (o?.kind === 'card' ? null : o));

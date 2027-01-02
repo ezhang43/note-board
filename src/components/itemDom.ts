@@ -2,7 +2,7 @@ import { dropOnRow, findItem } from '../model/checklist';
 import { DRAG_THRESHOLD } from '../model/constants';
 import type { ItemDrag, ItemHint } from '../store/store';
 import { appStore, storeOfCard } from '../store/appStore';
-import { calendarSpotAt, dropOnCalendar, markSpot, spotLabel } from './calendarDrop';
+import { calendarSpotAt, dropOnCalendar, markSpot, overCalendar, spotLabel } from './calendarDrop';
 import { clientToBoard, clientToCanvas, isOverCanvas } from './canvasDom';
 import { followEdges, NO_EDGES } from './edgeFollow';
 import { pushEscapeLayer } from './escapeLayer';
@@ -241,14 +241,12 @@ export function trackItemDrag(cardId: string, itemId: string, start: { x: number
     markSpot(spot);
     st.moveItemDrag(point(ev.clientX, ev.clientY), spot ? { calendar: spotLabel(spot) } : itemHintAt(ev.clientX, ev.clientY, d, at));
   };
-  // At the edge of the screen the board keeps moving, and the drag with it (not in the panel: the board stays put behind it; nor over a calendar day at that edge).
-  const overBoard = () => {
-    const d = st.getState().ui.itemDrag; // gone after Escape, with the button still held
-    return !!d && !(d.hint && 'calendar' in d.hint);
-  };
-  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), () => started && overBoard());
-  // The wheel scrolled the calendar's days (or a list) under a pointer that stays still: what is under it now counts.
+  // At the edge of the screen the board keeps moving, and the drag with it (not in the panel: the board stays put behind it; nor over the calendar at that edge).
+  // The drag is gone after Escape, with the button still held.
   let last: PointerEvent | null = null;
+  const pans = () => started && !!st.getState().ui.itemDrag && !(last && overCalendar(last.clientX, last.clientY));
+  const edges = at.panel ? NO_EDGES : followEdges((p) => onMove(p), pans);
+  // The wheel scrolled the calendar's days (or a list) under a pointer that stays still: what is under it now counts.
   const onScroll = () => last && !hold && onMove(last);
   // Only the finger that pressed drags; a second one touching or lifting does not move or drop it.
   // (By id, not isPrimary: a pinch cancels this finger with a made-up event, which is not primary.)

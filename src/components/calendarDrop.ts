@@ -25,9 +25,16 @@ export function takeItemDrops(take: Receive): () => void {
   return () => void (receive = null);
 }
 
-/** The day, or free-time gap, at this point of the open calendar; null anywhere else (also on a day found by its search). */
+/** Whether the open calendar's panel is at this point: any part of it, its header and scroll bar too. */
+export const overCalendar = (x: number, y: number) => !!document.elementFromPoint(x, y)?.closest('.side-panel')?.querySelector('.cal');
+
+/**
+ * The day, or free-time gap, at this point of the open calendar; null anywhere else (also on a day found by its search), and
+ * while the open form or card waits for Google (as for a dragged event).
+ */
 export function calendarSpotAt(x: number, y: number): CalendarSpot | null {
-  const hit = receive && document.elementFromPoint(x, y);
+  if (!receive || document.querySelector('.side-panel .cal-card[data-busy]')) return null;
+  const hit = document.elementFromPoint(x, y);
   const day = hit?.closest<HTMLElement>('.side-panel .cal [data-day]');
   const add = day?.querySelector<HTMLElement>('.cal-add, .cal-date');
   if (!hit || !day || !add) return null;

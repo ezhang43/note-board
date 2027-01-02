@@ -4,5 +4,6 @@
 - 2027-01-02 (call) The item's time estimate sets the event's length, and a time in its words the start, as typing it in the form would. On a free-time gap the gap's own time wins, because the person pointed at it.
 - 2027-01-02 (call) Several selected items make one event with their words joined by commas, rather than a form for each.
 - 2027-01-02 (call) An item dragged from the board and let go over any right-hand panel, but not on a calendar day, goes back to its list. It used to make a new list, or join one, out of sight under the panel; a near miss of a calendar day would have hit that often.
+- 2027-01-02 (call, from Gemini's review) The board keeps still while an item is anywhere over the calendar panel, its header and scroll bar too, not only over a day. Over the other panels on the right the board's edge still moves it, as before.
 - 2027-01-02 (call) Escape while dragging checklist items cancels the drag. It used to close the calendar under the pointer, and letting go then made a new list on the board.
 - 2027-01-02 (call) No phone version: the calendar and the lists are never on a phone's screen together. A later way in could be a button on the item.

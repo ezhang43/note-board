@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { BACKUP_GAP_MS, BACKUP_PAUSED, backupError, folderFileName, isFileOf } from '../model/folderBackup';
+import { trying } from '../model/trialKey';
 import { contentHash } from '../model/versions';
 import { serializeWorkspace } from '../model/workspace';
 import { onAccountDeleted } from '../sync/account';
@@ -350,7 +351,8 @@ export const folderBackup = createFolderBackup({
     put: (who, record) => onRecords('readwrite', (f) => f.put(record, who)),
     remove: (who) => onRecords('readwrite', (f) => f.delete(who)),
   },
-  who: () => collab.me()?.uid ?? demoUser()?.uid ?? 'this-device',
+  // A board being tried has its own folder: sharing the browser-only board's, it would write over that board's file.
+  who: () => collab.me()?.uid ?? demoUser()?.uid ?? (trying() ? 'trial' : 'this-device'),
   pick: () => (window as unknown as { showDirectoryPicker: PickFolder }).showDirectoryPicker({ id: 'busyants-backup', mode: 'readwrite', startIn: 'documents' }),
   oneAtATime: (run) => navigator.locks.request('note-board:folder-backup', run),
   tellTabs: () => tabs?.postMessage('changed'),

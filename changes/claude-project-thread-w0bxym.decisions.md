@@ -11,3 +11,4 @@
 - 2027-01-03 (call, recommended, from the independent check) A trial refused for its size isn't a "Not now": the note shows once, and the app asks once there is room.
 - 2027-01-03 (call, recommended, from the independent check) The sign-in screen says it will keep a tried board only when it is going to ask about it.
 
+- 2027-01-03: Automatic backup stays available while trying, with a folder choice of its own, so a trial can't write over another board's backup file.

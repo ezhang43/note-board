@@ -1,7 +1,8 @@
 import { nearestInDirection, type Direction } from '../model/geometry';
 import { appStore, storeOfCard } from '../store/appStore';
 import type { ItemSelection } from '../store/store';
-import { caretOnFirstLine, caretOnLastLine } from './caret';
+import { keepInView } from './canvasDom';
+import { caretLine, caretOnFirstLine, caretOnLastLine } from './caret';
 import { leaveField } from './lostCursor';
 import { isTextField } from './textField';
 
@@ -9,7 +10,6 @@ import { isTextField } from './textField';
 // is always what you see (open items before completed ones, hidden items skipped, and so on).
 
 const FIELDS = 'textarea, input:not([type="checkbox"])';
-const MARGIN = 40;
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
 
@@ -30,17 +30,9 @@ function focusField(el: Field, atEnd: boolean) {
   if (el.closest('.checklist-panel')) el.scrollIntoView({ block: 'nearest' });
 }
 
-/** Pans the board so the element is fully on screen (with a little room around it). */
-function reveal(el: Element) {
-  const view = canvas()?.getBoundingClientRect();
-  if (!view) return;
-  const r = el.getBoundingClientRect();
-  const shift = (start: number, end: number, viewStart: number, viewEnd: number) => {
-    if (end - start > viewEnd - viewStart - 2 * MARGIN || start < viewStart + MARGIN) return viewStart + MARGIN - start;
-    if (end > viewEnd - MARGIN) return viewEnd - MARGIN - end;
-    return 0;
-  };
-  appStore.panBy(shift(r.left, r.right, view.left, view.right), shift(r.top, r.bottom, view.top, view.bottom));
+/** Keeps the line the cursor is on in view: a card or text taller than the window shows only its top otherwise. */
+function keepCursorInView(field: Field) {
+  keepInView(field, () => caretLine(field));
 }
 
 /** Selects a block (card or column) and puts the cursor in one of its fields (if it has any). */
@@ -48,7 +40,7 @@ function goToBlock(id: string, shown: Element, field: Field | null, atEnd: boole
   appStore.select(id);
   if (field) focusField(field, atEnd);
   else if (document.activeElement instanceof HTMLElement) leaveField(document.activeElement);
-  reveal(shown);
+  keepInView(shown, field ? () => caretLine(field) : undefined);
 }
 
 function goToCard(card: HTMLElement, field: Field | null, atEnd: boolean) {
@@ -69,6 +61,7 @@ function arrowThroughFields(el: Field, step: -1 | 1): boolean {
   const next = fields[fields.indexOf(el) + step];
   if (next) {
     focusField(next, step === -1);
+    keepCursorInView(next); // a long card runs past the screen
     return true;
   }
   const container = card.closest('[data-col-id], .checklist-panel');
@@ -107,6 +100,7 @@ export function arrowOutOfItems(sel: ItemSelection, step: -1 | 1, inPanel: boole
   if (!inPanel) appStore.select(cardId);
   storeOfCard(cardId).clearItemSelection();
   focusField(field, step === 1);
+  if (!inPanel) keepCursorInView(field);
   arrowThroughFields(field, step);
   return true;
 }
@@ -165,7 +159,7 @@ function jumpToCard(dir: Direction) {
     }, null)?.id ?? null;
   }
   const target = found === null ? null : others[Number(found)];
-  if (target) goToBlock(target.id, target.el, target.field, true);
+  if (target) goToBlock(target.id, target.el.closest('[data-col-id] > .column-header')?.parentElement ?? target.el, target.field, true);
 }
 
 const DIRECTIONS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };

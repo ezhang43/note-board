@@ -162,9 +162,18 @@ export function useShortcuts() {
         if (appStore.deleteSelection()) e.preventDefault();
       } else if (!mod && key === 'escape') appStore.clearSelection();
     };
+    // Ctrl+1 … Ctrl+9 open the boards in Boards menu order (owner request, 2027-01-03). Taken on the way down, as
+    // the Search box, comment box and questions keep their keys to themselves, and swallowed even with no such
+    // board, so the browser never switches tabs instead.
+    const onNumber = (e: KeyboardEvent) => {
+      const number = boardNumber(e);
+      if (number) run(e, () => openBoardNumber(number, e));
+    };
+    window.addEventListener('keydown', onNumber, true);
     window.addEventListener('keydown', onKey);
     const unwatch = watchLostCursor();
     return () => {
+      window.removeEventListener('keydown', onNumber, true);
       window.removeEventListener('keydown', onKey);
       unwatch();
     };
@@ -194,6 +203,26 @@ function markBlocksCopied() {
 }
 
 const BOARD_MOVE: Record<string, 'next' | 'previous' | 'up' | 'down'> = { ArrowRight: 'next', ArrowLeft: 'previous', ArrowUp: 'up', ArrowDown: 'down' };
+
+/** The 1 to 9 of a Ctrl (or ⌘) + number chord, else 0. By key position on the top row, so AZERTY works; not AltGr. */
+function boardNumber(e: KeyboardEvent): number {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return 0;
+  const digit = /^Digit([1-9])$/.exec(e.code) ?? (e.code.startsWith('Numpad') ? /^([1-9])$/.exec(e.key) : null);
+  return digit ? Number(digit[1]) : 0;
+}
+
+/** Opens the board in that place in the Boards menu. Not behind a dialog, nor on a held key. */
+function openBoardNumber(number: number, e: KeyboardEvent) {
+  if (e.repeat || e.isComposing || panelCovers() || document.querySelector('[aria-modal="true"]')) return;
+  if (appStore.getState().ui.deleteCompleted === 'ask') return;
+  const id = appStore.listedBoards()[number - 1]?.id;
+  if (!id || id === appStore.getState().boards.open) return;
+  if (document.activeElement instanceof HTMLElement && isTextField(document.activeElement)) leaveField(document.activeElement);
+  appStore.openBoard(id);
+  if (appStore.getState().boards.open !== id) return;
+  forgetLostCursor(); // a new board: nothing there was being typed in
+  toast(`Switched to ${shownName(appStore.boardName(id))}`);
+}
 
 /** A short note that goes by itself (the notice banner, cleared after a moment unless something else replaced it). */
 let toastTimer: ReturnType<typeof setTimeout> | undefined;

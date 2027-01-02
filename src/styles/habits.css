@@ -268,6 +268,23 @@
 .app.phone .habit-swatch { width: 26px; height: 26px; }
 @media (hover: hover) { .habit-menu-item:hover { background: var(--hover); } }
 
+/* Rearranging (owner request, 2027-01-02): the grip drags a habit's row in the Week view; the row is lifted and the
+   others slide aside. It shows like the ⋯: with the pointer over the row, always on a touch screen. */
+.habit-grip { flex: none; display: grid; place-items: center; width: 26px; height: 28px; margin-right: -6px; padding: 0; border: none; border-radius: 6px; background: none; opacity: 0; cursor: default; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.habit-grip::after { width: 8px; height: 12px; }
+@media (hover: hover) {
+  .habit:hover .habit-grip { opacity: 1; }
+  .habit-grip:hover::after { background: var(--ink-soft); }
+}
+@media (hover: none) { .habit-grip { opacity: 1; } .habit-grip::after { background: var(--ink-faint); } }
+.app.phone .habit-grip { width: 44px; height: 44px; margin-block: -4px; }
+.habit.lifted { z-index: 1; border-top-color: transparent; border-radius: var(--radius-control); background: var(--canvas); box-shadow: 0 0 0 1px var(--line), var(--shadow-lift); }
+.habit.lifted .habit-grip { opacity: 1; }
+.habit.lifted .habit-grip::after { background: var(--ink-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .habit.sorting { transition: transform 200ms var(--ease-out); }
+}
+
 /* A week: seven ticks under the shared weekdays; today's column has the soft band. */
 .habit-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .habit-day { display: grid; place-items: center; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -298,6 +315,8 @@
   .habit-sheet-week .habit-day { height: auto; min-height: 58px; border-radius: 0; }
   .habit-sheet-week .habit-head { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; padding: 9px 4px 9px 0; }
   .habit-sheet-week .habit-menu-wrap { position: absolute; left: calc(100% - 7 * 32px - 10px - 32px); bottom: 6px; }
+  /* The grip sits in the row's left margin, so the name and the count keep their width. */
+  .app .habit-sheet-week .habit-grip { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; height: auto; margin: 0; } /* (.app: over the phone's own size) */
 }
 
 /* A month: one calendar for each habit, two side by side from 440px. */
@@ -345,6 +364,34 @@
 .habits-empty p { max-width: 220px; margin: 0 0 16px; color: var(--ink-soft); font-size: 13px; line-height: 1.45; }
 .habits-empty-add { gap: 6px; height: 36px; border-color: transparent; background: var(--honey); color: var(--honey-ink); }
 .app.phone .habits-empty-add { height: 44px; }
+/* Archived habits: a quiet folded line under the sheet, then a row for each. */
+.habits-archived { margin: 0 2px; }
+.habits-archived summary { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; color: var(--ink-soft); font-size: 12px; font-weight: 500; cursor: pointer; list-style: none; }
+.habits-archived summary::-webkit-details-marker { display: none; }
+.habits-archived summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.habits-archived[open] summary svg { transform: rotate(180deg); }
+.habits-archived ul { margin: 0; padding: 0; list-style: none; }
+.habits-archived li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 4px 0 12px; }
+.habits-archived li::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hc); }
+.habit-old-name { flex: 1; min-width: 0; overflow: hidden; color: var(--ink); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.habit-restore { flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--control-edge); border-radius: 8px; background: var(--card-bg); color: var(--ink); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.habit-old-delete { flex: none; width: 28px; height: 28px; color: var(--ink-faint); }
+@media (hover: hover) {
+  .habits-archived summary:hover, .habit-restore:hover { background: var(--hover); }
+  .habit-old-delete:hover { color: var(--danger); }
+}
+.app.phone .habits-archived summary { min-height: 44px; font-size: 14px; }
+.app.phone .habit-old-name { font-size: 16px; }
+.app.phone .habit-restore { height: 44px; font-size: 14px; }
+.app.phone .habit-old-delete { width: 44px; height: 44px; }
+@media (pointer: coarse) {
+  .habit-restore, .habit-old-delete { min-width: 44px; min-height: 44px; }
+  .app:not(.phone) .habit-grip { min-width: 44px; min-height: 44px; margin-block: -8px; }
+}
+@media (pointer: coarse) { @container (min-width: 400px) {
+  .habit-sheet-week .habit { padding-left: 46px; }
+  .app .habit-sheet-week .habit-grip { min-width: 44px; margin: 0; }
+} }
 /* With no habits the box for the first one stands in for the button, inside the card. */
 .habits-empty .habit-new { align-self: stretch; border: 1px solid var(--control-edge); border-radius: 10px; }
 @container (min-width: 400px) {

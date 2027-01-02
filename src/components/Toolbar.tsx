@@ -36,7 +36,7 @@ import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
 import { isTextField, keepsBlockCursor } from './textField';
-import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, LineUpIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
+import { AppearanceIcon, ArrangeIcon, BrainDumpIcon, BroomIcon, ChecklistIcon, CoffeeIcon, CollapseAllIcon, CaretIcon, ContainerIcon, FileIcon, LineUpIcon, SameWidthIcon, FeedbackIcon, GridIcon, KeyboardIcon, KeyIcon, MoonIcon, MoreIcon, MoveToBoardIcon, NoteIcon, RedoIcon, SignOutIcon, TidyIcon, UndoIcon } from './icons';
 
 /** Add Note / Checklist: click to add, or press and drag onto the board to place it. */
 function AddCardButton({ kind, label }: { kind: CardKind; label: string }) {
@@ -528,6 +528,27 @@ export function LineUpButton() {
   );
 }
 
+/** Move to board: opens the list of boards (MoveDialog) the selected cards and containers can go to. Faded with nothing selected. */
+export function MoveToBoardButton({ onOpen }: { onOpen?: () => void }) {
+  const any = useAppState((s) => s.ui.selection.length > 0);
+  return (
+    <button
+      type="button"
+      className="tb-button faded-colour quiet"
+      title={any ? 'Move the selected cards and containers to another board' : 'Select a card or container first'}
+      aria-disabled={any ? undefined : true}
+      onClick={() => {
+        if (!any) return;
+        onOpen?.();
+        appStore.openMove();
+      }}
+    >
+      <MoveToBoardIcon />
+      Move to board…
+    </button>
+  );
+}
+
 /**
  * Appearance menu (job 112): the Dark mode switch (pressed = dark) and the color themes. Both
  * choices are remembered on this device only. A row in ⋯ More that opens inside it, on a computer
@@ -587,14 +608,14 @@ export function CleanUpButton() {
 }
 
 /**
- * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width and Line up in one small popover.
- * Clicks inside keep it open (Snap shows its new state); a click elsewhere closes it.
+ * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width, Line up and Move to board in one small
+ * popover. Clicks inside keep it open (Snap shows its new state); Move to board and a click elsewhere close it.
  */
 function ArrangeMenu() {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
-      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, line up" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, line up, move to board" onClick={() => setOpen((o) => !o)}>
         <ArrangeIcon />
         Arrange
         <CaretIcon />
@@ -605,6 +626,12 @@ function ArrangeMenu() {
           <CollapseAllButton labelled />
           <SameWidthButton labelled />
           <LineUpButton />
+          <MoveToBoardButton
+            onOpen={() => {
+              wrap.current?.querySelector('button')?.focus(); // the menu goes: the dialog hands focus back to the Arrange button
+              setOpen(false);
+            }}
+          />
         </div>
       )}
     </div>

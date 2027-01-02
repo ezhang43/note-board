@@ -1,4 +1,4 @@
-import { POMODORO_KEY, type Phase } from '../model/pomodoro';
+import { isCounting, POMODORO_KEY, type Phase } from '../model/pomodoro';
 import { askToNotify, chime, notifyIfHidden } from './env';
 import { createPomodoro } from './pomodoro';
 
@@ -20,11 +20,20 @@ export const pomodoro = createPomodoro(
   {
     askToNotify,
     onRoundEnd(ended, next) {
-      if (!next.settings.muted) chime();
+      if (!next.settings.muted) chime(next.settings.volume);
       const { phase } = next.timer;
+      if (isCounting(next)) return notifyIfHidden('Focus round done', "Still counting. Take your break when you're ready.");
       notifyIfHidden(ended === 'focus' ? 'Focus round done' : 'Break over', `Next: a ${next.settings[phase]}-minute ${ROUND_NAME[phase]}.`);
     },
   },
 );
 // With the board open in two tabs, each follows what the other does with the timer.
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => e.key === POMODORO_KEY && pomodoro.reload());
+
+let preview: ReturnType<typeof setTimeout> | undefined;
+/** Sets how loud the chime is, and plays it once the slider rests, so it can be judged. */
+export function setChimeVolume(volume: number) {
+  pomodoro.setVolume(volume);
+  clearTimeout(preview);
+  preview = setTimeout(() => chime(volume), 250);
+}

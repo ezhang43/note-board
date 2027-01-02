@@ -123,6 +123,17 @@ export function LineUpIcon() {
   );
 }
 
+/** Move to board: an arrow from one board over to another. */
+export function MoveToBoardIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" strokeWidth="1.8" {...common}>
+      <rect x="3" y="12" width="7" height="8" rx="1.5" />
+      <rect x="14" y="12" width="7" height="8" rx="1.5" />
+      <path d="M6.5 8c1.5-4 9.5-4 11 0M18.5 4l-1 4-4-1" />
+    </svg>
+  );
+}
+
 /** `color`: the arrow's stroke; `currentColor` lets the button's CSS (its hover) set it. */
 export function ChevronIcon({ collapsed, color = 'var(--ink-faint)' }: { collapsed: boolean; color?: string }) {
   return (

@@ -64,6 +64,16 @@ export function EstimateChip({ cardId, itemId, estimate }: { cardId: string; ite
   );
 }
 
+/** A list's time estimates added up (`totalLabel`), by its done count; nothing while none of its items has one. Plain text, like the count. `quiet`: screen readers hear it with the list's title instead. */
+export function EstimateTotal({ label, quiet }: { label: string | null; quiet?: boolean }) {
+  if (!label) return null;
+  return (
+    <span className="title-total" title="The time estimates added up" aria-label={quiet ? undefined : `Time estimates: ${label} in total`} aria-hidden={quiet || undefined}>
+      {label}
+    </span>
+  );
+}
+
 /** The open box; mounted once in the app. For an item in the Checklist panel it reads and changes that panel's board. */
 export function EstimatePicker() {
   const which = useOpen();

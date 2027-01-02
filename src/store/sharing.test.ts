@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { serializeBoard, type StorageLike } from '../model/persist';
+import { BOARD_KEY, serializeBoard, type StorageLike } from '../model/persist';
 import * as B from '../model/board';
 import { createBoardCard } from '../model/cards';
-import { serializeShare } from '../model/sharing';
+import { readShare, serializeShare } from '../model/sharing';
 import type { Board, NoteCard } from '../model/types';
-import { readWorkspace, serializeWorkspace } from '../model/workspace';
+import { asVersion, readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../model/workspace';
 import { memoryServer, type Person, type ShareDoc } from './collab';
 import { boardsInKeptShares, ownBoardsGuard, sharesKey, startSharing } from './sharing';
 import { startSync, SYNC_DELAY as SYNC_DELAY_MS, type Remote, type RemoteDoc } from './sync';
@@ -1603,5 +1603,37 @@ describe('boards made or brought back offline, with a shared board open from thi
     expect(sharing.isShared(inside)).toBe(true);
     expect(writes.length).toBeGreaterThan(0);
     for (const ids of writes) expect(ids).toEqual([home]);
+  });
+});
+
+// An older copy of the app left open in another tab writes the boards it still holds over this device's save, beside
+// the newer agreed version of a share. Read as this person's changes, what it lacks would be deleted for everyone
+// (independent check of PR 475, underline / version 9).
+describe('a save on this device written by an older version of the app', () => {
+  async function staleReload(version: number) {
+    const { alice, trip, shareId } = await aliceShares();
+    const before = serializeWorkspace(alice.store.workspace());
+    alice.store.addCard('note');
+    await settle();
+    alice.sharing.stop();
+    alice.store.flush();
+    alice.storage.data.set(BOARD_KEY, asVersion(before, version));
+    const versions = localVersionStore(memoryStorage());
+    const again = device('alice', alice.storage, versions);
+    await settle();
+    return { again, trip, shareId, versions };
+  }
+
+  it('takes the share’s copy, deletes nothing online, and keeps the older save in Version history', async () => {
+    const { again, trip, shareId, versions } = await staleReload(WORKSPACE_VERSION - 1);
+    expect(notes(again.store, trip)).toHaveLength(2);
+    expect(Object.values(readShare(server.shares.get(shareId)!.data)!.boards[trip].cards).filter((c) => c.kind === 'note')).toHaveLength(2);
+    const [kept] = await versions.list();
+    expect(Object.values(readWorkspace((await versions.get(kept.id))!)!.ws.boards[trip].cards).filter((c) => c.kind === 'note')).toHaveLength(1);
+  });
+
+  it('a save by this version is still read as changes made here', async () => {
+    const { again, trip } = await staleReload(WORKSPACE_VERSION);
+    expect(notes(again.store, trip)).toHaveLength(1);
   });
 });

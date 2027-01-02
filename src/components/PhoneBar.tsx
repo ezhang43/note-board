@@ -13,6 +13,7 @@ import {
   FeedbackButton,
   FileMenu,
   LineUpButton,
+  MoveToBoardButton,
   SameWidthButton,
   SnapButton,
   TidyButton,
@@ -121,6 +122,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
                   <SnapButton />
                   <ColourControl />
                   <TidyButton labelled onOpen={() => setOpen(null)} />
+                  <MoveToBoardButton onOpen={() => setOpen(null)} />
                 </div>
                 <div className="phone-four">
                   <CollapseAllButton labelled />

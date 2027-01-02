@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { hasTicked } from '../model/checklist';
+import { totalLabel } from '../model/estimate';
 import { swatchFor } from '../model/theme';
 import type { NoteCard, TodoCard } from '../model/types';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { focusCard, useFocusCard } from '../store/focusCard';
 import { useEscapeLayer } from './escapeLayer';
+import { EstimateTotal } from './Estimate';
 import { GrowTextarea } from './GrowTextarea';
 import { CloseIcon } from './icons';
 import { BoardReadOnly, boxProps } from './textBox';
@@ -113,7 +115,14 @@ function OpenFocusModal({ cardId }: { cardId: string }) {
         <BoardReadOnly value={readOnly}>
           <div className="focus-modal-head">
             <div className="focus-modal-title">
-              {card.kind === 'todo' ? <TodoTitle card={card as TodoCard} /> : <span className="focus-modal-kind">Note</span>}
+              {card.kind === 'todo' ? (
+                <>
+                  <TodoTitle card={card as TodoCard} />
+                  <EstimateTotal label={totalLabel((card as TodoCard).items)} quiet />
+                </>
+              ) : (
+                <span className="focus-modal-kind">Note</span>
+              )}
             </div>
             <button type="button" className="icon-button focus-modal-close" aria-label="Close focus mode" title="Close (Esc)" onClick={focusCard.close}>
               <CloseIcon />

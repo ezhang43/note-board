@@ -52,7 +52,7 @@
 
   /* Version history and the side panels. */
   .history-head .icon-button, .cal-card-tools .icon-button, .cal-card-head .icon-button { width: 44px; height: 44px; }
-  .pomodoro-actions .tb-button { height: 44px; }
+  .pomodoro-actions .tb-button, .tb-button.pomodoro-more, .pomodoro-volume input { height: 44px; }
 
   /* Search: the box takes what the buttons leave; the count wraps onto its own line below. */
   .app.phone .find-bar { gap: 8px; }

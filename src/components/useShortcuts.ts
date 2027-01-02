@@ -209,12 +209,12 @@ export function toast(text: string) {
 
 const NUDGE: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** Ctrl+B bold, Ctrl+I italic, Ctrl+Shift+> larger, Ctrl+Shift+< smaller (by key position too, as on other layouts). */
+/** Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+> larger, Ctrl+Shift+< smaller (by key position too, as on other layouts). */
 function formatAsk(e: KeyboardEvent, key: string): FormatAsk | null {
   const size = sizeKeyDir(e);
   if (size) return size === 1 ? 'larger' : 'smaller';
   if (e.shiftKey) return null;
-  return key === 'b' ? 'bold' : key === 'i' ? 'italic' : null;
+  return key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null;
 }
 
 /** True when the key was pressed in one of the panels or menus other than `but`. */

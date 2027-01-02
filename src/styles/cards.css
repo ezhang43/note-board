@@ -301,6 +301,8 @@
   color: var(--ink-soft);
   user-select: none;
 }
+/* A list's time estimates added up, drawn like its count (owner request 2027-01-02). Where it goes on a card: overlays.css, .has-total. */
+.title-total { flex: none; font-size: calc(13px * var(--fs, 1)); line-height: calc(15px * var(--fs, 1)); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-soft); user-select: none; }
 .item-count { position: relative; top: 0; /* drawn at the text's own size on its baseline (owner request 2026-12-04) */ margin-left: 0.5em; font-size: 1em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-faint); user-select: none; }
 /* A parent item's count takes no room in the text's wrapping (owner decision 2026-11-11): its slot is a zero-width box that the count spills out of, so the count can never drop to a line of its own or make the item taller. When the last line is full it reaches into the room the row keeps free at its right end for the hover buttons; the card and its width are untouched. */
 .tail-slot { display: inline-block; width: 0; white-space: nowrap; line-height: 0; }
@@ -461,9 +463,11 @@
 }
 /* The text box may be narrower than one letter (at 400% a narrow card has almost no room beside the tick box and the strip): the grid track gives way instead of pushing the text over the item buttons. */
 .item-text { grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; font-size: calc(14px * var(--fs, 1) * var(--ts, 1)); line-height: var(--line); --pad: 4px; }
+/* Underline (the format bar): --ul is set on the box's wrapper (styleCss); the ticked and won't-do rules below add their line to it. */
+[data-box] > :is(input, textarea) { text-decoration-line: var(--ul, none); }
 /* Ticked: a softer strike line, and the text faded. */
 .todo-item.done .item-text { opacity: 0.55; }
-.todo-item.done .item-text > textarea { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+.todo-item.done .item-text > textarea { text-decoration: var(--ul,) line-through; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
 /* Won’t do (Wave 2 #05): dashed checkbox with dash mark and muted italic dotted strikethrough, distinct from completed. */
 .todo-item.wont-do input[type='checkbox'] {
   position: relative;
@@ -485,7 +489,7 @@
 .todo-item.wont-do .item-text { opacity: 0.62; }
 .todo-item.wont-do .item-text > textarea {
   font-style: italic;
-  text-decoration: line-through;
+  text-decoration: var(--ul,) line-through;
   text-decoration-style: dotted;
   text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
 }
@@ -585,10 +589,10 @@
   padding: 4px 0;
   font-size: calc(14px * var(--fs, 1) * var(--ts, 1));
   line-height: calc(20px * var(--fs, 1) * var(--ts, 1));
-  text-decoration: line-through;
+  text-decoration: var(--ul,) line-through;
   overflow-wrap: anywhere;
 }
-.completed-row.sub:not(.done) .completed-text { text-decoration: none; }
+.completed-row.sub:not(.done) .completed-text { text-decoration: var(--ul, none); }
 .completed-row.wont-do .completed-text { font-style: italic; text-decoration-style: dotted; opacity: 0.72; }
 .completed-note {
   margin: 0 0 4px 22px;

@@ -77,6 +77,12 @@ button.estimate-chip:active { transform: scale(0.97); }
 .canvas[data-big-text] .card:not(.collapsed) > .card-header > .estimate-chip { order: 1; }
 /* On an item, once set: on the first line, after the text. */
 .todo-item > .estimate-chip:not(.add) { margin-top: calc(var(--line) / 2 + 4px - 11px); }
+/* Right after the words (owner report 2027-01-02): the text box is only as wide as its words, and wraps where it did. */
+.todo-item.timed > .item-text { flex: 0 1 auto; }
+.todo-item.timed > .item-text[data-value=""] { min-width: min(7em, 40%); }
+.todo-item.timed > .item-text > textarea { width: 0; min-width: 100%; }
+/* A parent's "0/2" spills out of its text, so on one line the box is wide enough for it too and the tag starts after it. No height, so the words wrap as before. */
+.todo-item.timed > .item-text[data-tail]::before { content: attr(data-value) '  ' attr(data-tail); grid-area: 1 / 1; height: 0; overflow: hidden; visibility: hidden; padding: 0 var(--pad); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* On an item, to add one: in the strip, as tall as the item's first line like the grip and trash can; shown with them. */
 .todo-item > .estimate-chip.add {
   position: absolute;

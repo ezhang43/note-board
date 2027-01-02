@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { add, clickEmpty, columns, freshBoardEachTest, more, themeColor } from './helpers';
 
 // How the app is laid out since the "Honey Workshop" look (owner decision, 2026-10-16): Snap / Collapse all /
-// Same width / Clean up in an Arrange menu, labelled panel buttons at the bottom right, plain white cards whose
+// Same width in an Arrange menu (Clean up went back to the toolbar, owner request 2027-01-02), labelled panel buttons at the bottom right, plain white cards whose
 // controls show on pointing. Its colors and type gave way to "Honey Block" (2026-12-26, honey-block.spec.ts).
 
 freshBoardEachTest();
@@ -14,14 +14,14 @@ test('the toolbar adds Note, Checklist and Container; the arrange buttons live i
   await expect(bar.getByRole('button', { name: 'Note', exact: true })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Checklist', exact: true })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'New container', exact: true })).toHaveText('Container');
-  for (const name of ['Snap to grid', 'Collapse all', 'Same width', 'Move to board…', 'Clean up']) await expect(bar.getByRole('button', { name, exact: true })).toHaveCount(0);
+  for (const name of ['Snap to grid', 'Collapse all', 'Same width', 'Move to board…']) await expect(bar.getByRole('button', { name, exact: true })).toHaveCount(0);
 
   const arrange = bar.getByRole('button', { name: 'Arrange', exact: true });
   await expect(arrange).toHaveAttribute('aria-expanded', 'false');
   await arrange.click();
   await expect(arrange).toHaveAttribute('aria-expanded', 'true');
   const menu = page.getByRole('group', { name: 'Arrange' });
-  for (const name of ['Snap to grid', 'Collapse all', 'Same width', 'Move to board…', 'Clean up']) await expect(menu.getByRole('button', { name, exact: true })).toBeVisible();
+  expect(await menu.getByRole('button').allTextContents()).toEqual(['Snap to grid', 'Collapse all', 'Same width', 'Move to board…']);
 
   // Snap to grid still switches on and off, and the menu stays open to show it.
   const snap = menu.getByRole('button', { name: 'Snap to grid' });

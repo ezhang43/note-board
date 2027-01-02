@@ -42,7 +42,7 @@ export async function add(page: Page, name: 'Note' | 'Checklist' | 'New containe
 }
 
 /**
- * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width, Move to board, Clean up) unless it is
+ * Opens the toolbar's Arrange menu (Snap to grid, Collapse all, Same width, Move to board) unless it is
  * already open, and returns it. A click on the board or a card closes it again.
  */
 export async function arrange(page: Page) {
@@ -50,6 +50,9 @@ export async function arrange(page: Page) {
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   return page.getByRole('group', { name: 'Arrange' });
 }
+
+/** The toolbar's own Clean up button (back there from the Arrange menu, owner request 2027-01-02), not a list's. */
+export const cleanUpButton = (page: Page) => page.locator('header.toolbar').getByRole('button', { name: 'Clean up', exact: true });
 
 /** The toolbar's ⋯ More popover (owner request 2026-11-12: Version history and Completed live here), opened unless it already is. */
 export async function more(page: Page) {

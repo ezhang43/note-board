@@ -3,6 +3,7 @@ import { anyExpanded } from '../model/board';
 import { hasTickedItems } from '../model/completed';
 import { DONATE_URL } from '../model/constants';
 import { COLOR_KEYS, type ColorKey } from '../model/palette';
+import { BOARD_NAME_KEY } from '../model/search';
 import { boardRights, keptNotice } from '../model/sharing';
 import { COLOR_THEMES, swatchFor } from '../model/theme';
 import { backupFileName, boardAsMarkdown } from '../model/exportText';
@@ -30,6 +31,7 @@ import { collab } from '../sync/collabSession';
 import { account, useAccountRemover } from '../sync/account';
 import { feedback, useFeedbackSender } from '../sync/feedback';
 import { AutoSizeInput } from './AutoSizeInput';
+import { OnlineSpace } from './OnlineSpace';
 import { useMedia, usePhone } from './usePhone';
 import { ask } from './ConfirmDialog';
 import { arrowThroughMenu } from './menuArrows';
@@ -181,6 +183,7 @@ export function FileMenu({ onPick }: { onPick?: () => void }) {
         File
         <CaretIcon />
       </button>
+      {open && <OnlineSpace />}
       {open && (
         <div className="file-menu" role="menu" aria-label="File">
           <button type="button" role="menuitem" onClick={pick(downloadBackup)}>
@@ -565,32 +568,37 @@ export function AppearanceMenu() {
   );
 }
 
-/** Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. */
+/**
+ * Clean up: moves every ticked item into the Completed panel. Faded when there is nothing to move. On the computer
+ * toolbar at every width (owner request, 2027-01-02; it was in the Arrange menu), and in ⋯ on a phone.
+ */
 export function CleanUpButton() {
   const any = useAppState((s) => hasTickedItems(s.board));
   return (
     <button
       type="button"
-      className="tb-button faded-colour quiet"
-      title={any ? "Move every ticked item into the Completed panel, under today's date" : 'No finished items to move yet'}
+      className="tb-button faded-colour quiet clean-up"
+      aria-label="Clean up"
+      title={any ? "Clean up: move every ticked item into the Completed panel, under today's date (Ctrl+Shift+C)" : 'Clean up: nothing ticked to move yet'}
       aria-disabled={any ? undefined : true}
       onClick={() => any && appStore.cleanUp()}
+      {...keepsBlockCursor}
     >
       <BroomIcon />
-      Clean up
+      <span className="tb-label">Clean up</span>
     </button>
   );
 }
 
 /**
- * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width, Move to board and Clean up in
- * one small popover. Clicks inside keep it open (Snap shows its new state); Move to board and a click elsewhere close it.
+ * Arrange menu (owner decision 2026-10-16): Snap to grid, Collapse all, Same width and Move to board in one small
+ * popover. Clicks inside keep it open (Snap shows its new state); Move to board and a click elsewhere close it.
  */
 function ArrangeMenu() {
   const { open, setOpen, wrap, onKeyDown } = usePopover();
   return (
     <div className="file-menu-wrap" ref={wrap} onKeyDown={onKeyDown}>
-      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, move to board, clean up" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="tb-button quiet" aria-expanded={open} title="Snap to grid, collapse, same width, move to board" onClick={() => setOpen((o) => !o)}>
         <ArrangeIcon />
         Arrange
         <CaretIcon />
@@ -606,7 +614,6 @@ function ArrangeMenu() {
               setOpen(false);
             }}
           />
-          <CleanUpButton />
         </div>
       )}
     </div>
@@ -636,9 +643,11 @@ function BoardName() {
   const name = useAppState((s) => s.board.name);
   // A board someone shared is renamed only by them (owner request: editing together).
   const canRename = useAppState((s) => boardRights(s.ui.shares, s.boards.open, s.boards.home).rename);
+  // The current search match: the whole name is marked, as the words found may be cut off at its end.
+  const findTarget = useAppState((s) => s.ui.find?.current?.key === BOARD_NAME_KEY);
   return (
     <AutoSizeInput
-      className="board-name"
+      className={findTarget ? 'board-name find-target' : 'board-name'}
       aria-label="Board name"
       placeholder="Untitled board"
       value={name}
@@ -809,6 +818,7 @@ export function Toolbar({ onSignOut }: { onSignOut?: () => void }) {
           <ColourControl />
           {!folded && <TidyButton />}
           {!folded && <ArrangeMenu />}
+          <CleanUpButton />
         </>
       )}
       <ShareButton />

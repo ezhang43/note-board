@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { shownName } from '../model/board';
-import { findMatches, findMatchesAcross, inFoldedItem, type BoardMatch, type Match } from '../model/search';
+import { BOARD_NAME_KEY, findMatches, findMatchesAcross, inFoldedItem, type BoardMatch, type Match } from '../model/search';
 import { appStore, useAppState } from '../store/appStore';
 import { revealOnBoard } from './canvasDom';
 import { useEscapeLayer } from './escapeLayer';
@@ -20,9 +20,11 @@ function targetOf(m: Match): Element | null {
 /**
  * Move the board so `m` sits in the middle of what can be seen (above a phone's keyboard). A match
  * in the Completed panel is scrolled into view there while the panel is open; while it is shut the
- * Completed button is ringed instead and nothing moves.
+ * Completed button is ringed instead and nothing moves. Nor does it for a match in the board's name:
+ * that is in the toolbar, always in sight.
  */
 function reveal(m: Match, inPanel: boolean, panelOpen: boolean) {
+  if (m.key === BOARD_NAME_KEY) return;
   if (inPanel) {
     if (panelOpen) document.querySelector(`[data-find="${CSS.escape(m.key)}"]`)?.scrollIntoView({ block: 'nearest' });
     return;
@@ -36,6 +38,7 @@ function reveal(m: Match, inPanel: boolean, panelOpen: boolean) {
  * Every match is marked; Enter / ↓ and Shift+Enter / ↑ step through them, and the board moves to
  * each one. A match inside a collapsed card or column marks that card or column instead; one in
  * the Completed panel is marked there, or rings the Completed button while the panel is shut.
+ * All boards also finds boards by name; the open one's is marked in the toolbar.
  * Escape closes the bar.
  */
 export function FindBar() {
@@ -45,14 +48,15 @@ export function FindBar() {
   const openId = boards.open;
   const all = find?.all ?? false;
   const from = find?.from ?? openId;
+  const shares = useAppState((s) => s.ui.shares);
   const panelOpen = useAppState((s) => s.ui.sidePanel === 'completed');
   const query = find?.query ?? '';
   // simple: every board is searched again at each change to the open board; fine for the boards this app holds, upgrade if typing lags with All boards on.
   const matches: BoardMatch[] = useMemo(() => {
     if (!query.trim()) return [];
-    if (all) return findMatchesAcross(appStore.workspace(), from, query);
+    if (all) return findMatchesAcross(appStore.workspace(), from, query, shares.flatMap((s) => s.boards));
     return findMatches(board, query).map((m) => ({ ...m, boardId: openId }));
-  }, [board, boards, query, all, from, openId]);
+  }, [board, boards, shares, query, all, from, openId]);
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const open = find !== null;
@@ -86,10 +90,12 @@ export function FindBar() {
   const here = current?.boardId === openId;
   const inPanel = here && !!current.showInstead && board.cards[current.showInstead]?.kind === 'completed';
 
+  // The store forgets the current match at each letter typed, Ctrl+F and change of board, so it is told again even when it is the same one.
+  const forgotten = !find?.current;
   useEffect(() => {
     if (!open) return;
     appStore.showMatch(here ? current : null);
-  }, [open, currentId, openId]); // the match is identified by currentId
+  }, [open, currentId, openId, forgotten]); // the match is identified by currentId
 
   // Once the current match is marked on screen, bring it into view. After a different board has
   // opened, wait until the board has been centred on arrival (Canvas does that two frames in).
@@ -119,7 +125,7 @@ export function FindBar() {
     if (matches[n].boardId !== openId) appStore.openBoard(matches[n].boardId);
   };
   const step = (by: 1 | -1) => matches.length && go(here ? (at + by + matches.length) % matches.length : at);
-  const where = current && !here ? ` · ${shownName(appStore.boardName(current.boardId))}` : '';
+  const where = !current ? '' : !here ? ` · ${shownName(appStore.boardName(current.boardId))}` : current.key === BOARD_NAME_KEY ? ' · in the board name' : '';
   const count = !query.trim() ? '' : matches.length ? `${at + 1} of ${matches.length}${where || (inPanel ? (panelOpen ? '' : ' · in Completed') : current?.showInstead ? (here && inFoldedItem(board, current) ? ' · in a folded item' : ' · in a closed card') : '')}` : 'No matches';
   return (
     <div className="find-bar" role="search" aria-label="Search the board">

@@ -1,13 +1,13 @@
 import { boardColors, dimmed, isDimming, NO_DIM, type DimFilter } from '../model/dim';
 import { swatchFor } from '../model/theme';
 import type { Board } from '../model/types';
-import type { AppState } from '../store/types';
+import type { StillState } from '../store/screenWatch';
 import { appStore, useAppState } from '../store/appStore';
 
 /** The last answer, kept while the board and the filters stay the same: every card on the board asks. */
 let last: { board: Board; filter: DimFilter; query: string; result: ReturnType<typeof dimmed> } | null = null;
 
-function dimmedNow({ board, ui }: AppState) {
+function dimmedNow({ board, ui }: StillState) {
   const filter = ui.find?.dim ?? NO_DIM;
   const query = ui.find?.query ?? '';
   if (last?.board !== board || last.filter !== filter || last.query !== query) last = { board, filter, query, result: dimmed(board, filter, query) };

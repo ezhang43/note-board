@@ -275,10 +275,10 @@ export function resolveUndoAction(e: KeyboardEvent, inChecklist = isInChecklist(
   const panel = appStore.getState().ui.sidePanel;
   const inPanel = !!target?.closest('.side-panel');
 
-  // The New habit, weight, goal, journal-rename and scene-name inputs aren't saved until submitted, so there
+  // The New habit, weight, goal, journal-rename, Journal search and scene-name inputs aren't saved until submitted, so there
   // the browser undoes the typing; an empty weight box (just saved) has none, so Ctrl+Z there takes back the saved weight.
   const emptyWeight = e.target instanceof HTMLInputElement && e.target.value === '' && !!target?.closest('.weight-new');
-  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .weight-goal-form, .jn-rename')) return 'browser';
+  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .weight-goal-form, .jn-rename, .jf-row')) return 'browser';
   if (target?.closest('.scenes-pop') && isTextField(e.target)) return 'browser';
 
   const isUndo = key === 'z' && !e.shiftKey;

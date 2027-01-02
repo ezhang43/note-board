@@ -1,5 +1,5 @@
 import type { DayKey } from './calendar';
-import { findHabitsBoard, habitList, isHabit, tickedDays, weightCard, weightEntries } from './habits';
+import { archivedHabits, findHabitsBoard, habitList, isHabit, tickedDays, weightCard, weightEntries } from './habits';
 import type { TodayFocus } from './pomodoro';
 import { plainOf, type Block, type Rich } from './richText';
 import type { TodoItem } from './types';
@@ -85,7 +85,8 @@ export function collectTodaySummary(
   let weightKg: number | null = null;
   if (habitsId && ws.boards[habitsId]) {
     const hb = ws.boards[habitsId];
-    const habits = habitList(hb);
+    // One ticked today and then archived still counts as done today.
+    const habits = [...habitList(hb), ...archivedHabits(hb).filter((h) => tickedDays(h).has(today))];
     habitsTotal = habits.length;
     habitsDone = habits
       .filter((h) => tickedDays(h).has(today))

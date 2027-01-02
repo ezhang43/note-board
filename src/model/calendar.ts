@@ -1,4 +1,5 @@
 import type { Repeat } from './calendarRepeat.ts';
+import { isInvite } from './calendarReply.ts';
 
 // Google Calendar side panel (owner request, 2026-10-06): the pure part. Days are 'YYYY-MM-DD' keys
 // in the person's own time zone, times 'HH:MM' on the 24-hour clock (shown as 10am, 10:30am). The calendar's weeks run Sunday to Saturday (owner
@@ -34,6 +35,8 @@ export interface CalEvent {
   answer?: Answer;
   /** A meeting (isMeeting): someone else is on it or runs it; only meetings are green (greenLook). Absent: not one. */
   meeting?: true;
+  /** Someone else's event the person is invited to, so they can answer it here (isInvite). Absent: nothing to answer. */
+  invite?: true;
   /** The series' repeat rule lines (RRULE:…), present only on a series master fetched by id. */
   recurrence?: string[];
   /** Where the event takes place, when Google provides one (shown in the Month hover preview). */
@@ -129,6 +132,8 @@ export interface EventBody {
   end: { date: string } | { dateTime: string; timeZone: string };
   /** Only when the guest list changed (or a new event has guests). */
   attendees?: Guest[];
+  /** Only when answering an invite (replyBody): the other guests are left out, and stay as they are. */
+  attendeesOmitted?: true;
   /** Only when the repeat rule is set or changed ([] clears recurrence on a series). */
   recurrence?: string[];
 }
@@ -284,6 +289,7 @@ export function parseEvent(raw: unknown): CalEvent | null {
     moved: first !== null && first.at !== start.at,
     ...withAnswer(myAnswer(e)),
     ...(isMeeting(e) && { meeting: true as const }),
+    ...(isInvite(e) && { invite: true as const }),
     ...(recurrence.length > 0 && { recurrence }),
     ...(location && { location }),
     ...(free && { free: true as const }),

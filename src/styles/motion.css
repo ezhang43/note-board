@@ -57,10 +57,10 @@
 .cal-card { transform-origin: top right; }
 
 /* A pressed button shrinks a little, so it feels like it heard the press (a faded one does nothing, so it stays still). Also with reduced motion (owner, 2026-10-19): a tiny scale in place, not movement. */
-:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .habit-day, .habit-seg button, .habit-step, .habit-today) {
+:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .habit-day, .habit-seg button, .habit-step, .habit-today, .habit-restore) {
   transition: transform 100ms var(--ease-out);
 }
-:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .item-trash, .item-arrow, .habit-day, .habit-seg button, .habit-step, .habit-today):not([aria-disabled='true'], :disabled):active {
+:is(.tb-button, .role-button, .help-button, .icon-button, .focus-chip, .zoom-control button, .phone-bar > button, .item-bar > button, .phone-add > button, .confirm-actions button, .tour-actions button, .swatch, .theme-chip, .format-bar button, .list-clean-up, .item-trash, .item-arrow, .habit-day, .habit-seg button, .habit-step, .habit-today, .habit-restore):not([aria-disabled='true'], :disabled):active {
   transform: scale(0.97);
 }
 

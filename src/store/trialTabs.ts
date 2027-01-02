@@ -25,35 +25,41 @@ export const savedHere = (store: Store, device: Pick<Storage, 'getItem'>) => isO
  * progress to end. Once the trial was added to an account it is gone from the storage: `leave`.
  */
 export function followOtherTabs(store: Store, leave: () => void, tab: TrialTab = thisTab, newer: () => void = () => {}) {
-  /** What the storage held before the first change still waiting, and after the last. */
-  let waiting: { before: string | null; after: string } | null = null;
+  /** The latest save of another tab not taken in yet. */
+  let waiting: string | null = null;
   const take = () => {
-    if (!waiting || isGestureBusy(store)) return;
-    const { before, after } = waiting;
+    if (waiting === null || isGestureBusy(store)) return;
+    const after = waiting;
     waiting = null;
     const theirs = readWorkspace(after)?.ws;
     if (!theirs) return;
     const mine = store.workspace();
-    const both = mergeWorkspaces(parseWorkspace(before), mine, theirs);
+    // Counted from what this tab last had, not from the save before this one, which it may have missed.
+    const both = mergeWorkspaces(parseWorkspace(tab.seen ?? null), mine, theirs);
     tab.seen = after;
     if (both !== mine) store.replaceWorkspace(both);
   };
   // A save about to go over one this tab hasn't heard of (it was frozen, or brought back by Back) or hasn't taken in yet (a drag).
   tab.combine = (seen, mine, theirs) => {
-    const other = readWorkspace(theirs)?.ws;
     // Saved by a newer version than this tab runs: left as it is. A damaged one is written over.
-    if (savedByNewer(theirs)) {
+    if (theirs !== null && savedByNewer(theirs)) {
       newer();
-      return theirs;
+      return null;
     }
-    if (!other) return mine;
-    const saved = serializeWorkspace(mergeWorkspaces(parseWorkspace(seen), parseWorkspace(mine), other));
-    waiting = { before: mine, after: saved };
+    // Gone: added to an account. Only what was written here since is kept, or it would be added twice.
+    if (theirs === null && deepEqual(parseWorkspace(mine), parseWorkspace(seen))) {
+      leave();
+      return null;
+    }
+    const other = theirs === null ? parseWorkspace(null) : readWorkspace(theirs)?.ws;
+    return other ? serializeWorkspace(mergeWorkspaces(parseWorkspace(seen), parseWorkspace(mine), other)) : mine;
+  };
+  tab.combined = (saved) => {
+    waiting = saved;
     queueMicrotask(take);
-    return saved;
   };
   // Not inside the change that ended the drag: the store's other listeners would see this one first.
-  store.subscribe(() => waiting && queueMicrotask(take));
+  store.subscribe(() => waiting !== null && queueMicrotask(take));
   return ({ key, oldValue, newValue }: Pick<StorageEvent, 'key' | 'oldValue' | 'newValue'>) => {
     if (key !== KEY) return;
     if (savedByNewer(newValue)) return newer();
@@ -63,7 +69,7 @@ export function followOtherTabs(store: Store, leave: () => void, tab: TrialTab =
       if (isOnScreen(store, oldValue)) leave();
       return;
     }
-    waiting = { before: waiting ? waiting.before : oldValue, after: newValue };
+    waiting = newValue;
     take();
   };
 }

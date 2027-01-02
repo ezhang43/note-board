@@ -187,6 +187,74 @@ describe('an old trial tab', () => {
   });
 });
 
+describe('what a tab doesn’t know about yet', () => {
+  it('missed one save, then hears the next: the missed words stay in both', () => {
+    const b = browser();
+    const [one, two] = [b.open(), b.open()];
+    write(one.store, 'Milk');
+    one.store.flush();
+    two.deaf = true;
+    write(one.store, 'Bread');
+    one.store.flush();
+    two.deaf = false;
+    write(one.store, 'Eggs');
+    one.store.flush();
+    expect(texts(two.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+    two.store.flush();
+    expect(texts(one.store)).toEqual(['Bread', 'Eggs', 'Milk']);
+  });
+
+  it('a save that fails (storage full) isn’t taken as kept: its words aren’t removed by the next tab’s save', async () => {
+    const b = browser();
+    const [one, two] = [b.open(), b.open()];
+    write(one.store, 'Milk');
+    one.store.flush();
+    two.deaf = true;
+    write(one.store, 'Bread');
+    one.store.flush();
+    write(two.store, 'Eggs');
+    b.full.on = true;
+    two.store.flush();
+    await Promise.resolve();
+    b.full.on = false;
+    write(two.store, 'Jam');
+    two.store.flush();
+    await Promise.resolve();
+    expect(texts(two.store)).toEqual(['Bread', 'Eggs', 'Jam', 'Milk']);
+    for (const word of ['Bread', 'Eggs', 'Jam', 'Milk']) expect(b.d.get(KEY)).toContain(word);
+  });
+
+  it('brought back after the trial went into an account: it leaves instead of writing the trial back', () => {
+    const b = browser();
+    const { store, leave } = b.open();
+    write(store, 'Milk');
+    store.flush();
+    b.tabs[0].deaf = true;
+    b.clear();
+    const { name } = store.getState().board;
+    store.renameBoard('x');
+    store.renameBoard(name);
+    store.flush();
+    expect(b.d.has(KEY)).toBe(false);
+    expect(leave).toHaveBeenCalled();
+  });
+
+  it('and with words typed since, only those are kept as a new trial', async () => {
+    const b = browser();
+    const { store } = b.open();
+    write(store, 'Milk');
+    store.flush();
+    b.tabs[0].deaf = true;
+    b.clear();
+    write(store, 'Bread');
+    store.flush();
+    await Promise.resolve();
+    expect(b.d.get(KEY)).toContain('Bread');
+    expect(b.d.get(KEY)).not.toContain('Milk');
+    expect(texts(store)).toEqual(['Bread']);
+  });
+});
+
 describe('whether the trial is kept in this browser', () => {
   it('yes once it is saved, also when it was only opened again', () => {
     const b = browser();

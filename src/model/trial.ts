@@ -1,3 +1,4 @@
+import { archivedBoards, tuckedBoards, withArchived } from './archive';
 import { newId } from './cards';
 import { DEFAULT_BOARD_NAME } from './constants';
 import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
@@ -7,7 +8,7 @@ import { BOARD_KEY, type StorageLike } from './persist';
 import { NOT_NOW_KEY, TRIAL } from './trialKey';
 import type { Board, Card, TodoItem } from './types';
 import { contentHash } from './versions';
-import { boardLinks, readWorkspace, type Workspace } from './workspace';
+import { ARCHIVE_ID, boardLinks, readWorkspace, type Workspace } from './workspace';
 
 // What of a board tried before signing in (trialKey.ts) goes into the account (owner request, 2027-01-02): every board
 // with something on it, each as a new board beside the account's own. Nothing the account has is changed or replaced.
@@ -37,7 +38,7 @@ function untouched(b: Board): boolean {
 }
 
 /** Whether anything was written on the trial, on any of its boards: then there is something to keep. */
-export const written = (trial: Workspace): boolean => Object.values(trial.boards).some((b) => !untouched(b));
+export const written = (trial: Workspace): boolean => Object.entries(trial.boards).some(([id, b]) => id !== ARCHIVE_ID && !untouched(b));
 
 /** Whether signing in will bring the question about the trial kept in `storage`: not one turned down as it is now. */
 export function promisesTrial(storage: Pick<StorageLike, 'getItem'>): boolean {
@@ -53,15 +54,17 @@ export function promisesTrial(storage: Pick<StorageLike, 'getItem'>): boolean {
  * trial, `last`, else its home board; null when only a panel's hidden board came). `shown`: how many of them the Boards
  * menu lists. A Journal, Habits or Main checklist the account already has stays the one its panel uses: the trial's
  * comes as an ordinary board with "(tried)" in its name.
+ * `known`: the account ids boards were given before (trial id to account id), used again. `archived`: the
+ * added boards to archive in the account too (the list of archived boards itself is never added).
  * simple: boards deleted in the trial (its Trash) and its version history aren't carried over.
  */
-export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId) {
-  const wanted = new Set(Object.keys(trial.boards).filter((id) => !untouched(trial.boards[id])));
+export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId, known: Record<string, string> = {}) {
+  const wanted = new Set(Object.keys(trial.boards).filter((id) => id !== ARCHIVE_ID && !untouched(trial.boards[id])));
   // And the empty ones their cards open, so no card opens nothing (a Set goes on to what is added to it meanwhile).
   for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to]) wanted.add(to);
   if (!wanted.size) return null;
 
-  const ids = new Map([...wanted].map((id) => [id, makeId('b')]));
+  const ids = new Map([...wanted].map((id) => [id, known[id] ?? makeId('b')]));
   const nameOf = (id: string) => {
     const { name } = trial.boards[id];
     if (id === trial.home && ['', DEFAULT_BOARD_NAME].includes(name.trim())) return TRIAL_NAME;
@@ -74,9 +77,11 @@ export function trialBoards(trial: Workspace, account: Workspace, shared: string
     boards[to] = { ...trial.boards[id], name: nameOf(id), cards: Object.fromEntries(cards) };
   }
 
-  const after = { home: account.home, boards: { ...account.boards, ...boards } };
+  const archived = archivedBoards(trial).flatMap((id) => ids.get(id) ?? []);
+  const after = archived.reduceRight(withArchived, { home: account.home, boards: { ...account.boards, ...boards } } as Workspace);
+  const tucked = tuckedBoards(after);
   const hidden = [hiddenJournal(after, shared), hiddenHabits(after, shared), hiddenChecklist(after, shared)];
-  const listed = Object.keys(boards).filter((id) => !hidden.includes(id));
+  const listed = Object.keys(boards).filter((id) => !hidden.includes(id) && !tucked.has(id));
   const open = [last, trial.home].map((id) => id && ids.get(id)).find((id) => id && listed.includes(id)) ?? listed[0] ?? null;
-  return { boards, open, shown: listed.length };
+  return { boards, open, shown: listed.length, archived, ids: Object.fromEntries(ids) };
 }

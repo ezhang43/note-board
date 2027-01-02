@@ -193,6 +193,10 @@ export function boardActions(ctx: StoreContext) {
       setOthers((o) => ({ ...added, ...o }));
       if (open) openBoard(open);
     },
+    /** Puts new contents into boards already here, as ordinary changes (each one undo step on its board). */
+    updateBoards(changed: Record<string, Board>) {
+      for (const [id, board] of Object.entries(changed)) ctx.commitTo(id, () => board);
+    },
     /**
      * Add a board here: a new board inside this one, with a card on this board that opens it ('' on a read-only board).
      * The card is placed like a new card (into the selected column, else the middle of the screen).

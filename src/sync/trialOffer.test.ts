@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOARD_KEY } from '../model/persist';
+import { archivedBoards } from '../model/archive';
+import { BOARD_KEY, UNREADABLE_KEY } from '../model/persist';
 import { ADDED_KEY, NOT_NOW_KEY, TRIAL } from '../model/trialKey';
 import { trialStorage } from '../model/trialStorage';
 import { readWorkspace } from '../model/workspace';
@@ -125,6 +126,13 @@ describe('a board tried before signing in', () => {
     expect(online.listeners.size).toBe(0);
   });
 
+  it('a copy kept of an unreadable trial save stays on the device', async () => {
+    tryBoard('Milk');
+    device.setItem(TRIAL + UNREADABLE_KEY, 'broken');
+    await offer(yes());
+    expect(device.getItem(TRIAL + UNREADABLE_KEY)).toBe('broken');
+  });
+
   it('closed before it was saved online: next time it is not added twice, and goes once it is saved', async () => {
     tryBoard('Milk');
     online.saved = false;
@@ -190,7 +198,50 @@ describe('a board tried before signing in', () => {
     tryBoard('Bread');
     saved(true);
     expect(trialRaw()).toContain('Bread');
-    expect(device.getItem(ADDED_KEY)).toBeNull();
+  });
+
+  it('changed before the add was saved online: the changes go into the same boards, not a second copy', async () => {
+    tryBoard('Milk');
+    online.saved = false;
+    await offer(yes());
+    const count = Object.keys(store.workspace().boards).length;
+    // The account's copy gets words of its own, and the trial more.
+    store.addCard('note');
+    store.setNoteText(store.getState().ui.selection[0], 'Added here');
+    tryBoard('Bread');
+    await offer(yes());
+    expect(Object.keys(store.workspace().boards)).toHaveLength(count);
+    expect(texts(store).filter((t) => ['Milk', 'Bread', 'Added here'].includes(t)).sort()).toEqual(['Added here', 'Bread', 'Milk']);
+    saved(true);
+    expect(trialRaw()).toBeNull();
+  });
+
+  it('a second signed-in tab that hasn’t had the added boards yet adds them under the same ids', async () => {
+    tryBoard('Milk');
+    online.saved = false;
+    await offer(yes());
+    const first = Object.keys(store.workspace().boards).filter((id) => id !== 'home');
+    store = createStore(null, (fn) => fn());
+    await offer(yes());
+    expect(Object.keys(store.workspace().boards).filter((id) => id !== 'home')).toEqual(first);
+  });
+
+  it('a board archived in the trial arrives archived, and the list of archived boards isn’t a board of its own', async () => {
+    const trial = createStore(trialStorage(device), (fn) => fn());
+    const old = trial.newBoard();
+    trial.renameBoard('Old trip');
+    trial.openBoard('home');
+    trial.addCard('note');
+    trial.setNoteText(trial.getState().ui.selection[0], 'Milk');
+    expect(trial.archiveBoard(old)).toBe(true);
+    trial.flush();
+    await offer(yes());
+    const ws = store.workspace();
+    const named = Object.entries(ws.boards).filter(([, b]) => b.name === 'Old trip');
+    expect(named).toHaveLength(1);
+    expect(archivedBoards(ws)).toEqual([named[0][0]]);
+    expect(Object.values(ws.boards).filter((b) => b.name === 'Archived boards')).toHaveLength(1);
+    expect(store.getState().boards.open).not.toBe(named[0][0]);
   });
 
   it('signed out, or someone else signed in, with the question open: nothing is added and nothing is remembered', async () => {
@@ -229,7 +280,7 @@ describe('a board tried before signing in', () => {
       return true;
     });
     expect(texts(first)).not.toContain('Milk');
-    expect(JSON.parse(device.getItem(ADDED_KEY)!).boards).toHaveLength(1);
+    expect(Object.keys(JSON.parse(device.getItem(ADDED_KEY)!).ids)).toHaveLength(1);
   });
 
   it('too big for the account: nothing is added, it stays in this browser, and a note says so', async () => {

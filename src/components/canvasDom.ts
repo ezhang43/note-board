@@ -66,19 +66,18 @@ export function columnUnder(clientX: number, clientY: number): string | null {
 }
 
 /**
- * The loose checklist whose title row or items are under the pointer (its header counts as part of it since the title moved onto the button row, job 186), other
- * than `dragId`, for pouring a dragged list into. Tested where each list sits when not pushed aside
- * by the drag, so a list doesn't move away from under the pointer.
+ * The loose card of `kind` under the pointer (a checklist: its title row or items; a board card: all of it), other than
+ * the blocks being dragged. Tested where each card sits when not pushed aside by the drag, so it doesn't move away from under the pointer.
  */
-export function listUnder(clientX: number, clientY: number, dragId: string): string | null {
+function looseUnder(kind: 'todo' | 'board', clientX: number, clientY: number): string | null {
   if (!canvasEl) return null;
   const { board, view, ui } = appStore.getState();
   let found: string | null = null;
   for (const block of looseElements()) {
     const id = block.dataset.cardId;
     const card = id ? board.cards[id] : undefined;
-    // A list far off the screen (farAway.ts) can't be under the pointer, and measuring inside it would lay it out.
-    if (!id || id === dragId || card?.kind !== 'todo' || block.hasAttribute('data-far')) continue;
+    // A card far off the screen (farAway.ts) can't be under the pointer, and measuring inside it would lay it out.
+    if (!id || card?.kind !== kind || id === ui.drag?.id || ui.drag?.group.includes(id) || block.hasAttribute('data-far')) continue;
     const pushed = ui.drag?.bumped[id];
     const dx = pushed ? (card.x - pushed.x) * view.zoom : 0;
     const dy = pushed ? (card.y - pushed.y) * view.zoom : 0;
@@ -86,12 +85,19 @@ export function listUnder(clientX: number, clientY: number, dragId: string): str
       const r = el.getBoundingClientRect();
       return clientX >= r.left + dx && clientX <= r.right + dx && clientY >= r.top + dy && clientY <= r.bottom + dy;
     };
-    // simple: the last list found is taken as the one on top, and a note lying over a list doesn't
-    // hide it. Fine while lists rarely overlap (they are pushed apart); use elementsFromPoint if they do.
-    if (under(block) && Array.from(block.querySelectorAll('[data-todo-of]')).some(under)) found = id;
+    // simple: the last card found is taken as the one on top, and a note lying over it doesn't
+    // hide it. Fine while cards rarely overlap (they are pushed apart); use elementsFromPoint if they do.
+    if (under(block) && (kind === 'board' || Array.from(block.querySelectorAll('[data-todo-of]')).some(under))) found = id;
   }
-  return found;
+  // Behind a side panel or a bar, which lie over the board, it is out of sight (the dragged block is on the board itself).
+  return found && canvasEl.contains(document.elementFromPoint(clientX, clientY)) ? found : null;
 }
+
+/** The loose checklist whose title row or items are under the pointer (its header counts as part of it since the title moved onto the button row, job 186), for pouring a dragged list into. */
+export const listUnder = (clientX: number, clientY: number) => looseUnder('todo', clientX, clientY);
+
+/** The loose board card under the pointer, for moving what is dragged to the board it opens. */
+export const boardCardUnder = (clientX: number, clientY: number) => looseUnder('board', clientX, clientY);
 
 /** Where in a column a card dropped at this height goes. */
 export function dropIndex(columnId: string, clientY: number): number {

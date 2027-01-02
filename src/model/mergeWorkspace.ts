@@ -4,7 +4,7 @@ import { deepEqual, mergeBoardSets } from './merge';
 import { hasFormatting, journalRich, plainOf } from './richText';
 import { restoreFromTrash, type TrashMap } from './trash';
 import type { Board, NoteCard } from './types';
-import type { Workspace } from './workspace';
+import { ARCHIVE_ID, type Workspace } from './workspace';
 
 // Combining a person's own boards changed on two devices (launch review, owner yes 2026-12-23):
 // `base` is what both started from, `mine` this device's boards, `theirs` the ones online. Boards
@@ -74,10 +74,20 @@ function joinDays(base: Board | undefined, mine: Board | undefined, theirs: Boar
   return out;
 }
 
+/**
+ * The list of archived boards goes with its last note (offArchive). A side without it counts as an
+ * empty list, so its notes combine one by one and a board brought back isn't archived again.
+ */
+function emptiedList(ws: Workspace, base: Board | undefined): Record<string, Board> {
+  return base && !ws.boards[ARCHIVE_ID] ? { ...ws.boards, [ARCHIVE_ID]: { ...base, cards: {}, columns: {}, order: [] } } : ws.boards;
+}
+
 export function mergeWorkspaces(base: Workspace, mine: Workspace, theirs: Workspace): Workspace {
   if (deepEqual(mine, base)) return theirs;
   if (deepEqual(theirs, base)) return mine;
-  const boards = mergeBoardSets(withEmpty(base, mine, theirs), mine.boards, theirs.boards);
+  const list = base.boards[ARCHIVE_ID];
+  const boards = mergeBoardSets(withEmpty(base, mine, theirs), emptiedList(mine, list), emptiedList(theirs, list));
+  if (boards[ARCHIVE_ID] && !boards[ARCHIVE_ID].order.length) delete boards[ARCHIVE_ID];
   for (const id of Object.keys(boards)) boards[id] = joinDays(base.boards[id], mine.boards[id], theirs.boards[id], boards[id]);
   const trash = mergeTrash(base.trash ?? {}, mine.trash ?? {}, theirs.trash ?? {});
   const wanted = mine.home !== base.home ? [mine.home, theirs.home] : [theirs.home, mine.home];

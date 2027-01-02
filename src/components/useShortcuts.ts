@@ -209,12 +209,12 @@ export function toast(text: string) {
 
 const NUDGE: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
-/** Ctrl+B bold, Ctrl+I italic, Ctrl+Shift+> larger, Ctrl+Shift+< smaller (by key position too, as on other layouts). */
+/** Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Shift+> larger, Ctrl+Shift+< smaller (by key position too, as on other layouts). */
 function formatAsk(e: KeyboardEvent, key: string): FormatAsk | null {
   const size = sizeKeyDir(e);
   if (size) return size === 1 ? 'larger' : 'smaller';
   if (e.shiftKey) return null;
-  return key === 'b' ? 'bold' : key === 'i' ? 'italic' : null;
+  return key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null;
 }
 
 /** True when the key was pressed in one of the panels or menus other than `but`. */
@@ -275,10 +275,10 @@ export function resolveUndoAction(e: KeyboardEvent, inChecklist = isInChecklist(
   const panel = appStore.getState().ui.sidePanel;
   const inPanel = !!target?.closest('.side-panel');
 
-  // The New habit, weight, goal, journal-rename and scene-name inputs aren't saved until submitted, so there
+  // The New habit, weight, goal, journal-rename, Journal search and scene-name inputs aren't saved until submitted, so there
   // the browser undoes the typing; an empty weight box (just saved) has none, so Ctrl+Z there takes back the saved weight.
   const emptyWeight = e.target instanceof HTMLInputElement && e.target.value === '' && !!target?.closest('.weight-new');
-  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .weight-goal-form, .jn-rename')) return 'browser';
+  if (inPanel && !emptyWeight && target?.closest('.habit-new, .weight-new, .weight-goal-form, .jn-rename, .jf-row')) return 'browser';
   if (target?.closest('.scenes-pop') && isTextField(e.target)) return 'browser';
 
   const isUndo = key === 'z' && !e.shiftKey;

@@ -165,12 +165,12 @@
 .phone-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .phone-more .zoom-control { border: 1px solid var(--control-edge); border-radius: var(--radius-control); background: transparent; } /* flat, like the tiles and rows around it */
 .phone-more .zoom-control button { min-width: 44px; height: 44px; font-size: 15px; }
-/* Text size is the only thing on its row: two even halves, like the row of three below. */
+/* Text size is the only thing on its row: two even halves, like the row of four below. */
 .phone-row > .zoom-control, .phone-row > .zoom-control button { flex: 1; }
 /* A small grab handle marks it as a sheet (it closes on a tap outside, as before). */
 .phone-grab { flex: none; align-self: center; width: 36px; height: 4px; margin: -2px 0 -2px; border-radius: 2px; background: var(--control-edge); }
 /* Tiles: icon over a short label, three across (Share's panel opens under them, full width). */
-.phone-tiles, .phone-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.phone-tiles, .phone-four { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 /* Never an empty tile (Checklist, Calendar and Journal live in the top bar, job 389): six sit three across in two full
    rows (signed in, with Share); five (signed out: no Share) sit on six columns, three tiles two columns wide, then two
    three columns wide. Feedback (signed in) is not counted: it is a full-width last row of its own (icon beside the label). */
@@ -178,10 +178,10 @@
 .phone-tiles:has(> :nth-child(5 of :not(.tile-wide))):not(:has(> :nth-child(6 of :not(.tile-wide)))) > .tb-button:not(.tile-wide) { grid-column: span 2; }
 .phone-tiles:has(> :nth-child(5 of :not(.tile-wide))):not(:has(> :nth-child(6 of :not(.tile-wide)))) > :nth-child(n + 4 of :not(.tile-wide)) { grid-column: span 3; }
 .phone-tiles > .tb-button.tile-wide { grid-column: 1 / -1; flex-direction: row; min-height: 48px; gap: 8px; }
-.phone-trio { margin-top: 6px; }
+.phone-four { margin-top: 6px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .phone-more .share-wrap.phone { display: contents; }
 .phone-more .share-wrap.phone .share-panel { grid-column: 1 / -1; order: 1; margin-top: 0; }
-.phone-tiles > .tb-button, .phone-tiles > .share-wrap > .tb-button, .phone-trio .tb-button {
+.phone-tiles > .tb-button, .phone-tiles > .share-wrap > .tb-button, .phone-four .tb-button {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
@@ -194,11 +194,11 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.phone-trio .tb-button { min-height: 52px; }
-.phone-tiles > .tb-button svg, .phone-tiles > .share-wrap > .tb-button svg, .phone-trio .tb-button svg { width: 20px; height: 20px; color: var(--ink-soft); }
+.phone-four .tb-button { min-height: 52px; }
+.phone-tiles > .tb-button svg, .phone-tiles > .share-wrap > .tb-button svg, .phone-four .tb-button svg { width: 20px; height: 20px; color: var(--ink-soft); }
 .phone-tiles > .tb-button[aria-expanded='true'], .phone-tiles > .share-wrap > .tb-button[aria-expanded='true'] { background: var(--accent-soft); border-color: var(--accent); }
 .phone-tiles .pomodoro-left { color: var(--accent-ink); font-size: 12px; }
-.phone-trio .tb-button.quiet { border-color: var(--control-edge); background: var(--surface); }
+.phone-four .tb-button.quiet { border-color: var(--control-edge); background: var(--surface); }
 /* Rows: on a phone one bordered group with a line between every two rows (the computer's ⋯ menu is a plain list); icon at the left. */
 .phone-sheet .phone-rows { border: 1px solid var(--line); border-radius: var(--radius-control); overflow: hidden; }
 .phone-more .phone-rows .tb-button { width: 100%; height: 48px; padding: 0 12px; gap: 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink); font-size: 15px; }

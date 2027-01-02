@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { archivedBoards, tuckedBoards } from '../model/archive';
 import { shownName } from '../model/board';
 import { boardRights } from '../model/sharing';
 import { activeTrash } from '../model/trash';
-import { boardTree } from '../model/workspace';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { activeVersionStore, deleteBoardSafely } from '../store/versions';
 import { collab } from '../sync/collabSession';
+import { ArchivedDialog } from './ArchivedDialog';
 import { ask } from './ConfirmDialog';
 import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { arrowThroughMenu } from './menuArrows';
@@ -19,7 +20,8 @@ import { TrashDialog } from './TrashDialog';
 // inside this one, or deletes a board (never the home board). The path above the open board shows
 // before its name, to go back out. Shared boards (owner request: editing together) are marked; only
 // the person who shared one can delete it, and that deletes it for everyone. A deleted board waits in
-// Trash for 30 days (job 376): the Trash row at the end opens it.
+// Trash for 30 days (job 376): the Trash row at the end opens it. An archived board (owner request,
+// 2027-01-02) leaves the list with the boards inside it; the Archived row opens the list of those.
 
 /** Boards button and menu. */
 export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
@@ -28,6 +30,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
   const [gallery, setGallery] = useState(false);
   // Trash (job 376), opened from its row in the menu; focus goes back to the button after.
   const [trashOpen, setTrashOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const viewOnly = useViewOnly();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -37,6 +40,10 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
   }, []);
   const closeTrash = useCallback(() => {
     setTrashOpen(false);
+    requestAnimationFrame(() => button.current?.focus());
+  }, []);
+  const closeArchive = useCallback(() => {
+    setArchiveOpen(false);
     requestAnimationFrame(() => button.current?.focus());
   }, []);
   const openId = useAppState((s) => s.boards.open);
@@ -54,9 +61,10 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     return true;
   });
 
-  // The Journal and Habits panels' own boards stay out of the list (owner, 2026-10-18 and 2026-10-19).
-  const hidden = open ? appStore.hiddenBoards() : [];
-  const rows = open ? boardTree(appStore.workspace()).filter(({ id }) => !hidden.includes(id)) : [];
+  // The Journal and Habits panels' own boards stay out of the list (owner, 2026-10-18 and 2026-10-19), and so do archived ones.
+  const rows = open ? appStore.listedBoards() : [];
+  const archivedCount = open ? archivedBoards(appStore.workspace()).length : 0;
+  const openTucked = open && tuckedBoards(appStore.workspace()).has(openId);
   const nameOf = (id: string) => shownName(id === openId ? openName : (others[id]?.name ?? ''));
   const pick = (action: () => void) => () => {
     setOpen(false);
@@ -112,6 +120,18 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
     if (done === 'full') collab.setNotice(`Couldn’t duplicate “${name}”: the copy would pass your 900,000-character online limit.`);
   };
 
+  // Archiving asks nothing first: the board is unchanged, and the Archived row brings it back.
+  const archive = () => {
+    button.current?.focus(); // the menu goes
+    const name = shownName(openName);
+    if (appStore.archiveBoard(openId)) collab.setNotice(`“${name}” is archived. To bring it back: Boards › Archived.`);
+  };
+  const bringBack = () => {
+    button.current?.focus();
+    appStore.bringBackBoard(openId);
+    collab.setNotice(`“${shownName(openName)}” is back in your boards.`);
+  };
+
   return (
     <div
       className="boards-menu-wrap"
@@ -141,6 +161,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
               <div key={id} className="boards-row" style={{ paddingLeft: depth * 16 }}>
                 <button type="button" role="menuitem" className="boards-open" aria-current={id === openId ? 'true' : undefined} onClick={pick(() => appStore.openBoard(id))}>
                   {nameOf(id)}
+                  {openTucked && id === openId && <span className="boards-tag">Archived</span>}
                   {shares.some((s) => s.boards.includes(id)) && (
                     <span className="boards-shared" title="Shared">
                       <ShareIcon size={14} />
@@ -165,12 +186,29 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
             <button type="button" role="menuitem" aria-haspopup="dialog" title="A separate copy of this board, with everything on it" onClick={pick(() => void duplicate())}>
               Duplicate this board…
             </button>
+            {appStore.canArchiveBoard(openId) && (
+              <button type="button" role="menuitem" title="Take this board out of the menu, with everything on it kept" onClick={pick(archive)}>
+                Archive this board
+              </button>
+            )}
+            {openTucked && (
+              <button type="button" role="menuitem" title="Put this board back in the menu" onClick={pick(bringBack)}>
+                Bring this board back
+              </button>
+            )}
             <button type="button" role="menuitem" title="A new board on its own" onClick={pick(() => appStore.newBoard())}>
               New board
             </button>
             <button type="button" role="menuitem" aria-haspopup="dialog" title="Start a board from a ready-made one" onClick={pick(() => setGallery(true))}>
               New from a template…
             </button>
+            {/* Only while something is archived. */}
+            {archivedCount > 0 && (
+              <button type="button" role="menuitem" aria-haspopup="dialog" className="boards-trash" title="Finished boards, kept out of the menu" onClick={pick(() => setArchiveOpen(true))}>
+                Archived
+                <span className="boards-trash-count">{archivedCount}</span>
+              </button>
+            )}
             {/* Only while something is in Trash. */}
             {trashCount > 0 && (
               <button type="button" role="menuitem" aria-haspopup="dialog" className="boards-trash" title="Deleted boards, kept for 30 days" onClick={pick(() => setTrashOpen(true))}>
@@ -182,6 +220,7 @@ export function BoardsMenu({ labelled = true }: { labelled?: boolean }) {
         </div>
       )}
       {gallery && createPortal(<TemplatesDialog onClose={closeGallery} />, document.querySelector('.app') ?? document.body)}
+      {archiveOpen && createPortal(<ArchivedDialog onClose={closeArchive} />, document.querySelector('.app') ?? document.body)}
       {trashOpen && createPortal(<TrashDialog onClose={closeTrash} />, document.querySelector('.app') ?? document.body)}
     </div>
   );

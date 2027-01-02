@@ -156,6 +156,9 @@ describe('resolveUndoAction', () => {
     expect(resolveUndoAction(makeKeyEvent(habitInput, 'z', { ctrlKey: true }))).toBe('browser');
     expect(resolveUndoAction(makeKeyEvent(weightInput, 'z', { ctrlKey: true }))).toBe('browser');
     expect(resolveUndoAction(makeKeyEvent(renameInput, 'y', { ctrlKey: true }))).toBe('browser');
+    // The Journal's search box too: Ctrl+Z there never takes back a note's words.
+    rename.className = 'jf-row';
+    expect(resolveUndoAction(makeKeyEvent(renameInput, 'z', { ctrlKey: true }))).toBe('browser');
 
     // Empty weight box (just saved) steps Habits history instead of browser undo.
     weightInput.value = '';

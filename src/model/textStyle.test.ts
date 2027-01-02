@@ -191,6 +191,29 @@ describe('a saved size', () => {
   });
 });
 
+describe('underline (owner request, 2027-01-02)', () => {
+  it('turns on for all unless all have it, and off again leaves no format', () => {
+    let b = applyStyle(board(), [A], { underline: true });
+    expect(styleOf(b, A)).toEqual({ underline: true });
+    expect(toggleChange(b, [A, Bx], 'underline')).toEqual({ underline: true });
+    expect(toggleChange(b, [A], 'underline')).toEqual({ underline: false });
+    b = applyStyle(b, [A], { underline: false });
+    expect(styleOf(b, A)).toBeUndefined();
+  });
+
+  it('is drawn through --ul, so a ticked item keeps its strike line too', () => {
+    expect(styleCss({ underline: true })).toEqual({ '--ul': 'underline' });
+  });
+
+  it('is saved and loaded, and only `true` is read', () => {
+    const b = applyStyle(board(), [A, { columnId: 'col' }], { underline: true });
+    const back = parseBoard(serializeBoard(b));
+    expect(styleOf(back, A)).toEqual({ underline: true });
+    expect(styleOf(back, { columnId: 'col' })).toEqual({ underline: true });
+    expect(parseStyle({ underline: 'yes', bold: true })).toEqual({ bold: true });
+  });
+});
+
 describe('formatting stays with the text', () => {
   it('Enter keeps it on both halves and on a new item below', () => {
     const items = [{ ...item('a'), text: 'milk eggs', style: { bold: true as const } }];

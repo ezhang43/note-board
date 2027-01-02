@@ -32,9 +32,9 @@ test('Alt+F10 moves into the format bar; arrows and Tab stay inside it; the Font
   }
   await page.keyboard.press('Shift+Tab');
   expect(await inside(page, '.format-bar')).toBe(true);
-  // Arrows walk along it: Bold, Italic, the size box's −, number and +, then Font.
+  // Arrows walk along it: Bold, Italic, Underline, the size box's −, number and +, then Font.
   await bar(page).getByRole('button', { name: 'Bold' }).focus();
-  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   const font = bar(page).getByRole('button', { name: 'Font' });
   await expect(font).toBeFocused();
   await page.keyboard.press('Enter');

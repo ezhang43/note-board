@@ -1,11 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
+import { tuckedBoards } from '../src/model/archive';
 import { shownName } from '../src/model/board';
 import { hrefOf } from '../src/model/cards';
 import { estimateLabel, tickedOn } from '../src/model/estimate';
 import { readShare } from '../src/model/sharing';
 import type { Board, Card, TodoItem } from '../src/model/types';
 import { TRASH_MS } from '../src/model/trash';
-import { boardTree, pathTo, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from '../src/model/workspace';
+import { ARCHIVE_ID, boardTree, pathTo, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from '../src/model/workspace';
 
 // The connector's view of a person's boards (pure: no network). What Firestore holds is read in
 // firestore.ts; here it becomes the board list, a board's outline, and the "safe to edit" check.
@@ -27,6 +28,8 @@ export interface BoardEntry {
   sharedBy: string | null;
   /** The board whose board card opens it, if any. */
   parent: string | null;
+  /** Archived in the app, itself or with the board it is inside: out of its Boards menu, but still there. */
+  archived: boolean;
 }
 
 export interface Collected {
@@ -46,8 +49,8 @@ export function collectBoards(snap: Snapshot): Collected {
     if (!share) continue;
     if (!ws.boards[share.root]) firstRoot ??= share.root;
     for (const [id, board] of Object.entries(share.boards)) {
-      // A board with the id of one already listed is left out (as the app does).
-      if (ws.boards[id]) continue;
+      // A board with the id of one already listed is left out (as the app does), and so is one that would say which boards are archived.
+      if (ws.boards[id] || id === ARCHIVE_ID) continue;
       ws.boards[id] = board;
       sharedBy[id] = s.mine ? 'you' : s.ownerName;
     }
@@ -55,21 +58,21 @@ export function collectBoards(snap: Snapshot): Collected {
   // The Boards menu's order over all of them together, so a shared board opened from an own board
   // is "inside" it. With no own boards, the first share's board goes first.
   const all: Workspace = { home: own ? ws.home : (firstRoot ?? ''), boards: ws.boards };
+  const archived = tuckedBoards(all);
   const isShared = (id: string) => (sharedBy[id] === undefined ? 0 : 1);
   const entries = (all.home ? boardTree(all) : [])
     .map((r) => r.id)
     .sort((a, b) => isShared(a) - isShared(b))
     .map((id): BoardEntry => {
       const path = pathTo(all, id);
-      return { id, name: ws.boards[id].name, board: ws.boards[id], home: Boolean(own) && id === ws.home, sharedBy: sharedBy[id] ?? null, parent: path.length > 1 ? path[path.length - 2] : null };
+      return { id, name: ws.boards[id].name, board: ws.boards[id], home: Boolean(own) && id === ws.home, sharedBy: sharedBy[id] ?? null, parent: path.length > 1 ? path[path.length - 2] : null, archived: archived.has(id) };
     });
   return { entries, ownUnreadable: snap.own != null && !own };
 }
 
 function tags(e: BoardEntry): string {
   if (e.home) return ' [home board]';
-  if (e.sharedBy) return ` [shared by ${e.sharedBy}, read-only]`;
-  return '';
+  return `${e.sharedBy ? ` [shared by ${e.sharedBy}, read-only]` : ''}${e.archived ? ' [archived]' : ''}`;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

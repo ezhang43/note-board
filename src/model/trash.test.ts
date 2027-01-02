@@ -259,3 +259,11 @@ describe('board trash model', () => {
     expect(activeTrash(t.trash, DEC_4 + 10000, { work: named('Work') }).map((e) => e.id)).toEqual(['trips']);
   });
 });
+
+describe('the list of archived boards in Trash', () => {
+  it('is never listed, even when an older open tab deleted it like a board', () => {
+    const entry = { board: createBoard(), deletedAt: 1000, cards: [] };
+    expect(activeTrash({ 'archived-boards': entry, b1: entry }, 2000).map((t) => t.id)).toEqual(['b1']);
+  });
+});
+

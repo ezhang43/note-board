@@ -7,6 +7,7 @@ import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from '../../model/constants';
 import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRects } from '../../model/layout';
 import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
+import { lineUp } from '../../model/lineUp';
 import { webAddress } from '../../model/media';
 import type { SharedCard } from '../../model/launch';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
@@ -16,11 +17,12 @@ import { boardRights, restorable, VIEW_ONLY_NOTE } from '../../model/sharing';
 import { CHECKLIST_FONT_KEY, FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
 import { COLOR_THEME_KEY, THEME_KEY, type ColorTheme } from '../../model/theme';
 import type { Board, Card, CardKind, Point, TodoItem, View } from '../../model/types';
+import type { DimFilter } from '../../model/dim';
 import type { VersionMeta } from '../../model/versions';
 import type { Match } from '../../model/search';
 import { pinchView } from '../../model/pinch';
 import { centreOf, panBy, phoneCardWidth, resetZoom, screenToBoard, viewFillingWidth, viewFitting, viewShowing, zoomBy } from '../../model/view';
-import { readWorkspace, type Workspace } from '../../model/workspace';
+import { ARCHIVE_ID, readWorkspace, type Workspace } from '../../model/workspace';
 import type { StoreContext } from '../core';
 import type { SidePanelKind, Ui } from '../types';
 
@@ -87,6 +89,13 @@ export function addCardsInLanes(ctx: StoreContext, cards: Card[], replaceId?: st
   return true;
 }
 
+/** "2 cards", "1 container and 3 cards": blocks `ids`, counting the cards inside the containers (one also selected only once). */
+export function blocksText(board: Board, ids: string[]): string {
+  const cols = ids.filter((id) => board.columns[id]);
+  const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
+  return [cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ');
+}
+
 /** What was copied in the app, in memory only: blocks (and how many times they have been pasted) and checklist items. */
 export interface Copied {
   blocks: { entries: ClipEntry[]; pastes: number } | null;
@@ -98,8 +107,11 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
   /** Selection when the selection box started (kept when Ctrl is held). */
   let marqueeBase: string[] = [];
 
+  /** Boards besides the app's own list of archived ones, which can be left over with nothing on it. */
+  const real = (boards: Record<string, unknown>) => Object.keys(boards).filter((id) => id !== ARCHIVE_ID).length;
+  const hasSeveralBoards = () => real(ctx.state.boards.others) > (ctx.state.boards.open === ARCHIVE_ID ? 1 : 0);
   /** A backup of several boards, or any backup while there are several boards here. */
-  const replacesEveryBoard = (ws: Workspace) => Object.keys(ws.boards).length > 1 || Object.keys(ctx.state.boards.others).length > 0;
+  const replacesEveryBoard = (ws: Workspace) => real(ws.boards) > 1 || hasSeveralBoards();
 
   /** Put newly pasted / duplicated blocks on the board and select them. False where the board can't be changed (an old version, a read-only board). */
   function placeCopies(entries: ClipEntry[], times: number): boolean {
@@ -136,11 +148,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
 
   /** Deletes `ids` as one undo step, then says "Deleted 2 cards" / "Deleted 1 container and 3 cards", with Undo. */
   function deleteBlocks(ids: string[], ui: Partial<Ui> = {}) {
-    const board = ctx.state.board;
-    const cols = ids.filter((id) => board.columns[id]);
-    // The cards inside deleted containers go too (unless also selected, so none is counted twice).
-    const cards = ids.length - cols.length + cols.reduce((n, id) => n + B.shownCardIds(board, id).filter((c) => !ids.includes(c)).length, 0);
-    const text = `Deleted ${[cols.length && count(cols.length, 'container'), cards && count(cards, 'card')].filter(Boolean).join(' and ')}`;
+    const text = `Deleted ${blocksText(ctx.state.board, ids)}`;
     ctx.deleting(text, () =>
       commit((b) => {
         const next = B.deleteBlocks(b, ids);
@@ -169,6 +177,8 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const { ui, boards } = ctx.state;
       if (boardRights(ui.shares, boards.open, boards.home).rename) commit((b) => B.renameBoard(b, name), { merge: 'board-name' });
     },
+    /** Whether there is another board besides the open one. */
+    hasSeveralBoards,
     /**
      * Turning snapping back on moves every block (position and resized sizes) onto the grid. Whatever
      * that makes overlap moves to the nearest free spot (not straight down), in the same undo step.
@@ -221,12 +231,17 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     // A bar that opens afresh always starts on This board (owner request, 2026-10-19).
     openFind: () => {
       const find = ctx.state.ui.find;
-      updateUi({ find: { query: find?.query ?? '', current: null, all: find?.all ?? false, from: find?.from ?? ctx.state.boards.open }, colourMenuOpen: false });
+      updateUi({ find: { query: find?.query ?? '', current: null, all: find?.all ?? false, from: find?.from ?? ctx.state.boards.open, dim: find?.dim }, colourMenuOpen: false });
     },
     closeFind: () => updateUi({ find: null }),
     setFindQuery: (query: string) => updateUi({ find: { all: false, ...ctx.state.ui.find, query, current: null, from: ctx.state.boards.open } }),
     /** This board / All boards: the matches start again from the open board. */
     setFindAll: (all: boolean) => updateUi({ find: { query: '', ...ctx.state.ui.find, all, current: null, from: ctx.state.boards.open } }),
+    /** Which cards stay bright while Search is open; the rest are dimmed (owner request 2027-01-02). */
+    setDim: (dim: DimFilter) => {
+      const find = ctx.state.ui.find;
+      if (find) updateUi({ find: { ...find, dim } });
+    },
     /** The match to show and mark as the current one. */
     showMatch: (current: Match | null) => {
       const find = ctx.state.ui.find;
@@ -294,7 +309,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       }
       const { kept } = restorable(ctx.state.ui.shares, [ctx.state.boards.open]);
       if (!kept.length) {
-        const board = Object.values(got.ws.boards)[0];
+        const board = got.ws.boards[got.ws.home]; // not just the first: a left-over list of archived boards may sort before it
         commit(() => board, { ui: { selection: [], itemSel: null, confirm: null, historyOpen: false } });
       }
       return kept;
@@ -534,6 +549,14 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       if (ids.length < 2) return;
       commit((b) => B.matchWidths(b, ids));
       requestSettle(ids);
+    },
+    /** Line up (owner request 2027-01-02): the selected loose cards and columns go into neat rows and columns; whatever they would cover moves. One undo step. */
+    lineUpSelection() {
+      const ids = liveSelection(ctx.state.board).filter((id) => ctx.state.board.order.includes(id));
+      commit((b) => {
+        const next = lineUp(b, ids, measured);
+        return next === b ? b : settle(next, measured, ids);
+      });
     },
 
     // ---------- deleting ----------

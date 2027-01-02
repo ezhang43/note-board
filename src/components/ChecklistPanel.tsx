@@ -1,10 +1,11 @@
 import { use, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from 'react';
 import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 import { TeaAnt } from './ants';
+import { EstimateTotal } from './Estimate';
 import { GrowTextarea } from './GrowTextarea';
 import { BoardReadOnly, ChecklistPanelSection } from './textBox';
 import { doneCount, hasTicked } from '../model/checklist';
-import { clockFits } from '../model/estimate';
+import { clockFits, totalLabel } from '../model/estimate';
 import { FONT_SCALE } from '../model/font';
 import { checklistCardOf, eveningCardOf, laterCardOf } from '../model/mainChecklist';
 import type { ItemDrag } from '../store/store';
@@ -12,6 +13,7 @@ import { appStore, BoardScope, storeOfCard, useAppState } from '../store/appStor
 import { collab } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { ChevronIcon, ClipboardCheckIcon, CloseIcon, MoonIcon } from './icons';
+import { ghostBeside, ghostExtra } from './itemDom';
 import { isTextField } from './textField';
 import { TodoBody } from './TodoList';
 import { usePhone } from './usePhone';
@@ -130,6 +132,7 @@ export function ChecklistPanel({ width }: { width: number }) {
             {done}/{total}
           </span>
         )}
+        <EstimateTotal label={card && totalLabel(card.items)} />
         {previewing && <span className="role-badge checklist-old">Viewing an old version</span>}
         {!previewing && anyTicked && (
           <button
@@ -181,6 +184,7 @@ export function ChecklistPanel({ width }: { width: number }) {
                 {eveningCount.done}/{eveningCount.total}
               </span>
             )}
+            <EstimateTotal label={eveningCard && totalLabel(eveningCard.items)} />
             <span className="checklist-later-rule" aria-hidden="true" />
           </button>
           {!eveningCollapsed &&
@@ -224,6 +228,7 @@ export function ChecklistPanel({ width }: { width: number }) {
                 {laterCount.done}/{laterCount.total}
               </span>
             )}
+            <EstimateTotal label={laterCard && totalLabel(laterCard.items)} />
             <span className="checklist-later-rule" aria-hidden="true" />
           </button>
           {!laterCollapsed && (
@@ -337,13 +342,13 @@ function PanelGhost() {
   return (
     <div className={drag.lift ? 'item-ghost moving lifted panel-ghost' : 'item-ghost moving panel-ghost'} data-testid="item-ghost" style={ghostStyle(drag)}>
       <span className="item-ghost-label">{drag.label}</span>
-      {drag.extra && <span className="item-ghost-extra">{drag.extra}</span>}
+      {ghostExtra(drag) && <span className="item-ghost-extra">{ghostExtra(drag)}</span>}
     </div>
   );
 }
 
 function ghostStyle({ at, lift }: ItemDrag): CSSProperties {
-  if (!lift) return { translate: `${at.x + 14}px ${at.y + 10}px` };
+  if (!lift) return { translate: ghostBeside(at.x, at.y) };
   const x = Math.max(8, Math.min(at.x - lift.width / 2, window.innerWidth - lift.width - 8));
   return { width: lift.width, translate: `${x}px max(8px, calc(${at.y + 12}px - 100%))` };
 }

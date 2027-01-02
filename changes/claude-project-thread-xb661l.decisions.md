@@ -1,8 +1,0 @@
-- 2027-01-02 (owner request: "focus timer that keeps counting", item 2 of a list from the master competitor report, whose line is "Focus timer that keeps counting past 0:00, a +5 minute button and chime volume"; read as meaning that whole line). A focus round counts up past 0:00 until the break is taken.
-- 2027-01-02 (call) On by default, also for people who used the timer before, with a tick box to turn it off. The report's notes suggested off by default, but then the owner's request would not be seen without finding a setting.
-- 2027-01-02 (call) Only focus rounds count past 0:00, not breaks: the aim is not to interrupt work.
-- 2027-01-02 (call) "Take a break" starts the break at once, unlike Skip, which sets it up to wait for Start. Skip is hidden while counting, since the two would do nearly the same.
-- 2027-01-02 (call) It stops by itself 2 hours past 0:00 (the longest a round can be), and those 2 hours are not logged: the person has most likely walked away.
-- 2027-01-02 (call) The round counts as completed at 0:00. The extra whole minutes are logged when the person says they were working, by pressing Take a break or +5 min; Reset drops them, as Reset and Skip never log anything.
-- 2027-01-02 (call) The chime's old loudness is the middle of the new slider (50), so it can go both ways. The lowest is 10, not 0: the tick box above it is what turns the chime off.
-- 2027-01-02 (call) Beside an open panel in a narrower window the Timer button had lost its time, against the spec; fixed here because counting past 0:00 is mostly seen there.

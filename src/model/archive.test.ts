@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { deletionCounts } from './account';
 import { archivedBoards, insideArchived, isArchived, listedBoards, tuckedBoards, withArchived, withoutArchived } from './archive';
 import { addCard, addColumn, createBoard } from './board';
 import { createBoardCard, createCard, createColumn } from './cards';
+import { duplicateBoards } from './duplicate';
 import { mergeWorkspaces } from './mergeWorkspace';
 import { findMatchesAcross } from './search';
-import { clashingBoards } from './sharing';
+import { boardsToShare, clashingBoards, groupBoardIds } from './sharing';
 import { restoreFromTrash } from './trash';
 import type { Board } from './types';
+import { summarizeWorkspace } from './versions';
 import { ARCHIVE_ID, boardTree, isLeftoverBoard, pathTo, readWorkspace, serializeWorkspace, withoutBoard, type Workspace } from './workspace';
 
 // Archiving finished boards (owner request, 2027-01-02): out of the Boards menu, nothing deleted.
@@ -66,8 +69,22 @@ describe('archiving a board', () => {
   it('copes with boards that open each other', () => {
     const ws: Workspace = { home: 'h', boards: { h: named('Home'), a: opens(named('A'), 'b'), b: opens(named('B'), 'a') } };
     expect(menu(archive(ws, 'a'))).toEqual(['h']);
-    expect(menu(archive(ws, 'b'))).toEqual(['h']);
+    expect(menu(archive(ws, 'b'))).toEqual(['h', 'a']); // the menu showed b inside a
     expect(menu(withoutArchived(archive(ws, 'b'), 'b'))).toEqual(['h', 'a', '-b']);
+  });
+
+  it('leaves the board above it, and that one’s other boards, in the menu when it has a card back up', () => {
+    const ws: Workspace = { home: 'h', boards: { h: named('Home'), a_trips: opens(named('Trips'), 'paris', 'rome'), paris: opens(named('Paris'), 'a_trips'), rome: named('Rome') } };
+    expect(menu(ws)).toEqual(['h', 'a_trips', '-paris', '-rome']);
+    const after = archive(ws, 'paris');
+    expect(menu(after)).toEqual(['h', 'a_trips', '-rome']);
+    expect(insideArchived(after, 'paris')).toEqual([]);
+  });
+
+  it('a board inside it with a card back up to it still goes with it', () => {
+    const ws = sample();
+    ws.boards.paris = opens(ws.boards.paris, 'trips');
+    expect(menu(archive(ws, 'trips'))).toEqual(['h', '-work', 'recipes']);
   });
 
   it('lists the archived boards newest first, each once, and says what went with them', () => {
@@ -100,6 +117,11 @@ describe('bringing a board back', () => {
     expect(withoutArchived(sample(), 'work')).toEqual(sample());
   });
 
+  it('leaves nothing behind once no board is archived', () => {
+    expect(withoutArchived(archive(sample(), 'trips'), 'trips')).toEqual(sample());
+    expect(withoutBoard(archive(sample(), 'recipes'), 'recipes').boards[ARCHIVE_ID]).toBeUndefined();
+  });
+
   it('brings an archived board above it back too, when it would still be out of the menu otherwise', () => {
     const both = archive(sample(), 'paris', 'trips');
     expect(menu(withoutArchived(both, 'trips'))).toEqual(['h', '-trips', '-work', 'recipes']);
@@ -123,6 +145,19 @@ describe('the list of archived boards', () => {
     expect(findMatchesAcross(ws, 'h', 'archived')).toEqual([]);
     const { h: _lost, ...boards } = ws.boards;
     expect(readWorkspace(JSON.stringify({ ...JSON.parse(serializeWorkspace(ws)), boards }))!.ws.home).not.toBe(ARCHIVE_ID);
+  });
+
+  it('never goes along with a shared or duplicated board, whatever a card on it says', () => {
+    const ws = archive(sample(), 'recipes');
+    const sneaky = { ...ws, boards: { ...ws.boards, work: opens(ws.boards.work, ARCHIVE_ID) } };
+    expect(boardsToShare(sneaky, 'work', new Set())).toEqual(['work']);
+    expect(groupBoardIds(sneaky, 'work', { work: ws.boards.work }, new Set())).toEqual(['work']);
+    expect(Object.keys(duplicateBoards(sneaky, 'work', false)!.boards)).toHaveLength(1);
+  });
+
+  it('isn’t counted as a board of the person’s', () => {
+    expect(summarizeWorkspace(archive(sample(), 'recipes', 'work'))).toEqual(summarizeWorkspace(sample()));
+    expect(deletionCounts(Object.keys(archive(sample(), 'recipes').boards), []).boards).toBe(6);
   });
 
   it('can’t be swapped for one in a board someone shares', () => {
@@ -155,6 +190,11 @@ describe('deleting an archived board', () => {
     expect(archivedBoards(gone)).toEqual(['recipes']);
     expect(Object.keys(gone.boards[ARCHIVE_ID].cards)).toHaveLength(1);
     expect(menu(restoreFromTrash(gone, 'trips'))).toEqual(['h', '-work', '-trips', '--paris', '---food']);
+  });
+
+  it('comes back to the menu even when its card goes back on a board that is archived', () => {
+    const gone = withoutBoard(archive(sample(), 'trips', 'paris'), 'paris', Date.now());
+    expect(menu(restoreFromTrash(gone, 'paris'))).toEqual(menu(sample()));
   });
 
   it('comes back to the menu even when it was archived on another device meanwhile', () => {

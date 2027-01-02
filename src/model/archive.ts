@@ -1,7 +1,7 @@
-import { addCard, createBoard, deleteBlocks, shownName } from './board';
+import { addCard, createBoard, shownName } from './board';
 import { createCard } from './cards';
 import type { NoteCard } from './types';
-import { ARCHIVE_ID, archiveNote, boardLinks, type Workspace } from './workspace';
+import { ARCHIVE_ID, archiveNote, boardLinks, boardTree, offArchive, type Workspace } from './workspace';
 
 // Archiving finished boards (owner request, 2027-01-02): an archived board leaves the Boards menu, with
 // the boards inside it, until it is brought back. Nothing on it or on any other board changes: only the
@@ -31,12 +31,18 @@ function reach(ws: Workspace, from: Iterable<string>, not: Set<string>): Set<str
 
 /**
  * The boards archiving keeps out of the Boards menu: the archived ones and the boards inside them, except
- * those that home or another board still in the menu opens too.
+ * those that home or another board still in the menu opens too. "Inside" is as the whole menu (boardTree)
+ * shows it, so a card that goes back up to the board above doesn't take that one along.
  */
 export function tuckedBoards(ws: Workspace): Set<string> {
   const archived = new Set(archivedBoards(ws));
   if (!archived.size) return archived;
-  const under = reach(ws, archived, new Set([ws.home]));
+  const under = new Set<string>();
+  let from = Infinity; // how deep the archived board is whose rows these are
+  for (const { id, depth } of boardTree(ws)) {
+    if (depth <= from) from = archived.has(id) ? depth : Infinity;
+    if (from < Infinity) under.add(id);
+  }
   const stay = reach(ws, Object.keys(ws.boards).filter((id) => !under.has(id)), archived);
   return new Set([...under].filter((id) => !stay.has(id)));
 }
@@ -68,11 +74,9 @@ export function withArchived(ws: Workspace, id: string): Workspace {
  * it, that one comes back too, or it still wouldn't show. The same object when neither is archived.
  */
 export function withoutArchived(ws: Workspace, id: string): Workspace {
-  const list = ws.boards[ARCHIVE_ID];
-  if (!list) return ws;
   const off = (ids: string[]): Workspace => {
-    const notes = ids.map(archiveNote).filter((note) => list.cards[note]);
-    return notes.length ? { ...ws, boards: { ...ws.boards, [ARCHIVE_ID]: deleteBlocks(list, notes) } } : ws;
+    const boards = offArchive(ws.boards, ids);
+    return boards === ws.boards ? ws : { ...ws, boards };
   };
   const alone = off([id]);
   if (!tuckedBoards(alone).has(id)) return alone;

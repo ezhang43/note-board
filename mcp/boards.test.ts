@@ -6,7 +6,7 @@ import { serializeBoard } from '../src/model/persist';
 import { fromPlain, insertDivider, plainOf, setMark, toggleList, toggleMark } from '../src/model/richText';
 import { applyStyle, boxesOf } from '../src/model/textStyle';
 import type { Board, NoteCard, TodoCard } from '../src/model/types';
-import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../src/model/workspace';
+import { asVersion, readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from '../src/model/workspace';
 import { boardOutline, collectBoards, findBoard, listBoardsText, safeToEdit } from './boards';
 import { homeBoard, ownRaw, sampleSnapshot, workBoard } from './sample';
 
@@ -38,6 +38,14 @@ describe('collecting boards', () => {
     ]);
     expect(listBoardsText(got)).toMatch(/- Work \(id: work\) inside Home \[archived\] — /);
     expect(listBoardsText(got).match(/archived/gi)).toHaveLength(1);
+  });
+
+  it('someone else’s share never says which boards are archived', () => {
+    const snap = sampleSnapshot();
+    const share = readWorkspace(snap.shares[0].raw)!.ws;
+    const raw = asVersion(serializeWorkspace(withArchived(share, 'packing')), WORKSPACE_VERSION);
+    const got = collectBoards({ ...snap, shares: [{ ...snap.shares[0], raw }] });
+    expect(got.entries.map((e) => [e.id, e.archived])).toEqual([['home', false], ['work', false], ['trip', false], ['packing', false]]);
   });
 
   it('nothing saved online yet gives no boards and says so', () => {

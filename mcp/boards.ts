@@ -6,7 +6,7 @@ import { estimateLabel, tickedOn } from '../src/model/estimate';
 import { readShare } from '../src/model/sharing';
 import type { Board, Card, TodoItem } from '../src/model/types';
 import { TRASH_MS } from '../src/model/trash';
-import { boardTree, pathTo, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from '../src/model/workspace';
+import { ARCHIVE_ID, boardTree, pathTo, readWorkspace, serializeWorkspace, WORKSPACE_VERSION, type Workspace } from '../src/model/workspace';
 
 // The connector's view of a person's boards (pure: no network). What Firestore holds is read in
 // firestore.ts; here it becomes the board list, a board's outline, and the "safe to edit" check.
@@ -49,8 +49,8 @@ export function collectBoards(snap: Snapshot): Collected {
     if (!share) continue;
     if (!ws.boards[share.root]) firstRoot ??= share.root;
     for (const [id, board] of Object.entries(share.boards)) {
-      // A board with the id of one already listed is left out (as the app does).
-      if (ws.boards[id]) continue;
+      // A board with the id of one already listed is left out (as the app does), and so is one that would say which boards are archived.
+      if (ws.boards[id] || id === ARCHIVE_ID) continue;
       ws.boards[id] = board;
       sharedBy[id] = s.mine ? 'you' : s.ownerName;
     }

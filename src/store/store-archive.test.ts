@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { archivedBoards } from '../model/archive';
 import { JOURNAL_NAME } from '../model/journal';
 import { BOARD_KEY } from '../model/persist';
-import { ARCHIVE_ID, OPEN_BOARD_KEY, readWorkspace } from '../model/workspace';
+import { ARCHIVE_ID, OPEN_BOARD_KEY, readWorkspace, serializeWorkspace } from '../model/workspace';
 import { BOARD_SAVE_DELAY, createStore } from './store';
 
 // Archiving finished boards (owner request, 2027-01-02): the store's side.
@@ -172,5 +172,45 @@ describe('deleting an archived board', () => {
     expect(archivedBoards(store.workspace())).toEqual([]);
     store.restoreTrashedBoard(trip);
     expect(listed(store)).toEqual(['Home', 'Trip', 'Food', 'Recipes']);
+  });
+
+  it('inside an archived board: Restore shows it in the menu too, with the board its card is on', () => {
+    const { store, trip, food } = start();
+    store.archiveBoard(trip);
+    store.openBoard(food);
+    store.deleteBoard(food);
+    store.openBoard(store.getState().boards.home);
+    store.restoreTrashedBoard(food);
+    expect(listed(store)).toEqual(['Home', 'Trip', 'Food', 'Recipes']);
+    expect(store.workspace().boards[ARCHIVE_ID]).toBeUndefined();
+  });
+
+  it('leaves a person with one board as before: a one-board backup is one change that Ctrl+Z undoes', () => {
+    const store = createStore(memoryStorage());
+    const id = store.newBoard();
+    store.renameBoard('Done');
+    store.archiveBoard(id);
+    store.deleteBoard(id);
+    expect(store.isFullBackup(serializeWorkspace({ home: 'home', boards: { home: store.getState().board } }))).toBe(false);
+  });
+});
+
+describe('a board opened from an archived board and another one', () => {
+  it('shows the same board above it in the path, for Ctrl+↑ and when it is deleted', () => {
+    const { store, home, trip, food, recipes } = start();
+    store.openBoard(recipes);
+    store.addBoardCard();
+    store.openBoard(home);
+    const inner = store.listedBoards().find((r) => r.depth === 1 && r.id !== trip)!.id;
+    // Recipes' card opens Food instead, so both Trip (archived) and Recipes open it.
+    store.openBoard(recipes);
+    store.replaceBoards({ [recipes]: { ...store.getState().board, cards: Object.fromEntries(Object.entries(store.getState().board.cards).map(([k, c]) => [k, { ...c, boardId: food } as typeof c])) }, [inner]: null });
+    store.archiveBoard(trip);
+    store.openBoard(food);
+    expect(store.pathToOpen()).toEqual([recipes, food]);
+    expect(store.moveBoard('up')).toBe(recipes);
+    store.openBoard(food);
+    store.deleteBoard(food);
+    expect(store.getState().boards.open).toBe(recipes);
   });
 });

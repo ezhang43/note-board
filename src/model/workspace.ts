@@ -86,12 +86,12 @@ export function parseWorkspace(raw: string | null): Workspace {
   return readWorkspace(raw)?.ws ?? { home: HOME_ID, boards: { [HOME_ID]: createBoard() } };
 }
 
-/** The boards that `board`'s board cards open, in board order (a column's cards in its place). */
+/** The boards that `board`'s board cards open, in board order (a column's cards in its place). Never the list of archived boards, whatever a card says: so nothing that follows cards (sharing, duplicating) takes it along. */
 export function boardLinks(board: Board): string[] {
   const out: string[] = [];
   const visit = (id: string) => {
     const card = board.cards[id];
-    if (card?.kind === 'board' && !out.includes(card.boardId)) out.push(card.boardId);
+    if (card?.kind === 'board' && card.boardId !== ARCHIVE_ID && !out.includes(card.boardId)) out.push(card.boardId);
   };
   for (const id of board.order) {
     const col = board.columns[id];
@@ -174,11 +174,20 @@ export function withoutBoard(ws: Workspace, id: string, now = Date.now()): Works
   const boards: Record<string, Board> = {};
   for (const [bid, board] of Object.entries(ws.boards)) {
     if (bid === id) continue;
-    const gone = Object.values(board.cards).filter((c) => (c.kind === 'board' && c.boardId === id) || (bid === ARCHIVE_ID && c.id === archiveNote(id))).map((c) => c.id);
+    const gone = Object.values(board.cards).filter((c) => c.kind === 'board' && c.boardId === id).map((c) => c.id);
     boards[bid] = gone.length ? deleteBlocks(board, gone) : board;
   }
   const trash: Record<string, TrashedBoard> = { ...ws.trash, [id]: { board: ws.boards[id], deletedAt: now, cards } };
-  return { home: ws.home, boards, trash };
+  return { home: ws.home, boards: offArchive(boards, [id]), trash };
+}
+
+/** `boards` with the boards `ids` off the list of archived ones; the list goes with its last note. The same object when none was on it. */
+export function offArchive(boards: Record<string, Board>, ids: string[]): Record<string, Board> {
+  const { [ARCHIVE_ID]: list, ...others } = boards;
+  const notes = ids.map(archiveNote).filter((note) => list?.cards[note]);
+  if (!notes.length) return boards;
+  const left = deleteBlocks(list, notes);
+  return left.order.length ? { ...others, [ARCHIVE_ID]: left } : others;
 }
 
 /** An empty, unnamed board that isn't home or archived and that no card opens: a new board left unused. */

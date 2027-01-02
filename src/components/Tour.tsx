@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { launchFrom } from '../model/launch';
 import { TOUR_KEY, placeCard, tourPending } from '../model/tour';
 import { useEscapeLayer } from './escapeLayer';
 import { CloseIcon } from './icons';
@@ -100,7 +101,8 @@ export function Tour() {
     } catch {
       // storage blocked: no tour
     }
-    if (pending) begin();
+    // Opened from a shortcut or a share (useLaunch), what was asked for comes first: the tour waits for the next open.
+    if (pending && !launchFrom(location.search)) begin();
   }, [begin]);
 
   // Which steps have a control on screen right now, and where it is. Redone on resize and whenever

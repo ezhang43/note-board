@@ -30,8 +30,8 @@ export function launchFrom(search: string): Launch | null {
 /** Whether `text` already says `title`: it starts with it (not as the beginning of a longer word), or has it as a line of its own. */
 const says = (text: string, title: string) => text.split('\n').some((line) => line.trim() === title) || (text.startsWith(title) && !/^[\p{L}\p{N}]/u.test(text.slice(title.length)));
 
-/** Whether `text` already holds the address `url`, apart from punctuation around it: not as the beginning of a longer address. */
-const holds = (text: string, url: string) => text.split(/\s+/).some((word) => word.includes(url) && !/[\p{L}\p{N}]/u.test(word.replace(url, () => '')));
+/** Whether `text` already holds the address `url`, not only as the beginning of a longer address. */
+const holds = (text: string, url: string) => text.split(url).slice(1).some((after) => !/^[/?#&=%.~-]*\w/.test(after));
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 

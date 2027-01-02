@@ -1,4 +1,5 @@
 import { archivedBoards, tuckedBoards, withArchived } from './archive';
+import { deleteBlocks } from './board';
 import { newId } from './cards';
 import { DEFAULT_BOARD_NAME } from './constants';
 import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
@@ -55,14 +56,15 @@ export function promisesTrial(storage: Pick<StorageLike, 'getItem'>): boolean {
  * menu lists. A Journal, Habits or Main checklist the account already has stays the one its panel uses: the trial's
  * comes as an ordinary board with "(tried)" in its name.
  * `known`: the account ids boards were given before (trial id to account id), used again; the boards in
- * `skip` are already in the account as they are, so they are left out and cards open them there. `archived`: the
+ * `skip` went into the account already and are never added again: cards open them there, and a card for one
+ * deleted there since is left out. `archived`: the
  * added boards to archive in the account too (the list of archived boards itself is never added).
  * simple: boards deleted in the trial (its Trash) and its version history aren't carried over.
  */
 export function trialBoards(trial: Workspace, account: Workspace, shared: string[], last: string | null, makeId: (prefix: string) => string = newId, known: Record<string, string> = {}, skip: Set<string> = new Set()) {
   const wanted = new Set(Object.keys(trial.boards).filter((id) => id !== ARCHIVE_ID && !skip.has(id) && !untouched(trial.boards[id])));
   // And the empty ones their cards open, so no card opens nothing (a Set goes on to what is added to it meanwhile).
-  for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to] && !(skip.has(to) && account.boards[known[to]])) wanted.add(to);
+  for (const id of wanted) for (const to of boardLinks(trial.boards[id])) if (trial.boards[to] && !skip.has(to)) wanted.add(to);
   if (!wanted.size) return null;
 
   const ids = new Map([...wanted].map((id) => [id, known[id] ?? makeId('b')]));
@@ -76,7 +78,8 @@ export function trialBoards(trial: Workspace, account: Workspace, shared: string
   const boards: Record<string, Board> = {};
   for (const [id, to] of ids) {
     const cards = Object.entries(trial.boards[id].cards).map(([cid, c]): [string, Card] => [cid, c.kind === 'board' ? { ...c, boardId: opens(c.boardId) } : c]);
-    boards[to] = { ...trial.boards[id], name: nameOf(id), cards: Object.fromEntries(cards) };
+    const gone = Object.entries(trial.boards[id].cards).flatMap(([cid, c]) => (c.kind === 'board' && skip.has(c.boardId) && !account.boards[known[c.boardId]] ? [cid] : []));
+    boards[to] = deleteBlocks({ ...trial.boards[id], name: nameOf(id), cards: Object.fromEntries(cards) }, gone);
   }
 
   const archived = archivedBoards(trial).flatMap((id) => ids.get(id) ?? []);

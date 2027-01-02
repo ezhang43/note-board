@@ -1,11 +1,12 @@
 import { askInTurn } from '../components/ConfirmDialog';
 import { shownName } from '../model/board';
 import { BOARD_KEY } from '../model/persist';
+import { withArchived } from '../model/archive';
 import { trialBoards } from '../model/trial';
 import { ADDED_KEY, NOT_NOW_KEY, TOO_BIG_KEY, TRIAL } from '../model/trialKey';
 import { clearTrial } from '../model/trialStorage';
 import { contentHash } from '../model/versions';
-import { OPEN_BOARD_KEY, readWorkspace, serializeWorkspace } from '../model/workspace';
+import { OPEN_BOARD_KEY, readWorkspace, serializeWorkspace, type Workspace } from '../model/workspace';
 import type { Store } from '../store/store';
 import { overLimit } from '../store/syncLimits';
 import { collab } from './collabSession';
@@ -34,6 +35,8 @@ interface Added {
   of: string;
   /** Each of the trial's boards that went in: its id in the account, and its fingerprint then. */
   boards: Record<string, { id: string; of: string }>;
+  /** The account ids the latest add created: until they are all there, it isn't known to have got in. */
+  last: string[];
 }
 
 const readTrial = (device: Device) => device.getItem(TRIAL + BOARD_KEY);
@@ -95,13 +98,16 @@ export async function offerTrial(store: Store, device: Device, account: Account,
   /** What this account was given of this trial before (another account's record is its own). */
   const added = (): Added | null => {
     const got = readAdded(device)[account.uid];
-    return got?.boards ? got : null;
+    return got?.boards && got.last ? got : null;
+  };
+  const inAccount = (id: string) => {
+    const { boards, trash } = store.workspace();
+    return !!(boards[id] || trash?.[id]);
   };
   /** Whether any of it is in the account (or its Trash): added by a page that closed, or before the trial changed. */
-  const there = (record: Added | null) => {
-    const { boards, trash } = store.workspace();
-    return !!record && Object.values(record.boards).some(({ id }) => boards[id] || trash?.[id]);
-  };
+  const there = (record: Added | null) => !!record && Object.values(record.boards).some(({ id }) => inAccount(id));
+  /** Whether the latest add got in. */
+  const landed = (record: Added) => record.last.every(inAccount);
   /** The trial as it is now, and what of it is to be added to the account as that is now; null when it can't be read (then it stays as it is). */
   const look = () => {
     const raw = readTrial(device);
@@ -110,20 +116,21 @@ export async function offerTrial(store: Store, device: Device, account: Account,
     const of = contentHash(raw);
     const record = added();
     const prints = Object.fromEntries(Object.entries(ws.boards).map(([id, b]) => [id, contentHash(JSON.stringify(b))]));
-    // Changed since some of it went in: the boards that didn't change aren't added again (also not one deleted in the account since).
-    const changed = there(record) && record!.of !== of;
-    const skip = new Set(changed ? Object.keys(record!.boards).filter((id) => record!.boards[id].of === prints[id]) : []);
-    // Otherwise the same ids as before, so a tab that hasn't had the boards yet doesn't make second ones.
-    const known = Object.fromEntries(Object.entries(record?.boards ?? {}).flatMap(([id, b]) => (!changed || skip.has(id) ? [[id, b.id]] : [])));
+    // Its boards that didn't change since they went in keep the same ids, so a tab that hasn't had them yet doesn't make second ones.
+    const same = Object.entries(record?.boards ?? {}).filter(([id, b]) => b.of === prints[id]);
+    const known = Object.fromEntries(same.map(([id, b]) => [id, b.id]));
+    // Those known to be in aren't added again (also not one deleted in the account since); a lost add's are.
+    const skip = new Set(there(record) ? same.filter(([, b]) => landed(record!) || !record!.last.includes(b.id)).map(([id]) => id) : []);
     const add = trialBoards(ws, store.workspace(), shared(), device.getItem(TRIAL + OPEN_BOARD_KEY), undefined, known, skip);
-    return { of, add, prints, changed };
+    return { of, add, prints, changed: there(record) && record!.of !== of };
   };
   /** Whether it fits under the online limit; if not it stays in this browser, and a note says so. */
   const fits = (of: string, add: NonNullable<ReturnType<typeof trialBoards>>) => {
     const ws = store.workspace();
     // Boards in a share are saved apart and don't count (as in duplicateBoard).
     const own = Object.entries(ws.boards).filter(([id]) => id === ws.home || !shared().includes(id));
-    if (!overLimit(serializeWorkspace({ ...ws, boards: { ...Object.fromEntries(own), ...add.boards } }))) return true;
+    const after = add.archived.filter((id) => !ws.boards[id]).reduce(withArchived, { ...ws, boards: { ...Object.fromEntries(own), ...add.boards } } as Workspace);
+    if (!overLimit(serializeWorkspace(after))) return true;
     // Not a "Not now": it is asked about once there is room. The note shows once for the trial as it is.
     if (device.getItem(TOO_BIG_KEY) === of) return false;
     note(device, TOO_BIG_KEY, of);
@@ -135,7 +142,7 @@ export async function offerTrial(store: Store, device: Device, account: Account,
   if (!trial) return;
   const prior = added();
   // Added already as it is now (or nothing on it is new), and not known to be saved online yet.
-  if (there(prior) && (prior!.of === trial.of || !trial.add)) return clearOnceSaved(device, account, trial.of);
+  if (there(prior) && ((prior!.of === trial.of && landed(prior!)) || !trial.add)) return clearOnceSaved(device, account, trial.of);
   if (!trial.add || device.getItem(NOT_NOW_KEY) === trial.of) return;
   if (!fits(trial.of, trial.add)) return;
 
@@ -160,9 +167,11 @@ export async function offerTrial(store: Store, device: Device, account: Account,
   if (!fits(now.of, now.add)) return;
   const { boards, open, archived, ids } = now.add;
   const mine = store.workspace().boards;
+  const before = added();
   const record: Added = {
     of: now.of,
-    boards: { ...(now.changed ? added()?.boards : {}), ...Object.fromEntries(Object.entries(ids).map(([from, id]) => [from, { id, of: now.prints[from] }])) },
+    last: Object.values(ids),
+    boards: { ...(there(before) ? before!.boards : {}), ...Object.fromEntries(Object.entries(ids).map(([from, id]) => [from, { id, of: now.prints[from] }])) },
   };
   note(device, ADDED_KEY, JSON.stringify({ ...readAdded(device), [account.uid]: record }));
   store.addBoards(boards, open);

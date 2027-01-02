@@ -3,7 +3,8 @@ import { archivedBoards } from '../model/archive';
 import { BOARD_KEY, UNREADABLE_KEY } from '../model/persist';
 import { ADDED_KEY, NOT_NOW_KEY, TRIAL } from '../model/trialKey';
 import { trialStorage } from '../model/trialStorage';
-import { readWorkspace } from '../model/workspace';
+import { trialBoards } from '../model/trial';
+import { readWorkspace, serializeWorkspace } from '../model/workspace';
 import { createStore, type Store } from '../store/store';
 import { ONLINE_LIMIT } from '../store/syncLimits';
 import { collab } from './collabSession';
@@ -204,7 +205,8 @@ describe('a board tried before signing in', () => {
   function tryTwo() {
     const trial = createStore(trialStorage(device), (fn) => fn());
     write(trial, 'Milk');
-    const inner = trial.newBoard();
+    const inner = trial.addBoardCard();
+    trial.openBoard(inner);
     trial.renameBoard('Packing');
     write(trial, 'Socks');
     trial.openBoard('home');
@@ -244,8 +246,6 @@ describe('a board tried before signing in', () => {
     await offer(yes());
     const [[gone]] = named('Packing');
     store.deleteBoard(gone);
-    // The card that opened it went with it in the account; in the trial it is taken off too.
-    for (const c of Object.values(trial.getState().board.cards)) if (c.kind === 'board') trial.deleteCard(c.id);
     write(trial, 'Eggs');
     trial.flush();
     await offer(yes());
@@ -281,6 +281,69 @@ describe('a board tried before signing in', () => {
     await offer(again);
     expect(again).not.toHaveBeenCalled();
     expect(texts(store).filter((t) => t === 'Milk')).toHaveLength(1);
+  });
+
+  it('a board deleted in the account isn’t added back when a changed board still opens it', async () => {
+    const { trial } = tryTwo();
+    online.saved = false;
+    await offer(yes());
+    const [[gone]] = named('Packing');
+    store.deleteBoard(gone);
+    write(trial, 'Eggs');
+    trial.flush();
+    await offer(yes());
+    expect(named('Packing')).toHaveLength(0);
+    expect(store.workspace().trash?.[gone]).toBeDefined();
+    // The newer board has no card that opens nothing.
+    for (const [, b] of others()) for (const c of Object.values(b.cards)) if (c.kind === 'board') expect(store.workspace().boards[c.boardId]).toBeDefined();
+    expect(texts(store)).toContain('Eggs');
+  });
+
+  it('a second add that was lost isn’t taken for saved: the trial stays, and it is asked about again', async () => {
+    const { trial } = tryTwo();
+    online.saved = false;
+    await offer(yes());
+    const first = store.workspace();
+    write(trial, 'Eggs');
+    trial.flush();
+    await offer(yes());
+    // The page closed before that one got anywhere: the account comes back as after the first.
+    online.listeners.clear();
+    store = createStore(null, (fn) => fn());
+    store.replaceWorkspace(first);
+    saved(true);
+    const again = yes();
+    online.saved = false;
+    await offer(again);
+    expect(again).toHaveBeenCalledOnce();
+    expect(trialRaw()).not.toBeNull();
+    expect(texts(store)).toContain('Eggs');
+    expect(named('Packing')).toHaveLength(1);
+    saved(true);
+    expect(trialRaw()).toBeNull();
+  });
+
+  it('the size check counts the list of archived boards the add makes', async () => {
+    const trial = createStore(trialStorage(device), (fn) => fn());
+    const old = trial.newBoard();
+    trial.renameBoard('Old trip');
+    trial.openBoard('home');
+    write(trial, 'b'.repeat(400_000));
+    expect(trial.archiveBoard(old)).toBe(true);
+    trial.flush();
+    const add = trialBoards(readWorkspace(trialRaw())!.ws, store.workspace(), [], null)!;
+    const size = (pad: number) => {
+      const ws = store.workspace();
+      return serializeWorkspace({ ...ws, boards: { ...ws.boards, ...add.boards } }).length + pad;
+    };
+    // Filled to just under the limit without the list: with it, over.
+    write(store, '');
+    const pad = store.getState().ui.selection[0];
+    store.setNoteText(pad, 'a'.repeat(ONLINE_LIMIT - size(20)));
+    const ask = yes();
+    await offer(ask);
+    expect(ask).not.toHaveBeenCalled();
+    expect(collab.notice()).toMatch(/900,000-character/);
   });
 
   it('a second signed-in tab that hasn’t had the added boards yet adds them under the same ids', async () => {

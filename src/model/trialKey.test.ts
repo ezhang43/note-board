@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_KEY, OWNER_KEY } from './persist';
 import { COLOR_THEME_KEY, THEME_KEY } from './theme';
-import { NOT_NOW_KEY, TRIAL, clearTrial, fromLink, trialKept, trialStorage, trying } from './trialKey';
+import { NOT_NOW_KEY, TRIAL, fromLink, trialKept, trying } from './trialKey';
+import { clearTrial, trialStorage } from './trialStorage';
 
 // The board tried before signing in (owner request, 2027-01-02) has its own place on the device.
 

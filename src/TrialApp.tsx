@@ -1,6 +1,7 @@
 import { App } from './App';
 import { ask } from './components/ConfirmDialog';
-import { NOT_NOW_KEY, TOO_BIG_KEY, trialStorage } from './model/trialKey';
+import { NOT_NOW_KEY, TOO_BIG_KEY } from './model/trialKey';
+import { trialStorage } from './model/trialStorage';
 import { appStore } from './store/appStore';
 import { deviceStorage } from './store/env';
 import { followOtherTabs, savedHere } from './store/trialTabs';

@@ -3,6 +3,8 @@ import { DEFAULT_BOARD_NAME } from './constants';
 import { HABITS_NAME, findHabitsBoard, hiddenHabits } from './habits';
 import { JOURNAL_NAME, findJournalBoard, hiddenJournal, readsAsDay } from './journal';
 import { CHECKLIST_NAME, findChecklistBoard, hiddenChecklist } from './mainChecklist';
+import { BOARD_KEY, type StorageLike } from './persist';
+import { NOT_NOW_KEY, TRIAL } from './trialKey';
 import type { Board, Card, TodoItem } from './types';
 import { contentHash } from './versions';
 import { boardLinks, readWorkspace, type Workspace } from './workspace';
@@ -37,8 +39,10 @@ function untouched(b: Board): boolean {
 /** Whether anything was written on the trial, on any of its boards: then there is something to keep. */
 export const written = (trial: Workspace): boolean => Object.values(trial.boards).some((b) => !untouched(b));
 
-/** Whether signing in will bring the question about this trial (`raw` as saved, `notNow` the fingerprint turned down). */
-export function promisesTrial(raw: string | null, notNow: string | null): boolean {
+/** Whether signing in will bring the question about the trial kept in `storage`: not one turned down as it is now. */
+export function promisesTrial(storage: Pick<StorageLike, 'getItem'>): boolean {
+  const raw = storage.getItem(TRIAL + BOARD_KEY);
+  const notNow = storage.getItem(NOT_NOW_KEY);
   const ws = readWorkspace(raw)?.ws;
   return !!ws && written(ws) && contentHash(raw!) !== notNow;
 }

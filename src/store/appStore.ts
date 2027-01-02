@@ -3,7 +3,8 @@ import { collab } from '../sync/collabSession';
 import { demoStorage, demoUser } from '../sync/demo';
 import { createStore, type AppState } from './store';
 import { viewOnly } from '../model/sharing';
-import { trialStorage, trying } from '../model/trialKey';
+import { trying } from '../model/trialKey';
+import { trialStorage } from '../model/trialStorage';
 
 /** True when running on the dedicated signed-out public page (`p/index.html`): never touches localStorage. */
 const isPublicPage = () => typeof document !== 'undefined' && document.documentElement.dataset.publicPage === '1';

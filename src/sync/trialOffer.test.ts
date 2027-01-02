@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOARD_KEY } from '../model/persist';
-import { ADDED_KEY, NOT_NOW_KEY, TRIAL, trialStorage } from '../model/trialKey';
+import { ADDED_KEY, NOT_NOW_KEY, TRIAL } from '../model/trialKey';
+import { trialStorage } from '../model/trialStorage';
 import { readWorkspace } from '../model/workspace';
 import { createStore, type Store } from '../store/store';
 import { ONLINE_LIMIT } from '../store/syncLimits';

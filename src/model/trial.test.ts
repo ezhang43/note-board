@@ -1,3 +1,5 @@
+import { BOARD_KEY } from './persist';
+import { NOT_NOW_KEY, TRIAL } from './trialKey';
 import { describe, expect, it } from 'vitest';
 import { addCard, createBoard, renameBoard } from './board';
 import { DEFAULT_BOARD_NAME } from './constants';
@@ -123,12 +125,16 @@ describe('the boards a trial adds to an account', () => {
 describe('what the sign-in screen may promise', () => {
   const raw = serializeWorkspace(ws({ [HOME_ID]: holding('Trip', note('Milk')) }));
 
+  const kept = (board: string | null, notNow: string | null = null) => ({
+    getItem: (k: string) => (k === TRIAL + BOARD_KEY ? board : k === NOT_NOW_KEY ? notNow : null),
+  });
+
   it('only a trial that will be asked about: something on it, readable, and not turned down as it is now', () => {
-    expect(promisesTrial(raw, null)).toBe(true);
-    expect(promisesTrial(raw, 'another')).toBe(true);
-    expect(promisesTrial(raw, contentHash(raw))).toBe(false);
-    expect(promisesTrial(serializeWorkspace(empty), null)).toBe(false);
-    expect(promisesTrial('{"version":99,"home":"home","boards":{}}', null)).toBe(false);
-    expect(promisesTrial(null, null)).toBe(false);
+    expect(promisesTrial(kept(raw))).toBe(true);
+    expect(promisesTrial(kept(raw, 'another'))).toBe(true);
+    expect(promisesTrial(kept(raw, contentHash(raw)))).toBe(false);
+    expect(promisesTrial(kept(serializeWorkspace(empty)))).toBe(false);
+    expect(promisesTrial(kept('{"version":99,"home":"home","boards":{}}'))).toBe(false);
+    expect(promisesTrial(kept(null))).toBe(false);
   });
 });

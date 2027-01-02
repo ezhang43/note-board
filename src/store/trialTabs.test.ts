@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BOARD_KEY } from '../model/persist';
-import { TRIAL, trialStorage, type TrialTab } from '../model/trialKey';
+import { TRIAL } from '../model/trialKey';
+import { trialStorage, type TrialTab } from '../model/trialStorage';
 import { createStore, type Store } from './store';
 import { followOtherTabs, savedHere } from './trialTabs';
 

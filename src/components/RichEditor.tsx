@@ -16,6 +16,8 @@ import { ITEMS_MARKER, JOURNAL_MARKER } from '../store/env';
 export interface RichEditorHandle {
   el: HTMLDivElement | null;
   focusEnd(): void;
+  /** The cursor at `at`, once the note shows what was just put in it. */
+  focusAt(at: Pos): void;
   toggle(mark: Toggle): void;
   setMark(key: 'font' | 'hl', value: string | undefined): void; // sizes go through setSize
   /** The highlighter button and Ctrl+Shift+H: yellow, or none when all of it is yellow already. */
@@ -286,11 +288,12 @@ export function RichEditor({ value, onChange, onLook, onEscape, onFocus, onBlur,
     get el() {
       return root.current;
     },
-    focusEnd() {
+    focusEnd: () => handle.focusAt(endOf(cur.current)),
+    focusAt(pos) {
       const el = root.current;
       if (!el) return;
       el.focus();
-      const sel = at(endOf(cur.current));
+      const sel = at(pos);
       setSel(el, sel);
       saved.current = sel;
     },

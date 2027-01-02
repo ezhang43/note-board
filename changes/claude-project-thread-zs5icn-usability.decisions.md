@@ -1,0 +1,1 @@
+- 2027-01-03 (while building, calendar usability): the Undo message moves to the top while a card or form is open, rather than hiding it; the unreachable message is "Couldn’t reach Google Calendar. Try again later."; search results hide the buttons that would change nothing seen.

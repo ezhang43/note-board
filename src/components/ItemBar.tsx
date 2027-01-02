@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { appStore, storeOfCard, useAppState, useViewOnly } from '../store/appStore';
 import { panToShow } from '../model/view';
-import { canvasRect, isGliding } from './canvasDom';
+import { canvasRect, isGliding, isListed, panBoard } from './canvasDom';
 import { caretLine } from './caret';
 import { ArrowIcon, CheckIcon, IndentIcon, TrashIcon, UndoIcon } from './icons';
 import { leaveField } from './lostCursor';
@@ -72,7 +72,7 @@ export function ItemBar() {
     const boxMove = panToShow(field.getBoundingClientRect(), area, 12);
     if (!boxMove.x && !boxMove.y) return;
     const move = panToShow(caretLine(field), area, 12);
-    if (move.x || move.y) appStore.panBy(Math.round(move.x), Math.round(move.y));
+    if (move.x || move.y) panBoard(Math.round(move.x), Math.round(move.y));
   };
   // A note or item grows as it is typed in, and the cursor can move within it or on to another item: check again after each.
   // (These read only refs and the page, so the copies the listeners below keep from the first draw are as good as new ones.)
@@ -112,14 +112,21 @@ export function ItemBar() {
     };
   }, []);
 
-  // While typing in the Checklist panel, its list gets room below the last item for this bar and the keyboard,
-  // so the last item can be scrolled up clear of them (the panel's bottom padding reads --item-bar-clear).
-  const inPanelNow = !!typing?.item && !!typing.field.closest('.checklist-panel');
+  // While typing in the Checklist panel or the board's list (any box there: a note too), it gets room below its end for this
+  // bar and the keyboard, so the last line can be scrolled up clear of them (their bottom padding reads --item-bar-clear).
+  const inPanelNow = !!typing && (typing.field.closest('.checklist-panel') ? !!typing.item : isListed());
   useLayoutEffect(() => {
     const root = document.documentElement.style;
     if (inPanelNow) root.setProperty('--item-bar-clear', `${cover + (bar.current?.offsetHeight ?? 52)}px`);
     return () => void root.removeProperty('--item-bar-clear');
   }, [inPanelNow, cover]);
+
+  // The board's list has room below its end for the keyboard whatever is being typed in (search, say), so its last card can be shown above it.
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--keyboard-cover', `${cover}px`);
+    return () => void root.removeProperty('--keyboard-cover');
+  }, [cover]);
 
   // After the room above is made, so the panel can scroll far enough.
   useLayoutEffect(() => {

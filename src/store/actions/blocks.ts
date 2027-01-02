@@ -374,6 +374,8 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       const w = phone && !into ? phoneCardWidth(ctx.viewportSize().width, view.zoom) : null;
       addNewCard(ctx, kind, into ?? { type: 'loose', ...spotForNewBlock(board, w ?? NEW_CARD_W, NEW_BLOCK_H[kind], ctx.screenCentre(), measured) }, w);
     },
+    /** How tall a block is drawn, if it has been measured. */
+    measuredHeight: measured,
     addNoteAt(at: Point) {
       if (!ctx.viewOnly()) addNewCard(ctx, 'note', selPlace('note', at, NEW_CARD_W));
     },

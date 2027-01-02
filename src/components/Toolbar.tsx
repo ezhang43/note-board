@@ -17,6 +17,7 @@ import { useEscapeLayer, useOutsidePointerDown } from './escapeLayer';
 import { ShareButton } from './SharePanel';
 import type { CardKind } from '../model/types';
 import { useNewCardDrag } from './useNewCardDrag';
+import { panBoard } from './canvasDom';
 import { appStore, useAppState, useViewOnly } from '../store/appStore';
 import { RoleBadge } from './ViewOnly';
 import { CompletedButton, useCompletedFindTarget } from './CompletedPanel';
@@ -403,7 +404,7 @@ export function ColourControl() {
     const m = menu.current.getBoundingClientRect();
     const b = block.getBoundingClientRect();
     const covered = b.top < m.bottom && b.bottom > m.top && b.left < m.right && b.right > m.left;
-    if (covered) appStore.panBy(0, Math.round(m.bottom - b.top + 16));
+    if (covered) panBoard(0, Math.round(m.bottom - b.top + 16));
   }, [open, lastSelected]);
   // On a phone the menu opens inside the ⋯ panel, which scrolls: bring the whole menu into view.
   useEffect(() => {

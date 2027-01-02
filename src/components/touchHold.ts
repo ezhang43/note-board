@@ -1,5 +1,6 @@
 import { DRAG_THRESHOLD } from '../model/constants';
 import { appStore } from '../store/appStore';
+import { isListed } from './canvasDom';
 
 /** How long a finger has to rest before it can move or resize something (owner request). */
 export const HOLD_MS = 450;
@@ -22,6 +23,8 @@ export function holdOrPan(
   const start = { x: e.clientX, y: e.clientY };
   let at = start;
   let panning = false;
+  // The phone's list is scrolled by the phone itself (so it glides on after a flick).
+  const pan = (dx: number, dy: number) => void (isListed() || appStore.panBy(dx, dy));
   const noMenu = (ev: Event) => ev.preventDefault();
   const allowMenu = () => setTimeout(() => window.removeEventListener('contextmenu', noMenu, true), 300);
   if (onHold) window.addEventListener('contextmenu', noMenu, true);
@@ -32,8 +35,8 @@ export function holdOrPan(
     if (!panning && Math.hypot(next.x - start.x, next.y - start.y) >= DRAG_THRESHOLD) {
       clearTimeout(timer);
       panning = true;
-      appStore.panBy(next.x - start.x, next.y - start.y);
-    } else if (panning) appStore.panBy(next.x - at.x, next.y - at.y);
+      pan(next.x - start.x, next.y - start.y);
+    } else if (panning) pan(next.x - at.x, next.y - at.y);
     at = next;
   };
   const listen = (on: boolean) => {

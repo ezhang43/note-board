@@ -2,7 +2,7 @@ import { useMemo, type CSSProperties, useRef } from 'react';
 import { isDoubleTap, pressKind, type Touch } from '../model/tapZoom';
 import { EXAMPLE, PREVIEW_ASPECT, TEMPLATES, templateBoard, templatePreview, type Template } from '../model/templates';
 import { swatchFor } from '../model/theme';
-import { clientToBoard } from './canvasDom';
+import { clientToBoard, isListed } from './canvasDom';
 import { appStore, useAppState } from '../store/appStore';
 import { CarryAnt } from './ants';
 import { HOLD_MS } from './touchHold';
@@ -105,7 +105,7 @@ export function EmptyStart() {
           const tap = pressKind(from, up, false, HOLD_MS) === 'tap';
           const double = tap && isDoubleTap(last.current, from);
           last.current = tap && !double ? up : null;
-          if (double) appStore.addListAt(clientToBoard(e.clientX, e.clientY), phone);
+          if (double && !isListed()) appStore.addListAt(clientToBoard(e.clientX, e.clientY), phone);
         }}
         // A scroll of the picker, or a second finger, is not a tap.
         onPointerCancel={() => (down.current = last.current = null)}

@@ -7,6 +7,7 @@ import { sizeKeyDir } from '../model/textStyle';
 import { appStore, storeOfCard } from '../store/appStore';
 import { collab } from '../sync/collabSession';
 import { arrowOutOfItems, handleArrowKey } from './keyboardNav';
+import { isListed } from './canvasDom';
 import { isPhone } from './usePhone';
 import type { FormatAsk } from '../store/actions/format';
 import { itemOf, removeItemByKey } from './itemDom';
@@ -140,7 +141,8 @@ export function useShortcuts() {
       // Arrows move the selected blocks one grid step (Shift: five). With nothing selected they pan the board
       // like scrolling (owner request 2026-10-29): a view change only, and not on a phone-sized window.
       const step = NUDGE[e.key];
-      if (step && !mod && !state.ui.itemSel && !e.defaultPrevented) {
+      // In the phone's list they are left to the browser, which scrolls it: a card moved unseen would be a surprise.
+      if (step && !mod && !state.ui.itemSel && !e.defaultPrevented && !isListed()) {
         const n = e.shiftKey ? 5 : 1;
         if (appStore.nudgeSelection(step[0] * n, step[1] * n)) e.preventDefault();
         else if (!e.isComposing && !isPhone() && !e.composedPath().some((el) => el instanceof Element && el.matches(ARROWS_THEIRS))) {

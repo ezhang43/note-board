@@ -55,6 +55,7 @@ const GROUPS: { title: string; keys: Row[] }[] = [
       ['Ctrl+Enter', 'Tick the item (or untick it); the cursor stays in it'],
       ['Ctrl+Shift+Enter', 'Tick the item and everything in its group (its top-level item and every sub-item); again to untick them all'],
       ['Ctrl+Alt+Enter (or Alt+click box)', 'Mark an item “Won’t do” (skipped, excluded from progress counts); again to reopen'],
+      ['Ctrl+. (or click the item’s dots)', 'The item’s menu: sort its list, or copy it to the Main checklist'],
       ['Alt+Enter', 'Open or jump to a quiet note directly beneath this checklist item (Escape returns to the item)'],
       ['Tab / Shift+Tab', 'Nest under the item above / move out a level'],
       ['Backspace in an empty item', 'Delete it'],

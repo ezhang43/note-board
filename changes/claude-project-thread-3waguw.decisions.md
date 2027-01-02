@@ -1,0 +1,3 @@
+- 2027-01-03 Sorting (idea #29) is a one-time action, not a setting that keeps a list sorted (Claude's call). Two orders: A to Z and ticked last. It sorts only the level of the item the menu was opened on.
+- 2027-01-03 "Send to the Main checklist" copies rather than moves (Claude's call): the two lists have separate undo histories, so a move could be undone on one side only and lose the item.
+- 2027-01-03 The actions sit in a menu on the item's drag dots, as the row has no room for more buttons. On a view-only board only Ctrl+. opens it, and it offers only the copy.

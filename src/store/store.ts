@@ -6,6 +6,7 @@ import { blockActions, type Copied } from './actions/blocks';
 import { boardActions } from './actions/boards';
 import { checklistActions } from './actions/checklist';
 import { checklistPanelActions } from './actions/checklistPanel';
+import { itemToolActions } from './actions/itemTools';
 import { completedPanelActions } from './actions/completedPanel';
 import { formatActions } from './actions/format';
 import { gestureActions } from './actions/gestures';
@@ -94,6 +95,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
     ...planActions(ctx),
     ...aiTidyActions(ctx),
     ...checklistActions(ctx, copied),
+    ...itemToolActions(ctx),
     ...formatActions(ctx),
   };
   type Scoped = typeof base;
@@ -116,6 +118,7 @@ export function createStore(storage: (StorageLike & { removeItem?(key: string): 
       ...blockActions(s, copied),
       ...gestureActions(s),
       ...checklistActions(s, copied),
+      ...itemToolActions(s),
       ...formatActions(s),
       // The panel's one list is never deleted from it, whatever is selected (block keys stay on the open board).
       deleteSelection: () => false,

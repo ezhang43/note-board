@@ -89,11 +89,12 @@ export function prefersDark(): boolean {
 
 /**
  * A short, soft two-note chime, made with Web Audio (no sound file). Does nothing where the
- * browser can't play sound.
+ * browser can't play sound. `volume` is 1 to 100; 50 is as loud as it was before there was a choice.
  */
 // simple: a browser may keep sound off until the page has been clicked; after a reload the
 // first chime can then be silent (the round still moves on). A notification still shows.
-export function chime() {
+export function chime(volume: number) {
+  const peak = 0.48 * (volume / 100) ** 2; // squared, so every step of the slider sounds about as big
   try {
     const audio = new AudioContext();
     void audio.resume().catch(() => {});
@@ -105,7 +106,7 @@ export function chime() {
       tone.type = 'sine';
       tone.frequency.value = freq;
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.12, at + 0.02);
+      gain.gain.linearRampToValueAtTime(peak, at + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.2);
       tone.connect(gain).connect(audio.destination);
       tone.start(at);

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { habitList, tickedDays, weightCard, weightEntries } from '../model/habits';
+import { archivedHabits, habitList, tickedDays, weightCard, weightEntries } from '../model/habits';
 import type { StorageLike } from '../model/persist';
 import { fromPlain } from '../model/richText';
+import { spoken } from './announce';
 import { createStore } from './store';
 
 // Habits (owner request, 2026-10-19): a Habits side panel, like the Journal one, that keeps daily
@@ -120,6 +121,77 @@ describe('Habits panel', () => {
     expect(habits(s)).toEqual([]);
     expect(s.getState().board).toBe(homeBoard);
     expect(s.getState().ui.canUndo).toBe(true); // Home's own undo is still there
+  });
+
+  it('moving a habit is one undo step each, is said aloud, and is kept after a reload (2027-01-02)', () => {
+    const storage = memoryStorage();
+    const s = setup(storage);
+    s.openHabits();
+    const id = s.addHabit('A')!;
+    s.addHabit('B');
+    s.addHabit('C');
+    s.toggleHabitDay(id, '2026-10-19');
+    const names = (st: Store) => habits(st).map((h) => h.title);
+    s.moveHabit(id, 2);
+    expect(names(s)).toEqual(['B', 'C', 'A']);
+    expect(spoken()).toBe('Moved “A” to place 3 of 3');
+    s.moveHabit(id, 2); // already there: no undo step
+    s.moveHabit(id, 1);
+    expect(names(s)).toEqual(['B', 'A', 'C']);
+    s.undoHabits();
+    expect(names(s)).toEqual(['B', 'C', 'A']);
+    s.undoHabits();
+    expect(names(s)).toEqual(['A', 'B', 'C']);
+    expect([...tickedDays(habits(s)[0])]).toEqual(['2026-10-19']); // the tick before the moves is still there
+    s.redoHabits();
+    s.flush();
+    expect(names(setup(storage))).toEqual(['B', 'C', 'A']);
+  });
+
+  it('archiving a habit keeps its ticks, offers Undo, and restoring puts it back; all kept after a reload (2027-01-02)', () => {
+    const storage = memoryStorage();
+    const s = setup(storage);
+    s.openHabits();
+    const id = s.addHabit('Walk')!;
+    s.addHabit('Read');
+    s.toggleHabitDay(id, '2026-10-18');
+    s.toggleHabitDay(id, '2026-10-19');
+    const old = (st: Store) => archivedHabits(st.workspace().boards[st.habitsBoard()!]).map((h) => [h.title, [...tickedDays(h)]]);
+    s.archiveHabit(id);
+    expect(habits(s).map((h) => h.title)).toEqual(['Read']);
+    expect(old(s)).toEqual([['Walk', ['2026-10-18', '2026-10-19']]]);
+    expect(s.undoToast()?.text).toBe('Archived the habit “Walk”');
+    expect(s.hiddenBoards()).toEqual([habitsIds(s)[0]]); // still no Habits board in the Boards menu
+    s.flush();
+    const again = setup(storage);
+    expect(old(again)).toEqual([['Walk', ['2026-10-18', '2026-10-19']]]);
+    // Undo puts it back where it was; restoring later puts it at the end.
+    s.undoHabits();
+    expect(habits(s).map((h) => h.title)).toEqual(['Walk', 'Read']);
+    s.redoHabits();
+    s.restoreHabit(id);
+    expect(habits(s).map((h) => [h.title, [...tickedDays(h)]])).toEqual([['Read', []], ['Walk', ['2026-10-18', '2026-10-19']]]);
+    expect(old(s)).toEqual([]);
+  });
+
+  it('an archived habit can be deleted, with Undo; nothing happens to a habit that is gone (2027-01-02)', () => {
+    const s = setup();
+    s.openHabits();
+    const id = s.addHabit('Walk')!;
+    s.toggleHabitDay(id, '2026-10-19');
+    s.archiveHabit(id);
+    s.deleteHabit(id);
+    const board = () => s.workspace().boards[s.habitsBoard()!];
+    expect(Object.keys(board().cards)).toEqual([]);
+    expect(Object.keys(board().columns)).toEqual([]);
+    expect(s.undoToast()?.text).toBe('Deleted the habit “Walk”');
+    const gone = board();
+    s.archiveHabit(id);
+    s.restoreHabit(id);
+    s.moveHabit(id, 0);
+    expect(board()).toBe(gone);
+    s.undoHabits();
+    expect(archivedHabits(board()).map((h) => [h.title, [...tickedDays(h)]])).toEqual([['Walk', ['2026-10-19']]]);
   });
 
   it('typing a new name is one undo step', () => {

@@ -369,10 +369,13 @@ a.cal-open { align-self: flex-start; }
 .cal-actions { display: flex; gap: 6px; }
 .cal-bar[hidden] { display: none; }
 /* The form's Save and Delete stay at its foot when it is taller than the screen (a phone, a low window). */
-.cal-form > .cal-actions, .cal-fields > .cal-actions { position: sticky; bottom: -14px; margin-bottom: -14px; padding: 8px 0 14px; background: var(--surface); }
-.app.phone .cal-form > .cal-actions, .app.phone .cal-fields > .cal-actions { bottom: calc(-14px - env(safe-area-inset-bottom)); }
+.cal-form { scroll-padding-bottom: 96px; }
+.cal-foot { position: sticky; bottom: -14px; margin-bottom: -14px; padding: 8px 0 14px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.app.phone .cal-foot { bottom: calc(-14px - env(safe-area-inset-bottom)); }
 /* With a card or form open, the Undo message moves to the top so it never covers it. */
 body:has(.cal-card) .undo-toast, body:has(.cal-card) .app.phone .undo-toast { top: 60px; bottom: auto; }
+/* On a computer also to the left, as cards sit by the panel on the right. */
+body:has(.cal-card) .app:not(.phone) .undo-toast { left: 25%; }
 .tb-button.cal-save, .tb-button.cal-connect { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tb-button.cal-delete { margin-right: auto; color: var(--danger); }
 .confirm.cal-confirm { margin: 4px 0 0; }

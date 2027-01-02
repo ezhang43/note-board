@@ -45,7 +45,7 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
     setAsk(null);
     ref.current?.focus();
   };
-  const place = useCardPlace(ref, opener, [ask, note]);
+  const place = useCardPlace(ref, opener, [ask, note, sending]);
 
   // preventScroll: the first focus can come before the card has its place.
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);

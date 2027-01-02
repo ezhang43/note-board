@@ -36,6 +36,16 @@ test.describe('on a phone', () => {
     await expect(form.getByRole('button', { name: 'Delete' })).toBeInViewport({ ratio: 1 });
   });
 
+  test('what is wrong shows beside Save', async ({ page }) => {
+    await open(page, true);
+    await event(page, /Dentist/).click();
+    await page.getByRole('button', { name: 'Edit event' }).click();
+    const form = page.getByRole('form', { name: 'Change event' });
+    await form.getByLabel('End date').fill('2026-11-01');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(form.locator('.cal-error')).toBeInViewport({ ratio: 1 });
+  });
+
   test('the Undo message stays off the open card', async ({ page }) => {
     await open(page, true);
     await event(page, /Dentist/).click();
@@ -55,7 +65,7 @@ test('Google Calendar out of reach says so, not that it isn’t connected', asyn
   await page.goto(`/?demo-user=Use${tag()}`);
   await fontsLoaded(page);
   await page.getByRole('button', { name: 'Google Calendar' }).click();
-  await expect(panel(page).getByText('Couldn’t reach Google Calendar. Check your connection and try again.')).toBeVisible();
+  await expect(panel(page).getByText('Couldn’t reach Google Calendar. Try again later.')).toBeVisible();
 });
 
 test('a card opened before Google has answered says why it can’t be changed yet', async ({ page }) => {

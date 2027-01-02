@@ -1,6 +1,6 @@
 import * as B from '../../model/board';
 import { createCard, newId } from '../../model/cards';
-import { JOURNAL_KNOWN_KEY, JOURNAL_NAME, JOURNAL_NOTES, UNTITLED_NOTE, addGeneralNote, deleteGeneralNote, findJournalBoard, generalNotes, generalSpot, generalSpotBelow, moveGeneralNote, noteName, renameGeneralNote, journalDateLine, journalBody, journalSpot, todaysNote, withJournalBody } from '../../model/journal';
+import { JOURNAL_KNOWN_KEY, JOURNAL_NAME, JOURNAL_NOTES, UNTITLED_NOTE, UNTITLED_TEMPLATE, addGeneralNote, deleteGeneralNote, findJournalBoard, generalNotes, generalSpot, generalSpotBelow, moveGeneralNote, noteName, renameGeneralNote, journalDateLine, journalBody, journalSpot, journalTemplates, renameTemplate, templateText, todaysNote, withJournalBody } from '../../model/journal';
 import { deepEqual } from '../../model/merge';
 import { hasFormatting, plainOf, withinLimits, type Rich } from '../../model/richText';
 import type { MeasuredHeight } from '../../model/layout';
@@ -73,6 +73,7 @@ export function journalActions(ctx: StoreContext) {
     const id = journalId();
     return id ? ctx.workspace().boards[id] : undefined;
   };
+  const templatesOn = (board: Board | undefined = journalBoardNow()) => (board ? journalTemplates(board, knownNotes()) : []);
   /**
    * The "General notes" note, made when it is first written, renamed, or has a note added above it (see withFirst),
    * with the id the panel shows it under (so the sheet keeps the cursor as it comes), or a new one.
@@ -234,6 +235,28 @@ export function journalActions(ctx: StoreContext) {
       const ids = generalNotes(after, knownNotes());
       const c = after.cards[noteId];
       if (c?.kind === 'note') announce(`Moved “${noteName(c.text) || UNTITLED_NOTE}” to place ${ids.indexOf(noteId) + 1} of ${ids.length}`);
+    },
+    /** The person's own Journal templates, by name (owner request, 2027-01-02). */
+    journalTemplates: templatesOn,
+    /** Saves `rich` as a new template on the Journal board, as one undo step. Returns its id, or null when nothing was added. */
+    addJournalTemplate(rich: Rich): string | null {
+      const id = journalId();
+      if (!id || !ctx.workspace().boards[id]) return null;
+      const note = writeJournal({ ...createCard('note'), kind: 'note', text: templateText(UNTITLED_TEMPLATE) } as NoteCard, rich);
+      ctx.commitTo(id, (b) => B.addCard(b, note, { type: 'loose', ...generalSpot(b, ...placing(id)) }));
+      if (!ctx.workspace().boards[id]?.cards[note.id]) return null;
+      settle(id, [note.id]);
+      return note.id;
+    },
+    renameJournalTemplate(noteId: string, name: string) {
+      const id = journalId();
+      if (id) ctx.commitTo(id, (b) => renameTemplate(b, noteId, name, knownNotes()));
+    },
+    /** Deletes a template at once, with the Undo message, as a general note's trash does. */
+    deleteJournalTemplate(noteId: string) {
+      const id = journalId();
+      if (!id || !templatesOn().some((t) => t.id === noteId)) return;
+      ctx.deleting('Deleted 1 template', () => ctx.commitTo(id, (b) => B.deleteBlocks(b, [noteId])), id);
     },
     /** The Journal panel's general notes, in order (see generalNotes), with what this device remembers of them. */
     journalGeneralNotes(board: Board | undefined = journalBoardNow()): string[] {

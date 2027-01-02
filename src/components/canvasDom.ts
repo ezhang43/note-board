@@ -1,6 +1,6 @@
 import { COLUMN_DROP_REACH } from '../model/constants';
 import { columnAt, insertIndex } from '../model/geometry';
-import { screenToBoard, zoomForFind } from '../model/view';
+import { panToShow, screenToBoard, zoomForFind } from '../model/view';
 import { appStore } from '../store/appStore';
 import { wake } from './farAway';
 
@@ -116,6 +116,53 @@ export function dropIndex(columnId: string, clientY: number): number {
   // Before the first drawn card from here on that is in the column's list, else at its end.
   const before = els.slice(i).map((el) => rest.indexOf(el.dataset.cardId!)).find((n) => n >= 0);
   return before ?? rest.length;
+}
+
+const REVEAL_MARGIN = 40;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The part of the board nothing lies over: clear of the side panels and the Checklist panel. */
+function openArea(canvas: Element): Box {
+  const c = canvas.getBoundingClientRect();
+  const area = { left: c.left, right: c.right, top: c.top, bottom: c.bottom };
+  for (const panel of document.querySelectorAll('.side-panel, .history-panel, .checklist-panel')) {
+    const p = panel.getBoundingClientRect();
+    if (p.left + p.width / 2 < c.left + c.width / 2) area.left = Math.max(area.left, p.right);
+    else area.right = Math.min(area.right, p.left);
+  }
+  return area;
+}
+
+/** How far to pan for `box` to be in `area`. The bottom controls only take room from what ends up beside them. */
+function moveIntoView(box: Box, area: Box) {
+  const x = panToShow(box, area, REVEAL_MARGIN).x;
+  let bottom = area.bottom;
+  for (const control of document.querySelectorAll('.corner-controls > *')) {
+    const r = control.getBoundingClientRect();
+    if (r.width && r.left < box.right + x && r.right > box.left + x) bottom = Math.min(bottom, r.top + REVEAL_MARGIN - 8);
+  }
+  return { x, y: panToShow(box, { ...area, bottom }, REVEAL_MARGIN).y };
+}
+
+/**
+ * Pans the board so `el` is on screen where nothing lies over it (owner request, 2027-01-03), and then `cursor`'s box
+ * too, for a block taller than the window, whose top alone would show. Both in one pan: the board on screen has not
+ * moved yet when a second one would measure it.
+ */
+export function keepInView(el: Element, cursor?: () => Box) {
+  const canvas = canvasEl ?? document.querySelector<HTMLElement>('[data-testid="canvas"]');
+  if (!canvas?.contains(el)) return;
+  wake(el); // a far card isn't laid out until drawn (farAway.ts)
+  const area = openArea(canvas);
+  const move = moveIntoView(el.getBoundingClientRect(), area);
+  if (cursor) {
+    const b = cursor();
+    const more = moveIntoView({ left: b.left + move.x, right: b.right + move.x, top: b.top + move.y, bottom: b.bottom + move.y }, area);
+    move.x += more.x;
+    move.y += more.y;
+  }
+  appStore.panBy(move.x, move.y);
 }
 
 const GLIDE_MS = 200;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ESTIMATE, clockFits, estimateLabel, readDay, readEstimate, tickedOn } from './estimate';
+import { MAX_ESTIMATE, clockFits, estimateLabel, readDay, readEstimate, tickedOn, totalEstimate, totalLabel } from './estimate';
+import type { TodoItem } from './types';
 
 // Time estimates on notes and checklist items, and the day an item was ticked (job saved-estimate-doneon).
 
@@ -33,6 +34,33 @@ describe('estimateLabel', () => {
     expect(estimateLabel(60)).toBe('1h');
     expect(estimateLabel(90)).toBe('1h 30m');
     expect(estimateLabel(MAX_ESTIMATE)).toBe('24h');
+  });
+});
+
+describe('totalEstimate and totalLabel: a list’s time estimates added up', () => {
+  const item = (text: string, estimate?: number, more: Partial<TodoItem> = {}): TodoItem => ({ id: text || 'blank', text, done: false, children: [], ...(estimate ? { estimate } : {}), ...more });
+
+  it('nothing while no item has an estimate (owner, 2027-01-02), and a total from the first one on', () => {
+    expect(totalLabel([])).toBeNull();
+    expect(totalLabel([item('a'), item('b', undefined, { children: [item('c')] })])).toBeNull();
+    expect(totalLabel([item('a', 45), item('b')])).toBe('45m');
+    expect(totalLabel([item('a', 45), item('b', 90)])).toBe('2h 15m');
+  });
+
+  it('adds every one entered: on a parent, on sub-items at every level (folded too), on ticked items', () => {
+    const deep = item('trip', 30, { folded: true, children: [item('fly', 60, { done: true, children: [item('bag', 5)] }), item('hotel')] });
+    expect(totalEstimate([deep, item('milk', 10, { done: true })])).toBe(105);
+  });
+
+  it('leaves out what the list’s count leaves out: Won’t-do items with everything under them, and blank items', () => {
+    const wontDo = item('skip', 60, { wontDo: true, children: [item('under', 15)] });
+    expect(totalEstimate([wontDo, item('', 20), item('   ', 20), item('keep', 30)])).toBe(30);
+    expect(totalLabel([wontDo, item('', 20)])).toBeNull();
+    expect(totalEstimate([item('', 20, { children: [item('under a blank one', 10)] })])).toBe(10);
+  });
+
+  it('goes past a day', () => {
+    expect(totalLabel([item('a', MAX_ESTIMATE), item('b', 90)])).toBe('25h 30m');
   });
 });
 

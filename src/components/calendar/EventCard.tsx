@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { draftFor, type CalEvent } from '../../model/calendar';
+import { myReply, REPLIES } from '../../model/calendarReply';
 import { whenLabel } from '../../model/eventCard';
 import { appStore } from '../../store/appStore';
 import { calendar } from '../../store/calendar';
@@ -14,7 +15,8 @@ import { useCardPlace } from './shared';
  * beside the event with the list still in view (a sheet from the bottom on a phone). The pencil opens
  * the change form, the trash deletes (as the form's Delete does: a one-off at once, a series after
  * asking which, job #209), and so do Delete and Backspace; pressed again, they answer a series' question
- * with all of it. Others' events, and Google's special kinds, show without pencil and trash.
+ * with all of it. Others' events, and Google's special kinds, show without pencil and trash; an invite
+ * is answered here with Yes, Maybe or No (owner request, 2027-01-02), and the card stays to show the answer.
  */
 export function EventCard({ event, sending, opener, onClose, onEdit }: { event: CalEvent; sending: boolean; opener: HTMLElement; onClose: () => void; onEdit: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -34,6 +36,7 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
     if (document.activeElement === document.body) document.querySelector<HTMLElement>('.side-panel')?.focus();
   });
   const remove = () => next('delete', draft, {}, 'start');
+  const waiting = busy || sending || ask !== null;
   const close = () => {
     onClose();
     if (opener.isConnected) opener.focus();
@@ -129,6 +132,17 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
       </div>
       <h3 className="cal-detail-title">{event.title}</h3>
       <p className="cal-detail-when">{whenLabel(event)}</p>
+      {event.invite && (
+        <div className="cal-reply" role="group" aria-label="Going?">
+          <span aria-hidden="true">Going?</span>
+          {/* Not `disabled` while one is on its way: the button pressed would lose the keyboard. */}
+          {REPLIES.map(({ reply, label }) => (
+            <button key={reply} type="button" className="tb-button" aria-pressed={myReply(event) === reply} aria-disabled={waiting || undefined} onClick={() => !waiting && next('answer', draft, { reply }, 'start')}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {draft.guests.length > 0 && (
         <ul className="cal-guests" aria-label="Guests">
           {draft.guests.map((g) => (
@@ -152,7 +166,18 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
           {note}
         </p>
       )}
-      {ask && <Question event={event} ask={ask} next={next} onCancel={cancel} />}
+      {ask && (
+        <Question
+          event={event}
+          ask={ask}
+          next={(...answer) => {
+            next(...answer);
+            // The card stays after an invite is answered: the keyboard comes back to it, as the button pressed goes.
+            if (ask.action === 'answer') ref.current?.focus();
+          }}
+          onCancel={cancel}
+        />
+      )}
     </div>
   );
 }

@@ -10,9 +10,10 @@ export function isTextField(target: EventTarget | null): target is HTMLElement {
 }
 
 /**
- * For the Undo and Redo buttons (owner, 2026-11-09): pressed with a pointer while typing in a block (a checklist item, a note,
- * a title), they leave the cursor there, as Ctrl+Z does, so the undo can put it back where it belongs and a Backspace after
- * it edits text, never deleting the selected card. Reached with Tab, a button still takes the keyboard focus and shows its ring.
+ * For the Undo and Redo buttons (owner, 2026-11-09), and the toolbar's others that act at once (Tidy with AI, Clean up):
+ * pressed with a pointer while typing in a block (a checklist item, a note, a title), they leave the cursor there, as
+ * Ctrl+Z does, so the undo can put it back where it belongs and a Backspace after it edits text, never deleting the
+ * selected card. Reached with Tab, a button still takes the keyboard focus and shows its ring.
  * Text boxes outside the board (a panel's, the board name) lose the cursor as before: some save on leaving.
  */
 function keepBlockCursor(e: { preventDefault(): void }) {

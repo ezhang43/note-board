@@ -49,9 +49,10 @@ test('first visit shows the toolbar in spec order and a 100% board', async ({ pa
     'Brain dump',
     'Color of selected cards and containers',
     'Arrange',
+    'Clean up',
     'More',
   ]);
-  await arrange(page); // Snap to grid, Collapse all, Same width and Clean up are in the Arrange menu
+  await arrange(page); // Snap to grid, Collapse all and Same width are in the Arrange menu
   await expect(page.getByRole('button', { name: 'Snap to grid' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Undo (Ctrl+Z)' })).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('button', { name: 'Redo (Ctrl+Y)' })).toHaveAttribute('aria-disabled', 'true');

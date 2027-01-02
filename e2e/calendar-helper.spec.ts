@@ -49,7 +49,8 @@ test('connected once, a reload with the hour’s access gone shows the events wi
   const again = await open(page, name, '&demo-calendar=blocked');
   await expect(dentist(page)).toBeVisible();
   await expect(panel(page).getByText(BLOCKED)).toHaveCount(0);
-  expect(again.asked).toEqual(['access']); // no window: only the helper's access
+  // No window: only the helper's access (asked a second time if the click beats the fetch made as the app opens).
+  expect([...new Set(again.asked)]).toEqual(['access']);
   expect([...first.errors, ...again.errors]).toEqual([]);
 });
 

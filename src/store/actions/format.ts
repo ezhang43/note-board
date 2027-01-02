@@ -2,10 +2,10 @@ import { applyStyle, boxesOf, toggleChange, type Box, type StyleChange } from '.
 import type { StoreContext } from '../core';
 
 // Formatting whole text boxes (owner request): from the format bar and from Ctrl+B / Ctrl+I /
-// Ctrl+Shift+> / Ctrl+Shift+<.
+// Ctrl+U / Ctrl+Shift+> / Ctrl+Shift+<.
 
 /** A change as the bar and the keys ask for it: a set value, or "flip" / "one step". */
-export type FormatAsk = StyleChange | 'bold' | 'italic' | 'larger' | 'smaller';
+export type FormatAsk = StyleChange | 'bold' | 'italic' | 'underline' | 'larger' | 'smaller';
 
 export function formatActions(ctx: StoreContext) {
   const { commit } = ctx;
@@ -15,7 +15,7 @@ export function formatActions(ctx: StoreContext) {
       if (!boxes.length) return;
       commit((b) => {
         const change: StyleChange =
-          ask === 'bold' || ask === 'italic'
+          ask === 'bold' || ask === 'italic' || ask === 'underline'
             ? toggleChange(b, boxes, ask)
             : ask === 'larger' || ask === 'smaller'
               ? { sizeStep: ask === 'larger' ? 1 : -1 } // each box steps from its own size

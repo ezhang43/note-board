@@ -106,7 +106,8 @@ export type Guest = { email: string; self?: boolean } & Record<string, string | 
  * pressed Disconnect calendar (`disconnected`).
  */
 export class NoAccess extends Error {
-  constructor(readonly reason: 'window' | 'refused' | 'account' | 'again' | 'disconnected') {
+  /** `lost`: it is known there is no connection any more (not only a window that didn't open). */
+  constructor(readonly reason: 'window' | 'refused' | 'account' | 'again' | 'disconnected', readonly lost = false) {
     super(`No calendar access (${reason})`);
   }
 }

@@ -14,7 +14,7 @@ import { expandRecurrence } from '../model/calendarRepeat.ts';
 // deleted after it started (status cancelled, with an `updated` deletion time after its start).
 // Each change sets `updated` (Google's last-modification time); showDeleted also returns cancelled events.
 // Only what the panel uses: list (timeMin / timeMax, showDeleted, q for search), get, add, change and delete on calendars/primary,
-// for one event of a series or the whole series (its id), with guests and sendUpdates (job #85).
+// for one event of a series or the whole series (its id), with guests and sendUpdates (job #85), and the answer to an invite.
 // Moving a series' time gives its events new ids, as Google can (job #88), made from that time, so
 // moving it back gives the old ids back. Like Google, a deleted event is kept as cancelled and can be
 // restored by setting its status back to confirmed (the Undo message, job 217); a deleted series
@@ -275,7 +275,11 @@ export function devCalendarPlugin(): Plugin {
             const start = merge(events[found].start, body.start);
             const end = merge(events[found].end, body.end);
             if ((start.date && start.dateTime) || (end.date && end.dateTime)) return send(400, { error: { code: 400, message: 'Invalid start time.' } });
-            const fields = { ...(body.summary !== undefined && { summary: body.summary }), ...(body.attendees !== undefined && { attendees: body.attendees }) };
+            // attendeesOmitted (answering an invite): only the entries sent change, the other guests stay, as at Google.
+            const had = (events[found].attendees as { email: string }[] | undefined) ?? [];
+            const given = body.attendees as { email: string }[] | undefined;
+            const attendees = body.attendeesOmitted === true ? had.map((g) => ({ ...g, ...given?.find((a) => a.email === g.email) })) : given;
+            const fields = { ...(body.summary !== undefined && { summary: body.summary }), ...(attendees !== undefined && { attendees }) };
             const newTime = ms(start) !== ms(events[found].start);
             const clock = (w: When) => new Date(ms(w)).toTimeString().slice(0, 5);
             if (!firstTime.has(`${who}/${id}`)) firstTime.set(`${who}/${id}`, clock(events[found].start));

@@ -47,6 +47,17 @@ export function tuckedBoards(ws: Workspace): Set<string> {
   return new Set([...under].filter((id) => !stay.has(id)));
 }
 
+/** The boards above board `id`, as the whole menu (boardTree) shows it. */
+function above(ws: Workspace, id: string): string[] {
+  const path: string[] = [];
+  for (const row of boardTree(ws)) {
+    path.length = row.depth;
+    if (row.id === id) return path;
+    path.push(row.id);
+  }
+  return [];
+}
+
 /** The boards that went out of the menu with archived board `id`. */
 export function insideArchived(ws: Workspace, id: string): string[] {
   const tucked = tuckedBoards(ws);
@@ -80,5 +91,5 @@ export function withoutArchived(ws: Workspace, id: string): Workspace {
   };
   const alone = off([id]);
   if (!tuckedBoards(alone).has(id)) return alone;
-  return off([id, ...archivedBoards(ws).filter((at) => reach(ws, [at], new Set([ws.home])).has(id))]);
+  return off([id, ...above(ws, id)]);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withArchived } from '../src/model/archive';
 import { addCard, createBoard, problems } from '../src/model/board';
 import { createBoardCard, createCard } from '../src/model/cards';
 import type { Board, BoardCard, NoteCard, TodoCard, TodoItem } from '../src/model/types';
@@ -265,3 +266,18 @@ describe('deleting (confirm_delete)', () => {
     expect(fails(deleteThings('home', ['noteCall', 'linkDocs'], none, both, 'z'), half)).toMatch(/changed since the preview/);
   });
 });
+
+describe('deleting an archived board', () => {
+  it('lists what goes without the app’s own list of archived boards', () => {
+    const ws = sample();
+    const inner = { ...createBoard(), name: 'Old trip' };
+    const home = addCard(ws.boards.home, createBoardCard('old', 'cOld'), { type: 'loose', x: 0, y: 900 });
+    const archived = withArchived({ ...ws, boards: { ...ws.boards, home, old: inner } }, 'old');
+    const plan = planDelete(archived, 'home', ['old'], new Set(), (p) => `${p}_x`);
+    if ('error' in plan) throw new Error(plan.error);
+    expect(plan.lines.join('\n')).toContain('Old trip');
+    expect(plan.lines.join('\n')).not.toMatch(/Archived boards|archived_/);
+    expect(plan.print).not.toContain('archived-boards');
+  });
+});
+

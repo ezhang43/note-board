@@ -205,3 +205,34 @@ describe('deleting an archived board', () => {
     expect(isArchived(restoreFromTrash(late, 'recipes'), 'recipes')).toBe(false);
   });
 });
+
+describe('what the independent check found', () => {
+  const sync = (base: Workspace, mine: Workspace, theirs: Workspace) => mergeWorkspaces(base, mine, theirs);
+
+  it('a board brought back here stays back when another device archived something meanwhile', () => {
+    const base = archive(sample(), 'work');
+    const mine = withoutArchived(base, 'work'); // the last one: the list goes
+    const theirs = archive(base, 'recipes');
+    for (const merged of [sync(base, mine, theirs), sync(base, theirs, mine)]) {
+      expect(archivedBoards(merged)).toEqual(['recipes']);
+    }
+  });
+
+  it('a board brought back on both sides, or on one with another change elsewhere, leaves no empty list', () => {
+    const base = archive(sample(), 'work');
+    const back = withoutArchived(base, 'work');
+    const theirs = { ...base, boards: { ...base.boards, food: named('Dinner') } };
+    expect(sync(base, back, theirs).boards[ARCHIVE_ID]).toBeUndefined();
+    expect(sync(base, theirs, back).boards[ARCHIVE_ID]).toBeUndefined();
+    expect(sync(base, back, back).boards[ARCHIVE_ID]).toBeUndefined();
+  });
+
+  it('bringing back a board brings back the archived boards above it, not others that only point at it', () => {
+    // Recipes (archived on its own) has a card for Paris, which sits inside Trips.
+    const ws = sample();
+    ws.boards.recipes = opens(named('Recipes'), 'paris');
+    const both = archive(ws, 'trips', 'recipes');
+    expect(archivedBoards(withoutArchived(both, 'food'))).toEqual(['recipes']);
+    expect(archivedBoards(withoutArchived(both, 'paris'))).toEqual(['recipes']);
+  });
+});

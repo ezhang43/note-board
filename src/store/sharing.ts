@@ -3,11 +3,11 @@ import { shownName } from '../model/board';
 import { isId, type StorageLike } from '../model/persist';
 import { boardCardKeys, boardsToShare, clashingBoards, groupBoardIds, joinLink, randomKey, readShare, savedByNewer, serializeShare } from '../model/sharing';
 import type { Board } from '../model/types';
-import { boardLinks, readWorkspace, type Workspace } from '../model/workspace';
+import { ARCHIVE_ID, offArchive, boardLinks, readWorkspace, type Workspace } from '../model/workspace';
 import { NO_LINKS, type CollabBackend, type Links, type Member, type NewKeys, type Role, type ShareDoc } from './collab';
 import { isGestureBusy } from './gestureBusy';
 import { createShareComments } from './shareComments';
-import { noteOwn, readBase, readOwn, readRemembered, saveBase, saveOwn, saveRemembered } from './shareStorage';
+import { noteOwn, baseVersion, readBase, readOwn, readRemembered, saveBase, saveOwn, saveRemembered } from './shareStorage';
 import type { Store } from './store';
 import type { Remote, SaveState } from './sync';
 import { SYNC_DELAY } from './syncLimits';
@@ -595,7 +595,12 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
           applying = false;
         }
       }
-    } else applyBoards(Object.fromEntries(ids.map((id) => [id, ws.boards[id]])), {});
+    } else {
+      // Its boards come off the list of archived ones too (that list is this person's own).
+      const off = offArchive(ws.boards, ids);
+      const gone = off === ws.boards ? ids : [...ids, ARCHIVE_ID];
+      applyBoards(Object.fromEntries(gone.map((id) => [id, ws.boards[id]])), off !== ws.boards && off[ARCHIVE_ID] ? { [ARCHIVE_ID]: off[ARCHIVE_ID] } : {});
+    }
     // Off this person's list of shares too (it may already be).
     const selfLeave = leaving.has(s.id);
     if (why !== 'left') sendLeave(s.id, 'clean-up').catch(() => {});
@@ -654,6 +659,17 @@ export function startSharing(store: Store, backend: CollabBackend, opts: Sharing
     shares.set(id, s);
     remember();
     s.seen = boardsOf(s);
+    // This device's save was written by an older copy of the app than the agreed version (a tab left open since
+    // before an update): what it lacks isn't this person's deleting. The agreed boards are taken instead, and the
+    // older save is kept in Version history.
+    const opened = store.openedVersion();
+    const agreedBy = start ? null : baseVersion(opts.storage, id);
+    if (saved && agreedBy !== null && opened !== null && opened < agreedBy && s.root && !deepEqual(s.seen, saved.boards)) {
+      const versions = opts.versions?.();
+      if (versions) void saveSafetyVersion(store, versions, Date.now);
+      applyBoards(s.seen, saved.boards);
+      s.seen = boardsOf(s);
+    }
     if (start) saveBase(opts.storage, s.id, s.root, s.base, s.baseRev);
     s.stops.push(
       backend.watchShare(

@@ -5,4 +5,4 @@
 - A card that opens an archived board stays where it is, still opens it, and says "Archived".
 - Searching all boards still finds what is on an archived board, and Ctrl+arrow keys pass over them.
 - On a short screen, such as a phone with many boards, every row of the Boards menu is now in reach.
-- The Claude Desktop extension you have keeps working. The next version will also mark archived boards.
+- The Claude Desktop extension you have keeps working. A later update of it will also mark archived boards.

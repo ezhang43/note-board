@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, reauthenticateWithPopup, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { dropAccess, keepAccess, readAccess } from '../model/calendar';
+import { dropCopyUnlessFor } from '../model/calendarCopy';
 import { dropAiKeyUnlessFor } from '../model/aiKey';
 import { dropAiLabelsUnlessFor } from '../model/aiLabelsName';
 import { AUTH_DOMAIN, FIREBASE_CONFIG } from './firebaseProject';
@@ -26,6 +27,8 @@ export function watchUser(onChange: (user: User | null) => void) {
     const old = readAccess(() => sessionStorage, uid);
     dropAccess(() => sessionStorage);
     if (old) keepAccess(() => localStorage, old);
+    // And the copy of their calendar events kept on the device (owner decision, 2027-01-02).
+    dropCopyUnlessFor(() => localStorage, uid);
     // The same for the person's own AI key (job 12b), in both storages; the device's AI model and limit stay.
     dropAiKeyUnlessFor([() => localStorage, () => sessionStorage], uid);
     // And the Sort with AI labels kept on the device (code review, 2026-11-15): kept for the same person.

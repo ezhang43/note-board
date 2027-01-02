@@ -5,7 +5,7 @@ import { CARD_W, NEW_BLOCK_H } from './constants';
 import { spotForNewBlock, type MeasuredHeight } from './layout';
 import { BOARD_VERSION, isId, parseCard, readBoardData } from './persist';
 import type { Board, BoardCard, Point } from './types';
-import type { Workspace } from './workspace';
+import { ARCHIVE_ID, type Workspace } from './workspace';
 
 // Trash for deleted boards (owner decisions 2026-12-04, after STRATEGY.md verdict H5 of 2026-12-03):
 // a deleted board waits in Trash for 30 days with its deletion time and where its board cards were,
@@ -206,7 +206,7 @@ export function activeTrash(trash: TrashMap | undefined, now = Date.now(), live:
   const pruned = pruneTrash(trash, now);
   if (!pruned) return [];
   return Object.entries(pruned)
-    .filter(([id]) => !live[id])
+    .filter(([id]) => !live[id] && id !== ARCHIVE_ID) // an older copy of the app can delete the list of archived boards like a board
     .map(([id, entry]) => ({ id, entry }))
     .sort((a, b) => b.entry.deletedAt - a.entry.deletedAt || a.id.localeCompare(b.id));
 }

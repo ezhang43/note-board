@@ -1,6 +1,6 @@
 import { dayKey, NoAccess, parseEvent, type CalEvent, type DayKey, type EventBody } from '../model/calendar';
 
-export const NOT_CONNECTED = 'Google Calendar isn’t connected yet. Try again later.';
+export const NOT_CONNECTED = 'Couldn’t reach Google Calendar. Check your connection and try again.';
 /** Without access yet (`needsAccess`), the panel offers Connect Google Calendar instead of Try again. */
 export const NO_WINDOW = 'Google’s window didn’t open or was closed. Click Connect Google Calendar to try again.';
 export const NOT_GIVEN = 'Calendar access wasn’t given. Click Connect Google Calendar to allow it.';

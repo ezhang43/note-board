@@ -143,6 +143,11 @@ export function EventCard({ event, sending, opener, onClose, onEdit }: { event: 
           ))}
         </div>
       )}
+      {sending && !busy && (event.editable || event.invite) && (
+        <p className="history-note" role="status">
+          You can change this once Google Calendar answers.
+        </p>
+      )}
       {draft.guests.length > 0 && (
         <ul className="cal-guests" aria-label="Guests">
           {draft.guests.map((g) => (

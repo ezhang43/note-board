@@ -111,4 +111,22 @@ test.describe('on a phone', () => {
     await card(page, 'a').getByRole('button', { name: 'Delete card' }).tap();
     await expect(card(page, 'a')).toHaveCount(0);
   });
+
+  test('in the phone’s list a locked card keeps its padlock inside the screen, and pressing it unlocks', async ({ page }) => {
+    await open(page);
+    await page.keyboard.press('Control+a');
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'More' }).tap();
+    await page.getByRole('button', { name: 'Lock in place' }).tap();
+    await page.getByRole('button', { name: 'List view' }).tap();
+    await expect(page.getByRole('button', { name: 'List view' })).toHaveAttribute('aria-pressed', 'true');
+    await card(page, 'a').getByRole('button', { name: 'Collapse card' }).tap();
+    const width = page.viewportSize()!.width;
+    for (const id of ['a', 'b']) {
+      const r = (await padlock(page, id).boundingBox())!;
+      expect(r.x + r.width).toBeLessThanOrEqual(width);
+    }
+    await page.screenshot({ path: 'test-results/lock-list.png' });
+    await padlock(page, 'a').tap();
+    await expect(padlock(page, 'a')).toHaveCount(0);
+  });
 });

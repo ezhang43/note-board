@@ -12,6 +12,7 @@ import { mediaOf, type Media } from '../model/media';
 import { swatchFor } from '../model/theme';
 import type { BoardCard, Card, LinkCard, NoteCard, TodoCard } from '../model/types';
 import { ARCHIVE_ID, archiveNote } from '../model/workspace';
+import { useDimmed } from './DimFilters';
 import { appStore, useAppState } from '../store/appStore';
 import { focusCard } from '../store/focusCard';
 import { AutoSizeInput } from './AutoSizeInput';
@@ -65,6 +66,7 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
   });
   // Search: the current match is out of sight inside this card, so the card is marked.
   const findTarget = useAppState((s) => s.ui.find?.current?.showInstead === id);
+  const dim = useDimmed(id);
   const ref = useRef<HTMLElement>(null);
   useMeasuredHeight(id, ref);
   useFarAway(ref, card, !inColumn);
@@ -100,6 +102,7 @@ export const CardView = memo(function CardView({ id, inColumn }: { id: string; i
     card.collapsed && 'collapsed',
     tint && 'tinted',
     findTarget && 'find-target',
+    dim && 'dimmed',
   ];
 
   return (

@@ -1,5 +1,6 @@
 import type { WordRange } from '../model/wordRange';
 import type { Comment } from '../model/comments';
+import type { DimFilter } from '../model/dim';
 import type { Match } from '../model/search';
 import type { VersionMeta } from '../model/versions';
 import type { Guide } from '../model/align';
@@ -205,9 +206,10 @@ export interface Ui {
    * Search (owner request): what is being looked for, and the match being shown (null: none).
    * `all`: looking on every board, not just the open one (not saved; every search starts on This
    * board). `from`: the board the matches' order started from, kept while stepping so it does not
-   * reshuffle when a match opens another board.
+   * reshuffle when a match opens another board. `dim`: which cards stay bright while the rest are
+   * dimmed (left out: none are); like the rest of this, never saved.
    */
-  find: { query: string; current: Match | null; all: boolean; from: string } | null;
+  find: { query: string; current: Match | null; all: boolean; from: string; dim?: DimFilter } | null;
   /**
    * The side panel beside the board (owner request: focus timer), in the right-hand spot that
    * Version history also uses: one of them at a time. 'completed' is the board's Completed panel.

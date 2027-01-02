@@ -227,3 +227,17 @@ describe('a list of archived boards left over with no board on it', () => {
   });
 });
 
+describe('restoring a one-board backup that still holds a left-over list of archived boards', () => {
+  it('puts the backup’s home board on screen, never the list', () => {
+    const page = { name: 'Only', snap: true, cards: {}, columns: {}, order: [] };
+    const note = { kind: 'note', id: 'archived_gone', x: 40, y: 40, text: 'Gone' };
+    const list = { ...page, name: 'Archived boards', cards: { archived_gone: note }, order: ['archived_gone'] };
+    // The list comes first, as it does once a saved board's ids are sorted.
+    const text = JSON.stringify({ version: 9, home: 'h', boards: { 'archived-boards': list, h: { ...page, name: 'From backup' } } });
+    const store = createStore(memoryStorage());
+    expect(store.restoreBackup(text)).toEqual([]);
+    expect(store.getState().board.name).toBe('From backup');
+    expect(store.getState().board.cards).toEqual({});
+  });
+});
+

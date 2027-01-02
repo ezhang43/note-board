@@ -7,6 +7,7 @@ import { CARD_W, COLUMN_W, GRID, NEW_BLOCK_H } from '../../model/constants';
 import { blockRect, blocksTouching, settle, snapAll, spotForNewBlock, topLevelRects } from '../../model/layout';
 import { readImport } from '../../model/importFile';
 import { EVENING_TITLE, LATER_TITLE, checklistCardOf, eveningCardOf, findChecklistBoard, laterCardOf } from '../../model/mainChecklist';
+import { lineUp } from '../../model/lineUp';
 import { webAddress } from '../../model/media';
 import type { SharedCard } from '../../model/launch';
 import { addImported, estimateHeight, packInLanes } from '../../model/milanote';
@@ -16,6 +17,7 @@ import { boardRights, restorable, VIEW_ONLY_NOTE } from '../../model/sharing';
 import { CHECKLIST_FONT_KEY, FONT_KEY, nextFontSize, phoneReadableZoom } from '../../model/font';
 import { COLOR_THEME_KEY, THEME_KEY, type ColorTheme } from '../../model/theme';
 import type { Board, Card, CardKind, Point, TodoItem, View } from '../../model/types';
+import type { DimFilter } from '../../model/dim';
 import type { VersionMeta } from '../../model/versions';
 import type { Match } from '../../model/search';
 import { pinchView } from '../../model/pinch';
@@ -229,12 +231,17 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
     // A bar that opens afresh always starts on This board (owner request, 2026-10-19).
     openFind: () => {
       const find = ctx.state.ui.find;
-      updateUi({ find: { query: find?.query ?? '', current: null, all: find?.all ?? false, from: find?.from ?? ctx.state.boards.open }, colourMenuOpen: false });
+      updateUi({ find: { query: find?.query ?? '', current: null, all: find?.all ?? false, from: find?.from ?? ctx.state.boards.open, dim: find?.dim }, colourMenuOpen: false });
     },
     closeFind: () => updateUi({ find: null }),
     setFindQuery: (query: string) => updateUi({ find: { all: false, ...ctx.state.ui.find, query, current: null, from: ctx.state.boards.open } }),
     /** This board / All boards: the matches start again from the open board. */
     setFindAll: (all: boolean) => updateUi({ find: { query: '', ...ctx.state.ui.find, all, current: null, from: ctx.state.boards.open } }),
+    /** Which cards stay bright while Search is open; the rest are dimmed (owner request 2027-01-02). */
+    setDim: (dim: DimFilter) => {
+      const find = ctx.state.ui.find;
+      if (find) updateUi({ find: { ...find, dim } });
+    },
     /** The match to show and mark as the current one. */
     showMatch: (current: Match | null) => {
       const find = ctx.state.ui.find;
@@ -302,7 +309,7 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       }
       const { kept } = restorable(ctx.state.ui.shares, [ctx.state.boards.open]);
       if (!kept.length) {
-        const board = Object.values(got.ws.boards)[0];
+        const board = got.ws.boards[got.ws.home]; // not just the first: a left-over list of archived boards may sort before it
         commit(() => board, { ui: { selection: [], itemSel: null, confirm: null, historyOpen: false } });
       }
       return kept;
@@ -542,6 +549,14 @@ export function blockActions(ctx: StoreContext, copied: Copied = { blocks: null,
       if (ids.length < 2) return;
       commit((b) => B.matchWidths(b, ids));
       requestSettle(ids);
+    },
+    /** Line up (owner request 2027-01-02): the selected loose cards and columns go into neat rows and columns; whatever they would cover moves. One undo step. */
+    lineUpSelection() {
+      const ids = liveSelection(ctx.state.board).filter((id) => ctx.state.board.order.includes(id));
+      commit((b) => {
+        const next = lineUp(b, ids, measured);
+        return next === b ? b : settle(next, measured, ids);
+      });
     },
 
     // ---------- deleting ----------

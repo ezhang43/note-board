@@ -1,2 +1,0 @@
-- 2027-01-02 (owner): save a copy of calendar events on the device so the calendar shows instantly; Google is still asked every time and its answer replaces the copy; removed on sign-out.
-- 2027-01-02 (while building): events shown from the saved copy can't be changed until Google has answered for them, so an old copy never overwrites a newer change. The copy holds only weeks and months near today, at most about 150,000 characters. Offline, it stays with a note and Try again.

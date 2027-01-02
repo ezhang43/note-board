@@ -21,7 +21,6 @@ function fakeFolder(name = 'Backups', files: Record<string, string> = {}) {
     writes: 0,
     queryPermission: async () => f.permission,
     requestPermission: async () => (f.permission = f.answer),
-    isSameEntry: async (other: unknown) => other === f,
     async getFileHandle(file: string, opts?: { create?: boolean }) {
       if (f.fail === 'NotFoundError') throw error(f.fail);
       if (!(file in files)) {
@@ -29,6 +28,7 @@ function fakeFolder(name = 'Backups', files: Record<string, string> = {}) {
         files[file] = '';
       }
       return {
+        getFile: async () => ({ size: files[file].length }),
         async createWritable() {
           if (f.fail) throw error(f.fail);
           let text = '';
@@ -515,7 +515,7 @@ describe('automatic backup to a folder', () => {
       expect(boardIn(folder).name).toBe('Second');
     });
 
-    it('a file name kept for a retry is only for its own folder', async () => {
+    it('a file name kept for a retry never fills someone else’s file in another folder', async () => {
       const first = await on(fakeFolder('First'));
       vi.setSystemTime(new Date(2027, 0, 3, 9));
       const next = 'BusyAnts - Automatic backup - 2027-01-03.json';
@@ -528,6 +528,19 @@ describe('automatic backup to a folder', () => {
       await aMinute();
       expect(second.files[next]).toBe('someone else’s');
       expect(names(second)).toHaveLength(2);
+    });
+
+    it('… and only while the file is still empty', async () => {
+      const folder = await on();
+      vi.setSystemTime(new Date(2027, 0, 3, 9));
+      const next = 'BusyAnts - Automatic backup - 2027-01-03.json';
+      store.renameBoard('Changed');
+      badPuts = 1;
+      await aMinute();
+      folder.files[next] = 'someone else’s'; // the empty one was deleted, and another computer made its own
+      await aMinute();
+      expect(folder.files[next]).toBe('someone else’s');
+      expect(names(folder)).toHaveLength(3);
     });
 
     it('an empty board in a damaged tab never gets the day’s file back from a tab that made it', async () => {

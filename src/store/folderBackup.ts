@@ -65,10 +65,10 @@ export function createFolderBackup(deps: Deps) {
   const listeners = new Set<() => void>();
   /**
    * The page's store while it is backed up. `newFile`: the day's file so far mustn't be written over (see start), which
-   * isn't noted in the record yet. `made`: a file made here (so still empty) whose name couldn't be noted, and its folder.
+   * isn't noted in the record yet. `made`: the file made last, in case its name couldn't be noted.
    * `unsaved`: changed since the last save.
    */
-  let running: { store: Store; who: string; newFile: boolean; made: { folder: Folder; file: string } | null; unsaved: boolean; unsubscribe: () => void } | null = null;
+  let running: { store: Store; who: string; newFile: boolean; made: string | null; unsaved: boolean; unsubscribe: () => void } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** What the timer will do. */
   let next: Kind = 'changed';
@@ -146,6 +146,13 @@ export function createFolderBackup(deps: Deps) {
     }
   }
 
+  /** The file `made` here, if it is `day`'s and can be filled after all: still empty, so nothing in it can be lost. */
+  async function unfilled(made: string | null, folder: Folder, day: Date) {
+    if (!made || !isFileOf(made, day)) return null;
+    const size = await folder.getFileHandle(made).then(async (handle) => (await handle.getFile()).size, () => null);
+    return size === 0 ? made : null;
+  }
+
   /** Saves every board in the folder, or only looks at it (see Kind). */
   async function save(kind: Kind): Promise<void> {
     if (kind !== 'told') unschedule(); // a change of this tab's own still waiting is saved after all
@@ -199,14 +206,12 @@ export function createFolderBackup(deps: Deps) {
     const { folder } = record;
     const day = new Date();
     const goOn = record.file !== null && isFileOf(record.file, day);
-    const again = mine.made && isFileOf(mine.made.file, day) && (await folder.isSameEntry(mine.made.folder));
-    const file = goOn ? record.file! : again ? mine.made!.file : await freeName(folder, day);
+    const file = goOn ? record.file! : ((await unfilled(mine.made, folder, day)) ?? (await freeName(folder, day)));
     const handle = await folder.getFileHandle(file, { create: true });
     // Noted before it is filled, so a save that fails is tried again in the same file.
     if (!goOn) {
-      mine.made = { folder, file };
+      mine.made = file;
       await deps.records.put(mine.who, { ...record, file, hash: null });
-      mine.made = null;
     }
     // The browser writes beside the file and swaps it in on close, so a save cut short leaves the earlier one whole.
     const out = await handle.createWritable();

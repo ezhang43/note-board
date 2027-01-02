@@ -27,8 +27,12 @@ import { DayEvents, WeekList } from './calendar/WeekList';
  */
 export function CalendarButton({ topBar = false }: { topBar?: boolean }) {
   const open = useAppState((s) => s.ui.sidePanel === 'calendar');
-  // Google's sign-in script, loaded ahead so the click can open its window straight away.
-  useEffect(() => calendar.prepare(), []);
+  // Google's sign-in script, loaded ahead so the click can open its window straight away; and the events, fetched
+  // ahead when that needs no window, so they are there at the first click (owner request, 2027-01-02).
+  useEffect(() => {
+    calendar.prepare();
+    void calendar.warm();
+  }, []);
   if (!calendar.available) return null;
   return (
     <button

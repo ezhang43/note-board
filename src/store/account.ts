@@ -1,3 +1,4 @@
+import { COPY_KEY } from '../model/calendarCopy';
 import { planShares, type ShareOwner } from '../model/account';
 import { BOARD_KEY, OWNER_KEY, UNREADABLE_KEY, VIEW_KEY, type StorageLike } from '../model/persist';
 import { OPEN_BOARD_KEY, parseWorkspace, readWorkspace, serializeWorkspace } from '../model/workspace';
@@ -209,7 +210,7 @@ export function accountKeys(keys: string[], uid: string, shareIds: string[], kep
   const labelsOwner = aiLabelsOwner(labels);
   const ownLabels = labels !== null && (labelsOwner === uid || labelsOwner === null);
   return keys.filter((key) => {
-    if (key === ACCESS_KEY || AI_KEY_NAMES.includes(key)) return true;
+    if (key === ACCESS_KEY || key === COPY_KEY || AI_KEY_NAMES.includes(key)) return true;
     if (key === AI_LABELS_NAME) return ownLabels;
     if (!key.startsWith(prefix)) return false;
     const k = key.slice(prefix.length);

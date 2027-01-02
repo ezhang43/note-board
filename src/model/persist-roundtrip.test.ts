@@ -11,7 +11,7 @@ import { readWorkspace, serializeWorkspace, WORKSPACE_VERSION } from './workspac
 // board to add it here too, and this test then fails until persist.ts reads that field back. A field
 // that is silently dropped on load is saved over, and synced away, without any error.
 
-const style: Required<TextStyle> = { size: 'large', bold: true, italic: true, font: 'serif' };
+const style: Required<TextStyle> = { size: 'large', bold: true, italic: true, underline: true, font: 'serif' };
 const base = { color: 'rose', collapsed: true, w: 300, h: 200, titleColor: 'tomato', collapsedH: 60, style } as const;
 
 const subItem: Required<TodoItem> = { id: 'i2', text: 'sub', done: false, children: [], style, folded: true, estimate: 15, doneOn: '2026-11-10', wontDo: true, note: 'Sub details' };
@@ -353,6 +353,13 @@ SAVED_SHAPES[8] = [
     .map((s) =>
       s.startsWith('size:') ? 'size: large small 8-72' : s.startsWith('rich size:') ? 'rich size: large small 8-72' : s,
     ),
+];
+// 9: underline on a whole text box (owner request, 2027-01-02), wherever a box's format is saved.
+SAVED_SHAPES[9] = [
+  ...[...SAVED_SHAPES[8], ...SAVED_SHAPES[8].filter((s) => s.endsWith('.style.italic')).map((s) => s.replace(/italic$/, 'underline'))]
+    .filter((s) => !s.includes(': '))
+    .sort(),
+  ...SAVED_SHAPES[8].filter((s) => s.includes(': ')),
 ];
 /**
  * Values added under a version number without raising it, because every older copy of the app that

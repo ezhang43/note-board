@@ -324,6 +324,10 @@ export function FormatBar() {
 
   return (
     <div
+      // Held inside the window's right edge too (a phone): the bar's width is only known once it is drawn.
+      ref={(el) => {
+        if (el) el.style.left = `${Math.max(8, Math.min(target.left, window.innerWidth - el.offsetWidth - 8))}px`;
+      }}
       className={up ? 'format-bar' : 'format-bar below'}
       role="toolbar"
       aria-label="Text format"
@@ -338,6 +342,9 @@ export function FormatBar() {
       </button>
       <button type="button" className="fb-italic" aria-label="Italic" title="Italic (Ctrl+I)" aria-pressed={!!now.italic} onClick={() => apply('italic')}>
         I
+      </button>
+      <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" aria-pressed={!!now.underline} onClick={() => apply('underline')}>
+        <u>U</u>
       </button>
       <span className="fb-divider" />
       <SizeBox

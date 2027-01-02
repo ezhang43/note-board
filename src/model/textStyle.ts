@@ -4,7 +4,8 @@ import { MAX_SIZE, MIN_SIZE, nextSize } from './richText';
 import type { Board, TextStyle } from './types';
 
 // Formatting whole text boxes (owner request): a size in px (the Journal's size box, owner request
-// 2026-11-19; it replaced Small / Normal / Large), bold, italic and a typeface. Always the whole box
+// 2026-11-19; it replaced Small / Normal / Large), bold, italic, underline
+// (owner request, 2027-01-02) and a typeface. Always the whole box
 // (a card title, a note's text, a checklist item, a column title), never single words, so the text
 // boxes stay plain text.
 
@@ -14,7 +15,7 @@ export type Box = { cardId: string; itemId?: string } | { columnId: string };
 export type TextFont = 'sans' | 'serif' | 'rounded' | 'hand' | 'mono';
 
 /** One change from the format bar or a shortcut: `size` is a size in px from the list, `sizeStep` its − / +. */
-export type StyleChange = { bold: boolean } | { italic: boolean } | { size: number } | { sizeStep: 1 | -1 } | { font: TextFont };
+export type StyleChange = { bold: boolean } | { italic: boolean } | { underline: boolean } | { size: number } | { sizeStep: 1 | -1 } | { font: TextFont };
 
 /** The usual size of a box's text in px at the A− / A+ Normal step (styles.css): a checklist's or link's title, a container's title, and every other box. */
 export const TITLE_PX = 16;
@@ -41,6 +42,7 @@ function tidy(s: TextStyle): TextStyle | undefined {
   if (s.size !== undefined) out.size = s.size;
   if (s.bold) out.bold = true;
   if (s.italic) out.italic = true;
+  if (s.underline) out.underline = true;
   if (s.font) out.font = s.font;
   return Object.keys(out).length ? out : undefined;
 }
@@ -50,6 +52,7 @@ function changed(style: TextStyle | undefined, change: StyleChange, plain: numbe
   const next: TextStyle = { ...style };
   if ('bold' in change) next.bold = change.bold || undefined;
   if ('italic' in change) next.italic = change.italic || undefined;
+  if ('underline' in change) next.underline = change.underline || undefined;
   const px = 'size' in change ? change.size : 'sizeStep' in change ? nextSize(shownPx(style, plain), change.sizeStep) : null;
   if (px !== null) next.size = px === plain ? undefined : px;
   if ('font' in change) next.font = change.font === 'sans' ? undefined : change.font;
@@ -123,10 +126,10 @@ export function applyStyle(board: Board, boxes: Box[], change: StyleChange): Boa
   return out;
 }
 
-/** Bold / italic on several boxes: on for all, unless all have it already; then off for all. */
-export function toggleChange(board: Board, boxes: Box[], what: 'bold' | 'italic'): StyleChange {
+/** Bold / italic / underline on several boxes: on for all, unless all have it already; then off for all. */
+export function toggleChange(board: Board, boxes: Box[], what: 'bold' | 'italic' | 'underline'): StyleChange {
   const on = boxes.length > 0 && boxes.every((box) => styleOf(board, box)?.[what]);
-  return what === 'bold' ? { bold: !on } : { italic: !on };
+  return { [what]: !on } as StyleChange;
 }
 
 /**
@@ -165,6 +168,7 @@ export function styleCss(style: TextStyle | undefined, plain = TEXT_PX): Record<
   if (style.size !== undefined) css['--ts'] = typeof style.size === 'number' ? style.size / plain : OLD_SCALE[style.size];
   if (style.bold) css.fontWeight = 600;
   if (style.italic) css.fontStyle = 'italic';
+  if (style.underline) css['--ul'] = 'underline'; // a variable, so a ticked item's strike line is added to it (cards.css)
   if (style.font) css.fontFamily = `var(--font-${style.font})`;
   if (style.font && style.font !== 'rounded') css['--font-fit'] = 'normal'; // only the app's own letters are fitted
   return css;
@@ -178,6 +182,7 @@ export function parseStyle(v: unknown): TextStyle | undefined {
     size: s.size === 'small' || s.size === 'large' || (typeof s.size === 'number' && s.size >= MIN_SIZE && s.size <= MAX_SIZE) ? s.size : undefined,
     bold: s.bold === true || undefined,
     italic: s.italic === true || undefined,
+    underline: s.underline === true || undefined,
     font: s.font === 'serif' || s.font === 'rounded' || s.font === 'hand' || s.font === 'mono' ? s.font : undefined,
   });
 }

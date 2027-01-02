@@ -64,7 +64,7 @@ export function defaultSource(): CalendarSource | null {
       const fresh = helper && !notConnected ? await askHelper('access') : null;
       if (fresh) return keepDemo(fresh);
       notConnected = helper;
-      if (reason) throw new NoAccess(reason);
+      if (reason) throw new NoAccess(reason, notConnected);
       const token = keepDemo(helper ? await askHelper('connect') : demo.uid);
       notConnected = false;
       return token;

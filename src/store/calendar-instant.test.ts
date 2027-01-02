@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NoAccess, type CalEvent } from '../model/calendar';
-import { calendarApi, createCalendar, SAVED_ONLY, type CalendarApi, type CalendarSource } from './calendar';
+import { CalendarApiError, calendarApi, createCalendar, SAVED_ONLY, type CalendarApi, type CalendarSource } from './calendar';
 import { accountKeys } from './account';
 
 // The calendar opens with its events already there (owner request, 2027-01-02): fetched quietly as the app
@@ -47,7 +47,7 @@ function fake() {
       return { events, covered: to, person: state.person };
     },
   } as unknown as CalendarApi;
-  const release = () => held.splice(0).forEach((done) => done());
+  const release = (n = held.length) => held.splice(0, n).forEach((done) => done());
   return { api, calls, state, release };
 }
 const tickOnce = () => new Promise((done) => setTimeout(done));
@@ -316,7 +316,7 @@ describe('in a new session, from the copy kept on this device (owner decision, 2
   it('drops the copy when opening finds there is no access', async () => {
     const { cal, storage } = await later([ev('a')], {
       list: async () => {
-        throw new NoAccess('window');
+        throw new NoAccess('window', true);
       },
     });
     await cal.open();
@@ -342,5 +342,85 @@ describe('in a new session, from the copy kept on this device (owner decision, 2
 describe('deleting the account', () => {
   it('removes the copy of events', () => {
     expect(accountKeys(['note-board:calendar-events'], 'me', [], null)).toEqual(['note-board:calendar-events']);
+  });
+});
+
+describe('found by the independent check (2027-01-02)', () => {
+  /** A device that saw `a`, and a new session whose listing fails with `error`. */
+  async function failing(error: unknown, change: Partial<CalendarApi> = {}) {
+    const storage = await used();
+    const next = fake();
+    const cal = createCalendar(
+      Object.assign(next.api, {
+        list: async () => {
+          throw error;
+        },
+        ...change,
+      }),
+      today,
+      storage,
+      false,
+    );
+    await cal.open();
+    return { cal, storage };
+  }
+
+  it('keeps the saved events when Google’s window is only blocked, with Connect', async () => {
+    const { cal, storage } = await failing(new NoAccess('window'));
+    expect(ids(cal.get().events)).toEqual(['a']);
+    expect(cal.get().needsAccess).toBe(true);
+    expect(cal.get().sending).toEqual(['a']);
+    expect(storage.map.size).toBe(1);
+  });
+
+  it.each([
+    ['the helper no longer has the connection', new NoAccess('window', true)],
+    ['access was refused', new NoAccess('refused')],
+    ['Google turns the kept token down', new CalendarApiError(401)],
+    ['Google forbids it', new CalendarApiError(403)],
+  ])('drops them and the copy when %s', async (_, error) => {
+    const { cal, storage } = await failing(error);
+    expect(cal.get().events).toBeNull();
+    expect(storage.map.size).toBe(0);
+  });
+
+  it('keeps them through a rate limit', async () => {
+    const { cal, storage } = await failing(new CalendarApiError(403, 'rateLimitExceeded'));
+    expect(ids(cal.get().events)).toEqual(['a']);
+    expect(storage.map.size).toBe(1);
+  });
+
+  it('drops the copy when the fetch made as the app opens is turned down', async () => {
+    const storage = await used();
+    const next = fake();
+    next.api.listQuiet = async () => {
+      throw new CalendarApiError(401);
+    };
+    await createCalendar(next.api, today, storage, false).warm();
+    expect(storage.map.size).toBe(0);
+  });
+
+  it('never unlocks old events with an answer asked for before the panel was reopened', async () => {
+    const { api, state, release } = fake();
+    const cal = createCalendar(api, today, null, false);
+    await cal.open();
+    state.hold = true;
+    void cal.load();
+    void cal.open();
+    // Only the listing asked for before the reopen is answered.
+    release(1);
+    await tickOnce();
+    expect(cal.get().sending).toEqual(['a']);
+  });
+
+  it('saves the newest form of an event that two kept ranges hold', async () => {
+    const storage = await used();
+    const next = fake();
+    next.state.events = [{ ...ev('a'), title: 'new' }];
+    const cal = createCalendar(next.api, today, storage, false);
+    await cal.setView('month');
+    await cal.open();
+    await tickOnce();
+    expect([...storage.map.values()].join()).toContain('"title":"new"');
   });
 });

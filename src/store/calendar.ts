@@ -4,6 +4,7 @@ import { myReply, replyBody, replyLabel, withReply, type Reply } from '../model/
 import { dropCopy, readCopy, writeCopy } from '../model/calendarCopy';
 import { parseRecurrence, sameRepeat, toRecurrence, validateRepeat } from '../model/calendarRepeat';
 import { weeksBetween } from '../model/weekList';
+import { NoAccess } from '../model/calendar';
 import { accessNote, calendarApi, CalendarApiError, canRetry, DISCONNECTED, GONE, NO_WINDOW, NOT_CONNECTED, NOT_GIVEN, ONE_MORE_STEP, SEARCH_CAP, SERIES_FAILED, UNDO_PART, WIDE_PAGES, WRONG_ACCOUNT, type CalendarApi, type CalendarSource, type SearchItem } from '../calendar/api';
 import { calendarSource } from '../calendar/source';
 import { fetchCalendarDone, type VizCalendar } from '../calendar/vizFetch';
@@ -24,6 +25,9 @@ export type { CalendarApi, CalendarSource, SearchItem, VizCalendar };
 
 /** The copy kept on this device is shown and Google can't be asked. */
 export const SAVED_ONLY = 'Couldn’t reach Google Calendar: these events are from the last time it did.';
+/** The connection to the calendar is gone (not a blocked window, a rate limit or a fault at Google): nothing of it is kept. */
+const accessLost = (e: unknown) =>
+  (e instanceof NoAccess && (e.lost || e.reason === 'refused' || e.reason === 'disconnected')) || (e instanceof CalendarApiError && (e.status === 401 || (e.status === 403 && !canRetry(e))));
 export const SAVE_FAILED = 'That change didn’t reach Google Calendar. Try again later.';
 export const BAD_EMAIL = 'That doesn’t look like an email address.';
 export const SERIES_ZONE = 'This series is in another time zone: change all of it in Google Calendar.';
@@ -163,6 +167,9 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
   let searchIndex: Promise<SearchItem[]> | null = null;
   let cachedIndex: SearchItem[] | null = null;
   let generation = 0;
+  /** Goes up when the panel is opened again: an answer asked for before then is not kept as fresh. */
+  let opened = 0;
+  const stamp = () => `${generation}.${opened}`;
   /** Kept ranges not asked of Google since the panel was last opened: shown at once, then fetched again. */
   const stale = new Set<string>();
   /** The ranges that came from the copy on this device. */
@@ -354,6 +361,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       seriesReads.clear();
       searchIndex = null;
       cachedIndex = null;
+      opened++;
+      fetching.clear();
     } else forget();
     shownKey = null;
     shownEarly.clear();
@@ -736,7 +745,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     if (!need.some((n) => Math.abs(n.k) <= w.near)) return;
     const from = need.reduce((a, n) => (n.from < a ? n.from : a), need[0].from);
     const to = need.reduce((a, n) => (n.to > a ? n.to : a), need[0].to);
-    const at = generation;
+    const at = stamp();
     const who = era;
     for (const n of need) fetching.add(n.key);
     api.listWide(from, to).then(
@@ -744,7 +753,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
         if (who !== era) return;
         // An answer for the person who has since gone is dropped by the clearing, and the panel shows the new person's week.
         if (changedPerson()) return void load();
-        if (at !== generation) return;
+        if (at !== stamp()) return;
         // Only the ranges the answer covered whole; the farthest first, so the nearest are kept longest.
         for (const n of [...need].sort((x, y) => Math.abs(y.k) - Math.abs(x.k))) {
           if (n.to <= covered) keep(n.key, events.filter((e) => eventInRange(e, n.from, n.to)), true);
@@ -754,7 +763,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       },
       () => {}, // quiet: stepping there asks again, and shows why if it fails
     ).finally(() => {
-      if (at === generation) for (const n of need) fetching.delete(n.key);
+      if (at === stamp()) for (const n of need) fetching.delete(n.key);
     });
   }
 
@@ -797,7 +806,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     const { from, to } = viewRange(view, day);
     const key = rangeKey(view, day);
     const early = cache.get(key);
-    const at = generation;
+    const at = stamp();
     if (view === 'week') {
       // Every week near it at once; this week is fetched afresh, and is loading (a placeholder) only when it isn't shown yet.
       if (early) keep(key, early);
@@ -830,11 +839,11 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
       }
       // Another person since: this is not theirs, so it is neither kept nor shown; ask again for them.
       if (changedPerson()) return n === asked ? load() : undefined;
-      if (at === generation) keep(key, events, true);
+      if (at === stamp()) keep(key, events, true);
       if (view === 'week') {
         // An answer for a week since scrolled past is still shown, if it is still near; never one that set out before a change
         // (it may hold an event since deleted or moved: the weeks shown stay as they are until the fetch after the change).
-        if (state.view === 'week') set({ ...weeksShown(at === generation ? { key, events } : undefined), ...(n === asked && { loading: false }) });
+        if (state.view === 'week') set({ ...weeksShown(at === stamp() ? { key, events } : undefined), ...(n === asked && { loading: false }) });
         if (n === asked) fetchAhead(view, day);
       } else if (n === asked) {
         shownKey = key;
@@ -844,17 +853,18 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     } catch (e) {
       if (changedPerson()) return n === asked ? load() : undefined;
       const err = accessNote(e);
-      // Offline (or Google is down) with events from before on show: they stay, and say so.
-      if (stale.has(key) && cache.has(key) && !err.needsAccess && canRetry(e)) {
-        if (n === asked) set({ loading: false, note: SAVED_ONLY });
+      const lost = accessLost(e);
+      // Offline, Google down or its window blocked, with events from before on show: they stay, and say so.
+      if (!lost && stale.has(key) && cache.has(key) && (err.needsAccess || canRetry(e))) {
+        if (n === asked) set({ loading: false, ...(err.needsAccess ? err : { note: SAVED_ONLY }) });
         return;
       }
       cache.delete(key);
+      if (lost) dropKept();
       if (n !== asked) return;
-      if (err.needsAccess) dropKept();
       // Scrolled into a week that didn't come: it stays a placeholder (asked again when scrolled back to) and the weeks
       // shown stay. Stepped to (‹ ›, Today), with nothing shown, or when Google needs connecting again: the usual note.
-      if (view === 'week' && scrolled && !err.needsAccess && state.loaded.length) set({ loading: false });
+      if (view === 'week' && scrolled && !err.needsAccess && !lost && state.loaded.length) set({ loading: false });
       else {
         if (view !== 'week') shownKey = null;
         set({ events: null, ...(view === 'week' && { loaded: [] }), loading: false, ...err });
@@ -881,7 +891,8 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     });
     const at = generation;
     const who = era;
-    const answer = await api.listQuiet(ranges[0].from, ranges[ranges.length - 1].to).catch(() => null);
+    const reopened = Math.max(1, opened);
+    const answer = await api.listQuiet(ranges[0].from, ranges[ranges.length - 1].to).catch((e) => (accessLost(e) ? ('disconnected' as const) : null));
     // Disconnected since (on another device, or at Google): the copy goes.
     if (answer === 'disconnected') {
       if (who !== era) return;
@@ -899,7 +910,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
     // Not if anything changed meanwhile, or it is another person's.
     if (!answer || who !== era || api.person?.() !== answer.person) return;
     changedPerson();
-    if (who !== era || at !== generation) return;
+    if (who !== era || at !== generation || opened > reopened) return;
     // The farthest first, so the nearest are kept longest; never over what was fetched since.
     for (const r of ranges.sort((a, b) => Math.abs(b.k) - Math.abs(a.k))) {
       if (r.to <= answer.covered && (!cache.has(r.key) || stale.has(r.key))) keep(r.key, answer.events.filter((e) => eventInRange(e, r.from, r.to)), true);
@@ -922,7 +933,7 @@ export function createCalendar(realApi: CalendarApi | null, today: () => DayKey 
         const w = WINDOW[view];
         return Array.from({ length: w.back + w.ahead + 1 }, (_, i) => ({ k: i - w.back, key: rangeKey(view, moveView(view, today(), i - w.back)) }));
       });
-      const ranges = near.sort((a, b) => Math.abs(a.k) - Math.abs(b.k)).flatMap(({ key }) => {
+      const ranges = near.sort((a, b) => Number(stale.has(a.key)) - Number(stale.has(b.key)) || Math.abs(a.k) - Math.abs(b.k)).flatMap(({ key }) => {
         const events = cache.get(key);
         return events ? [{ key, events }] : [];
       });

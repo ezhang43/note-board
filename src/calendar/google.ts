@@ -1,5 +1,6 @@
 import { getAuth, onAuthStateChanged } from 'firebase/auth';
 import { dropAccess, keepAccess, NoAccess, readAccess, type Access } from '../model/calendar';
+import { dropCopy } from '../model/calendarCopy';
 import { HELPER_URL, HelperDown, helperAccess, helperConnect, helperDisconnect, type HelperAnswer } from './helper';
 
 // Calendar access on the published site (owner request, 2026-10-06), asked for only when the
@@ -202,7 +203,10 @@ const withGis = (ask: (gis: Gis) => Promise<string>) => (loaded ? ask(loaded) : 
 function ask(user: string | null): Promise<string> {
   if (!HELPER_URL || !user || Date.now() < helperDownUntil) return withGis(request);
   // Known to have no connection: the window opens straight from this click.
-  if (notConnected === user) return withGis(requestCode);
+  if (notConnected === user)
+    return withGis(requestCode).catch((e) => {
+      throw e instanceof NoAccess ? new NoAccess(e.reason, true) : e;
+    });
   const asked = connection;
   return idToken()
     .then((t) => helperAccess(t))
@@ -211,9 +215,12 @@ function ask(user: string | null): Promise<string> {
         if (answer !== 'not-connected') return fromAnswer(user, answer, asked);
         if (user !== uid() || asked !== connection) throw new NoAccess('window');
         notConnected = user;
+        dropCopy(device);
         // simple: opened after the helper's answer, so a strict browser may block it; the panel then offers
         // Connect Google Calendar, whose click opens it at once (notConnected above).
-        return withGis(requestCode);
+        return withGis(requestCode).catch((e) => {
+          throw e instanceof NoAccess ? new NoAccess(e.reason, true) : e;
+        });
       },
       (e) => {
         if (!(e instanceof HelperDown)) throw e;

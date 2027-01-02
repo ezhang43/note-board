@@ -10,6 +10,7 @@ import type { Point, View } from '../model/types';
 import type { ItemDrag } from '../store/store';
 import { canvasRect, clientToBoard, clientToCanvas, finishGlide, glideBoard, setCanvasElement } from './canvasDom';
 import { followEdges } from './edgeFollow';
+import { ghostBeside, ghostExtra } from './itemDom';
 import { CardView } from './CardView';
 import { ColumnView } from './ColumnView';
 import { EmptyStart } from './TemplatePicker';
@@ -442,13 +443,10 @@ export function Canvas() {
         </div>
       )}
       {itemDrag && (
-        <div className={itemDrag.lift ? 'item-ghost moving lifted' : 'item-ghost moving'} data-testid="item-ghost" style={itemGhostStyle(itemDrag)}>
+        // By mouse it is drawn on the page, as in the Checklist panel, so it stays in sight over the calendar's days.
+        <div className={itemDrag.lift ? 'item-ghost moving lifted' : 'item-ghost moving panel-ghost'} data-testid="item-ghost" style={itemGhostStyle(itemDrag)}>
           <span className="item-ghost-label">{itemDrag.label}</span>
-          {itemDrag.hint && 'newList' in itemDrag.hint ? (
-            <span className="item-ghost-extra">Drop to make a new list</span>
-          ) : (
-            itemDrag.extra && <span className="item-ghost-extra">{itemDrag.extra}</span>
-          )}
+          {ghostExtra(itemDrag) && <span className="item-ghost-extra">{ghostExtra(itemDrag)}</span>}
         </div>
       )}
       {marquee && (
@@ -474,7 +472,8 @@ export function Canvas() {
  * the screen, sitting on the finger's line, a little above it, so the gap opening under the finger stays in view.
  */
 function itemGhostStyle({ at, lift }: ItemDrag): CSSProperties {
-  if (!lift) return { translate: `${at.x + 14}px ${at.y + 10}px` };
-  const x = Math.max(8, Math.min(at.x - lift.width / 2, (canvasRect()?.width ?? Infinity) - lift.width - 8));
+  const canvas = canvasRect();
+  if (!lift) return { translate: ghostBeside((canvas?.left ?? 0) + at.x, (canvas?.top ?? 0) + at.y) };
+  const x = Math.max(8, Math.min(at.x - lift.width / 2, (canvas?.width ?? Infinity) - lift.width - 8));
   return { width: lift.width, translate: `${x}px max(8px, calc(${at.y + 12}px - 100%))` };
 }

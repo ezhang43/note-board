@@ -13,6 +13,7 @@ import { appStore, BoardScope, storeOfCard, useAppState } from '../store/appStor
 import { collab } from '../sync/collabSession';
 import { useEscapeLayer } from './escapeLayer';
 import { ChevronIcon, ClipboardCheckIcon, CloseIcon, MoonIcon } from './icons';
+import { ghostBeside, ghostExtra } from './itemDom';
 import { isTextField } from './textField';
 import { TodoBody } from './TodoList';
 import { usePhone } from './usePhone';
@@ -341,13 +342,13 @@ function PanelGhost() {
   return (
     <div className={drag.lift ? 'item-ghost moving lifted panel-ghost' : 'item-ghost moving panel-ghost'} data-testid="item-ghost" style={ghostStyle(drag)}>
       <span className="item-ghost-label">{drag.label}</span>
-      {drag.extra && <span className="item-ghost-extra">{drag.extra}</span>}
+      {ghostExtra(drag) && <span className="item-ghost-extra">{ghostExtra(drag)}</span>}
     </div>
   );
 }
 
 function ghostStyle({ at, lift }: ItemDrag): CSSProperties {
-  if (!lift) return { translate: `${at.x + 14}px ${at.y + 10}px` };
+  if (!lift) return { translate: ghostBeside(at.x, at.y) };
   const x = Math.max(8, Math.min(at.x - lift.width / 2, window.innerWidth - lift.width - 8));
   return { width: lift.width, translate: `${x}px max(8px, calc(${at.y + 12}px - 100%))` };
 }

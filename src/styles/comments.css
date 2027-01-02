@@ -277,6 +277,7 @@ button.estimate-chip:active { transform: scale(0.97); }
 .pomodoro-phase { margin: 0; font-weight: 600; color: var(--accent-ink); }
 .pomodoro-clock { font-size: 56px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; text-align: center; padding: 8px 0; }
 .tb-button.pomodoro-more { align-self: center; height: 32px; margin: -6px 0 6px; }
+.tb-button.pomodoro-more[aria-disabled='true'] { opacity: 0.4; }
 .pomodoro-actions { display: flex; gap: 8px; justify-content: center; }
 .tb-button.pomodoro-start { min-width: 88px; justify-content: center; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .pomodoro-heading { margin: 14px 0 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }

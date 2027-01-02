@@ -25,8 +25,10 @@ export interface PomodoroTimer {
   round: number;
   /** Running: when the round ends (ms since 1970). */
   endsAt: number | null;
-  /** Paused: the time left (ms). Neither set: stopped at the round's full length. */
+  /** Paused: the time left (ms). Neither set: stopped at the round's full length (and any `extra`). */
   left: number | null;
+  /** Minutes "+5 min" added to a round that hasn't started (not its `left`, so a new length still counts at once). */
+  extra?: number;
   /**
    * Focus minutes to log when this round reaches 0:00: its length when it started (so changing settings
    * mid-round logs the original duration) plus any "+5 min"; after 0:00 only the minutes added since.
@@ -79,14 +81,14 @@ export const isRunning = (p: Pomodoro) => p.timer.endsAt !== null;
 /** Past 0:00 and counting up. */
 export const isCounting = (p: Pomodoro) => p.timer.past === 'counting';
 
-/** The full length of the current round (ms). */
-const fullLength = (p: Pomodoro) => p.settings[p.timer.phase] * MINUTE;
+/** The full length of the current round (minutes). */
+const fullLength = (p: Pomodoro) => p.settings[p.timer.phase] + (p.timer.extra ?? 0);
 
 /** Time left in the current round (ms), never below 0. */
 export function timeLeft(p: Pomodoro, now: number): number {
   const { endsAt, left } = p.timer;
   if (endsAt !== null) return Math.max(0, endsAt - now);
-  return left ?? fullLength(p);
+  return left ?? fullLength(p) * MINUTE;
 }
 
 /** Time since 0:00 (ms) while counting up. */
@@ -106,8 +108,8 @@ const withTimer = (p: Pomodoro, timer: Partial<PomodoroTimer>): Pomodoro => ({ .
 export function start(p: Pomodoro, now: number): Pomodoro {
   if (isRunning(p)) return p;
   const fresh = p.timer.left === null;
-  const startedMinutes = p.timer.phase === 'focus' ? (fresh ? p.settings.focus : (p.timer.startedMinutes ?? p.settings.focus)) : undefined;
-  return withTimer(p, { endsAt: now + timeLeft(p, now), left: null, ...(startedMinutes !== undefined ? { startedMinutes } : {}) });
+  const startedMinutes = p.timer.phase === 'focus' ? (fresh ? fullLength(p) : (p.timer.startedMinutes ?? p.settings.focus)) : undefined;
+  return withTimer(p, { endsAt: now + timeLeft(p, now), left: null, extra: undefined, ...(startedMinutes !== undefined ? { startedMinutes } : {}) });
 }
 
 export function pause(p: Pomodoro, now: number): Pomodoro {
@@ -163,6 +165,7 @@ export const canAddTime = (p: Pomodoro, now: number) => timeLeft(p, now) + MORE_
 /** "+5 min": a longer round this once, running, paused or not started; past 0:00 it counts down 5 more minutes. */
 export function addTime(p: Pomodoro, now: number): Pomodoro {
   if (!canAddTime(p, now)) return p;
+  if (p.timer.endsAt === null && p.timer.left === null) return withTimer(p, { extra: (p.timer.extra ?? 0) + MORE_MINUTES });
   const time = timeLeft(p, now) + MORE_MINUTES * MINUTE;
   const clock = isRunning(p) ? { endsAt: now + time } : { left: time };
   if (isCounting(p)) return withTimer(logPast(p, now), { ...clock, past: 'extended', startedMinutes: MORE_MINUTES });
@@ -172,10 +175,11 @@ export function addTime(p: Pomodoro, now: number): Pomodoro {
 
 const goodMinutes = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= MIN_MINUTES && (n as number) <= MAX_MINUTES;
 
-/** A new length for focus or a break, in whole minutes; anything else changes nothing. */
+/** A new length for focus or a break, in whole minutes (it replaces minutes added before the start); anything else changes nothing. */
 export function setLength(p: Pomodoro, which: Phase, minutes: number): Pomodoro {
   if (!goodMinutes(minutes)) return p;
-  return { ...p, settings: { ...p.settings, [which]: minutes } };
+  const next = { ...p, settings: { ...p.settings, [which]: minutes } };
+  return which === p.timer.phase ? withTimer(next, { extra: undefined }) : next;
 }
 
 const goodVolume = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= MIN_VOLUME && (n as number) <= 100;
@@ -229,6 +233,7 @@ export function readPomodoro(text: string | null): Pomodoro {
         round: t.round as number,
         endsAt: t.endsAt as number | null,
         left: t.left as number | null,
+        ...(t.endsAt === null && t.left === null && goodMinutes(t.extra) && settings[t.phase as Phase] + t.extra <= MAX_MINUTES ? { extra: t.extra } : {}),
         // "+5 min" can take it over MAX_MINUTES, so the limit is the one for a day's minutes (below).
         ...(Number.isInteger(t.startedMinutes) && (t.startedMinutes as number) >= 1 && (t.startedMinutes as number) <= 10000
           ? { startedMinutes: t.startedMinutes as number }

@@ -134,6 +134,7 @@ test('+5 min makes this round longer, before and after 0:00', async ({ page }) =
   // Faded when the round would get longer than 120 minutes.
   await panel(page).getByLabel('Focus (minutes)').fill('118');
   await expect(more).toBeDisabled();
+  await expect(more).toHaveCSS('opacity', '0.4');
 });
 
 test('the chime volume: moving it plays the chime, and it is remembered', async ({ page }) => {

@@ -71,12 +71,18 @@ export function createPomodoro(storage: StorageLike | null, hooks: PomodoroHooks
   }
   schedule();
 
+  /** What a button does to the timer. If its round had run out unseen (see `check`), the press only catches up with that. */
+  const press = (change: (p: Pomodoro, now: number) => Pomodoro) => () =>
+    model.roundEnded(state, Date.now()) ? roundEnd() : set(change(state, Date.now()));
+
   return {
     get: () => state,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    /** Catches up with a round that ran out while the computer slept: that can hold back its timeout. Called each time the clock is drawn. */
+    check: () => void (model.roundEnded(state, Date.now()) && roundEnd()),
     /** Another tab changed the saved timer: show that. */
     reload: () => show(saved()),
     start() {
@@ -86,11 +92,11 @@ export function createPomodoro(storage: StorageLike | null, hooks: PomodoroHooks
       }
       set(model.start(state, Date.now()));
     },
-    pause: () => set(model.pause(state, Date.now())),
-    reset: () => set(model.reset(state)),
-    skip: () => set(model.skip(state)),
-    takeBreak: () => set(model.takeBreak(state, Date.now())),
-    addTime: () => set(model.addTime(state, Date.now())),
+    pause: press(model.pause),
+    reset: press(model.reset),
+    skip: press(model.skip),
+    takeBreak: press(model.takeBreak),
+    addTime: press(model.addTime),
     setLength: (which: Phase, minutes: number) => set(model.setLength(state, which, minutes)),
     setMuted: (muted: boolean) => set({ ...state, settings: { ...state.settings, muted } }),
     setVolume: (volume: number) => set(model.setVolume(state, volume)),

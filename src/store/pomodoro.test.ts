@@ -218,6 +218,24 @@ describe('the focus timer on this device', () => {
     expect(onRoundEnd).toHaveBeenCalledTimes(1);
   });
 
+  it('after a sleep that stopped its timeout, a press or the next look only catches up: the night is never logged', () => {
+    for (const catchUp of ['takeBreak', 'addTime', 'reset', 'check'] as const) {
+      const t = createPomodoro(memory());
+      t.start();
+      vi.advanceTimersByTime(26 * MIN);
+      vi.setSystemTime(Date.now() + 8 * 60 * MIN); // the clock moves on, the timeout doesn't
+      t[catchUp]();
+      expect(t.get().timer).toEqual({ phase: 'short', round: 1, endsAt: null, left: null });
+      expect(t.get().todayFocus).toMatchObject({ rounds: 1, minutes: 25 });
+    }
+    // Looking before the end changes nothing.
+    const t = createPomodoro(memory());
+    t.start();
+    const before = t.get();
+    t.check();
+    expect(t.get()).toBe(before);
+  });
+
   it('+5 minutes past 0:00 chimes again at the new end, and the round still counts once', () => {
     const onRoundEnd = vi.fn();
     const t = createPomodoro(memory(), { onRoundEnd });

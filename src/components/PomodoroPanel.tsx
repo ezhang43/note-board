@@ -16,7 +16,10 @@ function useNow(p: Pomodoro): number {
   const running = isRunning(p);
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => tick((n) => n + 1), 1000);
+    const id = setInterval(() => {
+      pomodoro.check();
+      tick((n) => n + 1);
+    }, 1000);
     return () => clearInterval(id);
   }, [running]);
   return Date.now();
@@ -71,7 +74,7 @@ export function PomodoroPanel() {
       <div className="pomodoro-clock" role="timer" aria-label={counting ? 'Time past 0:00' : 'Time left'}>
         {clockText(p, now)}
       </div>
-      <button type="button" className="tb-button pomodoro-more" title={`Make this round ${MORE_MINUTES} minutes longer`} disabled={!canAddTime(p, now)} onClick={pomodoro.addTime}>
+      <button type="button" className="tb-button pomodoro-more" title={`Make this round ${MORE_MINUTES} minutes longer`} aria-disabled={!canAddTime(p, now)} onClick={pomodoro.addTime}>
         +{MORE_MINUTES} min
       </button>
       <div className="pomodoro-actions">

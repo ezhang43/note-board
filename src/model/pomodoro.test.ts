@@ -236,6 +236,18 @@ describe('+5 minutes', () => {
     expect(timeLeft(addTime(skip(DEFAULT_POMODORO), 0), 0)).toBe(10 * MIN); // a break too
   });
 
+  it('a round not started yet still takes a new length at once, which replaces the added minutes', () => {
+    const longer = addTime(addTime(DEFAULT_POMODORO, 0), 0);
+    expect(timeLeft(longer, 0)).toBe(35 * MIN);
+    expect(timeLeft(readPomodoro(JSON.stringify(longer)), 0)).toBe(35 * MIN);
+    expect(timeLeft(setLength(longer, 'short', 7), 0)).toBe(35 * MIN); // another round's length
+    const p = setLength(longer, 'focus', 50);
+    expect(timeLeft(p, 0)).toBe(50 * MIN);
+    expect(endRound(start(p, 0), 50 * MIN, dayOf).todayFocus).toMatchObject({ minutes: 50 });
+    // Damaged: never more than 120 minutes in all.
+    for (const extra of [100, -5, 'lots']) expect(timeLeft(readPomodoro(JSON.stringify({ ...longer, timer: { ...longer.timer, extra } })), 0)).toBe(25 * MIN);
+  });
+
   it('the added minutes count in the focus minutes of the day', () => {
     for (const p of [addTime(start(DEFAULT_POMODORO, 0), MIN), start(addTime(DEFAULT_POMODORO, 0), 0)])
       expect(endRound(p, 30 * MIN, dayOf).todayFocus).toEqual({ day: DAY, rounds: 1, minutes: 30 });

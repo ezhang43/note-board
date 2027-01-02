@@ -67,6 +67,10 @@ export interface CalendarSource {
   prepare?(): void;
   /** The token already kept on this device (over a minute left), or null — never opening Google's window (the Visualizer, owner 2026-11-13). */
   keptToken?(): Promise<string | null>;
+  /** A token that needs no Google window, kept or from the calendar helper, or null (the fetch made as the app opens, owner 2027-01-02). */
+  quietToken?(): Promise<string | null | 'disconnected'>;
+  /** Resolves once who is signed in is known. */
+  ready?(): Promise<void>;
   /** Who is signed in now (their uid), or null: what is kept in memory belongs to one person (owner request, 2026-11-20). */
   person?(): string | null | undefined;
   /** Only with the calendar helper (owner decision 2026-11-20): revokes and forgets the lasting connection. */
@@ -87,6 +91,12 @@ export interface CalendarApi {
    * up to which (not included) every event is in `events`: `to` when Google had no more, else the day of the last one found.
    */
   listWide(from: DayKey, to: DayKey): Promise<{ events: CalEvent[]; covered: DayKey }>;
+  /**
+   * `listWide` with only access that needs no Google window; null without it. `person` is who the events belong to.
+   * Used before the panel is opened, so its events are there at the first click (owner request, 2027-01-02).
+   */
+  listQuiet?(from: DayKey, to: DayKey): Promise<{ events: CalEvent[]; covered: DayKey; person: string | null | undefined } | 'disconnected' | null>;
+  ready?(): Promise<void>;
   /** Who the calendar belongs to now (the signed-in person's uid), or null; the store forgets what it kept when this changes. */
   person?(): string | null | undefined;
   /** Disconnect calendar, when the source has it (the calendar helper). */
@@ -197,8 +207,8 @@ const midnight = (key: DayKey) => {
 /** The person's primary calendar through the Calendar API. */
 export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url, init) => fetch(url, init)): CalendarApi {
   const events = `${source.base}/calendars/primary/events`;
-  async function call(url: string, init: RequestInit = {}, gotAccess?: () => void) {
-    const token = await source.token();
+  async function call(url: string, init: RequestInit = {}, gotAccess?: () => void, token_?: string) {
+    const token = token_ ?? (await source.token());
     gotAccess?.();
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (init.body) headers['Content-Type'] = 'application/json';
@@ -217,7 +227,7 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
    * One listing's pages (code review 2026-11-29): a page after the first is asked for only while the same person is signed in
    * and the calendar wasn't disconnected meanwhile, since asking for it would need access, which may open Google's window unasked.
    */
-  const pager = () => {
+  const pager = (token?: string) => {
     // Not known yet (Google's sign-in code still loading): it is once the first page's access has come, read then.
     let who = source.person?.();
     const at = cut;
@@ -225,7 +235,7 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
     return async (q: URLSearchParams) => {
       if (!first && ((who !== undefined && source.person?.() !== who) || cut !== at)) throw new Error(GONE);
       first = false;
-      const res = await call(`${events}?${q}`, {}, () => (who ??= source.person?.()));
+      const res = await call(`${events}?${q}`, {}, () => (who ??= source.person?.()), token);
       await ok(res);
       return (await res.json()) as { items?: unknown; nextPageToken?: unknown };
     };
@@ -233,9 +243,9 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
   const one = (id: string, notify?: boolean) => `${events}/${encodeURIComponent(id)}${updates(notify)}`;
   const updates = (notify?: boolean) => (notify === undefined ? '' : `?sendUpdates=${notify ? 'all' : 'none'}`);
   // Up to `pages` pages of events overlapping the days from `from` to `to`, oldest start first (so a cut-short answer is whole up to its last event).
-  async function listRange(from: DayKey, to: DayKey, pages: number) {
+  async function listRange(from: DayKey, to: DayKey, pages: number, token?: string) {
     const { items, hasMore } = await paginateEvents({
-      fetchPage: pager(),
+      fetchPage: pager(token),
       params: { timeMin: midnight(from), timeMax: midnight(to), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' },
       maxPages: pages,
       mapItem: parseEvent,
@@ -245,6 +255,7 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
   }
   return {
     person: () => source.person?.(),
+    ready: source.ready,
     disconnect:
       source.disconnect &&
       (async () => {
@@ -265,6 +276,13 @@ export function calendarApi(source: CalendarSource, fetchFn: typeof fetch = (url
       return (await listRange(from, to, 1)).events;
     },
     listWide: (from, to) => listRange(from, to, WIDE_PAGES),
+    async listQuiet(from, to) {
+      const token = await source.quietToken?.();
+      if (!token) return null;
+      if (token === 'disconnected') return token;
+      const person = source.person?.();
+      return { ...(await listRange(from, to, WIDE_PAGES, token)), person };
+    },
     async search(text, today) {
       const [y, m, d] = today.split('-').map(Number);
       const year = (n: number) => dayKey(new Date(y + n, m - 1, d));

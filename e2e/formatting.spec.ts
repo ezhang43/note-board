@@ -37,6 +37,25 @@ test('Ctrl+B / Ctrl+I while typing format the whole item; Ctrl+Z undoes, and it 
   await expect.poll(() => css(page.getByLabel('Item text').first(), 'font-weight')).toBe('600');
 });
 
+test('Ctrl+U underlines the whole item; a ticked one keeps both lines; saved; the bar has U', async ({ page }) => {
+  const l = await list(page, 'Groceries', ['milk', 'eggs']);
+  const milk = l.getByLabel('Item text').first();
+  const line = () => css(page.getByLabel('Item text').first(), 'text-decoration-line');
+  await milk.click();
+  await page.keyboard.press('Control+u');
+  await expect.poll(line).toBe('underline');
+  expect(await css(l.getByLabel('Item text').nth(1), 'text-decoration-line')).toBe('none');
+  await page.keyboard.press('Control+Enter'); // tick
+  await expect.poll(line).toBe('underline line-through');
+  await page.waitForTimeout(400); // saving waits a moment
+  await page.reload();
+  await expect.poll(line).toBe('underline line-through');
+  await page.getByLabel('Item text').nth(1).click();
+  await page.keyboard.press('Control+a');
+  await bar(page).getByRole('button', { name: 'Underline' }).click();
+  await expect.poll(() => css(page.getByLabel('Item text').nth(1), 'text-decoration-line')).toBe('underline');
+});
+
 test('Ctrl+Shift+> / < make the box larger / smaller; Enter keeps the format on the new item', async ({ page }) => {
   const l = await list(page, 'Groceries', ['milk']);
   const milk = l.getByLabel('Item text').first();
@@ -113,4 +132,19 @@ test('with whole cards selected, Ctrl+B formats every text box in them', async (
   await page.keyboard.press('Control+b');
   for (const f of [l.getByLabel('List title'), l.getByLabel('Item text').first(), page.getByLabel('Note text')])
     await expect.poll(() => css(f, 'font-weight')).toBe('600');
+});
+
+test.describe('on a narrow phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 640 } });
+
+  test('the format bar stays on the screen', async ({ page }) => {
+    await page.getByRole('toolbar', { name: 'Board actions' }).getByRole('button', { name: 'Add', exact: true }).tap();
+    await page.getByRole('menuitem', { name: 'Checklist' }).tap();
+    await page.keyboard.press('Enter'); // from the title to the first item
+    await page.keyboard.type('milk');
+    await page.keyboard.press('Control+a');
+    await expect(bar(page)).toBeVisible();
+    const edges = () => bar(page).evaluate((el) => [el.getBoundingClientRect().left >= 0, el.getBoundingClientRect().right <= innerWidth]);
+    await expect.poll(edges).toEqual([true, true]);
+  });
 });

@@ -25,7 +25,7 @@ const wordPx = (size: 'small' | 'large') => (size === 'small' ? SMALL_PX : LARGE
 
 const textOf = (blk: Block) => blk.runs.map((r) => r.text).join('');
 
-/** What the whole line has, as an item's look: only bold, italic, size and font, and only if every letter has it. */
+/** What the whole line has, as an item's look: only bold, italic, underline, size and font, and only if every letter has it. */
 function styleOf(blk: Block): TextStyle | undefined {
   const runs = blk.runs.filter((r) => r.text);
   if (!runs.length) return undefined;
@@ -42,6 +42,7 @@ function styleOf(blk: Block): TextStyle | undefined {
   if (size) style.size = size;
   if (blk.type === 'h1' || blk.type === 'h2' || same((r) => r.b)) style.bold = true;
   if (same((r) => r.i)) style.italic = true;
+  if (same((r) => r.u)) style.underline = true;
   const font = same((r) => r.font);
   if (font) style.font = font;
   return Object.keys(style).length ? style : undefined;
@@ -78,6 +79,7 @@ export function itemsToRich(items: TodoItem[]): Rich {
       const marks: Marks = {};
       if (it.style?.bold) marks.b = true;
       if (it.style?.italic) marks.i = true;
+      if (it.style?.underline) marks.u = true;
       const size = it.style?.size;
       if (size !== undefined) marks.size = typeof size === 'number' ? size : wordPx(size);
       if (it.style?.font) marks.font = it.style.font;

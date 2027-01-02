@@ -1,7 +1,7 @@
 import type { StorageLike } from '../model/persist';
 import { readShare, serializeShare } from '../model/sharing';
 import type { Board } from '../model/types';
-import type { Workspace } from '../model/workspace';
+import { versionOf, type Workspace } from '../model/workspace';
 import { ROLES, type Role } from './collab';
 
 /** Where the last agreed version of share `id` is kept on this device. */
@@ -123,6 +123,12 @@ export function readBase(storage: StorageLike | null, id: string): SavedBase | n
   if (!saved || typeof saved.rev !== 'number' || typeof saved.data !== 'string') return null;
   const got = readShare(saved.data);
   return got && { ...got, rev: saved.rev };
+}
+
+/** The version number share `id`'s agreed version was written with (an older app writes a lower one). */
+export function baseVersion(storage: StorageLike | null, id: string): number | null {
+  const data = readJson<{ data?: unknown } | null>(storage, baseKey(id), null)?.data;
+  return typeof data === 'string' ? versionOf(data) : null;
 }
 
 export function saveBase(storage: StorageLike | null, id: string, root: string | null, base: Record<string, Board> | null, rev: number): void {

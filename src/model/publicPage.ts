@@ -143,6 +143,7 @@ function allowStyle(s: TextStyle | undefined): TextStyle | undefined {
   if (s.size !== undefined) out.size = s.size;
   if (s.bold === true) out.bold = true;
   if (s.italic === true) out.italic = true;
+  if (s.underline === true) out.underline = true;
   if (s.font !== undefined) out.font = s.font;
   return Object.keys(out).length ? out : undefined;
 }

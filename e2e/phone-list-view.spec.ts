@@ -76,6 +76,23 @@ async function addFromBar(page: Page, name: string) {
   await page.getByRole('menuitem', { name, exact: true }).tap();
 }
 
+// The config starts every other test with the List button off; these two start as a new device does.
+test.describe('on a phone that never pressed the button', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('note-board:tour-done', '1')));
+
+  test('a board opens as a list, and the button, which says List, gives the board back', async ({ page }) => {
+    await seed(page);
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
+    await expect(button(page)).toHaveText('List');
+    expect(await shown(page)).toEqual(READING);
+    await button(page).tap();
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
+    await page.reload();
+    await expect(button(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
 test('the List view button shows the board as a list in reading order, and the board again', async ({ page }) => {
   await seed(page);
   const before = await places(page);

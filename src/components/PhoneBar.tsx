@@ -199,6 +199,7 @@ export function PhoneBar({ onSignOut }: { onSignOut?: () => void }) {
           }}
         >
           <ListViewIcon />
+          <span aria-hidden="true">List</span>
         </button>
         <button type="button" aria-label="More" aria-haspopup="dialog" aria-expanded={open === 'more'} onClick={() => toggle('more')}>
           <MoreIcon />

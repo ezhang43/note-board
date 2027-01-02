@@ -1,6 +1,7 @@
 import { createContext, use, useSyncExternalStore } from 'react';
 import { collab } from '../sync/collabSession';
 import { demoStorage, demoUser } from '../sync/demo';
+import { watchScreen, type DragState, type Needs, type StillState } from './screenWatch';
 import { createStore, type AppState } from './store';
 import { viewOnly } from '../model/sharing';
 import { trying } from '../model/trialKey';
@@ -74,11 +75,23 @@ function shownState(): AppState {
  */
 export const BoardScope = createContext<string | null>(null);
 
-/** Read part of the app state in a component; re-renders when that part changes. */
-export function useAppState<T>(select: (s: AppState) => T): T {
+/** Tells each part of the screen only about the changes it needs (screenWatch.ts): speed on big boards. */
+const screen = watchScreen(appStore);
+
+function useShown<T>(needs: Needs, select: (s: AppState) => T): T {
   const scope = use(BoardScope);
-  return useSyncExternalStore(appStore.subscribe, () => select(scope ? appStore.storeFor(scope).getState() : shownState()));
+  return useSyncExternalStore(screen[needs], () => select(scope ? appStore.storeFor(scope).getState() : shownState()));
 }
+
+/**
+ * Read part of the app state in a component; re-renders when that part changes. Not for where the board
+ * is, its zoom, or the block being dragged, which change many times a second: those have their own two below.
+ */
+export const useAppState = <T>(select: (s: StillState) => T): T => useShown('still', select);
+/** The same, for the few parts that show a block being dragged. */
+export const useDragState = <T>(select: (s: DragState) => T): T => useShown('drag', select);
+/** The same, for the few parts that show where the board is or its zoom. */
+export const useViewState = <T>(select: (s: AppState) => T): T => useShown('view', select);
 
 /**
  * The store that changes card `cardId`: the app's own for a card on the open board (or none), the
